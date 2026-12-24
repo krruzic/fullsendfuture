@@ -2366,3 +2366,6 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - 2026-12-24 Structure materials (docs/handoff/textures3.md "Round two"): parts and set pieces carry a skin / tag that the
   arena's textures.json maps to its own layer; painted steel is metal only where the paint is gone; normals from painted
   height maps. View only.
+- 2026-12-24 Overall brightness down 1.2-1.6 stops an arena (docs/handoff/dim.md): the grade lowers what is lit and leaves
+  what shines, instead of a lower exposure, so lamps, signs and fire need no retuning. Visibility comes from headlights,
+  retroreflective paint, tail lights and reflector studs on open edges, not from fill. BRIGHTNESS in the options, saved.

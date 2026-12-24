@@ -47,6 +47,7 @@ export function makeSky(th: Theme): THREE.Mesh {
     fog: false,
     defines,
     uniforms: {
+      level: { value: th.skyLevel ?? 1 },
       zen: { value: lin(sk.dusk?.top ?? th.skyTop) },
       hor: { value: lin(sk.dusk?.mid ?? th.skyHorizon) },
       glow: { value: lin(th.glow) },
@@ -76,7 +77,7 @@ export function makeSky(th: Theme): THREE.Mesh {
     },
     vertexShader:
       "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }",
-    fragmentShader: `uniform vec3 zen; uniform vec3 hor; uniform vec3 glow; uniform float stars; uniform float time;
+    fragmentShader: `uniform float level; uniform vec3 zen; uniform vec3 hor; uniform vec3 glow; uniform float stars; uniform float time;
       uniform vec3 moonDir; uniform vec3 moonCol; uniform float moonSize; uniform float moonHalo;
       uniform vec3 sunDir; uniform vec3 sunCol; uniform float sunGlow;
       uniform float cloudCover; uniform vec3 cloudDark; uniform vec3 cloudLit; uniform float cloudSpeed;
@@ -180,7 +181,7 @@ export function makeSky(th: Theme): THREE.Mesh {
         #endif
         c += vec3(starL);
         c = mix(c, hor * 0.2, smoothstep(0.0, -0.12, d.y)); // below the horizon: dark ground, not glow
-        gl_FragColor = vec4(c, 1.0); }`,
+        gl_FragColor = vec4(c * level, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), mat);
   // last of the solid things, on the far plane: only the pixels nothing covers are shaded

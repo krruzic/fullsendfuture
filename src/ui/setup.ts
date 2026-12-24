@@ -178,6 +178,8 @@ export interface Cheats {
 export interface Settings {
   quality: "mobile" | "low" | "medium" | "high" | "ultra";
   fullscreen: boolean;
+  /** Steps round the arenas' own brightness (BRIGHTNESS). */
+  brightness: number;
   master: number;
   sfx: number;
   music: number;
@@ -251,6 +253,7 @@ export function defaultSave(): Save {
     settings: {
       quality: "high",
       fullscreen: false,
+      brightness: 0,
       master: 0.8,
       sfx: 0.8,
       music: 0.6,
@@ -327,6 +330,7 @@ export function cleanSave(raw: unknown): Save {
   const settings: Settings = {
     quality: pick(rs.quality, isIn(QUALITY.map((q) => q.id)), d.settings.quality),
     fullscreen: pick(rs.fullscreen, isBool, false),
+    brightness: pick(rs.brightness, (x) => Number.isInteger(x) && isNum(-BRIGHTNESS.max, BRIGHTNESS.max)(x), 0),
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
     music: pick(rs.music, isNum(0, 1), d.settings.music),
@@ -361,6 +365,10 @@ export function writeSave(store: KeyStore | null, save: Save): void {
     // private mode / full storage: the menus work without saving
   }
 }
+
+/** The BRIGHTNESS option: -max .. max steps, each this many stops of the battle's picture. */
+export const BRIGHTNESS = { max: 3, stops: 0.35 };
+export const brightnessName = (n: number): string => (n === 0 ? "STANDARD" : n > 0 ? `+${n}` : `${n}`);
 
 // MOBILE (a phone's first pick): 1.5 device px per CSS px at most, small car textures, and the render scale steps
 // down by itself while the frame rate stays low (src/app/game.ts pace).

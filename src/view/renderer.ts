@@ -51,6 +51,7 @@ uniform float saturation;
 uniform float contrast;
 uniform float vignette;
 uniform vec4 expo;
+uniform vec3 tone; // how far the mids and the deep shade are brought down; the player's brightness
 uniform vec3 lift;
 uniform vec3 gain;
 uniform vec4 views[4];
@@ -105,6 +106,10 @@ void main() {
   }
   hdr += texture2D(tBloom, vUv).rgb * bloom.x + texture2D(tWide, vUv).rgb * bloom.y;
   hdr *= expo[vi];
+  // the arena's level: whatever is only lit goes down, the deep shade a little less (shapes stay), what shines (lamps,
+  // signs, fire: well above white) keeps its strength
+  float top = max(hdr.r, max(hdr.g, hdr.b));
+  hdr *= mix(mix(tone.y, tone.x, smoothstep(0.0, 0.12, top)), 1.0, smoothstep(1.2, 5.0, top)) * tone.z;
   // per-arena grade in linear: highlight tint (gain), a tint in the shade (lift)
   hdr = hdr * gain + lift * (1.0 - clamp(hdr * 3.0, 0.0, 1.0)) * 0.12;
   vec2 dv = p - 0.5;
@@ -115,7 +120,9 @@ void main() {
   c = clamp(c, 0.0, 1.0);
   vec3 up = step(0.5, c), bend = 0.5 * pow(mix(2.0 * c, 2.0 - 2.0 * c, up), vec3(contrast));
   c = mix(bend, 1.0 - bend, up);
-  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, saturation);
+  // (colour goes out of the shade, as it does for an eye at night)
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(lum), c, saturation * mix(0.7, 1.0, smoothstep(0.05, 0.4, lum)));
   c = agxOut(c);
   // damage flash: a red rim
   c = mix(c, flash[vi].rgb, flash[vi].a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
@@ -223,6 +230,7 @@ export class Renderer {
         contrast: { value: cfg.contrast },
         vignette: { value: cfg.vignette },
         expo: { value: new THREE.Vector4(1, 1, 1, 1) },
+        tone: { value: new THREE.Vector3(1, 1, 1) },
         lift: { value: new THREE.Color(0, 0, 0) },
         gain: { value: new THREE.Color(1, 1, 1) },
         views: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 1)) },
@@ -309,10 +317,19 @@ export class Renderer {
       (this.gradeU.airSC.value as THREE.Vector3).set(sc.r, sc.g, sc.b);
     }
     // (on AgX's own flat curve: its look needs more of both than a clamped picture did)
+    const stops = th.dim ?? 0;
+    const tone = this.gradeU.tone.value as THREE.Vector3;
+    tone.x = 2 ** -stops;
+    tone.y = 2 ** (-stops * (th.toe ?? 0.55));
     this.gradeU.saturation.value = th.saturation * 1.32;
     this.gradeU.contrast.value = th.contrast * 1.4;
     (this.gradeU.lift.value as THREE.Color).set(th.lift);
     (this.gradeU.gain.value as THREE.Color).set(th.gain).convertSRGBToLinear();
+  }
+
+  /** The player's BRIGHTNESS (src/ui/setup.ts): stops round the arenas' own level, on the battle's picture only. */
+  setBrightness(stops: number): void {
+    (this.gradeU.tone.value as THREE.Vector3).z = 2 ** stops;
   }
 
   /** Compiles the scene's shaders as render() will use them; resolves when the driver has them. */
@@ -393,7 +410,7 @@ export class Renderer {
       (U.camF.value as THREE.Vector3[])[i].set(-e[8], -e[9], -e[10]);
       (U.camFar.value as number[])[i] = v.cam.far;
       const [ref, follow] = this.theme.adapt ?? [0.3, 0.18];
-      const adapt = v.level === undefined ? 1 : Math.min(1.5, Math.max(0.75, Math.pow(ref / (v.level + 0.02), follow)));
+      const adapt = v.level === undefined ? 1 : Math.min(1.8, Math.max(0.7, Math.pow(ref / (v.level + 0.02), follow)));
       (U.expo.value as THREE.Vector4).setComponent(i, this.theme.exposure * adapt);
       prof.mark(VIEW_MARK[i] ?? "view");
     });

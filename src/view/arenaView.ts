@@ -71,12 +71,12 @@ void main() {
 
 /** Where the headlights and the explosions' light end: in the shader, and in the grid that says where it need not
  * look (src/view/lightGrid.ts). A light that ends elsewhere, or not at all, has to change both. */
-const BEAM = { range: 55, cone: 0.76 };
+const BEAM = { range: 75, cone: 0.62 };
 const BLAST = 40;
 
 const frag = /* glsl */ `
 precision highp sampler2DArray;
-uniform vec3 ambient; uniform vec3 fill; uniform vec3 neonA; uniform vec3 skyTop; uniform vec3 skyHor;
+uniform vec3 ambient; uniform vec3 fill; uniform vec3 bounce; uniform vec3 neonA; uniform vec3 skyTop; uniform vec3 skyHor;
 uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
 uniform vec3 fogSun; uniform vec3 fogSunDir;
 uniform float time;
@@ -380,7 +380,7 @@ vec3 awning(vec3 alb) {
 }
 
 void main() {
-  float snowLip = 0.0;
+  float snowLip = 0.0, retro = 0.0;
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vPos);
   int m = int(floor(vMat + 0.5));
@@ -639,6 +639,7 @@ void main() {
     float a = P.a * mix(0.7, mix(0.4, 1.0, wear) * smoothstep(0.25, 0.6, detail), isPaint);
     alb = mix(alb, pc * mix(1.0, 0.6 + 0.4 * detail, isPaint), a);
     rough = mix(rough, 0.5, a * 0.6);
+    retro = a * isPaint;
   }
   // the same on raised decks (FloorPaint.strips): each deck top's strip of the map
   if (paintOn > 0.5 && n.y > 0.5 && !model) {
@@ -657,6 +658,7 @@ void main() {
       float a = P.a * mix(1.0, mix(0.45, 1.0, wear), isPaint);
       alb = mix(alb, pc * mix(1.0, 0.55 + 4.0 * lum, isPaint), a);
       rough = mix(rough, 0.55, a * isPaint * 0.5);
+      retro = a * isPaint;
     }
   }
   if (uGrow.z > 0.0 && m == 0 && n.y > 0.9) {
@@ -747,6 +749,8 @@ void main() {
   vec3 key = irr / nk;
   float kn = max(dot(nw, kd), 0.0);
   irr *= mix(1.0, min(kn / nk, 2.2), uLook.z * kl);
+  // (where the bake is all but black, under a deck or a pad: what bounces about there, so a floor is never a hole)
+  irr += bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
   irr += fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
   // show lighting (themes.ts show: the Stadium's screens): big soft coloured sources, no shadow; w = ref distance^2
   for (int i = 0; i < 2; i++) {
@@ -756,6 +760,7 @@ void main() {
     irr += uShowC[i] * min(uShowP[i].w / d2, 2.5) * (0.35 + 0.65 * max(dot(nw, d * inversesqrt(d2)), 0.0));
   }
   vec3 dyn = vec3(0.0);
+  float beam = 0.0;
   int reach = int(texelFetch(tLights, ivec2((vPos.xz - uLightMap.xy) * uLightMap.zw), 0).r);
   if (reach != 0) {
   for (int i = 0; i < 4; i++) {
@@ -765,9 +770,10 @@ void main() {
     vec3 dn = d / max(dist, 0.001);
     float ca = dot(dn, uCarF[i]);
     // (a dipped beam: cut off just above level, so it lights the road and what stands on it, not the ceiling)
-    float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.95, ca) * (0.5 + 0.5 * smoothstep(0.95, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
-    float att = cone / (1.0 + dist * dist * 0.006) * (1.0 - smoothstep(8.0, ${BEAM.range.toFixed(1)}, dist));
-    dyn += uHead * att * (0.3 * smoothstep(0.0, 5.0, dist) + 0.5 * max(dot(nw, -dn), 0.0));
+    float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
+    float att = cone / (1.0 + dist * dist * 0.0035) * (1.0 - smoothstep(20.0, ${BEAM.range.toFixed(1)}, dist));
+    beam += att;
+    dyn += uHead * att * (0.3 * smoothstep(0.0, 11.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
   for (int i = 0; i < 8; i++) {
     if ((reach & (16 << i)) == 0) continue;
@@ -919,6 +925,8 @@ void main() {
     float spark = pow(max(dot(fn, hv), 0.0), 240.0) * smoothstep(90.0, 20.0, vFog) * step(0.55, sp.a);
     col += uGlintC.rgb * uGlint.w * lit * (streak + spark * 5.0);
   }
+  // road paint and hazard stripes are retroreflective: in the headlights they answer straight back
+  col += alb * uHead * beam * retro * 1.6;
   col += emit * uLook.w;
   float fog = (1.0 - exp(-fogDensity * (1.0 + uLowFog.x * exp(-max(vPos.y, 0.0) * uLowFog.y)) * max(vFog - fogNear, 0.0)));
   // (themes.ts fogSun: the haze toward a low sun glows; zero elsewhere)
@@ -927,6 +935,12 @@ void main() {
 }`;
 
 const lin = (c: string) => new THREE.Color(c).convertSRGBToLinear();
+/** Theme.bounce in a soft tint of the fill's colour, at that level whatever the colour. */
+function bounceOf(th: Theme): THREE.Color {
+  const c = lin(th.fillColor);
+  c.multiplyScalar(1 / (0.3 * c.r + 0.5 * c.g + 0.2 * c.b)).lerp(new THREE.Color(1, 1, 1), 0.5);
+  return c.multiplyScalar(th.bounce ?? 0.2);
+}
 const MAX_PICKS = 8;
 /** Phones (and ?envlite / ?fxlite) take the shared props' atlas at half size. */
 const LITE_PROPS = (): boolean => {
@@ -1026,6 +1040,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   const u = {
     ambient: { value: lin(th.hemiSky).multiplyScalar(th.ambient) },
     fill: { value: lin(th.fillColor).multiplyScalar(th.fill) },
+    bounce: { value: bounceOf(th) },
     uWarmNeutral: { value: th.warmNeutral ?? 0 },
     neonA: { value: lin(th.neonA) },
     skyTop: { value: lin(th.skyTop) },

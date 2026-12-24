@@ -29,6 +29,7 @@ import {
   ARENA_INFO,
   COLOURS,
   QUALITY,
+  BRIGHTNESS,
   SAVE_KEY,
   loadSave,
   touchOpts,
@@ -527,6 +528,7 @@ export class FrontEnd {
   applySettings(): void {
     const s = this.save.settings;
     this.game.setQuality(s.quality);
+    this.game.renderer.setBrightness(s.brightness * BRIGHTNESS.stops);
     const t = this.game.controls.touch;
     if (t) t.opts = touchOpts(s);
     setLevels({ master: s.master, sfx: s.sfx, music: s.music });

@@ -1,8 +1,10 @@
 // Lighting / look review stills (docs/handoff/look.md): for each arena a few fixed cameras, player 1's chase view and
 // the 4-player frame, into runs/look/<arena>/<tag>-<name>.jpg; one browser for the whole list.
-// Usage: node --experimental-transform-types tools/looks.ts <tag> <arena[,arena]|all> [cam ...] [--q=query] [name:x,y,z,ax,ay,az[,fov]]
+// dark1 / dark2 / drop: the chase view on the darkest lines CPU drivers take and at a drop's edge (found once from the
+// bake, kept in <dir>/poses.json so before and after stand in the same place).
+// Usage: node --experimental-transform-types tools/looks.ts <tag> <arena[,arena]|all> [cam ...] [--q=query] [--dir=runs/look] [name:x,y,z,ax,ay,az[,fov]]
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const CAMS: Record<string, Record<string, number[]>> = {
   stadium: {
@@ -61,6 +63,13 @@ const CAMS: Record<string, Record<string, number[]>> = {
 const [tag = "now", which = "all", ...rest] = process.argv.slice(2);
 const list = which === "all" ? Object.keys(CAMS) : which.split(",");
 const q = rest.find((a) => a.startsWith("--q="))?.slice(4) ?? "";
+const dir = rest.find((a) => a.startsWith("--dir="))?.slice(6) ?? "runs/look";
+type Pose = { p: number[]; q: number[]; level: number };
+const poseFile = `${dir}/poses.json`;
+const poses: Record<string, Record<string, Pose>> = existsSync(poseFile)
+  ? JSON.parse(readFileSync(poseFile, "utf8"))
+  : {};
+const SPOTS = ["dark1", "dark2", "drop"];
 const free = rest.filter((a) => a.includes(":"));
 const only = rest.filter((a) => !a.startsWith("--") && !a.includes(":"));
 const want = (n: string) => (!only.length && !free.length) || only.includes(n);
@@ -82,8 +91,48 @@ async function open(arena: string, players: number, w: number, h: number) {
   })()`);
   return page;
 }
+/** Where to stand: 100 s of CPU drivers, the baked light on the floor 6 to 28 m ahead of each. */
+async function findSpots(arena: string): Promise<Record<string, Pose>> {
+  const page = await open(arena, 4, 640, 360);
+  const r = await page.evaluate(`(async () => {
+    const rb = window.rb, w = rb.world, W = w.arena.world, lm = rb.lighting.am.lightmap, tmp = rb.lighting.tmp;
+    const { botAutopilot } = await import("/src/sim/bot.ts");
+    const bot = botAutopilot(0, 0.75), DOWN = { x: 0, y: -1, z: 0 }, seen = [], drops = [];
+    for (let t = 0; t < 6000; t++) {
+      w.step(w.cars.map((_, i) => bot(w, i)));
+      if (t % 8) continue;
+      for (const c of w.cars) {
+        const b = c.body, q = b.q;
+        if (!c.alive || b.wheels.filter((k) => k.contact).length < 4) continue;
+        const f = { x: 2 * (q.x * q.z + q.w * q.y), y: 2 * (q.y * q.z - q.w * q.x), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
+        if (Math.abs(f.y) > 0.1) continue;
+        const eye = { x: b.pos.x, y: b.pos.y + 1, z: b.pos.z };
+        const at = (d) => ({ x: b.pos.x + f.x * d, y: b.pos.y + f.y * d + 0.5, z: b.pos.z + f.z * d });
+        const lv = (d) => { const g = lm.lightAt(at(d), tmp); return g ? 0.3 * g.r + 0.5 * g.g + 0.2 * g.b : null; };
+        const pose = { p: [b.pos.x, b.pos.y, b.pos.z], q: [q.x, q.y, q.z, q.w] };
+        const blocked = W.raycast(eye, f, 24);
+        const gap = [7, 10, 13].filter((d) => !W.raycast(at(d), DOWN, 5)).length;
+        if (gap >= 2 && !W.raycast(eye, f, 14)) drops.push({ ...pose, level: lv(3) ?? 9 });
+        if (blocked || gap) continue;
+        const l = [0, 6, 12, 20, 28].map(lv);
+        if (l.some((x) => x === null)) continue;
+        seen.push({ ...pose, level: l.reduce((a, x) => a + x, 0) / l.length });
+      }
+    }
+    const by = (a, b) => a.level - b.level;
+    seen.sort(by); drops.sort(by);
+    const far = seen.find((s) => Math.hypot(s.p[0] - seen[0].p[0], s.p[2] - seen[0].p[2]) > 45);
+    const out = {};
+    if (seen[0]) out.dark1 = seen[0];
+    if (far) out.dark2 = far;
+    if (drops[0]) out.drop = drops[Math.floor(drops.length * 0.2)];
+    return out;
+  })()`);
+  await page.close();
+  return r as Record<string, Pose>;
+}
 for (const arena of list) {
-  const out = `runs/look/${arena}`;
+  const out = `${dir}/${arena}`;
   mkdirSync(out, { recursive: true });
   const cams = Object.entries(CAMS[arena]).filter(([n]) => want(n));
   for (const f of free) cams.push([f.split(":")[0], f.split(":")[1].split(",").map(Number)]);
@@ -104,6 +153,32 @@ for (const arena of list) {
       })()`);
       await page.waitForTimeout(80);
       await page.screenshot({ path: `${out}/${tag}-${name}.jpg`, type: "jpeg", quality: 90 });
+    }
+    await page.close();
+  }
+  const spots = SPOTS.filter((n) => want(n));
+  if (spots.length) {
+    if (!poses[arena]) {
+      poses[arena] = await findSpots(arena);
+      writeFileSync(poseFile, JSON.stringify(poses, null, 1));
+    }
+    const page = await open(arena, 1, 1600, 900);
+    for (const n of spots) {
+      const s = poses[arena][n];
+      if (!s) continue;
+      await page.evaluate(`(() => {
+        const rb = window.rb, b = rb.world.cars[0].body, s = ${JSON.stringify(s)};
+        const idle = { steer: 0, throttle: 0, brake: 0, pitch: 0, handbrake: true, wings: false, fire: false, drop: false };
+        rb.override[0] = idle;
+        const put = () => {
+          b.pos = { x: s.p[0], y: s.p[1], z: s.p[2] };
+          b.q = { x: s.q[0], y: s.q[1], z: s.q[2], w: s.q[3] };
+          b.vel = { x: 0, y: 0, z: 0 };
+        };
+        for (let i = 0; i < 40; i++) { put(); rb.advance(0.05); }
+      })()`);
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${out}/${tag}-${n}.jpg`, type: "jpeg", quality: 90 });
     }
     await page.close();
   }

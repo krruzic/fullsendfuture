@@ -133,7 +133,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     const bad = cleanSave({
       players: [{ car: "nope", zones: ["red", "zzz"], parts: { engine: "v10", trans: "bad" }, rim: "x", team: 9 }],
       rules: { arena: "melee", kills: 120, neg: true, weapons: ["missile", "laser"], bots: 7 },
-      settings: { quality: "low", master: 3 },
+      settings: { quality: "low", master: 3, brightness: 9 },
     });
     eq(bad.players[0].car, d.players[0].car, "unknown car -> default");
     eq(bad.players[0].zones[0], "red", "good colour kept");
@@ -152,6 +152,8 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(cleanSave({ rules: { bots: 0 } }).v, 2, "written back at version 2");
     eq(bad.settings.quality, "low", "quality kept");
     eq(bad.settings.master, d.settings.master, "volume out of range -> default");
+    eq(bad.settings.brightness, 0, "brightness out of range -> standard");
+    eq(cleanSave({ settings: { brightness: -2 } }).settings.brightness, -2, "brightness kept");
     const mem = new Map<string, string>();
     const store: KeyStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const s = defaultSave();

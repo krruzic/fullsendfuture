@@ -30,6 +30,7 @@ import { prepareArt } from "../view/art.ts";
 import { arenaGeo, prepareArena } from "../view/arenaPrep.ts";
 import { ArenaLighting } from "../view/arenaLights.ts";
 import { makeDecals } from "../view/decals.ts";
+import { makeEdgeMarks } from "../view/edgeMarks.ts";
 import { makeBackdrop } from "../view/backdrop.ts";
 import { makeBillboards } from "../view/billboards.ts";
 import { makeProps } from "../view/props.ts";
@@ -329,6 +330,11 @@ export class Game {
     if (decals) {
       decals.userData.match = true;
       scene.add(decals);
+    }
+    const marks = makeEdgeMarks(this.world.arena, theme.exposure, theme.fogDensity);
+    if (marks) {
+      marks.userData.match = true;
+      scene.add(marks);
     }
     const back = makeBackdrop(arena, theme);
     yield;

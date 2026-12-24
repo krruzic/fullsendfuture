@@ -41,6 +41,8 @@ export interface Theme {
   /** Readability floor on top of the bake: a soft hemispheric fill (linear irradiance) in this colour. */
   fill: number;
   fillColor: string;
+  /** Light in the deepest baked shade only (baked level, 0.2): nothing you can drive on is a black hole. */
+  bounce?: number;
   /** Flat ambient when there is no bake. */
   ambient: number;
   /** Grime strength (wall feet, streaks, worn edges). */
@@ -53,6 +55,12 @@ export interface Theme {
   carFloor: number;
   /** Grade: exposure into the filmic curve, saturation, contrast, shadow tint (lift) and highlight tint (gain). */
   exposure: number;
+  /** How dark the place is: stops everything that is only lit comes down by in the grade, after the exposure (lamps,
+   * signs and fire keep theirs); `toe`: the share of it the deepest shade takes (0.55). */
+  dim?: number;
+  toe?: number;
+  /** The sky's own level on top of that (1). */
+  skyLevel?: number;
   saturation: number;
   contrast: number;
   lift: string;
@@ -200,10 +208,10 @@ const base: Theme = {
   fillColor: "#a0a8c0",
   grime: 0.8,
   headlights: "#fff1d8",
-  headlightPower: 15,
+  headlightPower: 24,
   rim: "#9ab8ff",
-  rimPower: 0.35,
-  carFloor: 0.1,
+  rimPower: 0.5,
+  carFloor: 0.24,
   exposure: 1.25,
   saturation: 0.95,
   contrast: 1.04,
@@ -216,6 +224,9 @@ export const THEMES: Record<string, Theme> = {
   // Battle 1: dark asphalt, olive-yellow walls, the orange strip at every wall foot, grandstands, night sky
   stadium: {
     ...base,
+    dim: 1.3,
+    toe: 0.45,
+    headlightPower: 48,
     // a night event under floodlights: a hard cool-white key from the two north towers (the bake), warm sodium
     // shade, slow coloured spill off the two video screens, lit haze in the bowl under a dark sky
     exposure: 1.0,
@@ -223,7 +234,7 @@ export const THEMES: Record<string, Theme> = {
     saturation: 1.02,
     fill: 0.16,
     fillColor: "#b89878",
-    adapt: [0.34, 0.18],
+    adapt: [0.34, 0.26],
     neonA: "#ff9a3a",
     skyTop: "#02030a",
     skyHorizon: "#0b0f1c",
@@ -274,7 +285,10 @@ export const THEMES: Record<string, Theme> = {
   // skylights, the apron's floods through the open doors (data/lights.json melee, tools/meleelights.py)
   melee: {
     ...base,
-    adapt: [0.22, 0.18],
+    dim: 1.4,
+    toe: 0.5,
+    headlightPower: 30,
+    adapt: [0.22, 0.26],
     fill: 0.1,
     fillColor: "#8494b4",
     exposure: 0.95,
@@ -304,7 +318,10 @@ export const THEMES: Record<string, Theme> = {
   // Battle 3: a covered ice hall: pale grey-blue floor, white lattice skylights, dark panel blocks with cyan windows
   tundra: {
     ...base,
-    adapt: [0.3, 0.18],
+    dim: 1.6,
+    toe: 0.5,
+    headlightPower: 17,
+    adapt: [0.3, 0.26],
     // polar night (docs/handoff/mood-tundra.md): a low moon in the west-north-west is the key (long shadows down the arena, a
     // glitter path along the river), the aurora in the north fills the shade green, sodium lamps make warm islands
     fill: 0.08,
@@ -345,7 +362,11 @@ export const THEMES: Record<string, Theme> = {
   // Battle 4: mottled olive / blue floor, ornate walls with round emblems lit green, yellow and blue, a domed reactor
   atomic: {
     ...base,
-    adapt: [0.25, 0.18],
+    dim: 1.45,
+    toe: 0.45,
+    bounce: 0.8,
+    headlightPower: 62,
+    adapt: [0.25, 0.26],
     // mood (docs/handoff/mood-atomic.md): moonlit blue shade, sodium at the yard wall, the shaft's green in the middle
     exposure: 1.6,
     fill: 0.18,
@@ -384,7 +405,10 @@ export const THEMES: Record<string, Theme> = {
   // Battle 5: grey streets with yellow lines, brick buildings, a green-lit tunnel; a lavender dusk
   downtown: {
     ...base,
-    adapt: [0.3, 0.18],
+    dim: 1.45,
+    toe: 0.35,
+    headlightPower: 38,
+    adapt: [0.3, 0.26],
     fill: 0.09,
     fillColor: "#9094b8",
     neonA: "#60ff90",
@@ -415,7 +439,7 @@ export const THEMES: Record<string, Theme> = {
     hemi: 0.8,
     rim: "#d0c8ff",
     exposure: 1.12,
-    saturation: 0.8,
+    saturation: 0.72,
     contrast: 1.08,
     gain: "#fff2e4",
     lift: "#1a2050",
@@ -437,11 +461,15 @@ export const THEMES: Record<string, Theme> = {
   // glass, the canopy and the deck's strips, an amber tunnel, an aqua fountain, clean white floods
   plaza: {
     ...base,
+    dim: 1.4,
+    toe: 0.4,
+    skyLevel: 0.75,
+    headlightPower: 36,
     emit: 1,
     reflect: 0.8,
     relief: 0.6,
     keySpec: 0.45,
-    adapt: [0.25, 0.18],
+    adapt: [0.25, 0.26],
     exposure: 1.94,
     fill: 0.32,
     fillColor: "#86a0cc",
@@ -490,6 +518,10 @@ export const THEMES: Record<string, Theme> = {
   // Battle 7: night streets with a purple tint under an orange smoggy sky, brick warehouses, yellow centre lines
   roadkill: {
     ...base,
+    dim: 1.5,
+    toe: 0.35,
+    skyLevel: 0.75,
+    headlightPower: 50,
     fill: 0.12,
     lensTint: true,
     flare: { dir: [0.98, 0.14, 0.16], color: "#ff8a3a", power: 0.3, shade: 0.02 },
@@ -521,10 +553,10 @@ export const THEMES: Record<string, Theme> = {
     hemiSky: "#7a80c0",
     hemiGround: "#3a2420",
     rim: "#ffb888",
-    saturation: 0.93,
+    saturation: 0.85,
     contrast: 1.1,
     exposure: 1.09,
-    adapt: [0.3, 0.18],
+    adapt: [0.3, 0.26],
     gain: "#fff8f0",
     lift: "#1c1a3c",
     air: {
@@ -541,10 +573,13 @@ export const THEMES: Record<string, Theme> = {
   // lanterns and crystals, ice-blue runes; green only out of the chasm
   dungeon: {
     ...base,
+    dim: 1.15,
+    toe: 0.4,
+    headlightPower: 26,
     contrast: 1.1,
     reflect: 0.8,
     keySpec: 0.7,
-    adapt: [0.2, 0.18],
+    adapt: [0.2, 0.26],
     exposure: 1.2,
     fill: 0.2,
     fillColor: "#8496c4",
@@ -570,7 +605,10 @@ export const THEMES: Record<string, Theme> = {
   // pools with blue shade between, the city's sign light raking in through the open sides, a cold moon over the roof
   hirise: {
     ...base,
-    adapt: [0.3, 0.18],
+    dim: 1.4,
+    toe: 0.5,
+    headlightPower: 9,
+    adapt: [0.3, 0.26],
     exposure: 1.12,
     fill: 0.1,
     fillColor: "#8c98c4",

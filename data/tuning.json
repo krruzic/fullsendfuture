@@ -483,7 +483,7 @@
       "breakDeg_": "deg off its nose a target can get before it loses the lock for good (was 80)"
     },
     "sonic": {
-      "ammo": 3,
+      "ammo": 5,
       "refire": 1.8,
       "radius": 32,
       "radius_": "m, the field's full reach (was 20; owner: too small, it should clear the crowd round you). Rush's isn't measured",

@@ -17,7 +17,7 @@ import { RulesHud } from "../../app/rulesHud.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { QUALITY, TEAMS } from "../setup.ts";
+import { BRIGHTNESS, brightnessName, QUALITY, TEAMS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { CONFIRM, PauseGate, pauseRows, type PauseRow } from "../pauseGate.ts";
 
@@ -173,6 +173,14 @@ export class PauseScreen implements Screen {
           q.findIndex((x) => x.id === S().quality),
         );
         S().quality = q[Math.max(0, Math.min(q.length - 1, i + dx))].id;
+        save();
+      },
+    });
+    rows.push({
+      label: () => "Brightness",
+      value: () => brightnessName(S().brightness),
+      change: (dx) => {
+        S().brightness = Math.max(-BRIGHTNESS.max, Math.min(BRIGHTNESS.max, S().brightness + dx));
         save();
       },
     });

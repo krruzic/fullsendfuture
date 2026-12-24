@@ -11,7 +11,7 @@ import { glyphEl, h, ui } from "../dom.ts";
 import { SIGNAL } from "../broadcast.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { QUALITY } from "../setup.ts";
+import { BRIGHTNESS, brightnessName, QUALITY } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { touchCapable } from "../../app/mobile.ts";
 
@@ -77,6 +77,17 @@ export class OptionsScreen implements Screen {
           const j = Math.max(0, Math.min(QUALITY.length - 1, i + dx));
           if (i === j) return false;
           S().quality = QUALITY[j].id;
+          save();
+        },
+        hidden: only("VIDEO"),
+      },
+      {
+        label: "Brightness",
+        value: () => brightnessName(S().brightness),
+        change: (dx) => {
+          const v = Math.max(-BRIGHTNESS.max, Math.min(BRIGHTNESS.max, S().brightness + dx));
+          if (v === S().brightness) return false;
+          S().brightness = v;
           save();
         },
         hidden: only("VIDEO"),
@@ -191,7 +202,7 @@ export class OptionsScreen implements Screen {
       sec === "VIDEO"
         ? [
             `${q.name}: ${q.note}`,
-            "Low and medium render fewer pixels and upscale: use them on integrated graphics or 4K screens. The menus stay sharp at every setting.",
+            "Low and medium render fewer pixels and upscale: use them on integrated graphics or 4K screens. The menus stay sharp at every setting. Brightness is the battle's own: raise it on a dim screen or in a bright room.",
           ]
         : sec === "AUDIO"
           ? ["Levels", "Effects covers the battle and the menus; music is the menu and battle music."]

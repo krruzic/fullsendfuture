@@ -14,6 +14,7 @@ import { makeWings, poseWings } from "./carWings.ts";
 import { wheelSpin } from "./tyres.ts";
 import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
+import { CarLamps } from "./carLamps.ts";
 import { rnd } from "./rand.ts";
 
 /** Car bodies, wheels and the roof weapons. */
@@ -46,6 +47,7 @@ export interface CarView {
   shield: THREE.Mesh;
   shadow: THREE.Mesh;
   shadowOn: boolean;
+  lamps: CarLamps;
   alive: boolean;
   /** Burnt hulk after an explosion (view-only physics). */
   hulk: Flying | null;
@@ -157,6 +159,9 @@ export class CarViews {
     shadow.rotation.x = -Math.PI / 2;
     shadow.renderOrder = 1;
     this.root.add(root, shadow);
+    const lamps = new CarLamps({ min: bu.uBoxMin.value, max: bu.uBoxMax.value });
+    body.add(lamps.lamps);
+    shadow.add(lamps.pool);
     return {
       root,
       body,
@@ -165,6 +170,7 @@ export class CarViews {
       shield,
       shadow,
       shadowOn: false,
+      lamps,
       alive: true,
       hulk: null,
       weapon,
@@ -251,6 +257,7 @@ export class CarViews {
         v.weapon.reset();
       }
       v.alive = car.alive;
+      v.lamps.lamps.visible = car.alive;
       if (!car.alive) {
         v.shadow.visible = false;
         v.wings.forEach((m) => (m.visible = false));
@@ -260,6 +267,7 @@ export class CarViews {
         return;
       }
       v.root.visible = true;
+      v.lamps.update(Math.hypot(b.vel.x, b.vel.z), dt);
       const pose = poses?.[i];
       if (pose) {
         v.root.position.copy(pose.pos);

@@ -1,0 +1,1609 @@
+// Weapons and effects on screen. Reads the world and its events; never writes back. Everything is drawn by a few
+// GPU systems (src/view/fx/): sprites (stateless ring-buffer particles: smoke, glows, sparks, decals, light pools),
+// trails (wingtip vortices, missile smoke cores, boost streaks, persistent skid marks) and per-frame "live" sprites
+// for projectiles, plus a handful of meshes (missile / rocket / grenade bodies, mines, pickup icons and beams, shield
+// shells, pooled explosion debris; the sonic blast is src/view/fx/sonic.ts). Emission is rate-based (accumulators), so
+// effects look the same at any frame rate; nothing allocates per frame except the arena raycasts. docs/decisions.md
+// "Effects" has the reasoning.
+import * as THREE from "three";
+import { pickupModel } from "./weapons.ts";
+import { loadGlb } from "./assets.ts";
+import type { GameEvent, World } from "../sim/world.ts";
+import type { Tuning, WeaponKind } from "../sim/tuning.ts";
+import { Surface } from "../sim/collide.ts";
+import { Sprites, hx, setFxAmbient, setFxTime } from "./fx/sprites.ts";
+import { THEMES } from "./themes.ts";
+import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
+import { FX } from "./fx/presets.ts";
+import { cloakMaterial, shieldMaterial } from "./fx/shells.ts";
+import type { CarViews } from "./cars.ts";
+import { wingTip } from "./carWings.ts";
+import { MineViews } from "./fx/mines.ts";
+import { RoundViews } from "./fx/rounds.ts";
+import { SonicView } from "./fx/sonic.ts";
+import { BoomView } from "./fx/boom.ts";
+
+/** Pickup light beams, all in one instanced draw (instance colour = the weapon colour). */
+function beamMaterial(gain: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: false,
+    uniforms: { time: { value: 0 }, gain: { value: gain } },
+    // soft and see-through: a fresnel falloff to nothing at the silhouette, a fade in off the ground and out toward
+    // the top, slow rising shimmer; faint up close (never washes out a view), a little stronger far away (thin there)
+    vertexShader: `varying vec2 vUv; varying float vFace; varying vec3 vCol; varying float vDist;
+      void main(){ vUv = uv; vCol = instanceColor;
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * mat3(instanceMatrix) * normal); vFace = abs(dot(n, normalize(-mv.xyz)));
+        vDist = length(mv.xyz);
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float time; uniform float gain; varying vec2 vUv; varying float vFace; varying vec3 vCol; varying float vDist;
+      void main(){ float y = vUv.y;
+        float h = y * 70.0;
+        // (max: the interpolated v lands a hair past 1 at the top rim, and pow of a negative is NaN: one such pixel
+        // comes out of the bloom as a black square in the sky)
+        float vert = smoothstep(0.0, 2.5, h) * pow(max(1.0 - y, 0.0), 2.4);
+        float soft = vFace * vFace * (3.0 - 2.0 * vFace);
+        float core = pow(vFace, 10.0);
+        float shim = 0.8 + 0.2 * sin(h * 0.9 - time * 5.0 + vUv.x * 18.85) * sin(h * 0.37 + time * 1.7);
+        float near = smoothstep(2.5, 14.0, vDist);
+        float far = mix(1.0, 2.2, smoothstep(25.0, 110.0, vDist));
+        float a = (0.07 * soft + 0.12 * core) * vert * shim * near * far * gain;
+        gl_FragColor = vec4(vCol, a); }`,
+  });
+}
+
+function iconGeometry(kind: string): THREE.BufferGeometry {
+  switch (kind) {
+    case "gatling":
+      return new THREE.CylinderGeometry(0.35, 0.35, 1.8, 8).rotateX(Math.PI / 2);
+    case "grenade":
+      return new THREE.SphereGeometry(0.7, 10, 8);
+    case "missile":
+      return new THREE.ConeGeometry(0.5, 1.8, 8).rotateX(Math.PI / 2);
+    case "sonic":
+      return new THREE.TorusGeometry(0.75, 0.22, 8, 16);
+    case "mine":
+      return new THREE.CylinderGeometry(0.8, 0.8, 0.3, 12);
+    case "plasma":
+      return new THREE.IcosahedronGeometry(0.8, 0);
+    case "rocket":
+      return new THREE.CylinderGeometry(0.3, 0.3, 1.6, 8).rotateZ(Math.PI / 2);
+    case "ram":
+      return new THREE.BoxGeometry(1.4, 0.8, 0.8);
+    case "repair":
+      return new THREE.BoxGeometry(1.4, 0.4, 0.4);
+    case "shield":
+      return new THREE.TorusGeometry(0.7, 0.18, 6, 6);
+    default:
+      return new THREE.OctahedronGeometry(0.8, 0);
+  }
+}
+
+interface Debris {
+  obj: THREE.Object3D;
+  vel: THREE.Vector3;
+  spin: THREE.Vector3;
+  life: number;
+  acc: number;
+}
+
+interface ShotFx {
+  head: TrailHead;
+  lx: number;
+  ly: number;
+  lz: number;
+  seen: number;
+}
+
+interface CarFx {
+  skid: TrailHead[];
+  hot: TrailHead[];
+  tips: TrailHead[];
+  boost: TrailHead[];
+  smokeAcc: number;
+  fireAcc: number;
+  tyreAcc: number[];
+  hubAcc: number;
+  wreckAcc: number;
+  airAcc: number;
+  shield: THREE.Mesh;
+  shieldMat: THREE.ShaderMaterial;
+  shieldOn: number;
+  cloak: THREE.Mesh | null;
+  repairT: number;
+  spawnT: number;
+}
+
+const SHOT_LOOK: Record<string, { core: number; glow: number; streak: number; shutter: number; i: number }> = {
+  pea: { core: 0.75, glow: 2.4, streak: 0, shutter: 0, i: 5 },
+  gatling: { core: 0.5, glow: 1.6, streak: 0.22, shutter: 0.055, i: 6 },
+  plasma: { core: 2.6, glow: 6, streak: 1.2, shutter: 0.02, i: 5 },
+  rocket: { core: 1.0, glow: 2.6, streak: 0, shutter: 0, i: 4 },
+  missile: { core: 1.1, glow: 3.0, streak: 0, shutter: 0, i: 4 },
+  grenade: { core: 0.45, glow: 1.4, streak: 0, shutter: 0, i: 3 },
+};
+
+const EXPLODE_SCALE: Record<string, number> = { car: 1, grenade: 0.85, missile: 0.42, rocket: 0.75, mine: 0.9 };
+
+const DUST: Record<string, string> = {
+  tundra: "#e6eef8",
+  roadkill: "#8c8478",
+  downtown: "#8a8682",
+  factory: "#6a625a",
+  atomic: "#8a9a80",
+  stadium: "#9a8e78",
+  default: "#9a9288",
+};
+
+const v = new THREE.Vector3();
+const q = new THREE.Quaternion();
+const tint = new THREE.Color();
+const tint2 = new THREE.Color();
+const DOWN = { x: 0, y: -1, z: 0 };
+const ro = { x: 0, y: 0, z: 0 };
+const rd = { x: 0, y: 0, z: 0 };
+
+export class Fx {
+  readonly root = new THREE.Group();
+  /** For the perf overlay: sprites written per second (spawns plus live projectile sprites). */
+  readonly particles = { live: 0 };
+  private scorch = new Sprites({ cap: 96, order: 1, decal: true });
+  private pools = new Sprites({ cap: 512, order: 2, decal: true });
+  private livePools = new Sprites({ cap: 256, order: 2, decal: true, immediate: true });
+  private smoke = new Sprites({ cap: 3000, order: 3 });
+  private glow = new Sprites({ cap: 5000, order: 5 });
+  private live = new Sprites({ cap: 800, order: 6, immediate: true });
+  private skids = new Trails(4000, 1, true);
+  private trails = new Trails(2000, 4);
+  private rounds: RoundViews;
+  private rocks: THREE.InstancedMesh;
+  private pickupViews: { icon: THREE.Object3D; acc: number }[] = [];
+  private powerViews: { icon: THREE.Object3D; acc: number }[] = [];
+  private beams: THREE.InstancedMesh;
+  private beamN = 0;
+  private mines: MineViews;
+  private sonic: SonicView;
+  private boom: BoomView;
+  private debrisTpl: THREE.Object3D[] = [];
+  private debrisPool: THREE.Object3D[] = [];
+  private debrisNext = 0;
+  /** The debris models are in (a capture waits for them: wreck pieces fly, and draw random numbers, only then). */
+  loaded: Promise<unknown> = Promise.resolve();
+  private debris: Debris[] = [];
+  private tmp = new THREE.Object3D();
+  private col = new THREE.Color();
+  private now = 0;
+  private shotFx = new Map<number, ShotFx>();
+  private frame = 0;
+  private dtAvg = 1 / 60;
+  private density = 1;
+  private cars: CarFx[] = [];
+  private carViews: CarViews | null = null;
+  private dustCol: THREE.Color;
+  private teamCols: THREE.Color[];
+  private weaponCols = new Map<string, THREE.Color>();
+
+  constructor(
+    private world: World,
+    private T: Tuning,
+    private colors: string[],
+  ) {
+    this.root.add(
+      this.scorch.mesh,
+      this.pools.mesh,
+      this.livePools.mesh,
+      this.skids.mesh,
+      this.smoke.mesh,
+      this.trails.mesh,
+      this.glow.mesh,
+      this.live.mesh,
+    );
+    const arena = world.spec.arena;
+    this.dustCol = new THREE.Color(DUST[arena.theme ?? arena.name] ?? DUST.default);
+    const th = THEMES[arena.theme ?? arena.name] ?? THEMES.test;
+    const amb = new THREE.Color(th.hemiSky).lerp(WHITE, 0.6).multiplyScalar(th.hemi + th.sunIntensity * 0.5);
+    setFxAmbient(amb.setRGB(clamp(amb.r, 0.3, 1), clamp(amb.g, 0.3, 1), clamp(amb.b, 0.3, 1)));
+    this.teamCols = colors.map((c) => new THREE.Color(c));
+    for (const [k, w] of Object.entries(T.weapons)) this.weaponCols.set(k, new THREE.Color(w.color));
+    for (const [k, p] of Object.entries(T.powerups)) this.weaponCols.set(k, new THREE.Color(p.color));
+    this.weaponCols.set("car", new THREE.Color("#ffb050"));
+
+    this.rocks = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(0.75, 0),
+      new THREE.MeshLambertMaterial({ color: 0x3a2a22, emissive: 0x6a1c04, flatShading: true }),
+      16,
+    );
+    this.rocks.frustumCulled = false;
+    this.root.add(this.rocks);
+    this.rounds = new RoundViews(
+      world,
+      T,
+      { live: this.live, livePools: this.livePools, glow: this.glow, smoke: this.smoke, trails: this.trails },
+      { ground: (x, y, z, r) => this.ground(x, y, z, r), n: this.gN },
+    );
+    this.root.add(this.rounds.root);
+    this.sonic = new SonicView(
+      world,
+      T,
+      { glow: this.glow, smoke: this.smoke, pools: this.pools, livePools: this.livePools },
+      { ground: (x, y, z, r) => this.ground(x, y, z, r), n: this.gN, dust: () => this.surfaceColor(this.gSurf) },
+    );
+    this.root.add(this.sonic.root);
+    this.boom = new BoomView(
+      world,
+      { glow: this.glow, smoke: this.smoke },
+      {
+        ground: (x, y, z, r) => this.ground(x, y, z, r),
+        dust: () => this.surfaceColor(this.gSurf),
+        cars: () => this.carViews,
+      },
+    );
+    this.root.add(this.boom.root);
+
+    const nb = world.pickups.length + world.powers.length;
+    this.beams = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1.1, 2.0, 70, 14, 1, true).translate(0, 35, 0),
+      beamMaterial(th.beams ?? 1),
+      Math.max(1, nb),
+    );
+    this.beams.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, nb) * 3), 3);
+    this.beams.frustumCulled = false;
+    this.beams.renderOrder = 5;
+    this.root.add(this.beams);
+    for (const p of world.pickups) this.pickupViews.push(this.pickupView(p.kind, T.weapons[p.kind].color));
+    for (const p of world.powers) this.powerViews.push(this.pickupView(p.kind, T.powerups[p.kind].color));
+    this.mines = new MineViews(world, this.teamCols);
+    this.root.add(this.mines.root);
+    const bubble = new THREE.SphereGeometry(1, 32, 16);
+    for (const car of world.cars) {
+      const mat = shieldMaterial();
+      const shield = new THREE.Mesh(bubble, mat);
+      shield.visible = false;
+      shield.renderOrder = 7;
+      this.root.add(shield);
+      this.cars.push({
+        skid: car.body.wheels.map(newHead),
+        hot: car.body.wheels.map(newHead),
+        tips: [newHead(), newHead()],
+        boost: [newHead(), newHead()],
+        smokeAcc: 0,
+        fireAcc: 0,
+        tyreAcc: car.body.wheels.map(() => 0),
+        hubAcc: 0,
+        wreckAcc: 0,
+        airAcc: 0,
+        shield,
+        shieldMat: mat,
+        shieldOn: 0,
+        cloak: null,
+        repairT: -10,
+        spawnT: -10,
+      });
+    }
+    // (in this order whatever arrives first: the pool's order decides which chunk a wreck throws; the files are
+    // fetched once for every match, src/view/assets.ts, and the loaded scene is only the pool's template)
+    this.loaded = Promise.all(
+      ["debris-door", "debris-bumper", "debris-plate-a", "debris-spoiler-a"].map((d) =>
+        loadGlb(`models/debris/${d}.glb`).catch(() => null),
+      ),
+    ).then((all) => {
+      for (const g of all) {
+        if (!g) continue;
+        g.scene.traverse((m) => {
+          const mesh = m as THREE.Mesh;
+          if (mesh.isMesh)
+            mesh.material = new THREE.MeshLambertMaterial({ map: (mesh.material as THREE.MeshStandardMaterial).map });
+        });
+        g.scene.scale.setScalar(2.2);
+        this.debrisTpl.push(g.scene);
+        for (let k = 0; k < 4; k++) {
+          const o = g.scene.clone(true);
+          o.visible = false;
+          this.root.add(o);
+          this.debrisPool.push(o);
+        }
+      }
+    });
+  }
+
+  /** Hook into the car views: the shield bubble and cloak shimmer live here now. */
+  attach(cv: CarViews): void {
+    this.carViews = cv;
+    cv.views.forEach((v, i) => {
+      v.shield.removeFromParent();
+      const cloak = new THREE.Mesh(v.body.geometry, cloakMaterial());
+      cloak.scale.setScalar(1.02);
+      cloak.visible = false;
+      cloak.renderOrder = 7;
+      v.body.add(cloak);
+      this.cars[i].cloak = cloak;
+    });
+  }
+
+  private pickupView(kind: string, color: string) {
+    // the weapon / power-up model (src/view/weapons.ts); a simple shape until the models load
+    const icon =
+      pickupModel(kind) ??
+      new THREE.Mesh(
+        iconGeometry(kind),
+        new THREE.MeshLambertMaterial({ color, emissive: new THREE.Color(color).multiplyScalar(0.7) }),
+      );
+    void color;
+    this.root.add(icon);
+    return { icon, acc: Math.random() };
+  }
+
+  /** Ground under a point: y (and the normal / surface in gHit), or null. */
+  private gN = { x: 0, y: 1, z: 0 };
+  private gSurf: Surface = Surface.Road;
+  private ground(x: number, y: number, z: number, range = 30): number | null {
+    ro.x = x;
+    ro.y = y + 0.5;
+    ro.z = z;
+    const h = this.world.arena.world.raycast(ro, DOWN, range);
+    if (!h) return null;
+    this.gN.x = h.normal.x;
+    this.gN.y = h.normal.y;
+    this.gN.z = h.normal.z;
+    this.gSurf = h.surface;
+    return h.point.y;
+  }
+
+  private surfaceColor(s: Surface): THREE.Color {
+    if (s === Surface.Ice) return tint2.copy(hx("#eef6ff"));
+    if (s === Surface.Dirt) return tint2.copy(hx("#6e5236"));
+    return tint2.copy(this.dustCol);
+  }
+
+  /** An explosion: flash, fireball, smoke, sparks, embers, chunks, shock rings, light pool and a scorch mark. */
+  private explode(kind: string, x: number, y: number, z: number): void {
+    const s = EXPLODE_SCALE[kind] ?? 0.7;
+    const gy = this.ground(x, y, z, 12);
+    const floor = gy ?? -1e5;
+    const wcol = kind === "car" ? null : (this.weaponCols.get(kind) ?? null);
+    const G = this.glow,
+      S = this.smoke;
+    G.burst(FX.flash, 1, x, y + 0.5, z, 0, 0, 0, s);
+    if (wcol)
+      G.burst(FX.fireCore, 2, x, y + 0.3, z, 0, 0, 0, s * 1.2, floor, 0, 0, 0, tint.copy(wcol).lerp(WHITE, 0.4));
+    G.burst(FX.fireCore, 4, x, y + 0.5, z, 0, 0, 0, s);
+    S.burst(FX.fireball, Math.round(10 * s + 3), x, y + 0.6, z, 0, 0, 0, s, floor);
+    S.burst(FX.boomSmoke, Math.round(8 * s + 2), x, y + 1, z, 0, 0, 0, s, floor);
+    G.burst(FX.sparks, Math.round(44 * s), x, y + 0.5, z, 0, 1, 0, s, floor + 0.05);
+    G.burst(FX.embers, Math.round(22 * s), x, y + 0.6, z, 0, 0, 0, s, floor + 0.05);
+    S.burst(FX.chunks, Math.round(18 * s), x, y + 0.6, z, 0, 1, 0, s, floor + 0.08);
+    G.burst(FX.shockAir, 1, x, y + 1, z, 0, 0, 0, s);
+    if (kind === "mine") {
+      const by = gy ?? y;
+      G.burst(FX.mineColumn, 22, x, by + 0.2, z, 0, 1, 0, 1, floor);
+      G.burst(FX.flash, 1, x, by + 1.5, z, 0, 0, 0, 0.8, -1e5, 0, 0, 0, tint.copy(hx("#ff6a3a")));
+      S.burst(FX.chunks, 10, x, by + 0.3, z, 0, 1, 0, 0.8, floor + 0.08, 0, 0, 0, tint2.copy(hx("#2b2e34")));
+    }
+    if (gy !== null && y - gy < 6) {
+      const n = this.gN;
+      this.pools.plane(FX.shockGround, x, gy, z, n.x, n.y, n.z, 2 * s);
+      if (y - gy < 3) this.scorch.plane(FX.scorch, x, gy, z, n.x, n.y, n.z, 7 * s);
+      S.burst(
+        FX.landDust,
+        Math.round(6 * s),
+        x,
+        gy + 0.4,
+        z,
+        0,
+        0,
+        0,
+        s * 1.4,
+        gy,
+        0,
+        0,
+        0,
+        this.surfaceColor(this.gSurf),
+      );
+    }
+  }
+
+  /** Bullet / plasma impact on the arena, by surface. */
+  private impact(kind: WeaponKind, x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+    ro.x = x + nx * 0.4;
+    ro.y = y + ny * 0.4;
+    ro.z = z + nz * 0.4;
+    rd.x = -nx;
+    rd.y = -ny;
+    rd.z = -nz;
+    const h = this.world.arena.world.raycast(ro, rd, 1.2, true);
+    const surf = h ? h.surface : Surface.Road;
+    const wc = this.weaponCols.get(kind) ?? WHITE;
+    const big = kind === "plasma" ? 1.8 : kind === "gatling" ? 0.6 : 1;
+    const G = this.glow,
+      S = this.smoke;
+    if (kind === "pea") {
+      this.peaPop(x + nx * 0.15, y + ny * 0.15, z + nz * 0.15, nx, ny, nz, wc);
+      const dc =
+        surf === Surface.Ice
+          ? tint2.copy(hx("#f2f8ff"))
+          : surf === Surface.Dirt
+            ? tint2.copy(hx("#6e5236"))
+            : tint2.copy(this.dustCol);
+      S.burst(FX.dust, 1, x, y, z, nx, ny, nz, 0.6, ny > 0.5 ? y : -1e5, 0, 0, 0, dc);
+      return;
+    }
+    G.burst(
+      FX.hitFlash,
+      1,
+      x + nx * 0.2,
+      y + ny * 0.2,
+      z + nz * 0.2,
+      0,
+      0,
+      0,
+      big,
+      -1e5,
+      0,
+      0,
+      0,
+      tint.copy(wc).lerp(WHITE, 0.5),
+    );
+    if (surf === Surface.Ice) {
+      G.burst(FX.iceSpray, Math.round(10 * big), x, y, z, nx, ny, nz, 1);
+      S.burst(
+        FX.dust,
+        Math.round(2 * big),
+        x,
+        y,
+        z,
+        nx,
+        ny,
+        nz,
+        big * 0.8,
+        ny > 0.5 ? y : -1e5,
+        0,
+        0,
+        0,
+        tint2.copy(hx("#f2f8ff")),
+      );
+    } else {
+      G.burst(FX.hitSparks, Math.round(9 * big), x, y, z, nx, ny, nz, 1, -1e5, 0, 0, 0, null);
+      const dc = surf === Surface.Dirt ? tint2.copy(hx("#6e5236")) : tint2.copy(this.dustCol);
+      S.burst(
+        FX.dust,
+        Math.max(1, Math.round(2 * big)),
+        x,
+        y,
+        z,
+        nx,
+        ny,
+        nz,
+        big * 0.7,
+        ny > 0.5 ? y : -1e5,
+        0,
+        0,
+        0,
+        dc,
+      );
+      if (kind !== "gatling" || Math.random() < 0.3)
+        S.burst(FX.chips, Math.round(4 * big), x, y, z, nx, ny, nz, 1, -1e5, 0, 0, 0, dc.multiplyScalar(0.6));
+    }
+    if (kind === "plasma") {
+      G.burst(FX.arc, 2, x, y, z, 0, 0, 0, 1.4, -1e5, 0, 0, 0, tint.copy(wc));
+      const gy = this.ground(x, y, z, 4);
+      if (gy !== null) this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 7, tint.copy(wc));
+    }
+  }
+
+  /** A pea bursting: flash, a soft ring and round blobs (impacts and hits). */
+  private peaPop(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: THREE.Color): void {
+    const G = this.glow;
+    G.burst(FX.hitFlash, 1, x, y, z, 0, 0, 0, 0.8, -1e5, 0, 0, 0, tint.copy(c).lerp(WHITE, 0.5));
+    G.burst(FX.peaPop, 1, x, y, z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint.copy(c).lerp(WHITE, 0.3));
+    G.burst(FX.peaBits, 6, x, y, z, nx, ny, nz, 1, -1e5, 0, 0, 0, tint.copy(c));
+  }
+
+  handle(events: readonly GameEvent[]): void {
+    this.rounds.handle(events);
+    this.sonic.handle(events);
+    this.boom.handle(events);
+    const w = this.world;
+    const G = this.glow,
+      S = this.smoke;
+    for (const e of events) {
+      switch (e.type) {
+        case "fire": {
+          const car = w.cars[e.car];
+          const bv = car.body.vel;
+          const wc = this.weaponCols.get(e.weapon) ?? WHITE;
+          const { x, y, z } = e.pos;
+          const d = e.dir;
+          if (e.weapon === "mine") break;
+          // the sonic's flash, dust, floor shock and dome: src/view/fx/sonic.ts
+          if (e.weapon === "sonic") break;
+          if (e.weapon === "pea") {
+            tint.copy(wc).lerp(WHITE, 0.5);
+            G.burst(FX.muzzleStar, 1, x, y, z, 0, 0, 0, 0.6, -1e5, bv.x, bv.y, bv.z, tint);
+            G.burst(FX.peaPop, 1, x, y, z, 0, 0, 0, 0.7, -1e5, bv.x, bv.y, bv.z, tint);
+            const gy = this.ground(x, y, z, 4);
+            if (gy !== null) this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 2.5, tint, 0.6);
+            break;
+          }
+          const big = e.weapon === "plasma" ? 1.7 : e.weapon === "gatling" ? 0.7 : e.weapon === "grenade" ? 0.7 : 1;
+          tint.copy(wc).lerp(WHITE, 0.55);
+          G.burst(FX.muzzleStar, 1, x, y, z, 0, 0, 0, big, -1e5, bv.x, bv.y, bv.z, tint);
+          G.burst(
+            FX.muzzleFlame,
+            e.weapon === "gatling" ? 1 : 2,
+            x,
+            y,
+            z,
+            d.x,
+            d.y,
+            d.z,
+            big,
+            -1e5,
+            bv.x,
+            bv.y,
+            bv.z,
+            tint,
+          );
+          G.burst(FX.muzzleSparks, Math.round(4 * big), x, y, z, d.x, d.y, d.z, 1, -1e5, bv.x, bv.y, bv.z, tint);
+          if (e.weapon === "rocket" || e.weapon === "missile" || e.weapon === "grenade")
+            S.burst(FX.muzzlePuff, 5, x - d.x, y, z - d.z, -d.x, -d.y + 0.3, -d.z, 1, -1e5, bv.x, bv.y, bv.z);
+          const gy = this.ground(x, y, z, 4);
+          if (gy !== null)
+            this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 3.5 * big, tint, 0.8);
+          break;
+        }
+        case "impact":
+          this.impact(e.kind, e.pos.x, e.pos.y, e.pos.z, e.normal.x, e.normal.y, e.normal.z);
+          break;
+        case "hit": {
+          const { x, z } = e.pos;
+          const y = e.pos.y + 0.5;
+          const c = this.cars[e.car];
+          if (e.shielded) {
+            const b = w.cars[e.car].body;
+            const u = c.shieldMat.uniforms;
+            (u.uHit.value as THREE.Vector4).set(x - b.pos.x, y - b.pos.y, z - b.pos.z, this.now);
+            G.burst(FX.hitSparks, 8, x, y, z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint.copy(hx("#7fc0ff")));
+            break;
+          }
+          if (e.weapon === "sonic") break;
+          if (e.weapon === "ram") {
+            // the ram's plate landing: a white flash, a shock ring and a fan of sparks
+            G.burst(FX.flash, 1, x, y, z, 0, 0, 0, 0.7);
+            G.burst(FX.shockAir, 1, x, y, z, 0, 0, 0, 1.4);
+            G.burst(FX.hitSparks, 30, x, y, z, 0, 1, 0, 1.6);
+            S.burst(FX.chips, 8, x, y, z, 0, 1, 0, 1.3, -1e5, 0, 0, 0, tint2.copy(hx("#3a3c42")));
+            const gy = this.ground(x, y, z, 4);
+            if (gy !== null) this.pools.plane(FX.shockGround, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 1.4);
+            break;
+          }
+          if (e.weapon === "pea") {
+            this.peaPop(x, y, z, 0, 1, 0, this.weaponCols.get("pea") ?? WHITE);
+            S.burst(FX.chips, 2, x, y, z, 0, 1, 0, 1, -1e5, 0, 0, 0, tint2.copy(hx("#58585e")));
+            break;
+          }
+          const wc = e.weapon === "crash" ? WHITE : (this.weaponCols.get(e.weapon) ?? WHITE);
+          G.burst(FX.hitFlash, 1, x, y, z, 0, 0, 0, 1.3, -1e5, 0, 0, 0, tint.copy(wc).lerp(WHITE, 0.4));
+          G.burst(FX.hitSparks, Math.min(26, 8 + Math.round(e.dmg / 4)), x, y, z, 0, 1, 0, 1.2);
+          S.burst(FX.chips, 5, x, y, z, 0, 1, 0, 1.2, -1e5, 0, 0, 0, tint2.copy(hx("#58585e")));
+          break;
+        }
+        case "explode":
+          this.explode(e.kind, e.pos.x, e.pos.y, e.pos.z);
+          if (e.kind === "car") this.flingDebris(e.pos);
+          break;
+        case "kill": {
+          if (e.killer < 0 || e.killer === e.victim) break;
+          const b = w.cars[e.victim].body;
+          const kc = this.teamCols[w.cars[e.killer].team % this.teamCols.length];
+          tint.copy(kc).multiplyScalar(1.5);
+          G.burst(FX.collectRing, 1, b.pos.x, b.pos.y + 2, b.pos.z, 0, 0, 0, 3.5, -1e5, 0, 0, 0, tint);
+          G.burst(FX.column, 18, b.pos.x, b.pos.y, b.pos.z, 0, 1, 0, 1.2, -1e5, 0, 0, 0, tint);
+          break;
+        }
+        case "bounce": {
+          const { x, y, z } = e.pos;
+          G.burst(FX.hitSparks, 5, x, y, z, 0, 1, 0, 0.7, -1e5, 0, 0, 0, tint.copy(hx("#b0ffb0")));
+          S.burst(FX.dust, 2, x, y, z, 0, 1, 0, 0.6, y - 0.2, 0, 0, 0, this.dustCol);
+          break;
+        }
+        case "crash": {
+          const { x, y, z } = e.pos;
+          const k = Math.min(1.6, e.speed / 18);
+          G.burst(FX.hitFlash, 1, x, y, z, 0, 0, 0, 1 + k);
+          G.burst(FX.hitSparks, Math.min(40, Math.round(e.speed * 1.2)), x, y, z, 0, 1, 0, 1 + k * 0.5);
+          S.burst(FX.chips, Math.round(4 + k * 6), x, y, z, 0, 1, 0, 1, -1e5, 0, 0, 0, tint2.copy(hx("#5a5a60")));
+          if (k > 0.6) G.burst(FX.shockAir, 1, x, y, z, 0, 0, 0, 0.5 * k);
+          break;
+        }
+        case "wheelOff": {
+          const { x, y, z } = e.pos;
+          const bv = w.cars[e.car].body.vel;
+          G.burst(FX.hitFlash, 1, x, y, z, 0, 0, 0, 1.6);
+          G.burst(FX.hitSparks, 30, x, y, z, 0, 1, 0, 1.3, -1e5, bv.x, bv.y, bv.z);
+          S.burst(FX.chips, 8, x, y, z, 0, 1, 0, 1.3, -1e5, bv.x, bv.y, bv.z, tint2.copy(hx("#4a4a50")));
+          S.burst(FX.muzzlePuff, 4, x, y, z, 0, 1, 0, 1.5);
+          break;
+        }
+        case "scrape": {
+          const b = w.cars[e.car].body;
+          const n = Math.min(14, Math.round(e.speed / 1.5));
+          G.burst(FX.hitSparks, n, e.pos.x, e.pos.y - 0.3, e.pos.z, 0, 1, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
+          break;
+        }
+        case "land": {
+          if (e.speed < 3) break;
+          const b = w.cars[e.car].body;
+          const gy = this.ground(b.pos.x, b.pos.y, b.pos.z, 4);
+          if (gy === null) break;
+          const k = Math.min(2, e.speed / 9);
+          const sc = this.surfaceColor(this.gSurf);
+          S.burst(
+            FX.landDust,
+            Math.round(6 + k * 8),
+            b.pos.x,
+            gy + 0.3,
+            b.pos.z,
+            0,
+            0,
+            0,
+            0.6 + k * 0.5,
+            gy,
+            b.vel.x * 0.3,
+            0,
+            b.vel.z * 0.3,
+            sc,
+          );
+          if (e.speed > 9) {
+            G.burst(
+              FX.hitSparks,
+              Math.round(e.speed),
+              b.pos.x,
+              gy + 0.15,
+              b.pos.z,
+              0,
+              1,
+              0,
+              1,
+              gy + 0.05,
+              b.vel.x,
+              0,
+              b.vel.z,
+            );
+            this.pools.plane(
+              FX.shockGround,
+              b.pos.x,
+              gy,
+              b.pos.z,
+              this.gN.x,
+              this.gN.y,
+              this.gN.z,
+              1.2,
+              tint.copy(hx("#605850")),
+              0.5,
+            );
+          }
+          break;
+        }
+        case "pickup": {
+          const c = this.weaponCols.get(e.kind) ?? WHITE;
+          tint.copy(c).multiplyScalar(1.4);
+          const { x, y, z } = e.pos;
+          G.burst(FX.collectRing, 1, x, y + 1, z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint);
+          G.burst(FX.collect, 22, x, y + 1, z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint);
+          G.burst(FX.column, 10, x, y, z, 0, 1, 0, 0.8, -1e5, 0, 0, 0, tint);
+          const gy = this.ground(x, y, z, 6);
+          if (gy !== null) this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 8, tint);
+          if (e.kind === "repair") this.cars[e.car].repairT = this.now;
+          if (e.kind === "shield") this.cars[e.car].shieldOn = 0;
+          if (e.kind === "invis") {
+            const b = w.cars[e.car].body;
+            G.burst(
+              FX.sparkle,
+              24,
+              b.pos.x,
+              b.pos.y + 0.5,
+              b.pos.z,
+              0,
+              0,
+              0,
+              1.5,
+              -1e5,
+              b.vel.x,
+              b.vel.y,
+              b.vel.z,
+              tint.copy(hx("#c8f4ff")),
+            );
+          }
+          break;
+        }
+        case "respawn": {
+          const b = w.cars[e.car].body;
+          const tc = this.teamCols[w.cars[e.car].team % this.teamCols.length];
+          tint.copy(tc).lerp(WHITE, 0.35).multiplyScalar(1.5);
+          this.cars[e.car].spawnT = this.now;
+          G.burst(FX.column, 26, b.pos.x, b.pos.y + 14, b.pos.z, 0, -1, 0, 1.1, -1e5, 0, 0, 0, tint);
+          G.burst(FX.collectRing, 1, b.pos.x, b.pos.y + 0.5, b.pos.z, 0, 0, 0, 2.2, -1e5, 0, 0, 0, tint);
+          G.burst(FX.sparkle, 16, b.pos.x, b.pos.y + 0.5, b.pos.z, 0, 0, 0, 2, -1e5, 0, 0, 0, tint);
+          const gy = this.ground(b.pos.x, b.pos.y, b.pos.z, 4);
+          if (gy !== null) {
+            this.pools.plane(FX.shockGround, b.pos.x, gy, b.pos.z, this.gN.x, this.gN.y, this.gN.z, 1.6, tint);
+            this.pools.plane(FX.lightPool, b.pos.x, gy, b.pos.z, this.gN.x, this.gN.y, this.gN.z, 10, tint);
+          }
+          for (const h of this.cars[e.car].skid) h.live = false;
+          break;
+        }
+        case "wings": {
+          if (!e.open) break;
+          const b = w.cars[e.car].body;
+          G.burst(FX.air, 8, b.pos.x, b.pos.y, b.pos.z, 0, 0, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
+          break;
+        }
+        case "wingboost": {
+          // the deploy push: a flare and a puff from each wing tip, thrown back
+          const b = w.cars[e.car].body;
+          const car = w.cars[e.car];
+          q.set(b.q.x, b.q.y, b.q.z, b.q.w);
+          tint.copy(hx("#ffb45a"));
+          for (const side of [1, -1]) {
+            wingTip(car.model, side, 0.6, v).applyQuaternion(q);
+            const [x, y, z] = [b.pos.x + v.x, b.pos.y + v.y, b.pos.z + v.z];
+            G.burst(
+              FX.boostSpark,
+              10,
+              x,
+              y,
+              z,
+              -b.vel.x * 0.3,
+              0,
+              -b.vel.z * 0.3,
+              1.2,
+              -1e5,
+              b.vel.x,
+              b.vel.y,
+              b.vel.z,
+              tint,
+            );
+            G.burst(FX.air, 5, x, y, z, 0, 0, 0, 1, -1e5, b.vel.x * 0.7, b.vel.y * 0.7, b.vel.z * 0.7);
+          }
+          break;
+        }
+        case "boost": {
+          const b = w.cars[e.car].body;
+          tint.copy(hx("#7aff4a"));
+          G.burst(FX.boostSpark, 16, b.pos.x, b.pos.y - 0.3, b.pos.z, 0, 0, 0, 1.5, -1e5, b.vel.x, b.vel.y, b.vel.z);
+          const gy = this.ground(b.pos.x, b.pos.y, b.pos.z, 3);
+          if (gy !== null)
+            this.pools.plane(FX.lightPool, b.pos.x, gy, b.pos.z, this.gN.x, this.gN.y, this.gN.z, 7, tint, 0.8);
+          break;
+        }
+        case "mine":
+          break;
+        case "fence": {
+          const { x, y, z } = e.pos;
+          const b = w.cars[e.car].body;
+          const hv = Math.hypot(b.vel.x, b.vel.z) || 1;
+          const k = Math.min(1.5, 0.5 + e.speed / 20);
+          tint.copy(hx("#5ad8ff")).multiplyScalar(2);
+          this.pools.plane(FX.fenceHex, x, y, z, -b.vel.x / hv, 0, -b.vel.z / hv, 5 * k, tint);
+          G.burst(FX.arc, 3, x, y, z, 0, 0, 0, k * 1.5, -1e5, 0, 0, 0, tint);
+          G.burst(FX.hitSparks, 12, x, y, z, -b.vel.x, 0, -b.vel.z, k, -1e5, 0, 0, 0, tint);
+          break;
+        }
+        case "disarm":
+          G.burst(FX.sparkle, 10, e.pos.x, e.pos.y + 0.3, e.pos.z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint.copy(hx("#9fffa0")));
+          G.burst(
+            FX.hitSparks,
+            8,
+            e.pos.x,
+            e.pos.y + 0.3,
+            e.pos.z,
+            0,
+            1,
+            0,
+            0.8,
+            -1e5,
+            0,
+            0,
+            0,
+            tint.copy(hx("#9fffa0")),
+          );
+          break;
+      }
+    }
+  }
+
+  private flingDebris(p: { x: number; y: number; z: number }): void {
+    if (!this.debrisPool.length) return;
+    for (let i = 0; i < 6; i++) {
+      const obj = this.debrisPool[this.debrisNext++ % this.debrisPool.length];
+      let d = this.debris.find((x) => x.obj === obj);
+      if (!d) {
+        d = { obj, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0, acc: 0 };
+        this.debris.push(d);
+      }
+      obj.visible = true;
+      obj.position.set(p.x, p.y + 0.5, p.z);
+      const a = Math.random() * Math.PI * 2;
+      const s = 6 + Math.random() * 10;
+      d.vel.set(Math.cos(a) * s, 8 + Math.random() * 10, Math.sin(a) * s);
+      d.spin.set(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6);
+      d.life = 3.5;
+      d.acc = 0;
+    }
+  }
+
+  update(dt: number, time: number, cam?: THREE.Camera): void {
+    void cam;
+    this.now += dt;
+    setFxTime(this.now);
+    // adaptive density: thin the bursts when frames run long (a slow GPU in a big fight), recover slowly
+    if (dt > 0) {
+      this.dtAvg += (dt - this.dtAvg) * 0.05;
+      const want = this.dtAvg > 0.021 ? 0.5 : this.dtAvg > 0.0185 ? 0.75 : 1;
+      this.density += (want - this.density) * (want < this.density ? 0.2 : 0.01);
+      this.smoke.density = this.glow.density = this.density;
+    }
+    this.frame++;
+    const w = this.world;
+    this.live.begin();
+    this.livePools.begin();
+    this.projectiles(dt, time);
+    this.pickups(dt, time);
+    this.mineDt = dt;
+    this.minesAndWaves(time);
+    this.carEffects(dt, time);
+    this.debrisStep(dt);
+    for (let i = 0; i < 4; i++) {
+      const car = w.cars[i];
+      const hpk = car && car.alive ? car.hp / car.T.car.hp : 1;
+      this.lowHealth[i] = hpk < 0.25 ? 0.06 + (0.08 + 0.06 * Math.sin(time * 7)) * (1 - hpk / 0.25) : 0;
+    }
+    const n =
+      this.scorch.written +
+      this.pools.written +
+      this.livePools.written +
+      this.smoke.written +
+      this.glow.written +
+      this.live.written;
+    if (dt > 0) this.particles.live += (n / dt - this.particles.live) * Math.min(1, dt * 2);
+    this.scorch.flush();
+    this.pools.flush();
+    this.livePools.flush();
+    this.smoke.flush();
+    this.glow.flush();
+    this.live.flush();
+    this.skids.flush();
+    this.trails.flush();
+  }
+
+  /** Per player: the low-health red rim pulse (0..1) for the grade's flash. */
+  readonly lowHealth = [0, 0, 0, 0];
+
+  private projectiles(dt: number, time: number): void {
+    const w = this.world;
+    const L = this.live;
+    this.rounds.update(dt, this.now);
+    this.sonic.update(this.now);
+    this.boom.update(dt, this.now);
+    let nr = 0;
+    for (const s of w.shots) {
+      const look = SHOT_LOOK[s.kind];
+      if (!look || this.rounds.owns(s)) continue;
+      const wc = this.weaponCols.get(s.kind) ?? WHITE;
+      const { x, y, z } = s.pos;
+      const vx = s.vel.x,
+        vy = s.vel.y,
+        vz = s.vel.z;
+      const sp = Math.hypot(vx, vy, vz) || 1;
+      const dx = vx / sp,
+        dy = vy / sp,
+        dz = vz / sp;
+      let f = this.shotFx.get(s.id);
+      if (!f) {
+        f = { head: newHead(), lx: x, ly: y, lz: z, seen: 0 };
+        this.shotFx.set(s.id, f);
+      }
+      f.seen = this.frame;
+      tint.copy(wc).lerp(WHITE, 0.35);
+      if (s.kind === "rocket" || s.kind === "missile") {
+        // body, exhaust flame, nozzle glow, smoke puffs every ~0.5 m, a smoke core ribbon
+        if (s.meteor) {
+          if (nr < 16) {
+            this.tmp.position.set(x, y, z);
+            this.tmp.rotation.set(time * 3.1 + s.id, time * 2.3, s.id * 1.7);
+            this.tmp.scale.setScalar(1.2);
+            this.tmp.updateMatrix();
+            this.rocks.setMatrixAt(nr++, this.tmp.matrix);
+          }
+        }
+        const back = s.meteor ? 2.4 : 0.85;
+        const nx = x - dx * back,
+          ny = y - dy * back,
+          nz = z - dz * back;
+        const flick = 0.8 + Math.random() * 0.4;
+        tint.copy(hx(s.meteor ? "#ff8a30" : "#fff0d0")).multiplyScalar(4 * flick * (s.meteor ? 1.6 : 1));
+        L.put(
+          nx,
+          ny,
+          nz,
+          -dx * 1.4 * flick,
+          -dy * 1.4 * flick,
+          -dz * 1.4 * flick,
+          1,
+          0.5,
+          0.5,
+          FX.shotFlame,
+          FX.shotFlame.tile,
+          0,
+          -1e5,
+          this.now,
+          1,
+          tint,
+        );
+        L.put(
+          nx,
+          ny,
+          nz,
+          0,
+          0,
+          0,
+          1,
+          look.core * flick,
+          0,
+          FX.shotCore,
+          FX.shotCore.tile,
+          0,
+          -1e5,
+          this.now,
+          1,
+          tint.copy(wc).lerp(WHITE, 0.5).multiplyScalar(look.i),
+        );
+        L.put(
+          x,
+          y,
+          z,
+          0,
+          0,
+          0,
+          1,
+          look.glow,
+          0,
+          FX.shotGlow,
+          FX.shotGlow.tile,
+          0,
+          -1e5,
+          this.now,
+          0.5,
+          tint.copy(wc).multiplyScalar(1.2),
+        );
+        const spacing = s.kind === "missile" ? 0.3 : 0.45;
+        let ddx = nx - f.lx,
+          ddy = ny - f.ly,
+          ddz = nz - f.lz;
+        let dist = Math.hypot(ddx, ddy, ddz);
+        if (dist > 30) {
+          f.lx = nx;
+          f.ly = ny;
+          f.lz = nz;
+          dist = 0;
+        }
+        if (dist >= spacing) {
+          ddx /= dist;
+          ddy /= dist;
+          ddz /= dist;
+          for (let t = spacing; t <= dist; t += spacing) {
+            const px = f.lx + ddx * spacing,
+              py = f.ly + ddy * spacing,
+              pz = f.lz + ddz * spacing;
+            this.smoke.burst(FX.trailPuff, 1, px, py, pz, 0, 0, 0, s.meteor ? 2.2 : s.kind === "missile" ? 1.1 : 0.8);
+            f.lx = px;
+            f.ly = py;
+            f.lz = pz;
+          }
+        }
+        this.trails.extend(
+          f.head,
+          nx,
+          ny,
+          nz,
+          0.25,
+          0.25,
+          hx("#ffffff"),
+          0.45,
+          s.kind === "missile" ? 0.9 : 0.5,
+          0.9,
+          0.15,
+        );
+        if (s.kind === "missile" && Math.sin(time * 18) > 0)
+          L.put(
+            x + dx * 0.6,
+            y + dy * 0.6,
+            z + dz * 0.6,
+            0,
+            0,
+            0,
+            1,
+            0.6,
+            0,
+            FX.shotCore,
+            FX.shotCore.tile,
+            0,
+            -1e5,
+            this.now,
+            1,
+            tint.copy(wc).multiplyScalar(5),
+          );
+        this.underGlow(x, y, z, wc, 5, 0.5);
+        continue;
+      }
+      if (s.kind === "pea") {
+        // a pea: a round white-hot ball in a soft halo with a short tapering trail, no tracer streak
+        const age = w.time - s.born;
+        const k = Math.min(1, age / 0.05);
+        const wob = 1 + 0.12 * Math.sin(this.now * 50 + s.id);
+        L.put(
+          x,
+          y,
+          z,
+          0,
+          0,
+          0,
+          1,
+          look.core * (0.5 + 0.5 * k) * wob,
+          0,
+          FX.shotCore,
+          FX.shotCore.tile,
+          0,
+          -1e5,
+          this.now,
+          1,
+          tint.copy(wc).lerp(WHITE, 0.6).multiplyScalar(look.i),
+        );
+        L.put(x, y, z, 0, 0, 0, 1, look.glow * wob, 0, FX.shotGlow, FX.shotGlow.tile, 0, -1e5, this.now, 0.4, wc);
+        this.trails.extend(f.head, x, y, z, 0.2, 0.02, tint.copy(wc).multiplyScalar(2), 0.55, 0.05, 0, 1);
+        this.underGlow(x, y, z, wc, 3, 0.35);
+        continue;
+      }
+      // gatling, plasma: hot core, halo, a streak `shutter` s of flight long trailing the round (was the full
+      // velocity: 115-150 m lines through the round, read as lasers)
+      const i = look.i;
+      const sh = look.shutter;
+      if (look.streak > 0)
+        L.put(
+          x - vx * sh * 0.5,
+          y - vy * sh * 0.5,
+          z - vz * sh * 0.5,
+          vx * sh,
+          vy * sh,
+          vz * sh,
+          1,
+          look.streak,
+          0,
+          FX.shotStreak,
+          FX.shotStreak.tile,
+          0,
+          -1e5,
+          this.now,
+          1,
+          tint.copy(wc).lerp(WHITE, 0.3).multiplyScalar(i),
+        );
+      L.put(
+        x,
+        y,
+        z,
+        0,
+        0,
+        0,
+        1,
+        look.core,
+        0,
+        FX.shotCore,
+        FX.shotCore.tile,
+        0,
+        -1e5,
+        this.now,
+        1,
+        tint
+          .copy(wc)
+          .lerp(WHITE, 0.45)
+          .multiplyScalar(i * 0.8),
+      );
+      L.put(x, y, z, 0, 0, 0, 1, look.glow, 0, FX.shotGlow, FX.shotGlow.tile, 0, -1e5, this.now, 0.45, tint.copy(wc));
+      if (s.kind === "plasma") {
+        L.put(
+          x,
+          y,
+          z,
+          0,
+          0,
+          0,
+          1,
+          look.core * 1.4,
+          0,
+          FX.shotArc,
+          FX.shotArc.tile,
+          Math.random() * 6.3,
+          -1e5,
+          this.now,
+          1,
+          tint.copy(wc).lerp(WHITE, 0.3).multiplyScalar(3),
+        );
+        if (Math.random() < dt * 40)
+          this.glow.burst(FX.plasmaShed, 1, x, y, z, 0, 0, 0, 1, -1e5, vx, vy, vz, tint.copy(wc).multiplyScalar(1.5));
+        this.underGlow(x, y, z, wc, 7, 0.7);
+      }
+    }
+    if (this.frame % 30 === 0) for (const [id, f] of this.shotFx) if (f.seen !== this.frame) this.shotFx.delete(id);
+    this.rocks.count = nr;
+    this.rocks.instanceMatrix.needsUpdate = true;
+    this.rocks.visible = nr > 0;
+  }
+
+  /** A light pool on the ground under something glowing (fades with height). */
+  private underGlow(x: number, y: number, z: number, c: THREE.Color, size: number, k: number): void {
+    const gy = this.ground(x, y, z, 8);
+    if (gy === null) return;
+    const h = y - gy;
+    const a = k * Math.max(0, 1 - h / 8);
+    if (a < 0.02) return;
+    this.livePools.put(
+      x,
+      gy,
+      z,
+      this.gN.x,
+      this.gN.y,
+      this.gN.z,
+      1,
+      size * (1 + h * 0.15),
+      0,
+      FX.pool,
+      FX.pool.tile,
+      0,
+      -1e5,
+      this.now,
+      a,
+      c,
+    );
+  }
+
+  private pickups(dt: number, time: number): void {
+    const w = this.world;
+    this.beamN = 0;
+    (this.beams.material as THREE.ShaderMaterial).uniforms.time.value = time;
+    const viewsOf = (
+      list: typeof this.pickupViews,
+      i: number,
+      on: boolean,
+      x: number,
+      y: number,
+      z: number,
+      kind: string,
+      spin: number,
+    ) => {
+      const pv = list[i];
+      pv.icon.visible = on;
+      if (!on) return;
+      pv.icon.position.set(x, y + 0.5 + Math.sin(time * 2.5 + i) * 0.25, z);
+      pv.icon.rotation.set(spin * time * 0.7, time * 1.8 + i, 0);
+      const c = this.weaponCols.get(kind) ?? WHITE;
+      this.tmp.position.set(x, y - 1.2, z);
+      this.tmp.rotation.set(0, 0, 0);
+      this.tmp.scale.setScalar(1);
+      this.tmp.updateMatrix();
+      this.beams.setMatrixAt(this.beamN, this.tmp.matrix);
+      this.beams.setColorAt(this.beamN++, c);
+      this.livePools.put(
+        x,
+        y - 1.1,
+        z,
+        0,
+        1,
+        0,
+        1,
+        3.2 + ((time * 1.5 + i * 0.3) % 1) * 2.5,
+        0,
+        FX.ring,
+        FX.ring.tile,
+        0,
+        -1e5,
+        this.now,
+        1 - ((time * 1.5 + i * 0.3) % 1),
+        tint.copy(c).multiplyScalar(2),
+      );
+      pv.acc += dt * 6;
+      if (pv.acc >= 1) {
+        pv.acc -= 1;
+        this.glow.burst(
+          FX.mote,
+          1,
+          x + (Math.random() - 0.5) * 2,
+          y - 0.8,
+          z + (Math.random() - 0.5) * 2,
+          0,
+          0,
+          0,
+          1,
+          -1e5,
+          0,
+          0,
+          0,
+          tint.copy(c).lerp(WHITE, 0.3),
+        );
+      }
+    };
+    w.pickups.forEach((p, i) =>
+      viewsOf(this.pickupViews, i, p.holder < 0 && w.time >= p.readyAt, p.pos.x, p.pos.y, p.pos.z, p.kind, 0),
+    );
+    w.powers.forEach((p, i) => {
+      const pos = w.powerPos(p);
+      viewsOf(this.powerViews, i, w.time >= p.readyAt, pos.x, pos.y, pos.z, p.kind, 1);
+    });
+    this.beams.count = this.beamN;
+    this.beams.visible = this.beamN > 0;
+    this.beams.instanceMatrix.needsUpdate = true;
+    if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
+  }
+
+  private mineDt = 0;
+  private mineGround = { y: 0, nx: 0, ny: 1, nz: 0 };
+  private mineHooks = {
+    ground: (x: number, y: number, z: number) => {
+      const gy = this.ground(x, y, z, 2);
+      if (gy === null) return null;
+      const g = this.mineGround;
+      g.y = gy;
+      g.nx = this.gN.x;
+      g.ny = this.gN.y;
+      g.nz = this.gN.z;
+      return g;
+    },
+    shadow: (x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number, a: number) => {
+      this.livePools.put(
+        x,
+        y,
+        z,
+        nx,
+        ny,
+        nz,
+        1,
+        size,
+        0,
+        FX.contactShadow,
+        FX.contactShadow.tile,
+        0,
+        -1e5,
+        this.now,
+        a,
+      );
+    },
+    armed: (x: number, y: number, z: number) => {
+      this.glow.burst(FX.sparkle, 3, x, y + 0.35, z, 0, 1, 0, 0.5, -1e5, 0, 0, 0, tint.copy(hx("#ffd0b0")));
+    },
+    landed: (x: number, y: number, z: number) => {
+      this.smoke.burst(FX.dust, 4, x, y + 0.15, z, 0, 1, 0, 0.6, y, 0, 0, 0, this.dustCol);
+      this.glow.burst(FX.hitSparks, 4, x, y + 0.1, z, 0, 1, 0, 0.5, y, 0, 0, 0, null);
+    },
+  };
+
+  /** The view about to be drawn (car index): your own mines read as safe in your view. */
+  setViewer(i: number): void {
+    this.mines.setViewer(i);
+    this.sonic.setViewer(i);
+  }
+
+  private minesAndWaves(time: number): void {
+    const w = this.world;
+    const M = this.T.weapons.mine;
+    this.mines.update(this.now, this.mineDt, M.arm, M.trigger, this.mineHooks);
+  }
+
+  private carEffects(dt: number, time: number): void {
+    const w = this.world;
+    const G = this.glow,
+      S = this.smoke;
+    w.cars.forEach((car, i) => {
+      const c = this.cars[i];
+      const b = car.body;
+      q.set(b.q.x, b.q.y, b.q.z, b.q.w);
+      // shield bubble
+      const shieldT = car.shieldUntil - w.time;
+      const want = car.alive && shieldT > 0 ? (shieldT < 3 ? (Math.sin(time * 30) > -0.3 ? 1 : 0.2) : 1) : 0;
+      c.shieldOn += (want - c.shieldOn) * Math.min(1, dt * 10);
+      c.shield.visible = c.shieldOn > 0.01;
+      if (c.shield.visible) {
+        c.shield.position.set(b.pos.x, b.pos.y + 0.15, b.pos.z);
+        c.shield.quaternion.copy(q);
+        const pop = 1 + 0.25 * Math.max(0, 1 - c.shieldOn) * Math.sin(c.shieldOn * 9);
+        c.shield.scale.set(2.2 * pop, 1.45 * pop, 3.1 * pop);
+        c.shieldMat.uniforms.uTime.value = this.now;
+        c.shieldMat.uniforms.uAlpha.value = c.shieldOn;
+      }
+      if (c.cloak) {
+        c.cloak.visible = car.alive && w.invisible(car);
+        if (c.cloak.visible) (c.cloak.material as THREE.ShaderMaterial).uniforms.uTime.value = this.now;
+      }
+      if (!car.alive) {
+        // the hulk burns until the respawn
+        const hv = this.carViews?.views[i];
+        if (hv) {
+          const p = hv.root.position;
+          const wy = this.ground(p.x, p.y, p.z, 6) ?? -1e5;
+          c.wreckAcc += dt * 14;
+          while (c.wreckAcc >= 1) {
+            c.wreckAcc -= 1;
+            S.burst(FX.wreckSmoke, 1, p.x, p.y + 0.8, p.z, 0, 0, 0, 1, wy);
+            if (Math.random() < 0.6) S.burst(FX.fire, 1, p.x, p.y + 0.5, p.z, 0, 0, 0, 1.4, wy);
+          }
+          this.underGlow(p.x, p.y, p.z, tint2.copy(hx("#ff7a2a")), 7, 0.45 + 0.15 * Math.sin(time * 13 + i));
+        }
+        for (const h of c.skid) h.live = false;
+        for (const h of c.tips) h.live = false;
+        return;
+      }
+      const hpk = car.hp / car.T.car.hp;
+      // damage: grey wisps < 60%, dark smoke < 35%, fire < 18%, from the engine bay
+      if (hpk < 0.6) {
+        v.set(0, 0.45, 1.3).applyQuaternion(q);
+        const ex = b.pos.x + v.x,
+          ey = b.pos.y + v.y,
+          ez = b.pos.z + v.z;
+        const rate = hpk < 0.35 ? 34 : 18;
+        c.smokeAcc += dt * rate;
+        while (c.smokeAcc >= 1) {
+          c.smokeAcc -= 1;
+          const dark = hpk < 0.35;
+          tint2.set(dark ? "#2a2a2e" : "#9a9aa0");
+          S.burst(FX.dmgSmoke, 1, ex, ey, ez, 0, 0, 0, dark ? 1.25 : 0.9, -1e5, b.vel.x, b.vel.y, b.vel.z, tint2);
+        }
+        if (hpk < 0.18) {
+          c.fireAcc += dt * 16;
+          while (c.fireAcc >= 1) {
+            c.fireAcc -= 1;
+            S.burst(FX.fire, 1, ex, ey - 0.1, ez, 0, 0, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
+          }
+          if (Math.random() < dt * 6) G.burst(FX.embers, 2, ex, ey, ez, 0, 0, 0, 0.6, -1e5, b.vel.x, b.vel.y, b.vel.z);
+        } else if (hpk < 0.35 && Math.random() < dt * 2)
+          G.burst(FX.hubSparks, 4, ex, ey, ez, 0, 1, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
+      }
+      // wheels: skid marks, tyre smoke / spray, missing-wheel hubs
+      v.set(1, 0, 0).applyQuaternion(q);
+      const rx = v.x,
+        ry = v.y,
+        rz = v.z;
+      const speed = Math.hypot(b.vel.x, b.vel.z);
+      b.wheels.forEach((wh, k) => {
+        const skid = c.skid[k];
+        const hot = c.hot[k];
+        if (!wh.contact) {
+          skid.live = hot.live = false;
+          return;
+        }
+        const px = wh.point.x + wh.normal.x * 0.02,
+          py = wh.point.y + wh.normal.y * 0.02,
+          pz = wh.point.z + wh.normal.z * 0.02;
+        if (wh.lost) {
+          if (speed > 3) {
+            c.hubAcc += dt * Math.min(60, speed * 2.5);
+            while (c.hubAcc >= 1) {
+              c.hubAcc -= 1;
+              G.burst(FX.hubSparks, 2, px, py + 0.05, pz, -b.vel.x, 2, -b.vel.z, 1, py, b.vel.x, b.vel.y, b.vel.z);
+            }
+            this.skids.extend(skid, px, py, pz, 0.12, 0.12, hx("#2a2622"), 0.7, 30, 0, 0, true, rx, ry, rz, 0.15);
+            this.trails.extend(
+              hot,
+              px,
+              py + 0.01,
+              pz,
+              0.2,
+              0.2,
+              tint.copy(hx("#ff7a20")).multiplyScalar(3),
+              1,
+              0.5,
+              0,
+              1,
+              true,
+              rx,
+              ry,
+              rz,
+              0.15,
+            );
+            this.livePools.put(
+              px,
+              py,
+              pz,
+              wh.normal.x,
+              wh.normal.y,
+              wh.normal.z,
+              1,
+              2.2,
+              0,
+              FX.pool,
+              FX.pool.tile,
+              0,
+              -1e5,
+              this.now,
+              0.6 + Math.random() * 0.3,
+              tint2.copy(hx("#ff8a30")),
+            );
+          } else skid.live = hot.live = false;
+          return;
+        }
+        hot.live = false;
+        const slip = wh.slip;
+        const sliding = slip > 4.5 || (wh.sliding && speed > 6);
+        if (!sliding || wh.surface === Surface.Pad) {
+          skid.live = false;
+          return;
+        }
+        const ice = wh.surface === Surface.Ice;
+        const dirt = wh.surface === Surface.Dirt;
+        const k01 = Math.min(1, (slip - 3) / 10);
+        const markCol = ice ? "#dfeeff" : dirt ? "#2a1e14" : "#0b0b0c";
+        const markA = ice ? 0.35 : dirt ? 0.6 : 0.5 + 0.35 * k01;
+        this.skids.extend(skid, px, py, pz, 0.32, 0.32, markCol, markA, 28, 0, 0, true, rx, ry, rz, 0.25);
+        c.tyreAcc[k] += dt * (ice ? 24 : 7 + 18 * k01);
+        while (c.tyreAcc[k] >= 1) {
+          c.tyreAcc[k] -= 1;
+          if (ice) G.burst(FX.iceSpray, 2, px, py + 0.1, pz, -b.vel.x, 3, -b.vel.z, 0.8, py, b.vel.x, b.vel.y, b.vel.z);
+          else if (dirt)
+            S.burst(
+              FX.dust,
+              1,
+              px,
+              py + 0.3,
+              pz,
+              0,
+              1,
+              0,
+              1,
+              py,
+              b.vel.x * 0.2,
+              0,
+              b.vel.z * 0.2,
+              tint2.copy(hx("#6e5236")),
+            );
+          else S.burst(FX.tyreSmoke, 1, px, py + 0.35, pz, 0, 1, 0, 0.7 + k01 * 0.5, py, b.vel.x, b.vel.y, b.vel.z);
+        }
+      });
+      // boost: green streaks off the rear corners
+      if (b.boostT > 0 && speed > 3) {
+        for (let s = 0; s < 2; s++) {
+          v.set(s ? 0.8 : -0.8, -0.1, -2.0).applyQuaternion(q);
+          this.trails.extend(
+            c.boost[s],
+            b.pos.x + v.x,
+            b.pos.y + v.y,
+            b.pos.z + v.z,
+            0.3,
+            0.3,
+            tint.copy(hx("#7aff4a")).multiplyScalar(3),
+            0.9,
+            0.35,
+            -0.6,
+            1,
+          );
+        }
+        if (Math.random() < dt * 40)
+          G.burst(
+            FX.boostSpark,
+            1,
+            b.pos.x + v.x,
+            b.pos.y + v.y,
+            b.pos.z + v.z,
+            0,
+            0,
+            0,
+            1,
+            -1e5,
+            b.vel.x,
+            b.vel.y,
+            b.vel.z,
+          );
+      } else c.boost[0].live = c.boost[1].live = false;
+      // wings: wingtip vortices while gliding
+      const o = b.wingsOpen;
+      if (o > 0.5 && b.airTime > 0.1 && speed > 10) {
+        for (let s = 0; s < 2; s++) {
+          wingTip(car.model, s ? -1 : 1, o, v).applyQuaternion(q);
+          this.trails.extend(
+            c.tips[s],
+            b.pos.x + v.x,
+            b.pos.y + v.y,
+            b.pos.z + v.z,
+            0.12,
+            0.12,
+            hx("#eef4ff"),
+            0.7 * Math.min(1, (speed - 10) / 12),
+            1.1,
+            0.35,
+            0.9,
+          );
+        }
+      } else c.tips[0].live = c.tips[1].live = false;
+      // repair: green plus signs rising round the car for a second
+      if (this.now - c.repairT < 1.2 && Math.random() < dt * 30)
+        G.burst(
+          FX.plus,
+          1,
+          b.pos.x + (Math.random() - 0.5) * 3,
+          b.pos.y,
+          b.pos.z + (Math.random() - 0.5) * 4,
+          0,
+          0,
+          0,
+          1,
+          -1e5,
+          b.vel.x,
+          b.vel.y,
+          b.vel.z,
+        );
+      // spawn protection: a pulsing ring under the car
+      if (w.time < car.safeUntil) {
+        const tc = this.teamCols[car.team % this.teamCols.length];
+        const gy = this.ground(b.pos.x, b.pos.y, b.pos.z, 3);
+        if (gy !== null)
+          this.livePools.put(
+            b.pos.x,
+            gy,
+            b.pos.z,
+            0,
+            1,
+            0,
+            1,
+            6 + Math.sin(time * 8) * 0.5,
+            0,
+            FX.ring,
+            FX.ring.tile,
+            0,
+            -1e5,
+            this.now,
+            0.7,
+            tint.copy(tc).multiplyScalar(2.5),
+          );
+      }
+    });
+  }
+
+  private debrisStep(dt: number): void {
+    const w = this.world;
+    for (const d of this.debris) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      d.vel.y -= this.T.sim.gravity * dt;
+      d.obj.position.addScaledVector(d.vel, dt);
+      d.obj.rotation.x += d.spin.x * dt;
+      d.obj.rotation.y += d.spin.y * dt;
+      d.obj.rotation.z += d.spin.z * dt;
+      const p = d.obj.position;
+      if (d.life > 2.2) {
+        d.acc += dt * 20;
+        while (d.acc >= 1) {
+          d.acc -= 1;
+          this.smoke.burst(FX.dmgSmoke, 1, p.x, p.y, p.z, 0, 0, 0, 0.8, -1e5, 0, 0, 0, tint2.copy(hx("#2a2a2e")));
+          if (d.life > 3) this.smoke.burst(FX.fire, 1, p.x, p.y, p.z, 0, 0, 0, 0.7);
+        }
+      }
+      ro.x = p.x;
+      ro.y = p.y + 1;
+      ro.z = p.z;
+      const hit = d.vel.y < 0 ? w.arena.world.raycast(ro, DOWN, 1.2) : null;
+      if (hit) {
+        p.y = hit.point.y + 0.15;
+        if (d.vel.y < -4) this.glow.burst(FX.hitSparks, 4, p.x, p.y, p.z, 0, 1, 0, 0.7);
+        d.vel.y *= -0.35;
+        d.vel.x *= 0.6;
+        d.vel.z *= 0.6;
+        d.spin.multiplyScalar(0.6);
+      }
+      if (d.life <= 0) d.obj.visible = false;
+    }
+  }
+}
+
+const WHITE = new THREE.Color(1, 1, 1);
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+const Z = new THREE.Vector3(0, 0, 1);

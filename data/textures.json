@@ -1,0 +1,3134 @@
+{
+  "_about": "Arena textures (docs/textures-plan.md). sheets: the fal 2x2 sheets in runs/gen/<sheet>.png, quadrants TL TR BL BR -> layer names. layers: m = metres per repeat, bump = normal strength, rough = base roughness, emit = emissive mask rule (lum: brightness threshold; all: whole texture glows by brightness; hue: [h0, h1] in degrees with min saturation / value), glow = emissive strength in the shader. mats: per Mat (src/sim/arena.ts) the layer on faces pointing up (top), on vertical faces (side), an optional bottom band (base, baseH metres), and zone (floor only: inside radius r use layer). ceil: layer for faces pointing down. foot: wall-foot neon [colour, strength] (0 = none). Shared layers are named shared/<name>.",
+  "shared": {
+    "sheets": {
+      "shared_a": [
+        "boost",
+        "hazard",
+        "steel",
+        "glass"
+      ],
+      "shared_b": [
+        "corrugated",
+        "concrete",
+        "rubber",
+        "screen"
+      ],
+      "anti_asphalt": [
+        "-",
+        "-",
+        "patch",
+        "-"
+      ]
+    },
+    "layers": {
+      "boost": {
+        "m": 4,
+        "bump": 1.5,
+        "rough": 0.5,
+        "emit": {
+          "hue": [
+            80,
+            160
+          ],
+          "sat": 0.45,
+          "val": 0.45
+        },
+        "glow": 2.2
+      },
+      "hazard": {
+        "m": 2,
+        "bump": 1,
+        "rough": 0.6,
+        "vary": 0.25
+      },
+      "steel": {
+        "m": 2,
+        "bump": 0.8,
+        "rough": 0.35,
+        "vary": 0.2
+      },
+      "glass": {
+        "m": 3,
+        "bump": 0.4,
+        "rough": 0.1
+      },
+      "corrugated": {
+        "m": 2.5,
+        "bump": 1.4,
+        "rough": 0.55,
+        "vary": 0.25,
+        "tint": "#b0b0b0"
+      },
+      "concrete": {
+        "m": 4,
+        "bump": 0.8,
+        "rough": 0.8,
+        "vary": 0.35,
+        "tint": "#8a8782"
+      },
+      "rubber": {
+        "m": 1.2,
+        "bump": 1.6,
+        "rough": 0.85,
+        "vary": 0.15
+      },
+      "screen": {
+        "m": 3,
+        "bump": 0.3,
+        "rough": 0.2,
+        "emit": {
+          "all": 0.0
+        },
+        "glow": 0.7
+      },
+      "canvas": {
+        "m": 1.5,
+        "bump": 1,
+        "rough": 0.85,
+        "vary": 0.2
+      },
+      "canopy": {
+        "m": 3,
+        "bump": 1,
+        "rough": 0.4,
+        "vary": 0.15,
+        "tint": "#e8e4dc"
+      },
+      "patch": {
+        "m": 4,
+        "bump": 1.0,
+        "rough": 0.6,
+        "vary": 0.3
+      }
+    }
+  },
+  "arenas": {
+    "stadium": {
+      "sheets": {
+        "stadium_a": [
+          "floor",
+          "turf",
+          "track",
+          "tread"
+        ],
+        "stadium_b": [
+          "wall",
+          "block",
+          "steel",
+          "crowd"
+        ],
+        "anti_dirt": [
+          "floor",
+          "churn",
+          "mud",
+          "-"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 5,
+          "bump": 1.2,
+          "rough": 0.85,
+          "bomb": "hex",
+          "vary": 0.5,
+          "tint": "#d8d0c8",
+          "gain": 1.5,
+          "blend": [
+            [
+              "churn",
+              0.55
+            ],
+            [
+              "mud",
+              0.45
+            ]
+          ]
+        },
+        "turf": {
+          "m": 5,
+          "bump": 1.4,
+          "rough": 0.9
+        },
+        "track": {
+          "m": 3,
+          "bump": 1,
+          "rough": 0.85
+        },
+        "tread": {
+          "m": 2,
+          "bump": 2,
+          "rough": 0.4,
+          "vary": 0.3,
+          "pave": [
+            2.4,
+            -1.2,
+            0.5,
+            0.012
+          ]
+        },
+        "wall": {
+          "m": 5,
+          "bump": 1,
+          "rough": 0.6,
+          "bomb": "v",
+          "vary": 0.4,
+          "tint": "#f4e478"
+        },
+        "block": {
+          "m": 2.4,
+          "bump": 1.2,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#b0aca0"
+        },
+        "steel": {
+          "m": 2,
+          "bump": 1.2,
+          "rough": 0.45,
+          "vary": 0.3,
+          "tint": "#9aa0a8"
+        },
+        "crowd": {
+          "m": 8,
+          "bump": 0.5,
+          "rough": 0.9,
+          "emit": {
+            "lum": 0.8
+          },
+          "glow": 1.2
+        },
+        "churn": {
+          "m": 5,
+          "bump": 1.8,
+          "rough": 0.95,
+          "vary": 0.3,
+          "tint": "#d8d0c8",
+          "gain": 1.5
+        },
+        "mud": {
+          "m": 5,
+          "bump": 1.4,
+          "rough": 0.5,
+          "vary": 0.3,
+          "tint": "#d8d0c8",
+          "gain": 1.6
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "wall",
+          "top": "steel"
+        },
+        "ramp": {
+          "top": "tread",
+          "side": "shared/hazard"
+        },
+        "deck": {
+          "top": "tread",
+          "side": "wall"
+        },
+        "metal": {
+          "top": "steel",
+          "side": "steel",
+          "base": "shared/hazard",
+          "baseH": 1.2
+        },
+        "brick": {
+          "top": "block",
+          "side": "block"
+        },
+        "ice": {
+          "top": "floor"
+        },
+        "glow": {
+          "top": "shared/screen",
+          "side": "shared/screen"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "shared/concrete",
+          "side": "shared/concrete"
+        },
+        "struct": {
+          "top": "shared/concrete",
+          "side": "shared/concrete"
+        },
+        "prop": {
+          "top": "steel",
+          "side": "steel"
+        },
+        "prop2": {
+          "top": "shared/rubber",
+          "side": "shared/rubber"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        }
+      },
+      "foot": [
+        "#ff8a1a",
+        1.8,
+        [
+          "wall"
+        ]
+      ],
+      "wallWear": [
+        "wall",
+        "#9a5a34",
+        1
+      ],
+      "shared": {
+        "concrete": {
+          "tint": "#b4b0a6",
+          "vary": 0.45
+        }
+      },
+      "stands": "crowd",
+      "cap": {
+        "layer": "shared/steel",
+        "h": 0.5,
+        "mats": [
+          "wall"
+        ]
+      },
+      "edge": {
+        "layer": "shared/hazard",
+        "w": 0.45,
+        "mats": [
+          "deck",
+          "metal"
+        ]
+      },
+      "decals": {
+        "n": 140,
+        "k": 0.5,
+        "kinds": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          14,
+          14,
+          12
+        ]
+      }
+    },
+    "melee": {
+      "sheets": {
+        "melee_a": [
+          "floor",
+          "-paving",
+          "pool",
+          "checker"
+        ],
+        "melee_b": [
+          "-brick",
+          "rivet",
+          "-stucco",
+          "strip"
+        ],
+        "melee_c": [
+          "plate",
+          "plate_1",
+          "plate_2",
+          "-plate_3"
+        ],
+        "melee_d": [
+          "bay",
+          "bay_1",
+          "bay_2",
+          "bay_3"
+        ],
+        "melee_e": [
+          "crate",
+          "crate_1",
+          "-case",
+          "-cage"
+        ],
+        "anti_snow": [
+          "-",
+          "-",
+          "-",
+          "worn"
+        ],
+        "anti_a": [
+          "-",
+          "-",
+          "floor",
+          "-"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.35,
+          "vary": 0.4,
+          "tint": "#a8c8c4",
+          "pave": [
+            6,
+            6,
+            0,
+            0.012
+          ],
+          "blend": [
+            [
+              "worn",
+              0.5
+            ]
+          ]
+        },
+        "pool": {
+          "m": 4,
+          "bump": 0.6,
+          "rough": 0.15,
+          "emit": {
+            "all": 0.25
+          },
+          "glow": 1.4
+        },
+        "checker": {
+          "m": 2,
+          "bump": 1.6,
+          "rough": 0.45,
+          "vary": 0.3,
+          "tint": "#d0e0e0",
+          "pave": [
+            2.5,
+            -1.25,
+            0.5,
+            0.012
+          ]
+        },
+        "rivet": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.35,
+          "tint": "#a0c0c0"
+        },
+        "strip": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              170,
+              200
+            ],
+            "sat": 0.4,
+            "val": 0.6
+          },
+          "glow": 0.5,
+          "vary": 0.25
+        },
+        "plate": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "var": 3,
+          "module": true
+        },
+        "plate_1": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "module": true
+        },
+        "plate_2": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "module": true
+        },
+        "bay": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "var": 4,
+          "module": true
+        },
+        "bay_1": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "module": true
+        },
+        "bay_2": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "module": true
+        },
+        "bay_3": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "module": true
+        },
+        "crate": {
+          "m": 1.9,
+          "bump": 1.4,
+          "rough": 0.8,
+          "vary": 0.2,
+          "var": 2
+        },
+        "crate_1": {
+          "m": 1.9,
+          "bump": 1.4,
+          "rough": 0.8,
+          "vary": 0.2,
+          "module": true
+        },
+        "worn": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.45,
+          "vary": 0.3,
+          "tint": "#a8c8c4"
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "rivet",
+          "top": "shared/concrete"
+        },
+        "brick": {
+          "side": "plate",
+          "top": "shared/concrete",
+          "base": "bay",
+          "baseH": 4
+        },
+        "ramp": {
+          "top": "checker",
+          "side": "rivet"
+        },
+        "deck": {
+          "top": "checker",
+          "side": "rivet"
+        },
+        "metal": {
+          "top": "checker",
+          "side": "strip"
+        },
+        "glow": {
+          "top": "pool"
+        },
+        "ice": {
+          "top": "pool"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "struct": {
+          "top": "checker",
+          "side": "rivet"
+        },
+        "prop": {
+          "top": "shared/corrugated",
+          "side": "shared/corrugated"
+        },
+        "prop2": {
+          "top": "crate",
+          "side": "crate"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        }
+      },
+      "foot": [
+        "#2affd8",
+        0.5,
+        [
+          "wall",
+          "brick"
+        ]
+      ],
+      "cap": {
+        "layer": "shared/hazard",
+        "h": 0.35,
+        "mats": [
+          "wall"
+        ]
+      },
+      "edge": {
+        "layer": "shared/hazard",
+        "w": 0.4,
+        "mats": [
+          "deck"
+        ]
+      },
+      "modelGain": 0.32,
+      "propGain": 1.5,
+      "propWear": 1,
+      "decals": {
+        "n": 110,
+        "k": 0.42,
+        "kinds": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          5,
+          6,
+          7,
+          12,
+          11
+        ]
+      }
+    },
+    "tundra": {
+      "sheets": {
+        "tundra_a": [
+          "floor",
+          "ice",
+          "grate",
+          "ramp"
+        ],
+        "tundra_b": [
+          "wall",
+          "-",
+          "barrier",
+          "snow"
+        ],
+        "tex2/t1": [
+          "panel_1",
+          "panel_2",
+          "panel_3",
+          "panel"
+        ],
+        "tundra_c": [
+          "boughs",
+          "glacier",
+          "domeskin",
+          "cladding"
+        ],
+        "anti_snow": [
+          "floor",
+          "snow",
+          "-",
+          "-"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 6,
+          "bump": 0.8,
+          "rough": 0.45,
+          "bomb": "hex",
+          "vary": 0.45,
+          "tint": "#b0bccc",
+          "blend": [
+            [
+              "snow",
+              0.6
+            ]
+          ]
+        },
+        "ice": {
+          "m": 6,
+          "bump": 0.5,
+          "rough": 0.05,
+          "vary": 0.3
+        },
+        "grate": {
+          "m": 2,
+          "bump": 1.6,
+          "rough": 0.5,
+          "vary": 0.3,
+          "pave": [
+            3,
+            -1,
+            0,
+            0.03
+          ]
+        },
+        "ramp": {
+          "m": 3,
+          "bump": 1,
+          "rough": 0.5,
+          "bomb": "hex",
+          "vary": 0.35
+        },
+        "wall": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "tint": "#8090a8"
+        },
+        "panel": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              170,
+              200
+            ],
+            "sat": 0.35,
+            "val": 0.6
+          },
+          "glow": 0.9,
+          "vary": 0.25,
+          "var": 4,
+          "module": true
+        },
+        "panel_1": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              170,
+              200
+            ],
+            "sat": 0.35,
+            "val": 0.6
+          },
+          "glow": 0.9,
+          "vary": 0.25,
+          "module": true
+        },
+        "panel_2": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              170,
+              200
+            ],
+            "sat": 0.35,
+            "val": 0.6
+          },
+          "glow": 0.9,
+          "vary": 0.25,
+          "module": true
+        },
+        "panel_3": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              170,
+              200
+            ],
+            "sat": 0.35,
+            "val": 0.6
+          },
+          "glow": 0.9,
+          "vary": 0.25,
+          "module": true
+        },
+        "barrier": {
+          "m": 3,
+          "bump": 1,
+          "rough": 0.6,
+          "vary": 0.25
+        },
+        "snow": {
+          "m": 5,
+          "bump": 0.8,
+          "rough": 0.7,
+          "bomb": "hex",
+          "vary": 0.4,
+          "tint": "#c0cad8"
+        },
+        "boughs": {
+          "m": 3,
+          "bump": 1.4,
+          "rough": 0.8,
+          "vary": 0.2
+        },
+        "glacier": {
+          "m": 4,
+          "bump": 0.9,
+          "rough": 0.25,
+          "vary": 0.25
+        },
+        "domeskin": {
+          "m": 4,
+          "bump": 1.0,
+          "rough": 0.55,
+          "vary": 0.2
+        },
+        "cladding": {
+          "m": 3,
+          "bump": 0.9,
+          "rough": 0.5,
+          "vary": 0.2
+        },
+        "lamp": {
+          "m": 0.5,
+          "bump": 0.6,
+          "rough": 0.3,
+          "vary": 0.0,
+          "emit": {
+            "all": 1.0
+          },
+          "glow": 0.75,
+          "bakeGlow": 0
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "panel",
+          "top": "snow",
+          "base": "barrier",
+          "baseH": 1.5
+        },
+        "ramp": {
+          "top": "ramp",
+          "side": "wall"
+        },
+        "deck": {
+          "top": "grate",
+          "side": "wall"
+        },
+        "metal": {
+          "top": "snow",
+          "side": "panel"
+        },
+        "brick": {
+          "top": "boughs",
+          "side": "boughs"
+        },
+        "ice": {
+          "top": "ice",
+          "side": "glacier"
+        },
+        "glow": {
+          "top": "lamp",
+          "side": "lamp"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "snow",
+          "side": "shared/concrete"
+        },
+        "struct": {
+          "top": "snow",
+          "side": "panel"
+        },
+        "prop": {
+          "top": "snow",
+          "side": "cladding"
+        },
+        "prop2": {
+          "top": "snow",
+          "side": "panel"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "canvas": {
+          "top": "domeskin",
+          "side": "domeskin"
+        }
+      },
+      "foot": [
+        "#ff8a1a",
+        0
+      ],
+      "cap": {
+        "layer": "shared/steel",
+        "h": 0.5,
+        "mats": [
+          "wall",
+          "metal"
+        ]
+      },
+      "edge": {
+        "layer": "barrier",
+        "w": 0.5,
+        "mats": [
+          "deck"
+        ]
+      },
+      "snow": {
+        "layer": "snow",
+        "drift": 0.55,
+        "ice": 5,
+        "rime": 0.7
+      },
+      "decals": {
+        "n": 50,
+        "k": 0.3,
+        "kinds": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "atomic": {
+      "sheets": {
+        "atomic_a": [
+          "floor",
+          "coolant",
+          "grate",
+          "yellow"
+        ],
+        "atomic_b": [
+          "wall",
+          "plate",
+          "louvre",
+          "machine"
+        ],
+        "atomic_c": [
+          "panel",
+          "shell",
+          "asphalt",
+          "gravel"
+        ],
+        "atomic_d": [
+          "tank",
+          "clad",
+          "liner",
+          "scrub"
+        ],
+        "anti_a": [
+          "-",
+          "-",
+          "-",
+          "floor"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 6,
+          "bump": 1,
+          "rough": 0.7,
+          "vary": 0.6,
+          "tint": "#6a7888",
+          "gain": 2.6,
+          "pave": [
+            4,
+            4,
+            0,
+            0.02
+          ]
+        },
+        "coolant": {
+          "m": 8,
+          "bump": 0.4,
+          "rough": 0.1,
+          "emit": {
+            "all": 0.0
+          },
+          "glow": 0.15,
+          "vary": 0.2,
+          "tint": "#4a8088"
+        },
+        "grate": {
+          "m": 2,
+          "bump": 1.6,
+          "rough": 0.5,
+          "emit": {
+            "hue": [
+              80,
+              150
+            ],
+            "sat": 0.4,
+            "val": 0.25
+          },
+          "glow": 0.5,
+          "pave": [
+            3,
+            -1,
+            0,
+            0.03
+          ]
+        },
+        "yellow": {
+          "m": 3,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.35,
+          "tint": "#c8b880"
+        },
+        "wall": {
+          "m": 5,
+          "bump": 1,
+          "rough": 0.75,
+          "vary": 0.4,
+          "tint": "#909890"
+        },
+        "plate": {
+          "m": 3,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.35
+        },
+        "louvre": {
+          "m": 4,
+          "bump": 1.4,
+          "rough": 0.6,
+          "vary": 0.3
+        },
+        "machine": {
+          "m": 3,
+          "bump": 1.6,
+          "rough": 0.4,
+          "emit": {
+            "hue": [
+              80,
+              160
+            ],
+            "sat": 0.5,
+            "val": 0.5
+          },
+          "glow": 0.3,
+          "vary": 0.25
+        },
+        "panel": {
+          "m": 5,
+          "bump": 1,
+          "rough": 0.75,
+          "vary": 0.45,
+          "tint": "#909890"
+        },
+        "shell": {
+          "m": 8,
+          "bump": 0.8,
+          "rough": 0.8,
+          "vary": 0.4,
+          "tint": "#a8a8a0"
+        },
+        "asphalt": {
+          "m": 6,
+          "bump": 1,
+          "rough": 0.8,
+          "bomb": "hex",
+          "vary": 0.4
+        },
+        "gravel": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.9,
+          "bomb": "hex",
+          "vary": 0.4
+        },
+        "tank": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.5,
+          "vary": 0.3,
+          "tint": "#c8c8c4"
+        },
+        "clad": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.3,
+          "tint": "#8c9488"
+        },
+        "liner": {
+          "m": 4,
+          "bump": 1.4,
+          "rough": 0.45,
+          "vary": 0.35,
+          "tint": "#8a9092"
+        },
+        "scrub": {
+          "m": 6,
+          "bump": 1,
+          "rough": 0.95,
+          "bomb": "hex",
+          "vary": 0.4
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor",
+          "zone": {
+            "r": 27.5,
+            "layer": "liner"
+          }
+        },
+        "wall": {
+          "side": "panel",
+          "top": "shared/concrete",
+          "base": "shared/hazard",
+          "baseH": 0.8
+        },
+        "ramp": {
+          "top": "yellow",
+          "side": "plate"
+        },
+        "deck": {
+          "top": "grate",
+          "side": "louvre"
+        },
+        "metal": {
+          "top": "plate",
+          "side": "machine"
+        },
+        "brick": {
+          "side": "liner",
+          "top": "plate"
+        },
+        "glow": {
+          "top": "coolant"
+        },
+        "ice": {
+          "top": "coolant"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "struct": {
+          "top": "plate",
+          "side": "shared/concrete"
+        },
+        "prop": {
+          "top": "plate",
+          "side": "clad"
+        },
+        "prop2": {
+          "side": "tank",
+          "top": "tank"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "canvas": {
+          "side": "shell",
+          "top": "shell"
+        }
+      },
+      "foot": [
+        "#30f0a0",
+        0.26,
+        [
+          "wall"
+        ]
+      ],
+      "cap": {
+        "layer": "shared/steel",
+        "h": 0.5,
+        "mats": [
+          "wall"
+        ]
+      },
+      "edge": {
+        "layer": "shared/hazard",
+        "w": 0.4,
+        "mats": [
+          "deck"
+        ]
+      },
+      "decals": {
+        "n": 130,
+        "k": 0.5,
+        "kinds": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          6,
+          7,
+          7,
+          13,
+          9,
+          8
+        ]
+      },
+      "shared": {
+        "steel": {
+          "tint": "#b4b8bc"
+        }
+      }
+    },
+    "downtown": {
+      "sheets": {
+        "downtown_a": [
+          "-",
+          "pavement",
+          "-",
+          "kerb"
+        ],
+        "downtown_c": [
+          "roof",
+          "retain",
+          "concrete",
+          "setts"
+        ],
+        "tex2/f1": [
+          "-",
+          "-",
+          "stone",
+          "street"
+        ],
+        "anti_asphalt": [
+          "street",
+          "-",
+          "-",
+          "felt"
+        ]
+      },
+      "layers": {
+        "street": {
+          "m": 7,
+          "bump": 1,
+          "rough": 0.75,
+          "bomb": "hex",
+          "vary": 0.45,
+          "tint": "#c0c0c8",
+          "gain": 2.0,
+          "blend": [
+            [
+              "shared/patch",
+              0.4
+            ]
+          ]
+        },
+        "felt": {
+          "m": 5,
+          "bump": 1.2,
+          "rough": 0.8,
+          "bomb": "hex",
+          "vary": 0.45,
+          "tint": "#d0c8c4",
+          "gain": 4.2,
+          "blend": [
+            [
+              "shared/patch",
+              0.35
+            ]
+          ]
+        },
+        "kerb": {
+          "m": 2,
+          "bump": 1,
+          "rough": 0.7,
+          "gain": 1.3
+        },
+        "brick": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35,
+          "var": 6
+        },
+        "brick_1": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "brick_2": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "brick_3": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "brick_4": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "brick_5": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "pavement": {
+          "m": 3,
+          "bump": 1,
+          "rough": 0.75,
+          "vary": 0.35,
+          "tint": "#c8c4c8",
+          "gain": 1.25
+        },
+        "roof": {
+          "m": 6,
+          "bump": 1.2,
+          "rough": 0.8,
+          "vary": 0.45,
+          "tint": "#c8c4cc",
+          "gain": 2.1
+        },
+        "stone": {
+          "m": 1.5,
+          "bump": 1,
+          "rough": 0.75,
+          "vary": 0.3,
+          "tint": "#b8b0a8",
+          "gain": 1.2
+        },
+        "concrete": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.75,
+          "vary": 0.4,
+          "tint": "#b0b2b8",
+          "gain": 1.15
+        },
+        "retain": {
+          "m": 2.4,
+          "bump": 1.8,
+          "rough": 0.8,
+          "vary": 0.4,
+          "gain": 1.5
+        },
+        "setts": {
+          "m": 3,
+          "bump": 1.6,
+          "rough": 0.6,
+          "vary": 0.35,
+          "tint": "#c4c4d0",
+          "gain": 1.7
+        },
+        "shops": {
+          "m": 6.25,
+          "h": 5,
+          "atlas": "shops",
+          "glow": 0.3,
+          "vary": 0.15
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "street",
+          "zone": {
+            "r": 21,
+            "layer": "setts",
+            "c": [
+              0,
+              6
+            ]
+          }
+        },
+        "wall": {
+          "side": "retain",
+          "top": "roof",
+          "base": "kerb",
+          "baseH": 0.6
+        },
+        "ramp": {
+          "top": "concrete",
+          "side": "concrete"
+        },
+        "deck": {
+          "top": "felt",
+          "side": "concrete"
+        },
+        "metal": {
+          "top": "felt",
+          "side": "brick",
+          "base": "shops",
+          "baseH": 5
+        },
+        "brick": {
+          "side": "brick",
+          "top": "felt"
+        },
+        "glow": {
+          "top": "street",
+          "side": "shared/screen"
+        },
+        "ice": {
+          "top": "street"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "stone",
+          "side": "stone"
+        },
+        "struct": {
+          "top": "concrete",
+          "side": "concrete"
+        },
+        "prop": {
+          "top": "shared/corrugated",
+          "side": "shared/corrugated"
+        },
+        "prop2": {
+          "top": "shared/rubber",
+          "side": "shared/rubber"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "canvas": {
+          "top": "shared/canvas",
+          "side": "shared/canvas"
+        }
+      },
+      "ceil": "concrete",
+      "zones": [
+        {
+          "layer": "street",
+          "rect": [
+            -43,
+            -62,
+            -20,
+            -40
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "street",
+          "rect": [
+            20,
+            -62,
+            43,
+            -40
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "street",
+          "rect": [
+            -8,
+            -62,
+            8,
+            -40
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "street",
+          "rect": [
+            -43,
+            38,
+            -20,
+            60
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "street",
+          "rect": [
+            20,
+            38,
+            43,
+            60
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "street",
+          "rect": [
+            -8,
+            38,
+            8,
+            60
+          ],
+          "y": [
+            -1,
+            17
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "felt",
+          "rect": [
+            -63,
+            26,
+            -50,
+            42
+          ],
+          "y": [
+            15,
+            18
+          ],
+          "mats": [
+            "ramp"
+          ]
+        },
+        {
+          "layer": "felt",
+          "rect": [
+            50,
+            26,
+            63,
+            42
+          ],
+          "y": [
+            15,
+            18
+          ],
+          "mats": [
+            "ramp"
+          ]
+        }
+      ],
+      "strips": {
+        "layer": "pavement",
+        "kerb": "kerb",
+        "mats": [
+          "floor",
+          "ramp"
+        ],
+        "rects": [
+          [
+            39.6,
+            -130,
+            43,
+            130,
+            -1,
+            0
+          ],
+          [
+            -43,
+            -130,
+            -39.6,
+            130,
+            1,
+            0
+          ]
+        ]
+      },
+      "modelGain": 0.62,
+      "blocks": [
+        5,
+        40
+      ],
+      "facade": {
+        "align": true,
+        "min": 3.4,
+        "exact": true,
+        "panels": true,
+        "ground": [
+          43,
+          -34,
+          0,
+          0,
+          16,
+          8,
+          16
+        ]
+      },
+      "foot": [
+        "#ff3a8a",
+        0
+      ],
+      "cap": {
+        "layer": "roof",
+        "h": 0.6,
+        "mats": [
+          "wall",
+          "brick"
+        ]
+      },
+      "edge": {
+        "layer": "kerb",
+        "w": 0.6,
+        "mats": [
+          "floor",
+          "deck"
+        ]
+      },
+      "shopfronts": true,
+      "wet": {
+        "k": 0.6,
+        "dry": 0.35,
+        "rough": 0.38,
+        "x": 43,
+        "occ": [
+          [
+            -20,
+            0,
+            -62,
+            -8,
+            8,
+            -40
+          ],
+          [
+            8,
+            0,
+            -62,
+            20,
+            8,
+            -40
+          ],
+          [
+            -20,
+            8,
+            38,
+            -8,
+            16,
+            60
+          ],
+          [
+            8,
+            8,
+            38,
+            20,
+            16,
+            60
+          ],
+          [
+            -20,
+            6.8,
+            -105,
+            20,
+            8,
+            -72
+          ],
+          [
+            -20,
+            6.8,
+            -72,
+            -8,
+            8,
+            -62
+          ],
+          [
+            8,
+            6.8,
+            -72,
+            20,
+            8,
+            -62
+          ],
+          [
+            -19,
+            0,
+            -104,
+            -18,
+            6.8,
+            -103
+          ],
+          [
+            -19,
+            0,
+            -74,
+            -18,
+            6.8,
+            -73
+          ],
+          [
+            18,
+            0,
+            -104,
+            19,
+            6.8,
+            -103
+          ],
+          [
+            18,
+            0,
+            -74,
+            19,
+            6.8,
+            -73
+          ],
+          [
+            -43,
+            0,
+            -54,
+            -20,
+            4.5,
+            -40
+          ],
+          [
+            20,
+            0,
+            -54,
+            43,
+            4.5,
+            -40
+          ],
+          [
+            -43,
+            8,
+            46,
+            -20,
+            12.5,
+            60
+          ],
+          [
+            20,
+            8,
+            46,
+            43,
+            12.5,
+            60
+          ],
+          [
+            -1.8,
+            8,
+            4.2,
+            1.8,
+            15,
+            7.8
+          ]
+        ]
+      },
+      "screen": {
+        "p": [
+          0,
+          29,
+          121.8
+        ],
+        "k": 3,
+        "minY": 12,
+        "hold": 5,
+        "colors": [
+          "#a9ff84",
+          "#b4ff40",
+          "#ff3b65",
+          "#e030ff",
+          "#9c40ff",
+          "#ffc920"
+        ]
+      },
+      "decals": {
+        "n": 90,
+        "k": 0.38,
+        "kinds": [
+          0,
+          1,
+          3,
+          5,
+          6,
+          6,
+          12,
+          13,
+          15,
+          15,
+          9
+        ]
+      },
+      "shared": {
+        "patch": {
+          "tint": "#c0c0c8",
+          "gain": 2.0
+        }
+      }
+    },
+    "plaza": {
+      "sheets": {
+        "plaza_a": [
+          "-",
+          "-",
+          "water",
+          "-"
+        ],
+        "plaza_b": [
+          "-",
+          "-",
+          "planter",
+          "lights"
+        ],
+        "anti_a": [
+          "-",
+          "travertine",
+          "-",
+          "-"
+        ],
+        "plaza_p1": [
+          "floor",
+          "band",
+          "asphalt",
+          "carpark"
+        ],
+        "plaza_p2": [
+          "ramp",
+          "tactile",
+          "drain",
+          "setts"
+        ],
+        "plaza_w1": [
+          "cladding",
+          "stained",
+          "cast",
+          "hedge"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 2,
+          "bump": 0.7,
+          "rough": 0.5,
+          "vary": 0.3,
+          "tint": "#80848c",
+          "gain": 0.75,
+          "pave": [
+            1,
+            1,
+            0,
+            0.012
+          ]
+        },
+        "travertine": {
+          "m": 2,
+          "bump": 0.8,
+          "rough": 0.35,
+          "vary": 0.4,
+          "tint": "#8c8a84",
+          "gain": 1.4,
+          "pave": [
+            1,
+            1,
+            0,
+            0.01
+          ]
+        },
+        "water": {
+          "m": 5,
+          "bump": 0.6,
+          "rough": 0.05,
+          "emit": {
+            "all": 0.0
+          },
+          "glow": 0.5
+        },
+        "ramp": {
+          "m": 3,
+          "bump": 1.6,
+          "rough": 0.7,
+          "vary": 0.3,
+          "tint": "#9a9890",
+          "gain": 1.9,
+          "bomb": "u",
+          "module": true
+        },
+        "planter": {
+          "m": 3,
+          "bump": 1.6,
+          "rough": 0.9,
+          "vary": 0.3
+        },
+        "lights": {
+          "m": 4,
+          "bump": 0.6,
+          "rough": 0.5,
+          "emit": {
+            "lum": 0.8
+          },
+          "glow": 0.2
+        },
+        "band": {
+          "m": 2,
+          "bump": 0.5,
+          "rough": 0.3,
+          "vary": 0.25,
+          "tint": "#80848c",
+          "gain": 2.2,
+          "pave": [
+            1,
+            1,
+            0,
+            0.012
+          ]
+        },
+        "asphalt": {
+          "m": 4,
+          "bump": 1.2,
+          "rough": 0.6,
+          "vary": 0.4,
+          "tint": "#80848c",
+          "gain": 6.5,
+          "bomb": "hex"
+        },
+        "carpark": {
+          "m": 5,
+          "bump": 0.6,
+          "rough": 0.35,
+          "vary": 0.4,
+          "tint": "#8a8c90",
+          "gain": 0.75,
+          "pave": [
+            6,
+            6,
+            0,
+            0.012
+          ]
+        },
+        "tactile": {
+          "m": 1.2,
+          "bump": 1.8,
+          "rough": 0.35,
+          "vary": 0.1,
+          "tint": "#80848c",
+          "gain": 2.0,
+          "module": true
+        },
+        "drain": {
+          "m": 0.5,
+          "bump": 2.0,
+          "rough": 0.5,
+          "vary": 0.1,
+          "gain": 1.6,
+          "module": true
+        },
+        "setts": {
+          "m": 1.2,
+          "bump": 1.6,
+          "rough": 0.6,
+          "vary": 0.35,
+          "tint": "#80848c",
+          "gain": 1.0,
+          "bomb": "u",
+          "module": true
+        },
+        "cladding": {
+          "m": 3,
+          "bump": 0.6,
+          "rough": 0.3,
+          "vary": 0.5,
+          "tint": "#8a8a90",
+          "pave": [
+            2.8,
+            1.4,
+            0.5,
+            0.01
+          ],
+          "blend": [
+            [
+              "stained",
+              -0.75
+            ]
+          ]
+        },
+        "stained": {
+          "m": 3,
+          "bump": 0.6,
+          "rough": 0.4,
+          "vary": 0.3,
+          "tint": "#8a8a90"
+        },
+        "cast": {
+          "m": 3,
+          "bump": 0.5,
+          "rough": 0.45,
+          "vary": 0.4,
+          "tint": "#8a8a90",
+          "bomb": "v"
+        },
+        "hedge": {
+          "m": 1.6,
+          "bump": 1.8,
+          "rough": 0.9,
+          "vary": 0.4,
+          "bomb": true
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "cladding",
+          "top": "travertine",
+          "base": "band",
+          "baseH": 1.4
+        },
+        "ramp": {
+          "top": "ramp",
+          "side": "cast"
+        },
+        "deck": {
+          "top": "travertine",
+          "side": "cast"
+        },
+        "metal": {
+          "top": "shared/concrete",
+          "side": "shared/concrete"
+        },
+        "brick": {
+          "side": "hedge",
+          "top": "planter"
+        },
+        "glow": {
+          "top": "water",
+          "side": "cast"
+        },
+        "ice": {
+          "top": "water"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "travertine",
+          "side": "shared/concrete"
+        },
+        "struct": {
+          "top": "travertine",
+          "side": "shared/concrete"
+        },
+        "prop": {
+          "top": "shared/corrugated",
+          "side": "shared/corrugated"
+        },
+        "prop2": {
+          "top": "shared/rubber",
+          "side": "shared/rubber"
+        },
+        "rail": {
+          "top": "shared/steel",
+          "side": "shared/steel"
+        },
+        "canvas": {
+          "top": "shared/canvas",
+          "side": "shared/canvas"
+        }
+      },
+      "ceil": "lights",
+      "foot": [
+        "#ffd23a",
+        0,
+        []
+      ],
+      "cap": {
+        "layer": "shared/concrete",
+        "h": 0.6,
+        "mats": [
+          "wall"
+        ]
+      },
+      "edge": {
+        "layer": "shared/hazard",
+        "w": 0.35,
+        "mats": [
+          "deck"
+        ]
+      },
+      "shopfronts": true,
+      "zones": [
+        {
+          "layer": "asphalt",
+          "rect": [
+            -109,
+            -7,
+            109,
+            7
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -109,
+            -8,
+            109,
+            -7
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -109,
+            7,
+            109,
+            8
+          ]
+        },
+        {
+          "layer": "asphalt",
+          "rect": [
+            38,
+            46,
+            109,
+            92
+          ]
+        },
+        {
+          "layer": "asphalt",
+          "rect": [
+            -109,
+            -105,
+            -38,
+            -60
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            64,
+            -65,
+            109,
+            -51
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -80.5,
+            -109,
+            -79.5,
+            109
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -60.5,
+            -109,
+            -59.5,
+            109
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            59.5,
+            -109,
+            60.5,
+            109
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            79.5,
+            -109,
+            80.5,
+            109
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -46,
+            -41,
+            46,
+            -40
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -46,
+            40,
+            46,
+            41
+          ]
+        },
+        {
+          "layer": "drain",
+          "rect": [
+            -47,
+            -7,
+            -46.5,
+            7
+          ]
+        },
+        {
+          "layer": "drain",
+          "rect": [
+            46.5,
+            -7,
+            47,
+            7
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -9,
+            64,
+            9,
+            65.2
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -9,
+            -65.2,
+            9,
+            -64
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -9,
+            38.8,
+            9,
+            40
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -9,
+            -40,
+            9,
+            -38.8
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "carpark",
+          "rect": [
+            -109,
+            45,
+            -62,
+            109
+          ],
+          "y": [
+            -0.5,
+            11
+          ]
+        },
+        {
+          "layer": "carpark",
+          "rect": [
+            60,
+            -109,
+            109,
+            -60
+          ],
+          "y": [
+            30,
+            40
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -33,
+            -7,
+            -19,
+            7
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            23.5,
+            14,
+            40.5,
+            34
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "floor",
+          "rect": [
+            12.5,
+            -32.5,
+            33.5,
+            -15.5
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "floor",
+          "rect": [
+            -33.5,
+            -32.5,
+            -12.5,
+            -15.5
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        }
+      ],
+      "decals": {
+        "n": 150,
+        "k": 0.5,
+        "kinds": [
+          0,
+          1,
+          1,
+          3,
+          4,
+          5,
+          5,
+          6,
+          6,
+          6,
+          12,
+          12,
+          13,
+          13,
+          14,
+          2
+        ]
+      }
+    },
+    "roadkill": {
+      "sheets": {
+        "roadkill_a": [
+          "floor",
+          "-",
+          "-",
+          "-"
+        ],
+        "roadkill_b": [
+          "-",
+          "-",
+          "girder",
+          "roof"
+        ],
+        "roadkill_c": [
+          "-",
+          "-",
+          "-",
+          "-"
+        ],
+        "anti_asphalt": [
+          "-",
+          "floor",
+          "-",
+          "-"
+        ],
+        "roadkill_q2": [
+          "panel",
+          "panelb",
+          "-",
+          "-"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 5,
+          "bump": 1,
+          "rough": 0.8,
+          "bomb": "hex",
+          "vary": 0.5,
+          "tint": "#9a98a4",
+          "gain": 5.0,
+          "blend": [
+            [
+              "shared/patch",
+              0.5
+            ]
+          ]
+        },
+        "deck": {
+          "m": 6,
+          "bump": 0.8,
+          "rough": 0.6,
+          "vary": 0.5,
+          "tint": "#a8a4a8",
+          "gain": 2.6,
+          "pave": [
+            6,
+            6,
+            0,
+            0.03
+          ]
+        },
+        "panel": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.75,
+          "vary": 0.6,
+          "tint": "#9a94a0",
+          "gain": 1.35,
+          "pave": [
+            4,
+            -3.5,
+            0,
+            0.03
+          ],
+          "blend": [
+            [
+              "panelb",
+              0.5
+            ]
+          ]
+        },
+        "panelb": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.4,
+          "tint": "#9a94a0",
+          "gain": 1.35
+        },
+        "warehouse": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "var": 5,
+          "tint": "#a89ca0"
+        },
+        "warehouse_1": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "warehouse_2": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "warehouse_3": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "warehouse_4": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "girder": {
+          "m": 2,
+          "bump": 1.2,
+          "rough": 0.6,
+          "gain": 1.5
+        },
+        "roof": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.85,
+          "bomb": "hex",
+          "vary": 0.4,
+          "gain": 1.4
+        },
+        "dock": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "var": 4,
+          "tint": "#a89ca0"
+        },
+        "dock_1": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "dock_2": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "dock_3": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "gain": 1.4,
+          "glow": 0.3,
+          "tint": "#a89ca0"
+        },
+        "container": {
+          "m": 2.6,
+          "bump": 1.6,
+          "rough": 0.5,
+          "vary": 0.3,
+          "gain": 0.6
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "panel",
+          "top": "roof"
+        },
+        "ramp": {
+          "top": "shared/patch",
+          "side": "panel"
+        },
+        "deck": {
+          "top": "deck",
+          "side": "shared/concrete"
+        },
+        "metal": {
+          "top": "roof",
+          "side": "warehouse",
+          "base": "dock",
+          "baseH": 4
+        },
+        "brick": {
+          "side": "panel",
+          "top": "roof"
+        },
+        "glow": {
+          "top": "floor",
+          "side": "warehouse"
+        },
+        "ice": {
+          "top": "floor"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "roof",
+          "side": "panel"
+        },
+        "struct": {
+          "top": "deck",
+          "side": "shared/concrete"
+        },
+        "prop": {
+          "top": "shared/corrugated",
+          "side": "container"
+        },
+        "prop2": {
+          "top": "shared/rubber",
+          "side": "shared/rubber"
+        },
+        "rail": {
+          "top": "girder",
+          "side": "girder"
+        },
+        "canvas": {
+          "top": "shared/canvas",
+          "side": "shared/canvas"
+        },
+        "canopy": {
+          "top": "shared/canopy",
+          "side": "shared/canopy"
+        }
+      },
+      "foot": [
+        "#ff8a1a",
+        0
+      ],
+      "cap": {
+        "layer": "girder",
+        "h": 0.5,
+        "mats": [
+          "wall"
+        ]
+      },
+      "edge": {
+        "layer": "girder",
+        "w": 0.0,
+        "mats": []
+      },
+      "lamp": [
+        "#fff0e0",
+        2.0
+      ],
+      "modelGain": 0.5,
+      "decals": {
+        "n": 140,
+        "k": 0.5,
+        "kinds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          4,
+          5,
+          7,
+          8,
+          15,
+          15,
+          9,
+          14,
+          6
+        ]
+      },
+      "shared": {
+        "patch": {
+          "tint": "#9a98a4",
+          "gain": 5.0
+        }
+      }
+    },
+    "dungeon": {
+      "sheets": {
+        "tex2/d1": [
+          "wall",
+          "floor",
+          "ceiling",
+          "ramp"
+        ],
+        "dungeon_a": [
+          "-",
+          "-",
+          "glow",
+          "-"
+        ],
+        "dungeon_b": [
+          "tiles",
+          "-",
+          "frieze",
+          "iron"
+        ],
+        "dungeon_c": [
+          "rock",
+          "moss",
+          "door",
+          "banner"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 5,
+          "bump": 1.2,
+          "rough": 0.55,
+          "bomb": false,
+          "vary": 0.45,
+          "tint": "#9a9ea8",
+          "gain": 2.4
+        },
+        "wall": {
+          "m": 4,
+          "bump": 1.6,
+          "rough": 0.8,
+          "bomb": false,
+          "vary": 0.45,
+          "gain": 1.8
+        },
+        "glow": {
+          "m": 3,
+          "bump": 0.6,
+          "rough": 0.3,
+          "emit": {
+            "all": 0.0
+          },
+          "glow": 1.3,
+          "vary": 0.15
+        },
+        "ramp": {
+          "m": 3,
+          "bump": 1.4,
+          "rough": 0.7,
+          "vary": 0.4,
+          "gain": 1.6
+        },
+        "tiles": {
+          "m": 3,
+          "bump": 1,
+          "rough": 0.35,
+          "vary": 0.35,
+          "gain": 1.4
+        },
+        "ceiling": {
+          "m": 6,
+          "bump": 1.2,
+          "rough": 0.8,
+          "bomb": false,
+          "vary": 0.4
+        },
+        "frieze": {
+          "m": 3,
+          "bump": 1.4,
+          "rough": 0.7,
+          "vary": 0.25
+        },
+        "iron": {
+          "m": 3,
+          "bump": 1.2,
+          "rough": 0.5,
+          "vary": 0.35
+        },
+        "rock": {
+          "m": 8,
+          "bump": 1.8,
+          "rough": 0.75,
+          "bomb": "hex",
+          "vary": 0.4,
+          "gain": 1.8
+        },
+        "moss": {
+          "m": 4,
+          "bump": 1.3,
+          "rough": 0.9,
+          "vary": 0.3,
+          "gain": 1.3
+        },
+        "door": {
+          "m": 3,
+          "module": true,
+          "bump": 1.4,
+          "rough": 0.6,
+          "vary": 0.2,
+          "gain": 1.6
+        },
+        "banner": {
+          "m": 3,
+          "module": true,
+          "bump": 0.5,
+          "rough": 0.9,
+          "vary": 0.12,
+          "gain": 1.5
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "wall",
+          "top": "ramp",
+          "base": "glow",
+          "baseH": 1.4
+        },
+        "ramp": {
+          "top": "ramp",
+          "side": "wall"
+        },
+        "deck": {
+          "top": "ramp",
+          "side": "wall"
+        },
+        "metal": {
+          "top": "ramp",
+          "side": "tiles"
+        },
+        "brick": {
+          "top": "door",
+          "side": "door"
+        },
+        "glow": {
+          "top": "glow",
+          "side": "glow"
+        },
+        "ice": {
+          "top": "rock",
+          "side": "rock"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "floor",
+          "side": "wall"
+        },
+        "struct": {
+          "top": "ramp",
+          "side": "wall"
+        },
+        "prop": {
+          "top": "banner",
+          "side": "banner"
+        },
+        "prop2": {
+          "top": "iron",
+          "side": "iron"
+        },
+        "rail": {
+          "top": "iron",
+          "side": "iron"
+        }
+      },
+      "ceil": "ceiling",
+      "foot": [
+        "#3a8cff",
+        0.8,
+        [
+          "metal"
+        ]
+      ],
+      "cap": {
+        "layer": "frieze",
+        "h": 1.2,
+        "mats": [
+          "wall",
+          "deck"
+        ]
+      },
+      "edge": {
+        "layer": "iron",
+        "w": 0.4,
+        "mats": [
+          "deck"
+        ]
+      },
+      "grow": {
+        "layer": "moss",
+        "amount": 0.75,
+        "puddles": 0.8,
+        "streak": 0.3
+      },
+      "decals": {
+        "n": 60,
+        "k": 0.5,
+        "kinds": [
+          6,
+          6,
+          13,
+          8,
+          14,
+          11
+        ]
+      }
+    },
+    "hirise": {
+      "sheets": {
+        "hirise_a": [
+          "floor",
+          "ramp",
+          "roof",
+          "block"
+        ],
+        "hirise_b": [
+          "concrete",
+          "soffit",
+          "galv",
+          "paint"
+        ],
+        "hirise_c": [
+          "bay",
+          "bay_1",
+          "bay_2",
+          "lobby"
+        ],
+        "anti_asphalt": [
+          "-",
+          "-",
+          "-",
+          "roof"
+        ],
+        "plaza_p1": [
+          "-",
+          "-",
+          "-",
+          "floor"
+        ]
+      },
+      "layers": {
+        "floor": {
+          "m": 5,
+          "bump": 0.8,
+          "rough": 0.45,
+          "vary": 0.4,
+          "gain": 1.5,
+          "pave": [
+            7.5,
+            7.5,
+            0,
+            0.012
+          ]
+        },
+        "ramp": {
+          "m": 3,
+          "bump": 1.4,
+          "rough": 0.7,
+          "vary": 0.3,
+          "gain": 1.4
+        },
+        "roof": {
+          "m": 5,
+          "bump": 1.2,
+          "rough": 0.8,
+          "bomb": "hex",
+          "vary": 0.4,
+          "gain": 2.4,
+          "blend": [
+            [
+              "shared/patch",
+              0.4
+            ]
+          ]
+        },
+        "block": {
+          "m": 3,
+          "bump": 1.0,
+          "rough": 0.5,
+          "vary": 0.3
+        },
+        "concrete": {
+          "m": 4,
+          "bump": 1.0,
+          "rough": 0.75,
+          "vary": 0.35,
+          "gain": 1.3
+        },
+        "soffit": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.8,
+          "vary": 0.35,
+          "gain": 1.3
+        },
+        "galv": {
+          "m": 1.5,
+          "bump": 0.6,
+          "rough": 0.35,
+          "vary": 0.2
+        },
+        "paint": {
+          "m": 2,
+          "bump": 0.4,
+          "rough": 0.4,
+          "vary": 0.15
+        },
+        "bay": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.5,
+          "vary": 0.12,
+          "var": 3,
+          "module": true
+        },
+        "bay_1": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.5,
+          "vary": 0.12,
+          "module": true
+        },
+        "bay_2": {
+          "m": 4,
+          "bump": 0.8,
+          "rough": 0.5,
+          "vary": 0.12,
+          "module": true
+        },
+        "lobby": {
+          "m": 4,
+          "bump": 0.6,
+          "rough": 0.3,
+          "vary": 0.0,
+          "var": 1,
+          "module": true,
+          "emit": {
+            "lum": 0.5
+          },
+          "glow": 0.9
+        },
+        "tube": {
+          "m": 2,
+          "bump": 0.0,
+          "rough": 0.3,
+          "emit": {
+            "all": 0.0
+          },
+          "glow": 2.2
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "floor"
+        },
+        "wall": {
+          "side": "concrete",
+          "top": "concrete"
+        },
+        "ramp": {
+          "top": "ramp",
+          "side": "concrete"
+        },
+        "deck": {
+          "top": "roof",
+          "side": "concrete"
+        },
+        "metal": {
+          "top": "galv",
+          "side": "galv"
+        },
+        "brick": {
+          "side": "bay",
+          "top": "roof"
+        },
+        "glow": {
+          "top": "tube",
+          "side": "tube"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "top": "shared/hazard",
+          "side": "shared/hazard"
+        },
+        "struct": {
+          "top": "concrete",
+          "side": "concrete"
+        },
+        "prop": {
+          "top": "paint",
+          "side": "paint"
+        },
+        "prop2": {
+          "top": "shared/rubber",
+          "side": "shared/rubber"
+        },
+        "rail": {
+          "top": "galv",
+          "side": "galv"
+        },
+        "ice": {
+          "side": "lobby",
+          "top": "concrete"
+        }
+      },
+      "ceil": "soffit",
+      "foot": [
+        "#2b78ff",
+        0,
+        []
+      ],
+      "modelGain": 0.95,
+      "glowTint": true,
+      "decals": {
+        "n": 110,
+        "k": 0.4,
+        "kinds": [
+          0,
+          1,
+          1,
+          2,
+          3,
+          5,
+          5,
+          6,
+          12,
+          13
+        ],
+        "mats": [
+          "floor",
+          "deck"
+        ]
+      },
+      "shared": {
+        "patch": {
+          "gain": 2.4
+        }
+      }
+    }
+  }
+}

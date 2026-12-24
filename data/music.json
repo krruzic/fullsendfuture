@@ -1,0 +1,43 @@
+{
+  "_about": "Loop points (s) per music track, from tools/audio/build.py; bpm and bars for reference.",
+  "menu": {
+    "loopStart": 3.83406,
+    "loopEnd": 112.21882,
+    "bpm": 124.0,
+    "bars": 56,
+    "seamMatch": 0.944,
+    "source": "menu.sa3.1.wav"
+  },
+  "battle1": {
+    "loopStart": 38.58571,
+    "loopEnd": 104.79283,
+    "bpm": 173.99,
+    "bars": 48,
+    "seamMatch": 0.976,
+    "source": "battle1.sa3.3.wav"
+  },
+  "battle2": {
+    "loopStart": 13.88363,
+    "loopEnd": 97.36229,
+    "bpm": 138.01,
+    "bars": 48,
+    "seamMatch": 0.882,
+    "source": "battle2.sa3.3.wav"
+  },
+  "battle3": {
+    "loopStart": 11.4851,
+    "loopEnd": 108.87862,
+    "bpm": 137.99,
+    "bars": 56,
+    "seamMatch": 0.779,
+    "source": "battle3.sa3.2.wav"
+  },
+  "battle4": {
+    "loopStart": 16.96338,
+    "loopEnd": 106.56338,
+    "bpm": 171.42,
+    "bars": 64,
+    "seamMatch": 0.971,
+    "source": "battle4.sa3.0.wav"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "_about": "Projectile models (docs/weapons.md \"Projectiles\"), written by tools/blender/proj_build.py: per item its size (x, y, z m), triangles (LOD0, LOD1) and points (tip, nozzle, light) in its frame (x left, y up, z forward = the nose, origin = the centre).",
+  "items": {
+    "grenade": {"size": [0.36, 0.36, 0.657], "tris": 900, "lod1": 360, "points": {"light": [0.0, 0.0, -0.33], "tip": [0.0, 0.0, 0.3]}},
+    "rocket": {"size": [0.37, 0.364, 1.23], "tris": 1100, "lod1": 440, "points": {"tip": [0.0, 0.0, 0.7], "nozzle": [0.0, 0.0, -0.54]}},
+    "missile": {"size": [0.378, 0.378, 1.438], "tris": 1300, "lod1": 520, "points": {"tip": [0.0, 0.0, 0.75], "nozzle": [0.0, 0.0, -0.7]}},
+    "casing": {"size": [0.096, 0.094, 0.209], "tris": 260, "lod1": 104, "points": {"tip": [0.0, 0.0, 0.12]}}
+  }
+}

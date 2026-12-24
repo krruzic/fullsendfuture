@@ -1,0 +1,9 @@
+A 2x2 grid of four square photographic material textures, each filling exactly one quadrant edge to edge, no borders, no gaps, no labels, no text. Each is a flat orthographic straight-on photo of a vertical surface under soft even overcast light: no shadows, no perspective, no vignette, no objects, uniform scale (each quadrant shows about 3 metres across), seamless and homogeneous so it can tile.
+
+Top-left: honed dark grey granite wall cladding, ONE continuous jointless slab (no joints, no seams, no panel lines), fine even grain with subtle lighter mineral flecks, very slight cloudy variation, clean.
+
+Top-right: the same honed dark grey granite cladding, jointless, but weathered: faint pale vertical rain streaks and mineral run-off marks running top to bottom, slight damp darker vertical patches, subtle and even over the whole quadrant, no joints, no seams.
+
+Bottom-left: smooth cast architectural concrete, warm light grey, ONE continuous jointless surface (no formwork lines, no tie holes, no panel joints), fine pores and a few small air bubbles, faint vertical weather streaks and soft water staining, even over the whole quadrant.
+
+Bottom-right: the side of a dense clipped boxwood hedge seen straight on: small dark green leaves filling the whole quadrant edge to edge, evenly trimmed flat, no gaps, no flowers, no soil, no sky.

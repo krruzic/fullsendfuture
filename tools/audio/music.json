@@ -1,0 +1,368 @@
+[
+ {
+  "out": "runs/gen/audio/music/menu.lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "A confident, cool menu theme for a futuristic arcade car-combat game set in 2049: instrumental electro-breaks at 128 BPM in A minor. Crunchy breakbeat drums with a tight snare, a rubbery analog bass line, glassy arpeggiated synths, wide detuned pads, vinyl-free modern hi-fi mix, late-90s arcade rave energy reimagined with modern sound design. Builds in layers but keeps a steady groove the whole time so it can loop. No vocals, no lyrics. Two minutes long. [0:00-0:15] drums and bass enter, [0:15-1:00] main groove with arpeggio hook, [1:00-1:30] breakdown with pads and filtered drums, [1:30-2:00] full groove returns, ends on the downbeat without a fade-out."
+  },
+  "purpose": "audio: music menu candidate 0 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/menu.lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "A confident, cool menu theme for a futuristic arcade car-combat game set in 2049: instrumental electro-breaks at 128 BPM in A minor. Crunchy breakbeat drums with a tight snare, a rubbery analog bass line, glassy arpeggiated synths, wide detuned pads, vinyl-free modern hi-fi mix, late-90s arcade rave energy reimagined with modern sound design. Builds in layers but keeps a steady groove the whole time so it can loop. No vocals, no lyrics. Two minutes long. [0:00-0:15] drums and bass enter, [0:15-1:00] main groove with arpeggio hook, [1:00-1:30] breakdown with pads and filtered drums, [1:30-2:00] full groove returns, ends on the downbeat without a fade-out."
+  },
+  "purpose": "audio: music menu candidate 1 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/menu.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "A confident, cool menu theme for a futuristic arcade car-combat game set in 2049: instrumental electro-breaks at 128 BPM in A minor. Crunchy breakbeat drums with a tight snare, a rubbery analog bass line, glassy arpeggiated synths, wide detuned pads, vinyl-free modern hi-fi mix, late-90s arcade rave energy reimagined with modern sound design. Builds in layers but keeps a steady groove the whole time so it can loop. No vocals, no lyrics. 128 BPM.",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, lo-fi, muddy, fade out, silence"
+  },
+  "purpose": "audio: music menu candidate (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Aggressive instrumental drum and bass for a futuristic arcade car-combat game set in 2049, 174 BPM in F minor. Fast chopped breakbeats, a huge growling reese bass, metallic stabs, sirens and sci-fi sweeps, relentless driving energy, late-90s techstep attitude with a modern, punchy, loud mix. No vocals, no lyrics. Two minutes long, high energy from the first bar, no long intro, no fade-out: [0:00-0:08] short drum fill, [0:08-0:50] full drop, [0:50-1:05] short tension break with risers, [1:05-2:00] second drop, harder, ends on the downbeat."
+  },
+  "purpose": "audio: music battle1 candidate 0 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Aggressive instrumental drum and bass for a futuristic arcade car-combat game set in 2049, 174 BPM in F minor. Fast chopped breakbeats, a huge growling reese bass, metallic stabs, sirens and sci-fi sweeps, relentless driving energy, late-90s techstep attitude with a modern, punchy, loud mix. No vocals, no lyrics. Two minutes long, high energy from the first bar, no long intro, no fade-out: [0:00-0:08] short drum fill, [0:08-0:50] full drop, [0:50-1:05] short tension break with risers, [1:05-2:00] second drop, harder, ends on the downbeat."
+  },
+  "purpose": "audio: music battle1 candidate 1 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Aggressive instrumental drum and bass for a futuristic arcade car-combat game set in 2049, 174 BPM in F minor. Fast chopped breakbeats, a huge growling reese bass, metallic stabs, sirens and sci-fi sweeps, relentless driving energy, late-90s techstep attitude with a modern, punchy, loud mix. No vocals, no lyrics. 174 BPM.",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, lo-fi, muddy, fade out, silence"
+  },
+  "purpose": "audio: music battle1 candidate (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat for a futuristic arcade car-combat game set in 2049, 140 BPM in E minor. Heavy distorted breakbeat drums, a squelching acid 303 bass line, a gritty distorted synth riff like an electric guitar, rave horn stabs, reversed cymbals, swaggering and aggressive, late-90s electronica energy with a modern, wide, punchy mix. No vocals, no lyrics, no spoken words. Two minutes long, steady high energy throughout, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle2 candidate 0 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat for a futuristic arcade car-combat game set in 2049, 140 BPM in E minor. Heavy distorted breakbeat drums, a squelching acid 303 bass line, a gritty distorted synth riff like an electric guitar, rave horn stabs, reversed cymbals, swaggering and aggressive, late-90s electronica energy with a modern, wide, punchy mix. No vocals, no lyrics, no spoken words. Two minutes long, steady high energy throughout, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle2 candidate 1 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat for a futuristic arcade car-combat game set in 2049, 140 BPM in E minor. Heavy distorted breakbeat drums, a squelching acid 303 bass line, a gritty distorted synth riff like an electric guitar, rave horn stabs, reversed cymbals, swaggering and aggressive, late-90s electronica energy with a modern, wide, punchy mix. No vocals, no lyrics, no spoken words. 140 BPM.",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, lo-fi, muddy, fade out, silence"
+  },
+  "purpose": "audio: music battle2 candidate (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Driving instrumental hard techno for a futuristic arcade car-combat game set in 2049, 136 BPM in D minor. Pounding distorted four-on-the-floor kick, rolling off-beat bass, industrial metallic percussion, a screaming hoover rave synth lead, acid squelches, big filter sweeps and risers into each drop, dark neon night-city mood, modern loud club mix. No vocals, no lyrics. Two minutes long, keeps the groove locked for looping, no long intro, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle3 candidate 0 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Driving instrumental hard techno for a futuristic arcade car-combat game set in 2049, 136 BPM in D minor. Pounding distorted four-on-the-floor kick, rolling off-beat bass, industrial metallic percussion, a screaming hoover rave synth lead, acid squelches, big filter sweeps and risers into each drop, dark neon night-city mood, modern loud club mix. No vocals, no lyrics. Two minutes long, keeps the groove locked for looping, no long intro, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle3 candidate 1 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Driving instrumental hard techno for a futuristic arcade car-combat game set in 2049, 136 BPM in D minor. Pounding distorted four-on-the-floor kick, rolling off-beat bass, industrial metallic percussion, a screaming hoover rave synth lead, acid squelches, big filter sweeps and risers into each drop, dark neon night-city mood, modern loud club mix. No vocals, no lyrics. 136 BPM.",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, lo-fi, muddy, fade out, silence"
+  },
+  "purpose": "audio: music battle3 candidate (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Epic instrumental electro-breakbeat with trance leads for a futuristic arcade car-combat game set in 2049, 150 BPM in G minor. Fast syncopated breakbeat drums, a pulsing sidechained bass, soaring supersaw lead melody, arpeggiated sequences, cinematic hits and sub drops, heroic and urgent, late-90s arcade racing soundtrack energy with modern production. No vocals, no lyrics. Two minutes long, full energy throughout, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle4 candidate 0 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Epic instrumental electro-breakbeat with trance leads for a futuristic arcade car-combat game set in 2049, 150 BPM in G minor. Fast syncopated breakbeat drums, a pulsing sidechained bass, soaring supersaw lead melody, arpeggiated sequences, cinematic hits and sub drops, heroic and urgent, late-90s arcade racing soundtrack energy with modern production. No vocals, no lyrics. Two minutes long, full energy throughout, no fade-out, ends on the downbeat."
+  },
+  "purpose": "audio: music battle4 candidate 1 (Lyria 3.5)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Epic instrumental electro-breakbeat with trance leads for a futuristic arcade car-combat game set in 2049, 150 BPM in G minor. Fast syncopated breakbeat drums, a pulsing sidechained bass, soaring supersaw lead melody, arpeggiated sequences, cinematic hits and sub drops, heroic and urgent, late-90s arcade racing soundtrack energy with modern production. No vocals, no lyrics. 150 BPM.",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, lo-fi, muddy, fade out, silence"
+  },
+  "purpose": "audio: music battle4 candidate (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "A short triumphant victory sting for a futuristic arcade car-combat game: a big rising synth sweep into a massive detuned supersaw chord stab with a breakbeat drum fill and an orchestral hit, bright and heroic, ringing out with a long reverb tail. Instrumental, no vocals.",
+   "duration": 9,
+   "output_format": "wav",
+   "negative_prompt": "vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 0 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "A short triumphant victory sting for a futuristic arcade car-combat game: a big rising synth sweep into a massive detuned supersaw chord stab with a breakbeat drum fill and an orchestral hit, bright and heroic, ringing out with a long reverb tail. Instrumental, no vocals.",
+   "duration": 9,
+   "output_format": "wav",
+   "negative_prompt": "vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "A short triumphant victory sting for a futuristic arcade car-combat game: a big rising synth sweep into a massive detuned supersaw chord stab with a breakbeat drum fill and an orchestral hit, bright and heroic, ringing out with a long reverb tail. Instrumental, no vocals.",
+   "duration": 9,
+   "output_format": "wav",
+   "negative_prompt": "vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/menu.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat electro-breaks, 124 BPM, A minor, cool confident swagger, crunchy funky breakbeat drums, rubbery analog bass, glassy arpeggiated synth hook, wide detuned pads, late-90s arcade racing game garage menu theme, futuristic 2049 neon city at night, modern hi-fi punchy mix, steady groove, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music menu candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/menu.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat electro-breaks, 124 BPM, A minor, cool confident swagger, crunchy funky breakbeat drums, rubbery analog bass, glassy arpeggiated synth hook, wide detuned pads, late-90s arcade racing game garage menu theme, futuristic 2049 neon city at night, modern hi-fi punchy mix, steady groove, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music menu candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/menu.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat electro-breaks, 124 BPM, A minor, cool confident swagger, crunchy funky breakbeat drums, rubbery analog bass, glassy arpeggiated synth hook, wide detuned pads, late-90s arcade racing game garage menu theme, futuristic 2049 neon city at night, modern hi-fi punchy mix, steady groove, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music menu candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental techstep drum and bass, 174 BPM, F minor, fast chopped amen breakbeats, huge growling reese bass, metallic industrial stabs, sci-fi sirens, dark and relentless, late-90s arcade racing game soundtrack, futuristic 2049, modern punchy loud mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle1 candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental techstep drum and bass, 174 BPM, F minor, fast chopped amen breakbeats, huge growling reese bass, metallic industrial stabs, sci-fi sirens, dark and relentless, late-90s arcade racing game soundtrack, futuristic 2049, modern punchy loud mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle1 candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle1.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental techstep drum and bass, 174 BPM, F minor, fast chopped amen breakbeats, huge growling reese bass, metallic industrial stabs, sci-fi sirens, dark and relentless, late-90s arcade racing game soundtrack, futuristic 2049, modern punchy loud mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle1 candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat, 138 BPM, E minor, heavy distorted funky breakbeat drums, squelching acid 303 bassline, gritty distorted synth riff, rave horn stabs, aggressive swagger, late-90s arcade racing game soundtrack, futuristic 2049, modern wide punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle2 candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat, 138 BPM, E minor, heavy distorted funky breakbeat drums, squelching acid 303 bassline, gritty distorted synth riff, rave horn stabs, aggressive swagger, late-90s arcade racing game soundtrack, futuristic 2049, modern wide punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle2 candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle2.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat breakbeat, 138 BPM, E minor, heavy distorted funky breakbeat drums, squelching acid 303 bassline, gritty distorted synth riff, rave horn stabs, aggressive swagger, late-90s arcade racing game soundtrack, futuristic 2049, modern wide punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle2 candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental hard acid techno, 138 BPM, D minor, pounding distorted kick drum, rolling off-beat bass, industrial metallic percussion, screaming hoover rave synth, squelching acid 303, filter sweeps, dark neon night city, late-90s arcade racing game soundtrack, modern heavy loud mix, constant driving energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle3 candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental hard acid techno, 138 BPM, D minor, pounding distorted kick drum, rolling off-beat bass, industrial metallic percussion, screaming hoover rave synth, squelching acid 303, filter sweeps, dark neon night city, late-90s arcade racing game soundtrack, modern heavy loud mix, constant driving energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle3 candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle3.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental hard acid techno, 138 BPM, D minor, pounding distorted kick drum, rolling off-beat bass, industrial metallic percussion, screaming hoover rave synth, squelching acid 303, filter sweeps, dark neon night city, late-90s arcade racing game soundtrack, modern heavy loud mix, constant driving energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle3 candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental jungle techno breakbeat, 160 BPM, G minor, fast syncopated breakbeats, deep sub bass, urgent arpeggiated analog sequences, heroic synth lead riff, cinematic impacts, futuristic 2049 arcade car combat, late-90s racing game soundtrack energy, modern punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle4 candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental jungle techno breakbeat, 160 BPM, G minor, fast syncopated breakbeats, deep sub bass, urgent arpeggiated analog sequences, heroic synth lead riff, cinematic impacts, futuristic 2049 arcade car combat, late-90s racing game soundtrack energy, modern punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle4 candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/battle4.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental jungle techno breakbeat, 160 BPM, G minor, fast syncopated breakbeats, deep sub bass, urgent arpeggiated analog sequences, heroic synth lead riff, cinematic impacts, futuristic 2049 arcade car combat, late-90s racing game soundtrack energy, modern punchy mix, constant high energy, no breakdown, no vocals",
+   "duration": 120,
+   "output_format": "wav",
+   "negative_prompt": "vocals, singing, speech, shouting, lo-fi, muddy, fade out, silence, breakdown, ambient, edm festival, dubstep"
+  },
+  "purpose": "audio: music battle4 candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Six-second victory jingle for a late-90s arcade racing game: a fast breakbeat drum fill and rising acid synth riff into a triumphant rave synth stab chord with a sub-bass hit, then the chord rings out and decays, electronic techno, energetic, bright, instrumental",
+   "duration": 7,
+   "output_format": "wav",
+   "negative_prompt": "orchestral, cinematic trailer, vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.4.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Six-second victory jingle for a late-90s arcade racing game: a fast breakbeat drum fill and rising acid synth riff into a triumphant rave synth stab chord with a sub-bass hit, then the chord rings out and decays, electronic techno, energetic, bright, instrumental",
+   "duration": 7,
+   "output_format": "wav",
+   "negative_prompt": "orchestral, cinematic trailer, vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 4 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/results.sa3.5.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Six-second victory jingle for a late-90s arcade racing game: a fast breakbeat drum fill and rising acid synth riff into a triumphant rave synth stab chord with a sub-bass hit, then the chord rings out and decays, electronic techno, energetic, bright, instrumental",
+   "duration": 7,
+   "output_format": "wav",
+   "negative_prompt": "orchestral, cinematic trailer, vocals, speech, lo-fi, muddy"
+  },
+  "purpose": "audio: music results sting candidate 5 (Stable Audio 3 medium)"
+ }
+]

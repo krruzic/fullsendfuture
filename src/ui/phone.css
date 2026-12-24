@@ -1,0 +1,2015 @@
+/* The front end on a phone (#fe.phone: a handheld in landscape, 568 x 320 to 932 x 430 CSS px; src/ui/frontend.ts
+   sets it once at boot). Same screens, same DOM, same FSF LIVE language (ink / paper / the accent, Big Shoulders
+   numerals, mono kickers, hard slabs), re-flowed in real CSS px: the stage isn't zoomed. Every screen is a 48 px
+   header (BACK, the FSF square, the segment's title), a body that scrolls with a finger where it is longer than the
+   screen, and a primary action that stays put. Everything tappable is at least 44 px high.
+   This file is unlayered and the desktop sheets are in the layer `fe` (fe.css), so any rule here wins; the reset
+   below clears the desktop layout from everything inside a screen (shared pieces: swatches, liveries, rims, plans,
+   pad glyphs, stat bars, meters, the tag keyboard keep theirs), and the rules after it lay the phone out. */
+
+:where(#fe.phone .stage > .screen),
+:where(
+  #fe.phone
+    .stage
+    > .screen
+    *:not(.swatch, .liv, .rim, .plan, .pad, .wimg, .seg10, .seg10 *, .meter, .meter *, .tagentry, .tagentry *)
+) {
+  all: revert;
+  box-sizing: border-box;
+  font-style: normal;
+}
+:where(#fe.phone .stage > .screen)::before,
+:where(#fe.phone .stage > .screen)::after,
+:where(#fe.phone .stage > .screen *:not(.liv, .rim, .plan, .pad, .seg10 *, .meter *, .tagentry, .tagentry *))::before,
+:where(#fe.phone .stage > .screen *:not(.liv, .rim, .plan, .pad, .seg10 *, .meter *, .tagentry, .tagentry *))::after {
+  all: revert;
+}
+
+#fe.phone {
+  --hd: 48px;
+  --gut: 12px;
+  font-size: 14px;
+}
+:where(#fe.phone .stage) > .screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding-top: var(--hd);
+  pointer-events: none;
+}
+:where(#fe.phone .stage) > .screen.on {
+  display: block;
+  pointer-events: auto;
+}
+:where(#fe.phone .stage) > .screen.out {
+  display: none;
+}
+/* everything that scrolls with a finger (the page itself never does: index.html) */
+#fe.phone .rd .rl,
+#fe.phone .opts .body,
+#fe.phone .opts .side,
+#fe.phone .setup .venues,
+#fe.phone .setup .cardbox .rl,
+#fe.phone .rulebook .rbody,
+#fe.phone .rulebook .rside,
+#fe.phone .rulebook .groups,
+#fe.phone .pcars .ppanel,
+#fe.phone .pcars .ptabs,
+#fe.phone .pcars .pothers,
+#fe.phone .records .rleft,
+#fe.phone .records .prof,
+#fe.phone .results .right,
+#fe.phone .opts .tabs,
+#fe.phone .tagentry .tl {
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+#fe.phone .rulebook .groups,
+#fe.phone .pcars .ptabs,
+#fe.phone .pcars .pothers,
+#fe.phone .opts .tabs {
+  overflow: auto hidden;
+  touch-action: pan-x;
+}
+#fe.phone ::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── chrome: BACK, the bug as the header, LIVE, ticker, toast, room chip ── */
+
+#fe.phone .tback {
+  display: flex;
+  left: 0;
+  top: 0;
+  bottom: auto;
+  width: 52px;
+  height: var(--hd);
+  padding: 0 0 4px;
+  justify-content: center;
+  border-top: 0;
+  clip-path: none;
+  background: var(--ink);
+  color: var(--paper);
+  font: 900 34px/1 "Big Shoulders";
+  letter-spacing: 0;
+  box-shadow: inset 0 -3px 0 var(--acc);
+}
+#fe.phone[data-screen="title"] .tback,
+#fe.phone[data-screen="results"] .tback,
+#fe.phone[data-screen="loading"] .tback,
+#fe.phone[data-screen="match"] .tback,
+#fe.phone.in-match .tback {
+  display: none;
+}
+#fe.phone .bug {
+  left: 52px;
+  top: 0;
+  height: var(--hd);
+  align-items: stretch;
+}
+#fe.phone[data-screen="title"] .bug,
+#fe.phone[data-screen="loading"] .bug {
+  left: 0;
+}
+#fe.phone .bug .sq {
+  font-size: 24px;
+  padding: 0 9px 0 8px;
+}
+#fe.phone .bug .tx {
+  display: none;
+}
+#fe.phone[data-screen="title"] .bug .tx {
+  display: flex;
+  padding: 0 10px;
+}
+#fe.phone .bug .tx b {
+  font-size: 20px;
+}
+#fe.phone .bug .tx i {
+  font-size: 8px;
+}
+#fe.phone .bug .seg {
+  padding: 0 12px;
+  border-left-width: 3px;
+  background: var(--ink);
+}
+#fe.phone .bug .seg i {
+  font-size: 9px;
+}
+#fe.phone .bug .seg b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+#fe.phone .live {
+  right: 0;
+  top: 0;
+  height: 32px;
+}
+#fe.phone .live .rec {
+  font-size: 12px;
+  padding: 0 10px;
+  gap: 6px;
+}
+#fe.phone .live .rec::before {
+  width: 8px;
+  height: 8px;
+}
+#fe.phone .live .tc {
+  padding: 0 10px;
+}
+#fe.phone .live .tc b {
+  font-size: 12px;
+}
+#fe.phone .live .tc i {
+  font-size: 8px;
+}
+#fe.phone .ticker,
+#fe.phone .ticker.on {
+  display: none;
+}
+#fe.phone[data-screen="title"] .ticker.on {
+  display: flex;
+  height: 26px;
+}
+#fe.phone .ticker .lead {
+  visibility: visible;
+  padding: 0 22px 0 12px;
+  font-size: 10px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+#fe.phone .ticker .strip {
+  gap: 14px;
+  padding-left: 14px;
+  font-size: 12px;
+}
+#fe.phone .ticker .tb {
+  height: 20px;
+}
+#fe.phone .ticker .d {
+  width: 5px;
+  height: 5px;
+}
+#fe.phone .ticker em {
+  font-size: 11px;
+}
+#fe.phone .toast {
+  bottom: 60px;
+  max-width: 92%;
+  padding: 10px 14px;
+  border-left-width: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 70;
+}
+#fe.phone .netchip {
+  left: auto;
+  right: 0;
+  top: 0;
+  transform: none;
+  height: 22px;
+  padding: 0 8px;
+  border-bottom-width: 2px;
+  font-size: 10px;
+  line-height: 20px;
+  letter-spacing: 0.08em;
+}
+#fe.phone .netwait {
+  padding: 12px 20px;
+  border-top-width: 5px;
+}
+#fe.phone .netwait b {
+  font-size: 30px;
+}
+#fe.phone .netwait i {
+  font-size: 11px;
+  margin-top: 6px;
+}
+/* Rush's pause box: scaled so each line is a 44 px target. (The pause screen is being redesigned by the menu agent,
+   phones included: these two rules are a stopgap and theirs to replace; docs/handoff.md.) */
+#fe.phone .stage0 {
+  transform: translate(-50%, -50%) scale(calc(var(--k, 1) * 1.7));
+}
+#fe.phone .pause .box .list > * {
+  padding: 8px 28px;
+}
+
+/* ── shared pieces ── */
+
+#fe.phone .stage .k {
+  font: 700 10px "JetBrains Mono";
+  letter-spacing: 0.2em;
+  color: var(--acc);
+  text-transform: uppercase;
+}
+#fe.phone .veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(10, 11, 15, 0.9) 0, rgba(10, 11, 15, 0.7) 55%, rgba(10, 11, 15, 0.15) 100%);
+}
+/* rows: the rundown, the match card, the options, the rulebook */
+#fe.phone .rl {
+  display: flex;
+  flex-direction: column;
+}
+#fe.phone .rl .r {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 50px;
+  padding: 3px 6px 3px 14px;
+  border-top: 1px solid var(--hair);
+}
+#fe.phone .rl .r.sel {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 4px 0 0 var(--acc);
+}
+#fe.phone .rl .r.off {
+  opacity: 0.35;
+}
+#fe.phone .rl .n {
+  width: 22px;
+  flex: none;
+  font: 700 10px "JetBrains Mono";
+  opacity: 0.5;
+}
+#fe.phone .rl .l {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 800 13px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .rl .v {
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  text-align: center;
+  font: 800 20px "Big Shoulders";
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .rl .d {
+  flex: none;
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.6;
+}
+#fe.phone .rl .st {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+  font-size: 18px;
+  opacity: 0.85;
+}
+#fe.phone .rl .sw {
+  flex: none;
+  position: relative;
+  width: 60px;
+  height: 44px;
+}
+#fe.phone .rl .sw::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 10px;
+  height: 24px;
+  border: 2px solid currentColor;
+  opacity: 0.6;
+}
+#fe.phone .rl .sw::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 15px;
+  width: 16px;
+  height: 14px;
+  background: currentColor;
+  transition: translate 0.12s;
+}
+#fe.phone .rl .sw.on::before {
+  background: var(--acc);
+  border-color: var(--acc);
+  opacity: 1;
+}
+#fe.phone .rl .sw.on::after {
+  translate: 22px 0;
+  background: var(--ink);
+}
+/* a slab button: the primary action of a screen */
+#fe.phone .setup .step1,
+#fe.phone .setup .go,
+#fe.phone .pcars .plock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  background: var(--acc);
+  color: var(--ink);
+  font: 900 26px/1 "Big Shoulders";
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ── title ── */
+
+#fe.phone .title.on {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
+  padding: var(--hd) 24px 34px;
+}
+#fe.phone .title .logo {
+  width: min(46%, 340px);
+  height: auto;
+}
+#fe.phone .title .strap {
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+#fe.phone .title .press .slab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 0 22px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: -6px 0 0 var(--acc);
+  font: 900 30px/1 "Big Shoulders";
+  text-transform: uppercase;
+  animation: fe-pulse 1.6s ease-in-out infinite;
+}
+#fe.phone .title .presshint {
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .now {
+  position: absolute;
+  right: 12px;
+  top: 40px;
+  text-align: right;
+}
+#fe.phone .now .t {
+  font: 800 18px "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .now .s {
+  font: 500 11px "Archivo";
+  opacity: 0.8;
+}
+#fe.phone .title .grid,
+#fe.phone .main-menu .grid {
+  display: none;
+}
+
+/* ── the rundown (main menu) and ONLINE's menu ── */
+
+#fe.phone .main-menu.on {
+  display: grid;
+  grid-template-columns: minmax(150px, 30%) 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: var(--gut);
+  padding-left: var(--gut);
+}
+#fe.phone .main-menu .logo {
+  grid-column: 1;
+  align-self: start;
+  width: 100%;
+  max-width: 250px;
+  height: auto;
+  margin-top: 12px;
+}
+#fe.phone .main-menu .now {
+  left: var(--gut);
+  right: auto;
+  top: auto;
+  bottom: 10px;
+  text-align: left;
+}
+#fe.phone .main-menu .rd {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(10, 11, 15, 0.55);
+}
+#fe.phone .rd .hd {
+  display: flex;
+  justify-content: space-between;
+  flex: none;
+  padding: 5px 12px 4px;
+  font: 600 9px "JetBrains Mono";
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .rd .rl {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#fe.phone .rl.rundown .r {
+  min-height: 49px;
+  padding-left: 10px;
+}
+#fe.phone .rl.rundown .l {
+  flex: 0 0 auto;
+  font: 800 30px/1 "Big Shoulders";
+  letter-spacing: 0.01em;
+}
+#fe.phone .rl.rundown .d {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  padding-right: 8px;
+}
+#fe.phone .online-menu .netstatus {
+  flex: none;
+  min-height: 26px;
+  padding: 6px 12px;
+  font: 700 11px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  color: var(--acc);
+}
+/* the room-code pad: the code on the left, the letters on the right */
+#fe.phone .online-menu .netcode {
+  display: none;
+}
+#fe.phone .online-menu.typing.on {
+  grid-template-columns: 1fr auto;
+  padding: var(--hd) var(--gut) 0;
+}
+#fe.phone .online-menu.typing .logo,
+#fe.phone .online-menu.typing .rd > :not(.netstatus) {
+  display: none;
+}
+#fe.phone .online-menu.typing .rd {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  background: none;
+}
+#fe.phone .online-menu.typing .netcode {
+  display: contents;
+}
+#fe.phone .netcode > .k {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 12px;
+}
+#fe.phone .netcode .cells {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  display: flex;
+  gap: 6px;
+  margin-top: 34px;
+}
+#fe.phone .netcode .cells b {
+  flex: 1 1 0;
+  max-width: 56px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: var(--ink);
+  font: 900 46px/1 "Big Shoulders";
+}
+#fe.phone .netcode .cells b.cur {
+  outline: 3px solid var(--acc);
+}
+#fe.phone .netcode .khint {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 108px;
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .netcode .keys {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(44px, 54px));
+  grid-auto-rows: minmax(44px, 56px);
+  gap: 4px;
+  height: min(100% - 16px, 240px);
+}
+#fe.phone .netcode .key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(242, 239, 232, 0.3);
+  background: rgba(10, 11, 15, 0.7);
+  font: 800 24px "Big Shoulders";
+}
+#fe.phone .netcode .key.wide {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+#fe.phone .netcode .key:last-child {
+  background: var(--acc);
+  color: var(--ink);
+  border-color: var(--acc);
+}
+
+/* ── options ── */
+
+#fe.phone .opts.on {
+  display: grid;
+  grid-template: "tabs tabs" 48px "body side" minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr);
+  background: rgba(10, 11, 15, 0.55);
+}
+#fe.phone .opts .hd,
+#fe.phone .opts .tabs > .pad,
+#fe.phone .opts .side > .k {
+  display: none;
+}
+#fe.phone .opts .tabs {
+  grid-area: tabs;
+  display: flex;
+  gap: 4px;
+  padding: 0 var(--gut);
+}
+#fe.phone .opts .tab,
+#fe.phone .records .tab {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px 0;
+  border-bottom: 3px solid var(--hair);
+}
+#fe.phone .tab i {
+  font: 700 9px "JetBrains Mono";
+  color: var(--acc);
+}
+#fe.phone .tab b {
+  font: 800 22px/1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .tab.sel {
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom-color: var(--acc);
+}
+#fe.phone .opts .body {
+  grid-area: body;
+}
+#fe.phone .opts .side {
+  grid-area: side;
+  padding: 10px var(--gut) 12px;
+  border-left: 1px solid var(--hair);
+}
+#fe.phone .opts .side .t {
+  font: 800 18px/1.1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .opts .side .s {
+  margin-top: 6px;
+  font: 400 14px/1.4 "Archivo";
+  opacity: 0.85;
+}
+#fe.phone .opts .binds {
+  margin-top: 8px;
+}
+#fe.phone .opts .binds .b {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
+  border-top: 1px solid var(--hair);
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.08em;
+}
+#fe.phone .opts .binds .b .pad {
+  min-width: 24px;
+  height: 22px;
+  font-size: 11px;
+}
+
+/* ── credits ── */
+
+#fe.phone .credits.on {
+  background: rgba(10, 11, 15, 0.75);
+}
+#fe.phone .credits .roll {
+  position: absolute;
+  inset: var(--hd) 0 10px;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+  mask: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+#fe.phone .credits .inner {
+  text-align: center;
+}
+#fe.phone .credits .top .t {
+  font: 900 40px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .credits .blk {
+  margin-top: 26px;
+}
+#fe.phone .credits .blk .l {
+  font: 500 15px/1.5 "Archivo";
+}
+#fe.phone .credits .fine {
+  margin-top: 30px;
+  font: 500 10px "JetBrains Mono";
+  opacity: 0.6;
+}
+#fe.phone .credits .hint {
+  display: none;
+}
+
+/* ── battle setup: the stage (a tall list beside the preview), then the match card ── */
+
+#fe.phone .setup.on {
+  display: grid;
+  grid-template:
+    "side win" minmax(0, 1fr)
+    "side field" auto
+    "side go" auto / minmax(180px, 34%) 1fr;
+  background: var(--ink);
+}
+#fe.phone .setup .side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#fe.phone .setup .side .hd,
+#fe.phone .setup .sweep,
+#fe.phone .setup .bigplan,
+#fe.phone .setup .facts,
+#fe.phone .setup .step1 .k,
+#fe.phone .setup .step1 .bk,
+#fe.phone .setup .step1 .pad,
+#fe.phone .setup .go .pad {
+  display: none;
+}
+#fe.phone .setup .venues {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#fe.phone .setup .venues .v {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 10px 0 12px;
+  border-top: 1px solid var(--hair);
+  color: rgba(242, 239, 232, 0.7);
+}
+#fe.phone .setup .venues .v .n {
+  width: 18px;
+  font: 700 10px "JetBrains Mono";
+  opacity: 0.6;
+}
+#fe.phone .setup .venues .v .t {
+  flex: 1;
+  font: 800 24px/1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .setup .venues .v .plan {
+  width: 26px;
+  height: 26px;
+  background: var(--k);
+}
+#fe.phone .setup .venues .v.sel {
+  background: var(--k);
+  color: var(--ink);
+}
+#fe.phone .setup .venues .v.sel .plan {
+  background: var(--ink);
+}
+#fe.phone .setup .window {
+  grid-area: win;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+}
+#fe.phone .setup .window video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+#fe.phone .setup .window video.on {
+  display: block;
+}
+#fe.phone .setup .field {
+  grid-area: field;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  background: var(--acc);
+  color: var(--ink);
+  min-width: 0;
+}
+#fe.phone .setup .field .num {
+  flex: none;
+  font: 900 56px/0.85 "Big Shoulders";
+}
+#fe.phone .setup .field .words {
+  flex: 1;
+  min-width: 0;
+}
+#fe.phone .setup .field .name {
+  --fit: 30px;
+  font: 900 30px/1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .setup .field .line {
+  font: 500 12px/1.3 "Archivo";
+}
+#fe.phone .setup .step1 {
+  grid-area: go;
+  background: var(--paper);
+}
+#fe.phone .setup .step1 .a::after,
+#fe.phone .setup .go span:last-child::after {
+  content: " ›";
+}
+#fe.phone .setup .cardbox {
+  display: none;
+}
+#fe.phone .setup.rules > .side,
+#fe.phone .setup.rules > .window,
+#fe.phone .setup.rules > .field,
+#fe.phone .setup.rules > .step1 {
+  display: none;
+}
+#fe.phone .setup.rules .cardbox {
+  grid-area: 1 / 1 / -1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#fe.phone .setup .cardbox > .hd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 0 14px;
+  border-bottom: 2px solid var(--acc);
+}
+#fe.phone .setup .cardbox > .hd span i {
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.18em;
+  color: var(--acc);
+  margin-right: 10px;
+}
+#fe.phone .setup .cardbox > .hd span b {
+  font: 900 20px "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .setup .cardbox .arenachip {
+  padding: 2px 10px;
+  background: var(--acc);
+  color: var(--ink);
+  font: 900 16px "Big Shoulders";
+}
+#fe.phone .setup .cardbox .rl {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#fe.phone .rl.card .r:not(.chg) .v::after {
+  content: "›";
+  margin-left: 10px;
+  font-size: 22px;
+}
+#fe.phone .wpips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#fe.phone .wpips img {
+  height: 20px;
+  width: auto;
+}
+#fe.phone .wpips img.off {
+  opacity: 0.2;
+}
+#fe.phone .wpips b {
+  margin-left: 6px;
+}
+#fe.phone .setup .go {
+  flex: none;
+}
+
+/* the rulebook: a FIND box and the groups as chips, the rules as a scrolling list, what the selected one does */
+#fe.phone .setup .rulebook {
+  display: none;
+}
+#fe.phone .setup .rulebook.on {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding-top: var(--hd);
+  display: grid;
+  grid-template:
+    "tabs tabs" 50px
+    "body side" minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr);
+  background: var(--ink);
+}
+#fe.phone .rulebook .hd {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  height: var(--hd);
+  display: flex;
+  align-items: center;
+}
+#fe.phone .rulebook .hd .k,
+#fe.phone .rulebook .hd .t,
+#fe.phone .rulebook .rside > .k {
+  display: none;
+}
+#fe.phone .rulebook .count {
+  font: 600 9px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .rulebook .find {
+  grid-area: tabs;
+  align-self: center;
+  width: 150px;
+  height: 44px;
+  margin: 0 0 0 10px;
+  padding: 0 12px;
+  border: 1px solid rgba(242, 239, 232, 0.35);
+  border-radius: 0;
+  background: rgba(242, 239, 232, 0.06);
+  color: var(--paper);
+  font: 700 16px "Archivo";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+#fe.phone .rulebook .find:focus {
+  border-color: var(--acc);
+}
+#fe.phone .rulebook .groups {
+  grid-area: tabs;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 170px;
+  padding-right: 10px;
+}
+#fe.phone .rulebook .g {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--hair);
+}
+#fe.phone .rulebook .g b {
+  font: 800 18px/1 "Big Shoulders";
+}
+#fe.phone .rulebook .g i {
+  font: 600 8px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+#fe.phone .rulebook .g.sel {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--ink);
+}
+#fe.phone .rulebook .rbody {
+  grid-area: body;
+}
+#fe.phone .rulebook .rl .r:not(.preset) .l {
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.2;
+}
+#fe.phone .rulebook .rl .r.changed .l::before {
+  content: "● ";
+  color: var(--acc);
+}
+/* presets: chips */
+#fe.phone .rulebook .rl:has(> .preset) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+}
+#fe.phone .rulebook .rl .r.preset {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 4px 14px;
+  border: 1px solid rgba(242, 239, 232, 0.3);
+  box-shadow: none;
+}
+#fe.phone .rulebook .rl .r.preset .n {
+  display: none;
+}
+#fe.phone .rulebook .rl .r.preset .l {
+  flex: none;
+  font: 800 20px/1 "Big Shoulders";
+  letter-spacing: 0.02em;
+}
+#fe.phone .rulebook .rl .r.preset .v {
+  min-width: 0;
+  padding: 0;
+  font: 700 8px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  color: var(--acc);
+}
+#fe.phone .rulebook .rl .r.preset .v::after {
+  content: none;
+}
+#fe.phone .rulebook .rside {
+  grid-area: side;
+  padding: 8px 12px 12px;
+  border-left: 1px solid var(--hair);
+}
+#fe.phone .rulebook .rside .t {
+  font: 800 20px/1.05 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .rulebook .rside .d {
+  margin-top: 6px;
+  font: 400 14px/1.4 "Archivo";
+  opacity: 0.9;
+}
+#fe.phone .rulebook .rside .f {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font: 600 11px/1.5 "JetBrains Mono";
+}
+#fe.phone .rulebook .rside .f i {
+  flex-basis: 100%;
+  margin-top: 4px;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+#fe.phone .rulebook .rside .f .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#fe.phone .rulebook .rside .f .chips span {
+  padding: 1px 6px;
+  border: 1px solid var(--hair);
+}
+#fe.phone .rulebook .warn {
+  margin-top: 8px;
+  font: 600 12px/1.4 "Archivo";
+  color: #ff8a7a;
+}
+#fe.phone .rulebook .warn i {
+  display: block;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#fe.phone .rulebook .warn span {
+  display: block;
+}
+
+/* ── coming up (loading) ── */
+
+#fe.phone .loading.on {
+  display: grid;
+  grid-template:
+    "num words" minmax(0, 1fr)
+    "drv drv" auto
+    "arms arms" auto
+    "foot foot" auto / auto minmax(0, 1fr);
+  gap: 6px 14px;
+  padding: calc(var(--hd) + 4px) 16px 10px;
+  background: var(--acc);
+  color: var(--ink);
+}
+#fe.phone .loading > .k,
+#fe.phone .loading .lplan {
+  display: none;
+}
+#fe.phone .loading .num {
+  grid-area: num;
+  align-self: center;
+  font: 900 min(34vh, 130px) / 0.8 "Big Shoulders";
+}
+#fe.phone .loading .words {
+  grid-area: words;
+  align-self: center;
+  min-width: 0;
+}
+#fe.phone .loading .name {
+  --fit: 56px;
+  font: 900 56px/0.95 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .loading .sub,
+#fe.phone .loading .muts {
+  font: 700 11px/1.5 "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#fe.phone .loading .drivers {
+  grid-area: drv;
+  display: flex;
+  gap: 6px;
+}
+#fe.phone .loading .drivers .d {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 8px 5px;
+  border-top: 4px solid var(--c);
+  background: var(--ink);
+  color: var(--paper);
+  overflow: hidden;
+}
+#fe.phone .loading .drivers .d b {
+  display: block;
+  color: var(--c);
+  font: 900 20px/1 "Big Shoulders";
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .loading .drivers .d span {
+  display: block;
+  font: 800 13px/1.1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .loading .arms {
+  grid-area: arms;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#fe.phone .loading .arms img {
+  height: 20px;
+  width: auto;
+}
+#fe.phone .loading .foot {
+  grid-area: foot;
+}
+#fe.phone .loading .bar {
+  height: 4px;
+  background: rgba(10, 11, 15, 0.2);
+}
+#fe.phone .loading .bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  animation: fe-load 1.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+#fe.phone .loading .tip {
+  margin-top: 5px;
+  font: 500 13px/1.3 "Archivo";
+}
+
+/* ── full time (results) ── */
+
+#fe.phone .results.on {
+  display: grid;
+  grid-template:
+    "hero right" minmax(0, 1fr)
+    "next next" 54px / minmax(0, 38%) minmax(0, 1fr);
+  padding-top: 0;
+  background: var(--ink);
+}
+#fe.phone .results .hero {
+  grid-area: hero;
+  position: relative;
+  overflow: hidden;
+  padding: calc(var(--hd) + 6px) 12px 0;
+  background: var(--w);
+  color: var(--ink);
+}
+#fe.phone .results .bignum {
+  position: absolute;
+  right: -6px;
+  top: 30px;
+  font: 900 200px/0.8 "Big Shoulders";
+  opacity: 0.22;
+}
+#fe.phone .results .hero canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 56%;
+}
+#fe.phone .results .headline,
+#fe.phone .results .sum {
+  position: relative;
+}
+#fe.phone .results .headline .k {
+  color: var(--ink);
+}
+#fe.phone .results .headline .t {
+  --fit: 34px;
+  font: 900 34px/0.9 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .results .sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#fe.phone .results .right {
+  grid-area: right;
+  padding: calc(var(--hd) + 2px) 12px 8px;
+}
+#fe.phone .results .right > .k {
+  display: none;
+}
+#fe.phone .results .right > .t {
+  font: 800 18px "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .results .tr {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 30px 30px 44px 40px;
+  align-items: center;
+  min-height: 36px;
+  border-top: 1px solid var(--hair);
+  font: 700 13px "JetBrains Mono";
+  text-align: right;
+}
+#fe.phone .results .tr.hd {
+  min-height: 20px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+#fe.phone .results .tr .pos {
+  text-align: left;
+  font: 900 22px "Big Shoulders";
+  color: var(--c);
+}
+#fe.phone .results .tr .who,
+#fe.phone .results .tr.hd span:nth-child(2) {
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#fe.phone .results .tr .who b {
+  font: 800 17px "Big Shoulders";
+  text-transform: uppercase;
+  margin-right: 8px;
+}
+#fe.phone .results .tr .who i {
+  font: 500 10px "Archivo";
+  opacity: 0.7;
+}
+#fe.phone .results .tr .pts {
+  font: 900 22px "Big Shoulders";
+}
+#fe.phone .results .tr.win {
+  box-shadow: inset 3px 0 0 var(--c);
+}
+#fe.phone .results .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+#fe.phone .results .tile {
+  padding: 5px 8px 6px;
+  border-top: 3px solid var(--c);
+  background: rgba(242, 239, 232, 0.06);
+  overflow: hidden;
+}
+#fe.phone .results .tile .wimg {
+  position: static;
+  float: right;
+  height: 22px;
+  width: auto;
+}
+#fe.phone .results .tile i {
+  display: block;
+  font: 700 8px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+#fe.phone .results .tile b {
+  display: block;
+  font: 800 18px/1.1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .results .tile span {
+  font: 500 10px "Archivo";
+  opacity: 0.8;
+  white-space: nowrap;
+}
+#fe.phone .results .rl.next {
+  grid-area: next;
+  flex-direction: row;
+  gap: 2px;
+  background: var(--ink);
+  border-top: 2px solid var(--acc);
+}
+#fe.phone .results .rl.next .r {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 4px;
+  border-top: 0;
+  background: rgba(242, 239, 232, 0.08);
+}
+#fe.phone .results .rl.next .r:first-child,
+#fe.phone .results .rl.next .r.sel {
+  background: var(--acc);
+  color: var(--ink);
+  box-shadow: none;
+}
+#fe.phone .results .rl.next .r.sel {
+  background: var(--paper);
+}
+#fe.phone .results .rl.next .l {
+  flex: none;
+  font: 900 20px "Big Shoulders";
+  letter-spacing: 0.02em;
+}
+#fe.phone .results .rl.next .d {
+  display: none;
+}
+
+/* ── the record book ── */
+
+#fe.phone .records.on {
+  display: grid;
+  grid-template-columns: minmax(170px, 32%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: rgba(10, 11, 15, 0.8);
+}
+#fe.phone .records > .hd,
+#fe.phone .records .rhint {
+  display: none;
+}
+#fe.phone .records .rleft .lh {
+  padding: 6px 12px 4px;
+  font: 600 9px "JetBrains Mono";
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .records .rl.tags .r {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+}
+#fe.phone .records .rl.tags .l {
+  flex: none;
+  max-width: 100%;
+  font: 800 20px/1 "Big Shoulders";
+  letter-spacing: 0.02em;
+}
+#fe.phone .records .rl.tags .v {
+  min-width: 0;
+  padding: 0;
+  font: 600 9px "JetBrains Mono";
+  letter-spacing: 0.08em;
+}
+#fe.phone .records .rl.card.tags .r .v::after {
+  content: none;
+}
+#fe.phone .records .rl.tags .r.new .l {
+  color: var(--acc);
+}
+#fe.phone .records .rl.tags .r.io .l {
+  font: 700 11px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.1em;
+}
+#fe.phone .records .prof {
+  padding: 8px 12px 12px;
+  border-left: 1px solid var(--hair);
+}
+#fe.phone .records .pname {
+  font: 900 30px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .records .psub {
+  margin-top: 2px;
+  font: 600 9px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .records .pnote {
+  margin-top: 8px;
+  font: 400 14px/1.4 "Archivo";
+  opacity: 0.85;
+}
+#fe.phone .records .pact {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+#fe.phone .records .pact span {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 1px solid rgba(242, 239, 232, 0.35);
+  font: 800 13px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .records .pact span.sel {
+  background: var(--paper);
+  color: var(--ink);
+}
+#fe.phone .records .pact span.sel.armed {
+  background: var(--air);
+  border-color: var(--air);
+  color: #fff;
+}
+#fe.phone .records .rtabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+#fe.phone .records .rbody {
+  margin-top: 8px;
+}
+#fe.phone .records .bigs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#fe.phone .records .big,
+#fe.phone .records .fav,
+#fe.phone .records .best {
+  padding: 5px 8px 6px;
+  background: rgba(242, 239, 232, 0.06);
+  border-top: 3px solid var(--hair);
+  overflow: hidden;
+}
+#fe.phone .records .big.hot {
+  border-top-color: var(--acc);
+}
+#fe.phone .records .big i,
+#fe.phone .records .fact i,
+#fe.phone .records .fav i,
+#fe.phone .records .best i {
+  display: block;
+  font: 700 8px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+#fe.phone .records .big b {
+  font: 900 28px/1 "Big Shoulders";
+}
+#fe.phone .records .facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  margin-top: 8px;
+}
+#fe.phone .records .fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  min-height: 24px;
+  border-top: 1px solid var(--hair);
+}
+#fe.phone .records .fact b {
+  font: 800 15px "Big Shoulders";
+  white-space: nowrap;
+}
+#fe.phone .records .favs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+#fe.phone .records .favs.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+#fe.phone .records .fav .wimg,
+#fe.phone .records .fav .fplan {
+  position: static;
+  float: right;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+#fe.phone .records .fav b,
+#fe.phone .records .best b {
+  display: block;
+  font: 800 16px/1.15 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .records .fav span,
+#fe.phone .records .best span {
+  font: 500 10px "Archivo";
+  opacity: 0.8;
+  white-space: nowrap;
+}
+#fe.phone .records .best {
+  margin-top: 8px;
+}
+#fe.phone .records .best b {
+  white-space: normal;
+}
+#fe.phone .records .wt .wr {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 40px 44px 40px 92px;
+  align-items: center;
+  min-height: 30px;
+  border-top: 1px solid var(--hair);
+  font: 700 12px "JetBrains Mono";
+  text-align: right;
+}
+#fe.phone .records .wt.vs {
+  margin-top: 8px;
+}
+#fe.phone .records .wt.vs .wr {
+  grid-template-columns: minmax(0, 1fr) 36px 56px 40px 48px 44px;
+}
+#fe.phone .records .wt .wr.wh {
+  min-height: 20px;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+#fe.phone .records .wt .wr b,
+#fe.phone .records .wt.vs .wr > :first-child,
+#fe.phone .records .wt .wr.wh span:nth-child(2) {
+  text-align: left;
+  font-family: "Big Shoulders";
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .records .wt .wr.wh span:nth-child(2),
+#fe.phone .records .wt.vs .wr.wh > :first-child {
+  font: inherit;
+}
+#fe.phone .records .wt .wr .wimg {
+  width: 24px;
+  height: 20px;
+  object-fit: contain;
+}
+#fe.phone .records .wt .wr .acc {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+}
+#fe.phone .records .wt .wr .up {
+  color: #5dff8a;
+}
+#fe.phone .records .wt .wr .down {
+  color: #ff8a7a;
+}
+#fe.phone .records .rmodal {
+  display: none;
+}
+#fe.phone .records .rmodal.on,
+#fe.phone .cars .ptagbox {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  padding-left: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 11, 15, 0.9);
+}
+
+/* the tag picker / keyboard (its own look is kept: src/ui/tags.css), sized for thumbs */
+#fe.phone .tagentry {
+  position: static;
+  transform: none;
+  width: min(100% - 16px, 560px);
+  max-height: 100%;
+  gap: 4px;
+  padding: 8px 10px;
+  box-shadow: none;
+}
+#fe.phone .tagentry .th {
+  font-size: 22px;
+}
+#fe.phone .tagentry:has(.kb) .th,
+#fe.phone .tagentry .tp {
+  display: none;
+}
+#fe.phone .tagentry .tl {
+  min-height: 0;
+}
+#fe.phone .tagentry .tl .tr {
+  height: 46px;
+  flex: none;
+}
+#fe.phone .tagentry .tl .tr b {
+  font-size: 24px;
+}
+#fe.phone .tagentry .tl .tr.sel::before {
+  left: 0;
+  width: 4px;
+}
+#fe.phone .tagentry .tx {
+  height: 40px;
+  flex: none;
+}
+#fe.phone .tagentry .tx b {
+  font-size: 26px;
+}
+#fe.phone .tagentry .te {
+  min-height: 12px;
+  font-size: 10px;
+}
+#fe.phone .tagentry .kb .key {
+  height: max(44px, min(52px, (var(--sh) - 110px) / 5));
+}
+
+/* ── driver introductions on a phone: one driver's garage (src/ui/screens/cars.ts buildPhone) ── */
+
+#fe.phone .cars.on {
+  background: var(--ink);
+}
+#fe.phone .cars > .head,
+#fe.phone .cars > .cols {
+  display: none;
+}
+#fe.phone .cars .status {
+  position: absolute;
+  right: 0;
+  top: 22px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  z-index: 31;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .cars .status span {
+  padding: 0 8px;
+  line-height: 26px;
+}
+#fe.phone .cars .status span.acc {
+  display: none;
+}
+#fe.phone .cars .status span.hot {
+  background: var(--acc);
+  color: var(--ink);
+}
+#fe.phone .cars .count {
+  display: none;
+}
+#fe.phone .cars .count.on {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 38%;
+  z-index: 50;
+  display: block;
+  padding: 10px 0;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  font: 900 44px/1 "Big Shoulders";
+  text-transform: uppercase;
+  box-shadow: 0 0 0 2000px rgba(10, 11, 15, 0.55);
+}
+#fe.phone .pcars {
+  position: absolute;
+  inset: var(--hd) 0 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+}
+#fe.phone .pcars .pleft {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(242, 239, 232, 0.07), rgba(242, 239, 232, 0.02));
+  border-top: 4px solid var(--c);
+}
+#fe.phone .pcars .ptt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% - 50px);
+  touch-action: none;
+}
+#fe.phone .pcars .parrow {
+  position: absolute;
+  top: calc(50% - 56px);
+  width: 46px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 900 40px/1 "Big Shoulders";
+  padding-bottom: 6px;
+  background: rgba(10, 11, 15, 0.5);
+  z-index: 2;
+}
+#fe.phone .pcars .parrow.l {
+  left: 0;
+}
+#fe.phone .pcars .parrow.r {
+  right: 0;
+}
+#fe.phone .pcars.ready .parrow,
+#fe.phone .pcars.empty .parrow,
+#fe.phone .pcars.empty .pid,
+#fe.phone .pcars.empty .pright {
+  display: none;
+}
+#fe.phone .pcars .pid {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
+  pointer-events: none;
+}
+#fe.phone .pcars .pname {
+  --fit: 36px;
+  font: 900 36px/0.95 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#fe.phone .pcars .pkind {
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c);
+  white-space: nowrap;
+}
+#fe.phone .pcars .pjoin {
+  display: none;
+}
+#fe.phone .pcars.empty .pjoin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+#fe.phone .pcars .pjoin b {
+  font: 900 34px "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .pcars .pjoin i {
+  font: 600 10px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+#fe.phone .pcars.empty {
+  grid-template-columns: 1fr;
+}
+#fe.phone .pcars .pright {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#fe.phone .pcars .ptabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid var(--c);
+}
+#fe.phone .pcars .ptab {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 46px;
+  padding: 0 8px;
+  font: 800 18px "Big Shoulders";
+  letter-spacing: 0.03em;
+  background: rgba(242, 239, 232, 0.06);
+}
+#fe.phone .pcars .ptab.sel {
+  background: var(--paper);
+  color: var(--ink);
+}
+#fe.phone .pcars .ppanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px 12px;
+}
+#fe.phone .pcars.ready .ppanel,
+#fe.phone .pcars.ready .ptabs {
+  opacity: 0.35;
+  pointer-events: none;
+}
+#fe.phone .pcars .psect {
+  margin-top: 10px;
+}
+#fe.phone .pcars .psect:first-child {
+  margin-top: 0;
+}
+#fe.phone .pcars .psect.cur > i::before {
+  content: "▸ ";
+  color: var(--paper);
+}
+#fe.phone .pcars .psect > i {
+  display: block;
+  margin-bottom: 5px;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c);
+}
+#fe.phone .pcars .pchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#fe.phone .pcars .pchip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 56px;
+  padding: 0 12px;
+  border: 1px solid rgba(242, 239, 232, 0.3);
+  font: 800 17px "Big Shoulders";
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .pcars .pchip.wide {
+  flex: 1 1 auto;
+}
+#fe.phone .pcars .pchip.sel {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 -4px 0 var(--c);
+}
+#fe.phone .chipv {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#fe.phone .pcars .pchip .liv {
+  width: 44px;
+  height: 20px;
+}
+#fe.phone .pcars .pchip .rim {
+  width: 28px;
+  height: 28px;
+}
+#fe.phone .pcars .pdesc {
+  margin-top: 5px;
+  font: 400 14px/1.35 "Archivo";
+  opacity: 0.9;
+}
+#fe.phone .pcars .pdesc:first-child {
+  margin: 0 0 8px;
+}
+#fe.phone .pcars .pdesc .plus {
+  color: #5dff8a;
+  font-weight: 600;
+}
+#fe.phone .pcars .pdesc .minus {
+  color: #ff8a7a;
+  font-weight: 600;
+}
+#fe.phone .pcars .ptape {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+#fe.phone .pcars .ptape .st {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#fe.phone .pcars .ptape .st span {
+  width: 70px;
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.14em;
+}
+#fe.phone .pcars .ptape .st em {
+  width: 16px;
+  text-align: right;
+  font: 800 15px "Big Shoulders";
+}
+#fe.phone .pcars .pswatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+#fe.phone .pcars .pswatches.off {
+  opacity: 0.3;
+}
+#fe.phone .pcars .psw {
+  height: 44px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+#fe.phone .pcars .psw.sel {
+  outline: 3px solid var(--paper);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px var(--ink);
+}
+#fe.phone .pcars .ptagname {
+  font: 900 34px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .pcars .ptagname + .pdesc {
+  margin-bottom: 10px;
+}
+#fe.phone .pcars .pothers {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 3px 6px;
+  background: rgba(242, 239, 232, 0.05);
+}
+#fe.phone .pcars .po {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding-right: 8px;
+  background: var(--ink);
+  font: 700 9px "JetBrains Mono";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe.phone .pcars .po b {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+  background: var(--c);
+  color: var(--ink);
+  font: 900 14px "Big Shoulders";
+}
+#fe.phone .pcars .po em {
+  opacity: 0.6;
+}
+#fe.phone .pcars .po.ok em {
+  opacity: 1;
+  color: #5dff8a;
+}
+#fe.phone .pcars .plock {
+  flex: none;
+  background: var(--c);
+}
+#fe.phone .pcars .plock i {
+  font: 700 10px "JetBrains Mono";
+  letter-spacing: 0.14em;
+}
+#fe.phone .pcars.ready .plock {
+  background: var(--paper);
+}
+#fe.phone .cars .ptagbox:not(.on) {
+  display: none;
+}
+
+/* the options' level meters, a little narrower than the desk's */
+#fe.phone .rl .v .meter {
+  gap: 3px;
+}
+#fe.phone .rl .v .meter i {
+  width: 7px;
+}
+#fe.phone .rl .v .meter b {
+  width: 22px;
+}
+#fe.phone .rl .l {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,145 @@
+{
+  "_about": "Car parts (docs/design.md, docs/decisions.md 'Parts and car profiles'): each part multiplies (`mul`) and adds to (`add`) numbers of the car's tuning (data/tuning.json `car` over data/cars.json `tune`); `desc` is the car select's one line. Stock is the balanced middle of every slot and no option beats another everywhere (tools/balance.ts pareto). Engines: displacement (V6 / V8 / V10) is low-end torque that weighs the nose down (heavier, slower to rotate, longer stops), turbos pull at speed but lag off the line; bigger engines are more fragile (hp). Gearboxes: auto boxes are short gears (acceleration, lower top end), manual boxes tall gears that let the tail out (top end, quicker brake-turns and drifts, slower off the line). Tyres trade road grip against ice, slides, brake-turns and how hard a wheel is to knock off. Frames trade weight and health against acceleration, braking and the wings: light frames fly and dodge, but get shoved and lose fights; heavy frames take hits and win collisions, but are slow and drop like stones.",
+  "engine": [
+    { "id": "stock", "name": "STOCK", "desc": "Balanced: no weak spot." },
+    {
+      "id": "v6",
+      "name": "5.0L HP V6",
+      "desc": "Light and nimble, quick off the line; lower top end, easier to shove.",
+      "mul": { "driveForce": 1.06, "topSpeed": 0.95, "yawInertiaScale": 0.95 },
+      "add": { "mass": -40 }
+    },
+    {
+      "id": "t400",
+      "name": "TURBO 400",
+      "desc": "Pulls hard at speed; lags off the line, a little fragile.",
+      "mul": { "driveForce": 0.94, "drivePow": 1.4, "topSpeed": 1.06, "hp": 0.94 },
+      "add": { "mass": 15 }
+    },
+    {
+      "id": "v8",
+      "name": "7.0L V8",
+      "desc": "Torque and weight; heavier nose turns and stops slower.",
+      "mul": { "driveForce": 1.1, "topSpeed": 1.03, "gripRear": 1.04, "yawInertiaScale": 1.06, "hp": 0.97 },
+      "add": { "mass": 60 }
+    },
+    {
+      "id": "hpv8",
+      "name": "6.5L HP V8",
+      "desc": "Strong and lighter than the 7.0; high-strung, less health.",
+      "mul": { "driveForce": 1.12, "topSpeed": 1.05, "gripRear": 1.02, "yawInertiaScale": 1.03, "hp": 0.92 },
+      "add": { "mass": 35 }
+    },
+    {
+      "id": "t500",
+      "name": "TURBO 500",
+      "desc": "Huge top end; big lag off the line, fragile.",
+      "mul": { "driveForce": 0.88, "drivePow": 1.8, "topSpeed": 1.12, "hp": 0.9 },
+      "add": { "mass": 30 }
+    },
+    {
+      "id": "v10",
+      "name": "8.0L V10",
+      "desc": "The most power; heavy nose, slow to turn and stop, fragile.",
+      "mul": { "driveForce": 1.22, "topSpeed": 1.07, "gripRear": 1.08, "yawInertiaScale": 1.15, "hp": 0.88 },
+      "add": { "mass": 115 }
+    }
+  ],
+  "trans": [
+    { "id": "auto", "name": "AUTO STANDARD", "desc": "Balanced gears." },
+    {
+      "id": "autosport",
+      "name": "AUTO SPORT",
+      "desc": "Shorter gears: quicker off the line, lower top end.",
+      "mul": { "shiftTime": 0.75, "driveForce": 1.05, "topSpeed": 0.92 }
+    },
+    {
+      "id": "autopro",
+      "name": "AUTO PRO",
+      "desc": "Shortest gears: the best launch, the lowest top end.",
+      "mul": { "shiftTime": 0.5, "driveForce": 1.1, "topSpeed": 0.85 }
+    },
+    {
+      "id": "manual",
+      "name": "MANUAL STANDARD",
+      "desc": "Taller gears, the tail comes round easier; slower launch.",
+      "mul": { "shiftTime": 0.8, "driveForce": 0.97, "topSpeed": 1.06, "brakeTurnGrip": 0.8, "pivotRate": 1.04 }, "add": { "manual": 1 }
+    },
+    {
+      "id": "manualsport",
+      "name": "MANUAL SPORT",
+      "desc": "Tall gears, quick brake-turns and drifts; slow launch.",
+      "mul": { "shiftTime": 0.6, "driveForce": 0.94, "topSpeed": 1.12, "brakeTurnGrip": 0.65, "pivotRate": 1.08, "driftGrip": 0.92 }, "add": { "manual": 1 }
+    },
+    {
+      "id": "manualpro",
+      "name": "MANUAL PRO",
+      "desc": "Tallest gears, the fastest spins; the slowest launch.",
+      "mul": { "shiftTime": 0.4, "driveForce": 0.9, "topSpeed": 1.2, "brakeTurnGrip": 0.5, "pivotRate": 1.12, "driftGrip": 0.85 }, "add": { "manual": 1 }
+    }
+  ],
+  "tyres": [
+    { "id": "stock", "name": "STOCK RADIALS", "desc": "Balanced grip." },
+    {
+      "id": "allterrain",
+      "name": "ALL-TERRAIN",
+      "desc": "Good on ice, tougher wheels; a little less road grip.",
+      "mul": { "grip": 0.97, "slideGrip": 1.04, "iceGrip": 1.35, "pivotRate": 1.05, "wheelHold": 1.12 }
+    },
+    {
+      "id": "slicks",
+      "name": "SLICKS",
+      "desc": "More road grip; slower spins, poor on ice, wheels come off easier.",
+      "mul": { "grip": 1.05, "gripFast": 1.03, "slideGrip": 0.94, "iceGrip": 0.7, "brakeTurnGrip": 1.15, "pivotRate": 0.95, "wheelHold": 0.9 }
+    },
+    {
+      "id": "offroad",
+      "name": "OFF-ROAD",
+      "desc": "Grips ice, quick spins, soft landings, wheels stay on; less road grip.",
+      "mul": {
+        "grip": 0.93,
+        "slideGrip": 1.1,
+        "springHz": 0.94,
+        "iceGrip": 1.7,
+        "brakeTurnGrip": 0.75,
+        "pivotRate": 1.12,
+        "wheelHold": 1.3
+      }
+    },
+    {
+      "id": "proslicks",
+      "name": "PRO SLICKS",
+      "desc": "The most road grip; slow spins, hopeless on ice, fragile wheels.",
+      "mul": {
+        "grip": 1.09,
+        "gripFast": 1.05,
+        "slideGrip": 0.88,
+        "iceGrip": 0.55,
+        "brakeTurnGrip": 1.3,
+        "pivotRate": 0.9,
+        "wheelHold": 0.8
+      }
+    }
+  ],
+  "frame": [
+    { "id": "stock", "name": "STOCK", "desc": "Balanced weight and strength." },
+    {
+      "id": "light",
+      "name": "LIGHT ALLOY",
+      "desc": "Quick, stops short, glides far; less health, gets shoved, loses rams.",
+      "mul": { "mass": 0.88, "hp": 0.92, "wingLift": 1.5, "wingControl": 1.2, "wheelHold": 0.85 }
+    },
+    {
+      "id": "standard",
+      "name": "STANDARD ALLOY",
+      "desc": "A little lighter and floatier; a little less health.",
+      "mul": { "mass": 0.95, "hp": 0.96, "wingLift": 1.2, "wingControl": 1.08, "wheelHold": 0.95 }
+    },
+    {
+      "id": "heavy",
+      "name": "HEAVY ALLOY",
+      "desc": "More health, wins rams, hard to shove; slow, long stops, drops in the air.",
+      "mul": { "mass": 1.14, "hp": 1.1, "wingLift": 0.6, "wingControl": 0.8, "wheelHold": 1.25 }
+    }
+  ]
+}

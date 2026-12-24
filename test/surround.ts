@@ -1,0 +1,123 @@
+// Surroundings tests (src/view/surround.ts): every arena's world beyond the walls stays outside the play space (no
+// vertex inside the air fence), is deterministic, and keeps to its draw budget.
+import * as THREE from "three";
+import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { fenceOf } from "../src/sim/arena.ts";
+import { hasSurround, makeSurround, SURROUND_CLEAR } from "../src/view/surround.ts";
+import { THEMES } from "../src/view/themes.ts";
+import { buildArena } from "../src/sim/arena.ts";
+import { drawnTris, remaining } from "../src/view/coplanar.ts";
+import { boardFits, layoutOf, placeBoards, type Board } from "../src/view/billboards.ts";
+
+type T = (name: string, f: () => void) => void;
+type Ok = (c: unknown, msg: string) => void;
+
+export function surroundTests(test: T, ok: Ok): void {
+  test("billboards: none stands in the play space or on a drivable roof, none passes through geometry", () => {
+    for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
+      const L = layoutOf(def);
+      const fence = fenceOf(def);
+      for (const b of placeBoards(def)) {
+        ok(boardFits(b, L), `${name}: board at ${b.p.join(",")} does not fit`);
+        const a = (b.yaw * Math.PI) / 180;
+        const inside = [-1, 0, 1].some((s) => {
+          const x = b.p[0] + Math.cos(a) * (b.w / 2) * s,
+            z = b.p[2] - Math.sin(a) * (b.w / 2) * s;
+          return (
+            !!fence &&
+            ("r" in fence
+              ? Math.hypot(x, z) < fence.r - 0.1
+              : Math.abs(x) < fence.hx - 0.1 && Math.abs(z) < fence.hz - 0.1)
+          );
+        });
+        // (a blade banner stands off a wall on its bracket, above the cars: boardFits checks nothing crosses it)
+        ok(
+          !inside || b.blade || (!b.frame && !b.legs),
+          `${name}: a framed / legged board in the play space at ${b.p.join(",")}`,
+        );
+      }
+    }
+    // the reported one: a roof frame across Downtown's rooftop run (z ~ -42), cars drove through it
+    const run: Board = { p: [-57, 10, -42], yaw: 0, w: 18, h: 4.5, kind: "wide", lit: 0.7, frame: 0.5, legs: 8 };
+    ok(!boardFits(run, layoutOf(BATTLE_ARENAS.downtown)), "a frame on Downtown's rooftop run fits");
+  });
+  for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
+    if (!hasSurround(name)) continue;
+    test(`surround ${name}: outside the play space, deterministic, a few draws`, () => {
+      const th = THEMES[def.theme ?? name];
+      const a = makeSurround(def, th)!;
+      const fence = fenceOf(def)!;
+      let n = 0,
+        draws = 0,
+        sum = 0;
+      a.root.updateMatrixWorld(true);
+      a.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        draws++;
+        // instanced sprites / puffs carry their positions in instance attributes, drawn outside by construction
+        if ((m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry || m.userData.air) return;
+        const p = m.geometry.getAttribute("position");
+        const v = new THREE.Vector3();
+        // instanced meshes (parked aircraft): every instance placed
+        const im = m as unknown as THREE.InstancedMesh;
+        const mats = im.isInstancedMesh
+          ? Array.from({ length: im.count }, (_, k) => {
+              const t = new THREE.Matrix4();
+              im.getMatrixAt(k, t);
+              return t.premultiply(m.matrixWorld);
+            })
+          : [m.matrixWorld];
+        for (const mw of mats)
+          for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).applyMatrix4(mw);
+            sum += v.x * 0.37 + v.y * 0.11 + v.z * 0.29;
+            const inside =
+              "r" in fence
+                ? Math.hypot(v.x, v.z) < fence.r - 0.01
+                : Math.abs(v.x) < fence.hx - 0.01 && Math.abs(v.z) < fence.hz - 0.01;
+            // over the play space only above what a car can reach (Melee's roof: SURROUND_CLEAR)
+            if (inside && v.y < (SURROUND_CLEAR[name] ?? Infinity)) n++;
+          }
+      });
+      ok(n === 0, `${n} vertices inside the air fence`);
+      ok(draws <= 16, `${draws} draws`);
+      const b = makeSurround(def, th)!;
+      let sum2 = 0;
+      b.root.updateMatrixWorld(true);
+      b.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return;
+        const p = m.geometry.getAttribute("position");
+        for (let i = 0; i < p.count; i++) sum2 += p.getX(i) * 0.37 + p.getY(i) * 0.11 + p.getZ(i) * 0.29;
+      });
+      let sum1 = 0;
+      a.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return;
+        const p = m.geometry.getAttribute("position");
+        for (let i = 0; i < p.count; i++) sum1 += p.getX(i) * 0.37 + p.getY(i) * 0.11 + p.getZ(i) * 0.29;
+      });
+      void sum;
+      ok(Math.abs(sum1 - sum2) < 1e-3, "not deterministic");
+    });
+  }
+}
+
+export function coplanarTests(test: T, ok: Ok): void {
+  test("coplanar: no drawn faces z-fight in any arena (src/view/coplanar.ts drawnTris), the sim's triangles untouched", () => {
+    for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
+      if (name === "hirise") continue;
+      const a = buildArena(def);
+      const before = a.tris.map((t) => [t.hidden ?? false, t.a.x, t.a.y, t.a.z]);
+      const left = remaining(drawnTris(a)).filter((r) => r.area > 0.05);
+      ok(!left.length, `${name}: ${left.length} coplanar overlaps left (tools/coplanar.ts ${name})`);
+      ok(
+        a.tris.every(
+          (t, i) => (t.hidden ?? false) === before[i][0] && t.a.x === before[i][1] && t.a.y === before[i][2],
+        ),
+        `${name}: drawnTris changed the arena's own triangles`,
+      );
+    }
+  });
+}

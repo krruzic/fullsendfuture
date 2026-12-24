@@ -1,0 +1,43 @@
+{
+  "name": "fullsendfuture",
+  "description": "FULL SEND FUTURE: arena car combat with wings for 2-4 players, split screen or online, in the browser",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5230 --strictPort --host",
+    "build": "tsc --noEmit -p . && vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --experimental-transform-types --no-warnings tools/testpar.ts",
+    "check": "node --experimental-transform-types --no-warnings tools/check.ts",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"tools/**/*.ts\" \"site/**/*.ts\"",
+    "drive": "node --experimental-transform-types --no-warnings tools/drive.ts",
+    "shots": "node --experimental-transform-types --no-warnings tools/shots.ts",
+    "fal": "node --experimental-transform-types --no-warnings tools/fal.ts",
+    "textures": "python3 tools/textures.py",
+    "bake": "node --experimental-transform-types --no-warnings tools/bake.ts",
+    "soak": "node --experimental-transform-types --no-warnings tools/soak.ts",
+    "serve": "node --experimental-transform-types --no-warnings tools/server.ts",
+    "online": "node --experimental-transform-types --no-warnings tools/online-test.ts",
+    "site:shots": "node --experimental-transform-types --no-warnings site/tools/shots.ts",
+    "site:check": "node --experimental-transform-types --no-warnings site/tools/check.ts"
+  },
+  "dependencies": {
+    "@kindling/audio": "link:../kindling/packages/audio",
+    "@kindling/core": "link:../kindling/packages/core",
+    "@kindling/input": "link:../kindling/packages/input",
+    "@kindling/net": "link:../kindling/packages/net",
+    "@kindling/server": "link:../kindling/packages/server",
+    "@kindling/three": "link:../kindling/packages/three",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/three": "^0.186.0",
+    "playwright-core": "^1.64.1",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  },
+  "packageManager": "pnpm@11.10.0"
+}

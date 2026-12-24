@@ -1,0 +1,646 @@
+// Sound (@kindling/audio + our own pieces, docs/audio.md). Sim events -> one-shots placed per split-screen view;
+// continuous sounds per car (synth engine in an AudioWorklet, tyre squeal, wall scrape), per view (wind, the wing
+// glide) and per missile in flight, all pooled and updated every frame without allocating; music per screen with
+// bar-accurate loops, ducking under big moments and the results sting; the UI sound API the menus call.
+// Mix: buses sfx (engines under it) / music / ui -> mix -> a brickwall limiter -> speakers. Split screen: one
+// listener per view; a sound plays once, at its loudest view's level, panned by where it lands on the screen
+// (each view's slice), muffled off screen; a player's own sounds never drop below a floor.
+import {
+  AudioEngine,
+  MusicPlayer,
+  VoiceLimiter,
+  groupVariants,
+  place,
+  type Hearing,
+  type Place,
+  type PlaceOpts,
+} from "@kindling/audio";
+import type { Command, GameEvent, World } from "../sim/world.ts";
+import type { EngineProfile } from "./audio/engineDsp.ts";
+import { engineRpm } from "./audio/rpm.ts";
+import { isManual, revs } from "../sim/gearbox.ts";
+import workletUrl from "./audio/engine.worklet.ts?worker&url";
+import AUDIO from "../../data/audio.json" with { type: "json" };
+import MUSIC from "../../data/music.json" with { type: "json" };
+
+type Url = Record<string, string>;
+const sfxUrls = import.meta.glob("../../assets/sfx/*.ogg", { query: "?url", import: "default", eager: true }) as Url;
+const musicUrls = import.meta.glob("../../assets/music/*.ogg", {
+  query: "?url",
+  import: "default",
+  eager: true,
+}) as Url;
+const stingUrls = Object.fromEntries(Object.entries(musicUrls).filter(([k]) => k.includes("/sting.")));
+const trackUrl = (name: string) => Object.entries(musicUrls).find(([k]) => k.endsWith(`/${name}.ogg`))?.[1];
+
+const PROFILES = AUDIO.engines as unknown as Record<string, EngineProfile>;
+const CAR_ENGINE = AUDIO.cars as Record<string, string>;
+const MIX = AUDIO.mix;
+const GAIN = AUDIO.gain as Record<string, number>;
+/** Battle track per arena (theme name). */
+const ARENA_TRACK = AUDIO.arenaTrack as Record<string, string>;
+
+/** Menus' sound names (src/ui/sfx.ts) -> [sample, gain, rate]. */
+const UI: Record<string, [string, number, number]> = {
+  move: ["ui_move", 0.5, 1],
+  change: ["ui_move", 0.5, 1.08],
+  select: ["ui_select", 0.6, 1],
+  back: ["ui_back", 0.55, 1],
+  confirm: ["ui_confirm", 0.8, 1],
+  ready: ["ui_select", 0.65, 1.12],
+  unready: ["ui_back", 0.5, 0.85],
+  join: ["ui_select", 0.6, 0.9],
+  leave: ["ui_back", 0.5, 0.8],
+  count: ["count", 0.7, 1],
+  go: ["go", 0.8, 1],
+  error: ["ui_error", 0.6, 1],
+  open: ["ui_move", 0.5, 0.85],
+  close: ["ui_back", 0.35, 1.2],
+};
+
+const FIRE: Partial<Record<string, string>> = {
+  pea: "pea",
+  gatling: "gat",
+  plasma: "plasma",
+  rocket: "rocket",
+  missile: "missile",
+  grenade: "grenade",
+};
+
+function hasView(h: Hearing, id: number): boolean {
+  for (const v of h.views) if (v.owner === id) return true;
+  return false;
+}
+
+/** Projectile hooks without their own sample yet (docs/audio.md, docs/handoff.md): [sample, gain, rate]. */
+const HOOK: Record<string, [string, number, number]> = {
+  rocketout: ["blowoff", 0.6, 0.7],
+  ramhit: ["clank", 1, 0.75],
+  grenadeRoll: ["gbounce", 0.35, 1.4],
+};
+
+const POWER_SOUND: Record<string, string> = { repair: "repair", shield: "shieldon", invis: "cloak" };
+const MINOR: PlaceOpts = { minor: true, foreign: 0.3 };
+const MAXC = 4;
+
+/** A looping sample (or noise) through gain -> low-pass -> pan, kept running and steered every frame. */
+class Loop {
+  src: AudioBufferSourceNode | null = null;
+  readonly gain: GainNode;
+  readonly lp: BiquadFilterNode;
+  readonly pan: StereoPannerNode;
+  private level = 0;
+
+  constructor(
+    private ctx: AudioContext,
+    out: AudioNode,
+    bandpass = false,
+  ) {
+    this.gain = ctx.createGain();
+    this.gain.gain.value = 0;
+    this.lp = ctx.createBiquadFilter();
+    this.lp.type = bandpass ? "bandpass" : "lowpass";
+    this.lp.frequency.value = bandpass ? 800 : 20000;
+    this.pan = ctx.createStereoPanner();
+    this.gain.connect(this.lp).connect(this.pan).connect(out);
+  }
+
+  start(buf: AudioBuffer, offset = Math.random()): void {
+    this.stop();
+    const s = this.ctx.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    s.connect(this.gain);
+    s.start(0, offset * buf.duration);
+    this.src = s;
+  }
+
+  /** Steers the loop (time constant `tc` seconds); muffled = low-passed (off screen). */
+  set(gain: number, pan: number, muffle: boolean, rate = 1, tc = 0.06): void {
+    const t = this.ctx.currentTime;
+    if (Math.abs(gain - this.level) > 0.002 || gain === 0) this.gain.gain.setTargetAtTime(gain, t, tc);
+    this.level = gain;
+    this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.05);
+    if (this.lp.type === "lowpass") this.lp.frequency.setTargetAtTime(muffle ? 1500 : 20000, t, 0.08);
+    if (this.src) this.src.playbackRate.setTargetAtTime(rate, t, 0.05);
+  }
+
+  stop(): void {
+    if (!this.src) return;
+    try {
+      this.src.stop();
+    } catch {
+      // never started
+    }
+    this.src.disconnect();
+    this.src = null;
+  }
+}
+
+interface CarState {
+  profile: EngineProfile | null;
+  thr: number;
+  liftT: number;
+  scrape: number;
+  scrapeHold: number;
+  shield: boolean;
+  invis: boolean;
+  lowBeep: number;
+}
+
+export class Sound {
+  readonly audio = new AudioEngine({
+    maxVoices: MIX.maxVoices,
+    volume: 1,
+    compressor: false,
+    buses: {
+      mix: { level: 1, trim: MIX.mix },
+      sfx: { parent: "mix", level: MIX.defaults.sfx },
+      engines: { parent: "sfx", level: 1, trim: MIX.engines },
+      ui: { parent: "mix", level: MIX.defaults.ui, trim: MIX.ui },
+      music: { parent: "mix", level: MIX.defaults.music, trim: MIX.music },
+    },
+  });
+  private limit = new VoiceLimiter({
+    sound: { max: 4 },
+    sounds: AUDIO.limits as Record<string, { max?: number; gap?: number }>,
+  });
+  private wired = false;
+  private node: AudioWorkletNode | null = null;
+  private engOut: Loop[] = [];
+  private squeal: Loop[] = [];
+  private scrape: Loop[] = [];
+  private wind: Loop[] = [];
+  private flyers: Loop[] = [];
+  private noise: AudioBuffer | null = null;
+  private params: AudioParam[][] = [];
+  private cars: CarState[] = [];
+  private cmds: Command[] = [];
+  private musicWant: string | null = null;
+  private musicManual = false;
+  private player: MusicPlayer | null = null;
+  private playerTrack: string | null = null;
+  private battleTrack = "battle1";
+  private won = false;
+  private armed = new Set<number>();
+  private limiter: DynamicsCompressorNode | null = null;
+  private meterNode: AnalyserNode | null = null;
+  private meterBuf: Float32Array<ArrayBuffer> | null = null;
+  private matchWorld: World | null = null;
+
+  constructor() {
+    this.audio.bank.register(groupVariants(sfxUrls));
+    this.audio.bank.register(groupVariants(stingUrls));
+    this.audio.attachUnlock(window);
+  }
+
+  get ready(): boolean {
+    return this.audio.ready;
+  }
+
+  // ── Front-end API (src/ui/sfx.ts) ──
+
+  /** A menu sound: move / change / select / back / confirm / ready / unready / join / leave / count / go / error / open / close. */
+  ui(name: string): void {
+    const u = UI[name];
+    if (!u || !this.audio.ready) return;
+    this.audio.play(u[0], u[1], { bus: "ui", rate: u[2], jitter: 0.02, priority: true });
+  }
+
+  /** The menus' music: "menu" (or any track name), null = the game decides (battle music in a match). */
+  music(track: string | null): void {
+    this.musicManual = track !== null;
+    this.musicWant = track;
+  }
+
+  /** Volume options, 0..1 each (master x effects / music); the menus may also set buses directly. */
+  setVolumes(v: { master: number; sfx: number; music: number }): void {
+    this.audio.setLevel("sfx", v.master * v.sfx);
+    this.audio.setLevel("ui", v.master * v.sfx);
+    this.audio.setLevel("music", v.master * v.music);
+  }
+
+  // ── Match ──
+
+  /** A new world: engine profiles per car, the arena's battle track. */
+  startMatch(world: World, arena: string): void {
+    this.matchWorld = world;
+    this.battleTrack = ARENA_TRACK[arena] ?? "battle1";
+    this.won = false;
+    this.armed.clear();
+    this.cars = world.cars.map((c) => ({
+      profile: PROFILES[CAR_ENGINE[c.model] ?? CAR_ENGINE.base] ?? null,
+      thr: 0,
+      liftT: 0,
+      scrape: 0,
+      scrapeHold: 0,
+      shield: false,
+      invis: false,
+      lowBeep: 0,
+    }));
+    this.node?.port.postMessage({ profiles: this.cars.slice(0, MAXC).map((c) => c.profile) });
+    for (const l of [...this.squeal, ...this.scrape, ...this.flyers]) l.set(0, 0, false, 1, 0.02);
+  }
+
+  /** Once the context exists: the limiter, the meter, the engine worklet and the loop pools. */
+  private wire(): void {
+    const ctx = this.audio.ctx;
+    if (this.wired || !ctx || !this.audio.ready || !this.audio.bank.has("squeal")) return;
+    this.wired = true;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = MIX.limitDb;
+    lim.knee.value = 0;
+    lim.ratio.value = 20;
+    lim.attack.value = 0.002;
+    lim.release.value = 0.15;
+    // after the compressor a soft clipper: nothing ever leaves above full scale
+    const clip = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / 1024 - 1) * 2;
+      curve[i] = Math.abs(x) < 0.8 ? x : Math.sign(x) * (0.8 + 0.19 * Math.tanh((Math.abs(x) - 0.8) / 0.19));
+    }
+    clip.curve = curve;
+    clip.oversample = "2x";
+    const pre = ctx.createGain();
+    pre.gain.value = 0.5;
+    const post = ctx.createGain();
+    post.gain.value = 1;
+    const mix = this.audio.bus("mix");
+    mix.disconnect();
+    mix.connect(lim).connect(pre).connect(clip).connect(post).connect(ctx.destination);
+    this.limiter = lim;
+    this.meterNode = ctx.createAnalyser();
+    this.meterNode.fftSize = 2048;
+    this.meterBuf = new Float32Array(2048);
+    post.connect(this.meterNode);
+    const sfx = this.audio.bus("sfx");
+    const eng = this.audio.bus("engines");
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0, b = 0; i < d.length; i++) d[i] = b = b * 0.6 + (Math.random() * 2 - 1) * 0.4;
+    for (let i = 0; i < MAXC; i++) {
+      this.engOut.push(new Loop(ctx, eng));
+      this.squeal.push(new Loop(ctx, sfx));
+      this.scrape.push(new Loop(ctx, sfx));
+      this.wind.push(new Loop(ctx, sfx, true));
+      this.flyers.push(new Loop(ctx, sfx));
+      this.squeal[i].start(this.audio.bank.pick("squeal")!);
+      this.scrape[i].start(this.audio.bank.pick("scrape")!);
+      this.wind[i].start(this.noise);
+      this.flyers[i].start(this.audio.bank.pick("rocketfly")!);
+    }
+    void ctx.audioWorklet
+      .addModule(workletUrl)
+      .then(() => {
+        const node = new AudioWorkletNode(ctx, "rb-engines", {
+          numberOfInputs: 0,
+          numberOfOutputs: MAXC,
+          outputChannelCount: [1, 1, 1, 1],
+        });
+        for (let i = 0; i < MAXC; i++) {
+          node.connect(this.engOut[i].gain, i);
+          const p = node.parameters as unknown as Map<string, AudioParam>;
+          this.params[i] = [p.get(`rpm${i}`)!, p.get(`thr${i}`)!, p.get(`lvl${i}`)!];
+        }
+        this.node = node;
+        node.port.postMessage({ profiles: this.cars.slice(0, MAXC).map((c) => c.profile) });
+      })
+      .catch((e) => console.warn("engine worklet failed", e));
+  }
+
+  private at(h: Hearing, p: { x: number; y: number; z: number }, owner?: number, o?: PlaceOpts): Place | null {
+    return place(h, p.x, p.y, p.z, owner, o);
+  }
+
+  private one(
+    id: string,
+    gain: number,
+    where: Place | null,
+    rate = 1,
+    priority = 0,
+    group: string | null = null,
+  ): void {
+    const a = this.audio;
+    if (!where || gain * where.gain < 0.01) return;
+    if (!this.limit.admit(id, group, a.now, 0.25)) return;
+    a.play(id, gain * (GAIN[id] ?? 1), { place: where, rate, priority });
+  }
+
+  private hook(name: string, where: Place | null): void {
+    const [id, gain, rate] = HOOK[name];
+    this.one(id, gain, where, rate, 1);
+  }
+
+  /** Sim events of one tick -> one-shots. `cmds` are the tick's commands (throttle for the engines). */
+  handle(world: World, events: readonly GameEvent[], hearing: Hearing, cmds?: readonly Command[]): void {
+    if (cmds) for (let i = 0; i < cmds.length; i++) this.cmds[i] = cmds[i];
+    if (!this.audio.ready) return;
+    const h = hearing;
+    for (const e of events) {
+      switch (e.type) {
+        case "fire": {
+          const id = FIRE[e.weapon];
+          if (id) this.one(id, 1, this.at(h, e.pos, e.car), 1, 1, "fire");
+          if (e.weapon === "missile") {
+            const s = world.shots.find((x) => x.owner === e.car && x.kind === "missile" && x.born >= world.time - 0.05);
+            const tgt = s && s.target >= 0 ? world.cars[s.target] : null;
+            if (tgt) this.one("lock", 1, this.at(h, tgt.body.pos, tgt.id, MINOR), 1, 2);
+          }
+          break;
+        }
+        case "hit":
+          if (e.weapon === "crash") break;
+          if (e.weapon === "ram" && !e.shielded) this.hook("ramhit", this.at(h, e.pos, e.car));
+          if (e.shielded) this.one("shieldhit", 1, this.at(h, e.pos, e.car), 1, 1);
+          else this.one("hit", Math.min(1, 0.55 + e.dmg / 60), this.at(h, e.pos, e.car), 1, 1);
+          break;
+        case "kill":
+          if (e.killer >= 0 && e.killer !== e.victim) {
+            const k = world.cars[e.killer];
+            this.one("kill", 1, this.at(h, k.body.pos, k.id, MINOR), 1, 3);
+          }
+          break;
+        case "explode":
+          if (e.kind === "car") {
+            this.one("bigboom", 1, this.at(h, e.pos), 1, 3);
+            this.audio.duck(["music"], MIX.duckBig, { attack: 0.03, hold: 0.45, release: 0.7 });
+            this.audio.duck(["engines"], 0.6, { attack: 0.02, hold: 0.3, release: 0.5 });
+          } else {
+            this.one("boom", Math.min(1, 0.6 + e.radius / 15), this.at(h, e.pos), 1, 2);
+            this.audio.duck(["music"], MIX.duckSmall, { attack: 0.03, hold: 0.25, release: 0.5 });
+          }
+          break;
+        case "impact":
+          this.one("bump", 0.35, this.at(h, e.pos), 1.5, 0);
+          break;
+        case "bounce":
+          if (e.speed < 2.5) this.hook("grenadeRoll", this.at(h, e.pos));
+          else this.one("gbounce", Math.min(1, 0.35 + e.speed / 14), this.at(h, e.pos), 1, 0);
+          break;
+        case "burnout":
+          this.hook("rocketout", this.at(h, e.pos));
+          break;
+        case "pickup":
+          this.one(POWER_SOUND[e.kind] ?? "pickup", 1, this.at(h, e.pos, e.car, MINOR), 1, 2);
+          break;
+        case "empty":
+          this.one("empty", 1, this.at(h, world.cars[e.car].body.pos, e.car, MINOR), 1, 1);
+          break;
+        case "respawn":
+          this.one("respawn", 1, this.at(h, world.cars[e.car].body.pos, e.car), 1, 2);
+          break;
+        case "crash": {
+          const where = this.at(h, e.pos, e.car);
+          if (e.speed < 7) this.one("bump", 0.5 + e.speed / 14, where, 1, 1);
+          else this.one("crash", Math.min(1, 0.4 + e.speed / 30), where, e.speed > 25 ? 0.9 : 1, 2);
+          break;
+        }
+        case "land": {
+          if (e.speed < 2.5) break;
+          const where = this.at(h, world.cars[e.car].body.pos, e.car);
+          this.one("land", Math.min(1, 0.25 + e.speed / 14), where, e.speed > 12 ? 0.9 : 1, 1);
+          if (e.speed > 14) this.one("bump", 0.6, where, 0.8, 1);
+          break;
+        }
+        case "scrape": {
+          const c = this.cars[e.car];
+          if (c) {
+            c.scrape = Math.max(c.scrape * 0.7, Math.min(1, e.speed / 18));
+            c.scrapeHold = 0.15;
+          }
+          break;
+        }
+        case "wings":
+          this.one(e.open ? "wingout" : "wingin", 1, this.at(h, world.cars[e.car].body.pos, e.car), 1, 1);
+          break;
+        case "wheelOff":
+          this.one("wheeloff", 1, this.at(h, e.pos, e.car), 1, 2);
+          this.one("clank", 0.8, this.at(h, e.pos, e.car), 0.8, 1);
+          break;
+        case "mine":
+          this.one("minedrop", 1, this.at(h, e.pos, e.owner), 1, 1);
+          break;
+        case "disarm":
+          this.one("minebeep", 0.8, this.at(h, e.pos, e.car), 0.7, 1);
+          break;
+        case "sonic":
+          this.one("sonic", 1, this.at(h, e.pos, e.owner), 1, 3);
+          this.audio.duck(["music"], MIX.duckSmall, { attack: 0.02, hold: 0.3, release: 0.5 });
+          break;
+        case "boost":
+          this.one("boost", 1, this.at(h, world.cars[e.car].body.pos, e.car), 1, 1);
+          break;
+        case "wingboost":
+          // borrowed: the boost pad's whoosh, a little higher (AUDIO: a wing-thrust sample would be better)
+          this.one("boost", 0.8, this.at(h, world.cars[e.car].body.pos, e.car), 1.15, 1);
+          break;
+        case "win":
+          if (!this.won) {
+            this.won = true;
+            this.audio.play("sting", 1, { bus: "music", priority: true, jitter: 0 });
+          }
+          break;
+      }
+    }
+  }
+
+  /** Silence the world (menus over an idle game). */
+  quiet(): void {
+    this.audio.frame();
+    this.wire();
+    for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
+    for (const p of this.params) p[2].value = 0;
+    this.updateMusic(this.musicManual ? this.musicWant : null, false);
+  }
+
+  /** Every frame: continuous sounds, alarms, music. `mode` is the game's ("match" plays battle music). */
+  update(world: World, hearing: Hearing, paused: boolean, mode: string): void {
+    const a = this.audio;
+    a.frame();
+    this.wire();
+    if (!a.ready || !this.wired) return;
+    const h = hearing;
+    const dt = 1 / 60;
+    const mute = paused;
+    // more players, more engines on one output: each one a little quieter
+    const crowd = h.views.length > 1 ? 1.25 / Math.sqrt(h.views.length) : 1;
+    for (let i = 0; i < MAXC; i++) {
+      const car = world.cars[i];
+      const st = this.cars[i];
+      if (!car || !st || !car.alive || mute) {
+        this.engOut[i].set(0, 0, false, 1, 0.08);
+        this.squeal[i].set(0, 0, false);
+        this.scrape[i].set(0, 0, false);
+        if (this.params[i]) this.params[i][2].value = 0;
+        continue;
+      }
+      const b = car.body;
+      const where = place(h, b.pos.x, b.pos.y, b.pos.z, car.id);
+      const g = where?.gain ?? 0;
+      const pan = where?.pan ?? 0;
+      const muf = where?.muffle ?? false;
+      // engine
+      const thr = this.cmds[i]?.throttle ?? 0;
+      const p = st.profile;
+      if (p && this.params[i]) {
+        const q = b.q;
+        const fx = 2 * (q.x * q.z + q.w * q.y);
+        const fy = 2 * (q.y * q.z - q.w * q.x);
+        const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+        const vf = b.vel.x * fx + b.vel.y * fy + b.vel.z * fz;
+        const rpm = engineRpm(p, {
+          speed: vf,
+          gear: b.gear,
+          gears: car.T.car.gears,
+          top: car.T.car.topSpeed,
+          throttle: thr,
+          airborne: b.airTime > 0.15,
+          shiftT: b.shiftT,
+          rev: isManual(car.T.car) ? revs(car.T.car, car.T.gearbox, b) : undefined,
+        });
+        const dop = this.doppler(h, car.id, b.pos, b.vel);
+        this.params[i][0].value = rpm * dop;
+        this.params[i][1].value = thr;
+        this.params[i][2].value = g > 0.002 ? 1 : 0;
+        const own = hasView(h, car.id);
+        this.engOut[i].set(g * crowd * (own ? MIX.ownEngine : MIX.otherEngine), pan, muf, 1, 0.05);
+        // lift-off at high revs: turbo dump and backfires
+        const rpmN = (rpm - p.idle) / (p.redline - p.idle);
+        if (st.thr - thr > 0.6 && rpmN > 0.5 && st.liftT <= 0) {
+          st.liftT = 0.6;
+          if (p.turbo > 0) this.one("blowoff", 0.7 * p.turbo, where, 1, 1);
+          if (p.crackle >= 0.8 && Math.random() < 0.7) {
+            a.play("backfire", g * (GAIN.backfire ?? 1) * 0.8, {
+              place: where,
+              at: 0.06 + Math.random() * 0.15,
+              priority: 1,
+            });
+            if (p.crackle > 1.2 && Math.random() < 0.6)
+              a.play("backfire", g * (GAIN.backfire ?? 1) * 0.6, { place: where, at: 0.3 + Math.random() * 0.2 });
+          }
+        }
+        st.liftT -= dt;
+        st.thr = thr;
+      }
+      // tyres: the worst sideways slip of a wheel on the ground
+      let slip = 0;
+      for (const w of b.wheels) if (w.contact && w.slip > slip) slip = w.slip;
+      const sq = Math.max(0, Math.min(1, (slip - 3) / 9));
+      this.squeal[i].set(g * sq * sq * MIX.squeal, pan, muf, 0.92 + 0.16 * sq, 0.05);
+      // walls
+      st.scrapeHold -= dt;
+      if (st.scrapeHold <= 0) st.scrape *= 0.8;
+      this.scrape[i].set(g * st.scrape * MIX.scrape, pan, muf, 0.9 + 0.2 * st.scrape, 0.04);
+      // alarms and power-ups running out (only for players with a view)
+      const hpk = car.hp / car.T.car.hp;
+      st.lowBeep -= dt;
+      if (hpk < 0.25 && st.lowBeep <= 0 && hasView(h, car.id)) {
+        st.lowBeep = hpk < 0.12 ? 0.55 : 0.95;
+        this.one("lowhp", 1, place(h, b.pos.x, b.pos.y, b.pos.z, car.id, MINOR), 1, 2);
+      }
+      const shield = world.time < car.shieldUntil;
+      const invis = world.time < car.invisUntil;
+      if ((st.shield && !shield) || (st.invis && !invis))
+        this.one("powerdown", 1, place(h, b.pos.x, b.pos.y, b.pos.z, car.id, MINOR), 1, 1);
+      st.shield = shield;
+      st.invis = invis;
+    }
+    // wind and the wing glide: one per view, its own car's speed
+    for (let v = 0; v < MAXC; v++) {
+      const view = h.views[v];
+      const car = view?.owner !== undefined ? world.cars[view.owner] : undefined;
+      if (!car || !car.alive || mute) {
+        this.wind[v].set(0, 0, false);
+        continue;
+      }
+      const b = car.body;
+      const sp = Math.hypot(b.vel.x, b.vel.y, b.vel.z);
+      const k = Math.min(1, sp / 70);
+      const glide = b.wingsOpen;
+      const air = b.airTime > 0.2 ? 1 : 0;
+      this.wind[v].set(
+        (k * k * (0.5 + 0.3 * air) + glide * 0.5 * k) * MIX.wind,
+        (view.left + view.span / 2) * 2 - 1,
+        false,
+        1,
+        0.15,
+      );
+      this.wind[v].lp.frequency.setTargetAtTime(350 + 1500 * k - 200 * glide, a.now, 0.15);
+      this.wind[v].lp.Q.setTargetAtTime(0.7 + glide * 1.5, a.now, 0.15);
+    }
+    // rockets and missiles in flight: the closest four
+    let n = 0;
+    for (const s of world.shots) {
+      if (n >= MAXC) break;
+      if ((s.kind !== "rocket" && s.kind !== "missile") || s.burnt) continue;
+      const w = place(h, s.pos.x, s.pos.y, s.pos.z);
+      if (!w || mute) continue;
+      this.flyers[n++].set(w.gain * MIX.rocketfly, w.pan, w.muffle, s.kind === "missile" ? 1.3 : 0.9, 0.03);
+    }
+    for (; n < MAXC; n++) this.flyers[n].set(0, 0, false, 1, 0.05);
+    // mines arming
+    for (const m of world.mines)
+      if (!this.armed.has(m.id) && world.time - m.born > world.T.weapons.mine.arm) {
+        this.armed.add(m.id);
+        this.one("minebeep", 1, place(h, m.pos.x, m.pos.y, m.pos.z, m.owner), 1, 1);
+      }
+    const battle = mode === "match" && !world.over;
+    this.updateMusic(this.musicManual ? this.musicWant : battle ? this.battleTrack : null, paused);
+  }
+
+  /** Doppler for a car against the nearest view (its own view hears no shift). */
+  private doppler(h: Hearing, id: number, p: { x: number; z: number }, v: { x: number; z: number }): number {
+    let best = Infinity;
+    let f = 1;
+    const w = this.matchWorld;
+    for (const l of h.views) {
+      if (l.owner === id) return 1;
+      const dx = p.x - l.x;
+      const dz = p.z - l.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= best || d < 0.5) continue;
+      best = d;
+      const lv = l.owner !== undefined && w ? w.cars[l.owner]?.body.vel : undefined;
+      const rx = v.x - (lv?.x ?? 0);
+      const rz = v.z - (lv?.z ?? 0);
+      const closing = -(rx * dx + rz * dz) / d;
+      f = 1 + Math.max(-0.12, Math.min(0.12, (closing / 343) * MIX.doppler));
+    }
+    return f;
+  }
+
+  private updateMusic(want: string | null, paused: boolean): void {
+    if (want !== this.playerTrack) {
+      this.player?.stop(1.2);
+      this.player = null;
+      this.playerTrack = want;
+      const meta = want ? (MUSIC as Record<string, { loopStart?: number; loopEnd?: number }>)[want] : undefined;
+      const url = want ? trackUrl(want) : undefined;
+      if (want && url)
+        this.player = new MusicPlayer(
+          this.audio,
+          { [want]: { url, loopStart: meta?.loopStart, loopEnd: meta?.loopEnd } },
+          { prefetch: false, fade: 1.2 },
+        );
+    }
+    if (this.player) {
+      this.player.set(this.playerTrack, paused ? 0.45 : 1);
+      this.player.update();
+    }
+  }
+
+  /** Output meter for tools: RMS and peak (dBFS) of the last ~43 ms after the limiter, and its gain reduction. */
+  meter(): { rms: number; peak: number; reduction: number } | null {
+    if (!this.meterNode || !this.meterBuf || !this.limiter) return null;
+    this.meterNode.getFloatTimeDomainData(this.meterBuf);
+    let s = 0;
+    let pk = 0;
+    for (const x of this.meterBuf) {
+      s += x * x;
+      pk = Math.max(pk, Math.abs(x));
+    }
+    const db = (v: number) => 20 * Math.log10(v + 1e-9);
+    return { rms: db(Math.sqrt(s / this.meterBuf.length)), peak: db(pk), reduction: this.limiter.reduction };
+  }
+}

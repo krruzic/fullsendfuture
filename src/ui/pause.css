@@ -1,0 +1,650 @@
+/* TIME OUT, the pause screen (src/ui/screens/pause.ts), in the FSF LIVE broadcast language: over the frozen battle
+   (dimmed, never blurred), a side panel at the left in studio black with a hairline and the arena's accent, the
+   network bug saying PAUSED, a huge condensed TIME OUT, who paused in their colour and shape, rows as the white
+   "on air" slab; the standings as a lower-third at the right; online a red LIVE strip (the match goes on). Desktop
+   / TV in the 1920 x 1080 design stage; phones (#fe.phone, CSS px, 46 px rows in two columns) at the end. Unlayered
+   (fe.css puts the desktop sheets in the layer `fe`), so these win; every selector starts at #fe .pause. */
+
+#fe .pause {
+  --pc: #2a5cff;
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  z-index: 25;
+  color: var(--paper, #f2efe8);
+  font-family: "Archivo", sans-serif;
+}
+#fe .pause .pz-dim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(8, 9, 12, 0.55) 0, rgba(8, 9, 12, 0.25) 60%, rgba(8, 9, 12, 0.32) 100%),
+    rgba(8, 9, 12, 0.18);
+}
+#fe .pause.online .pz-dim {
+  background: linear-gradient(90deg, rgba(8, 9, 12, 0.5) 0, rgba(8, 9, 12, 0) 55%);
+}
+
+/* ── the side panel ── */
+
+#fe .pause .pz-side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 720px;
+  display: flex;
+  flex-direction: column;
+  padding: 52px 64px 44px 72px;
+  background: linear-gradient(180deg, rgba(10, 11, 15, 0.96), rgba(10, 11, 15, 0.92));
+  border-right: 1px solid rgba(242, 239, 232, 0.16);
+  box-shadow: 30px 0 60px rgba(0, 0, 0, 0.35);
+}
+#fe .pause .pz-side::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -6px;
+  width: 6px;
+  background: var(--acc);
+}
+#fe .pause .pz-bug {
+  display: flex;
+  height: 58px;
+  flex: none;
+}
+#fe .pause .pz-bug b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  background: #ff5b14;
+  color: #0a0b0f;
+  font: 900 36px "Big Shoulders";
+}
+#fe .pause .pz-bug span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 18px;
+  background: #f2efe8;
+  color: #0a0b0f;
+}
+#fe .pause .pz-bug i {
+  font: 700 11px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+#fe .pause .pz-bug em {
+  font: 900 26px/0.95 "Big Shoulders";
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#fe .pause .pz-head {
+  flex: none;
+  margin-top: 40px;
+}
+#fe .pause .pz-head .k {
+  font: 700 15px "JetBrains Mono";
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+#fe .pause .pz-head .t {
+  font: 900 132px/0.86 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  margin-top: 6px;
+}
+#fe .pause[data-panel="options"] .pz-head .t,
+#fe .pause[data-panel="howto"] .pz-head .t {
+  font-size: 96px;
+}
+#fe .pause .pz-who {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  margin-top: 22px;
+  border-top: 1px solid rgba(242, 239, 232, 0.16);
+  border-bottom: 1px solid rgba(242, 239, 232, 0.16);
+  color: var(--pc);
+}
+#fe .pause .pz-pn {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  background: var(--pc);
+  color: #0a0b0f;
+  font: 900 40px "Big Shoulders";
+}
+#fe .pause .pz-who .shp {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+#fe .pause .pz-tag {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#fe .pause .pz-tag b {
+  font: 900 34px/1 "Big Shoulders";
+  text-transform: uppercase;
+  color: #f2efe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fe .pause .pz-tag i {
+  font: 600 12px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  color: #f2efe8;
+  white-space: nowrap;
+}
+
+/* rows: the white "on air" slab with the accent bar */
+#fe .pause .pz-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: 18px -8px 0 -8px;
+  padding: 0 8px 0 18px;
+  scrollbar-width: none;
+}
+#fe .pause .pz-r {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 62px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(242, 239, 232, 0.12);
+  cursor: pointer;
+  pointer-events: auto;
+}
+#fe .pause .pz-r::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #f2efe8;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.14s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+#fe .pause .pz-r.sel {
+  color: #0a0b0f;
+}
+#fe .pause .pz-r.sel::after {
+  transform: scaleX(1);
+}
+#fe .pause .pz-r.sel::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: var(--acc);
+}
+#fe .pause .pz-r.armed.sel::after {
+  background: #e3122d;
+}
+#fe .pause .pz-r.armed.sel {
+  color: #fff;
+}
+#fe .pause .pz-l {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 800 40px "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+#fe .pause .pz-r:not(.sel) .pz-l {
+  color: rgba(242, 239, 232, 0.72);
+}
+#fe .pause .pz-r.sel .pz-l {
+  font-weight: 900;
+}
+#fe .pause[data-panel="options"] .pz-l,
+#fe .pause[data-panel="howto"] .pz-l {
+  font: 700 17px "Archivo";
+  font-stretch: 110%;
+  letter-spacing: 0.1em;
+}
+#fe .pause .pz-n {
+  flex: none;
+  font: 600 13px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.6;
+}
+#fe .pause .pz-r.sel .pz-n {
+  opacity: 0.85;
+}
+#fe .pause .pz-v {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 30px "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .pause .pz-r.sel.chg .pz-v::before {
+  content: "◀";
+  font-size: 13px;
+  color: var(--acc);
+}
+#fe .pause .pz-r.sel.chg .pz-v::after {
+  content: "▶";
+  font-size: 13px;
+  color: var(--acc);
+}
+#fe .pause .pz-k {
+  font: 700 15px "JetBrains Mono";
+  letter-spacing: 0.1em;
+}
+#fe .pause .pz-ks {
+  display: inline-flex;
+  gap: 6px;
+}
+#fe .pause .pz-meter {
+  display: inline-flex;
+  gap: 4px;
+}
+#fe .pause .pz-meter i {
+  width: 14px;
+  height: 20px;
+  background: rgba(127, 127, 127, 0.35);
+  transform: skewX(-18deg);
+}
+#fe .pause .pz-meter i.on {
+  background: currentColor;
+}
+#fe .pause .pz-hint {
+  flex: none;
+  display: flex;
+  gap: 26px;
+  margin-top: 20px;
+  font: 700 13px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+#fe .pause .pz-hint span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── the standings (a lower-third) ── */
+
+#fe .pause .pz-board {
+  position: absolute;
+  right: 72px;
+  bottom: 72px;
+  width: 600px;
+  background: rgba(10, 11, 15, 0.9);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+}
+#fe .pause .pz-bhd {
+  display: flex;
+  align-items: stretch;
+  height: 70px;
+  border-bottom: 4px solid var(--acc);
+}
+#fe .pause .pz-bhd span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 20px;
+  min-width: 0;
+}
+#fe .pause .pz-bhd i {
+  font: 700 12px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--acc);
+  white-space: nowrap;
+}
+#fe .pause .pz-bhd b {
+  font: 900 30px/1 "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .pause .pz-bhd em {
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: var(--acc);
+  color: #0a0b0f;
+  font: 900 46px "Big Shoulders";
+  font-style: normal;
+  white-space: nowrap;
+}
+#fe .pause .pz-bhd em.hot {
+  background: #e3122d;
+  color: #fff;
+}
+#fe .pause .pz-sc {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 58px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(242, 239, 232, 0.1);
+}
+#fe .pause .pz-sc.me {
+  background: rgba(242, 239, 232, 0.1);
+  box-shadow: inset 8px 0 0 var(--c);
+}
+#fe .pause .pz-pos {
+  width: 26px;
+  font: 700 18px "JetBrains Mono";
+  opacity: 0.6;
+}
+#fe .pause .pz-sc .shp {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+#fe .pause .pz-name {
+  flex: 1;
+  min-width: 0;
+  font: 900 32px "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fe .pause .pz-pts {
+  font: 900 40px "Big Shoulders";
+  color: var(--c);
+}
+
+/* ── online: the match goes on ── */
+
+#fe .pause .pz-live {
+  display: none;
+}
+#fe .pause.online .pz-live {
+  position: absolute;
+  left: 726px;
+  right: 72px;
+  top: 52px;
+  height: 58px;
+  display: flex;
+  align-items: stretch;
+  background: rgba(10, 11, 15, 0.9);
+}
+#fe .pause .pz-live b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  background: #e3122d;
+  color: #fff;
+  font: 900 22px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#fe .pause .pz-live b::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  animation: fe-blink 1s steps(1) infinite;
+}
+#fe .pause .pz-live span {
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  font: 700 16px "JetBrains Mono";
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ── motion: the panel wipes in from the left, the lower-third from the right ── */
+
+#fe .pause.in .pz-dim {
+  animation: pz-fade 0.2s ease-out both;
+}
+#fe .pause.in .pz-side {
+  animation: pz-left 0.3s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+#fe .pause.in .pz-board,
+#fe .pause.in .pz-live {
+  animation: pz-right 0.34s cubic-bezier(0.2, 0.9, 0.2, 1) 0.06s both;
+}
+@keyframes pz-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pz-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes pz-right {
+  from {
+    transform: translateX(calc(100% + 120px));
+  }
+}
+@keyframes fe-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ── phones (CSS px, the stage inside the safe area; ≥ 44 px targets) ── */
+
+#fe.phone .pause {
+  padding: 0;
+  font-size: 14px;
+}
+#fe.phone .pause .pz-side {
+  width: min(58%, 440px);
+  padding: 10px 14px 8px max(14px, env(safe-area-inset-left));
+}
+#fe.phone .pause .pz-side::after {
+  width: 4px;
+  right: -4px;
+}
+#fe.phone .pause .pz-bug {
+  height: 30px;
+}
+#fe.phone .pause .pz-bug b {
+  font-size: 20px;
+  padding: 0 8px;
+}
+#fe.phone .pause .pz-bug span {
+  padding: 0 10px;
+}
+#fe.phone .pause .pz-bug i {
+  display: none;
+}
+#fe.phone .pause .pz-bug em {
+  font-size: 18px;
+}
+#fe.phone .pause .pz-head {
+  margin-top: 6px;
+}
+#fe.phone .pause .pz-head .k {
+  display: none;
+}
+#fe.phone .pause .pz-head .t,
+#fe.phone .pause[data-panel] .pz-head .t {
+  font-size: 34px;
+  margin-top: 0;
+}
+#fe.phone .pause .pz-who {
+  height: 34px;
+  gap: 8px;
+  margin-top: 6px;
+}
+#fe.phone .pause .pz-pn {
+  font-size: 22px;
+  padding: 0 8px;
+}
+#fe.phone .pause .pz-who .shp {
+  width: 16px;
+  height: 16px;
+}
+#fe.phone .pause .pz-tag b {
+  font-size: 20px;
+}
+#fe.phone .pause .pz-tag i {
+  font-size: 9px;
+}
+#fe.phone .pause .pz-rows {
+  margin-top: 4px;
+  padding-left: 12px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* (seven 46 px rows don't fit under the header of a landscape phone, and a list with no scrollbar cut at a row's
+   edge hid HOW TO PLAY and QUIT: RESUME full width, the rest in two columns, so every row is on screen) */
+#fe.phone .pause[data-panel="main"] .pz-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+  column-gap: 8px;
+}
+#fe.phone .pause[data-panel="main"] .pz-r:first-child {
+  grid-column: 1 / -1;
+}
+#fe.phone .pause[data-panel="main"] .pz-r.sel::before {
+  left: -7px;
+}
+@media (max-width: 620px) {
+  /* (the smallest phones: REALLY RESTART? in half the panel) */
+  #fe.phone .pause[data-panel="main"] .pz-r:not(:first-child) .pz-l {
+    font-size: 18px;
+  }
+}
+/* (OPTIONS and HOW TO PLAY do scroll: their BACK stays at the bottom of the list, over the rows) */
+#fe.phone .pause:not([data-panel="main"]) .pz-r:last-child {
+  position: sticky;
+  bottom: 0;
+  background: #0a0b0f;
+  box-shadow: 0 -10px 12px -6px rgba(0, 0, 0, 0.8);
+}
+#fe.phone .pause .pz-r {
+  height: 46px;
+  min-height: 44px;
+  padding: 0 10px;
+  gap: 8px;
+}
+#fe.phone .pause .pz-r.sel::before {
+  left: -12px;
+  width: 5px;
+}
+#fe.phone .pause .pz-l {
+  font-size: 24px;
+}
+#fe.phone .pause[data-panel="options"] .pz-l,
+#fe.phone .pause[data-panel="howto"] .pz-l {
+  font-size: 12px;
+}
+#fe.phone .pause .pz-n,
+#fe.phone .pause .pz-hint {
+  display: none;
+}
+#fe.phone .pause .pz-v {
+  font-size: 18px;
+}
+#fe.phone .pause .pz-k {
+  font-size: 11px;
+}
+#fe.phone .pause .pz-meter i {
+  width: 7px;
+  height: 14px;
+}
+#fe.phone .pause .pz-board {
+  right: max(10px, env(safe-area-inset-right));
+  bottom: 10px;
+  width: calc(42% - 24px);
+}
+#fe.phone .pause .pz-bhd {
+  height: 40px;
+  border-bottom-width: 3px;
+}
+#fe.phone .pause .pz-bhd span {
+  padding: 0 10px;
+}
+#fe.phone .pause .pz-bhd i {
+  font-size: 8px;
+}
+#fe.phone .pause .pz-bhd b {
+  font-size: 16px;
+}
+#fe.phone .pause .pz-bhd em {
+  font-size: 24px;
+  padding: 0 10px;
+}
+#fe.phone .pause .pz-sc {
+  height: 34px;
+  padding: 0 10px;
+  gap: 8px;
+}
+#fe.phone .pause .pz-pos {
+  width: 14px;
+  font-size: 11px;
+}
+#fe.phone .pause .pz-sc .shp {
+  width: 13px;
+  height: 13px;
+}
+#fe.phone .pause .pz-name {
+  font-size: 18px;
+}
+#fe.phone .pause .pz-pts {
+  font-size: 22px;
+}
+#fe.phone .pause.online .pz-live {
+  left: calc(min(58%, 440px) + 14px);
+  right: max(10px, env(safe-area-inset-right));
+  top: 10px;
+  height: auto;
+  flex-direction: column;
+}
+#fe.phone .pause .pz-live b {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+#fe.phone .pause .pz-live b::before {
+  width: 8px;
+  height: 8px;
+}
+#fe.phone .pause .pz-live span {
+  font-size: 9px;
+  padding: 4px 10px;
+  white-space: normal;
+}

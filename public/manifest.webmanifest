@@ -1,0 +1,12 @@
+{
+  "name": "FULL SEND FUTURE",
+  "short_name": "FULL SEND",
+  "description": "Arena car combat with wings: split screen or online, touch controls on a phone",
+  "start_url": "play",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "icons": [{ "src": "touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }]
+}

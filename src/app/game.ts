@@ -1,0 +1,655 @@
+// The client: builds the World from the URL, the views and the HUD, and runs the frame: poll input -> fixed-tick
+// sim steps (FixedLoop) -> events to sound / HUD / effects -> cameras -> render every view -> HUD.
+// Dev URL: ?players=1..4 &arena=test &weapon=missile &kills=10 &teams=1 (P1+P3 vs P2+P4) &neg=1 &seed=7
+// &cars=vortex,stomper (data/cars.json ids per player) &paint=red-white-gunmetal,... (zones from the palette)
+// &livery=flames,none,... &rims=star-gold,... &tyres=1.5 (the big-tyres cheat) &tune (open the tuning panel)
+// &perf (perf overlay) &auto (CPU-free attract: cars drive by script, for screenshots).
+// The front end (src/ui) builds the same params from its menus: &field=4 (cars in the world when it differs from
+// the views) &team=0,1,0,1 (team per car, with &teams=1) &parts=v8.autopro.slicks.light,... (data/parts.json)
+// &weapons=gatling,missile,... (pickups left in the arena) &wheels=0 (no wheel loss) &gravity=0.5 (x gravity), and
+// drives the loop through the hooks below (mode, onFrame, onPause, onOver, onEvents, autopilot, camera).
+// &bots=N (CPU cars in the empty seats, up to 4 cars) &botskill=0..1 &watch (the players' cars drive themselves too).
+// Online (src/app/net.ts): &local=0,2 (the cars this machine shows, one view each; default 0..players-1) &pads=1,0
+// (the input seat driving each of them); `net` then steps the world in lockstep instead of the FixedLoop.
+// Rules and mutators (src/sim/rules.ts, data/rules.json): &rules=<preset> (chaos, moon, derby, instagib...) and any
+// rule id (&ammo=inf &only=rocket &gravity=0.2 &mode=tag &time=3 &meteors=heavy ...); kills, teams, neg, wheels,
+// gravity, tyres and weapons are rule ids too.
+// Touch (src/app/touch.ts, mobile.ts): &touch puts the on-screen controls up for a mouse, &safe=l,t,r,b pretends
+// safe-area insets.
+import * as THREE from "three";
+import { FixedLoop } from "@kindling/core";
+import { PerfOverlay, RenderStats } from "@kindling/three";
+import type { Hearing } from "@kindling/audio";
+import { TEST_ARENA } from "../sim/arenas/test.ts";
+import { BATTLE_ARENAS } from "../sim/arenas/battle.ts";
+import type { ArenaDef } from "../sim/arena.ts";
+import { defaultTuning, TUNING, type WeaponKind } from "../sim/tuning.ts";
+import { IDLE, World, type Command, type GameEvent } from "../sim/world.ts";
+import { buildArenaMesh, type ArenaMesh } from "../view/arenaView.ts";
+import { ArenaLighting } from "../view/arenaLights.ts";
+import { makeDecals } from "../view/decals.ts";
+import { makeBackdrop } from "../view/backdrop.ts";
+import { makeBillboards, placeBoards } from "../view/billboards.ts";
+import { makeProps } from "../view/props.ts";
+import { THEMES } from "../view/themes.ts";
+import { ChaseCam } from "../view/camera.ts";
+import { Poses } from "../view/poses.ts";
+import { CarViews, loadCarModels } from "../view/cars.ts";
+import { LIVERIES, PALETTE, RIM_DESIGNS, useCarTextures, type Paint } from "../view/carModels.ts";
+import { CAR_IDS, carDef } from "../sim/cars.ts";
+import { parseParts } from "../sim/parts.ts";
+import { botAutopilot } from "../sim/bot.ts";
+import { parseRules, type Rules } from "../sim/rules.ts";
+import { RulesView } from "../view/rulesView.ts";
+import { RulesHud } from "./rulesHud.ts";
+import { Fx } from "../view/fx.ts";
+import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
+import { Controls, CONTROLS_HELP } from "./controls.ts";
+import { Hud } from "./hud.ts";
+import { Sound } from "./sound.ts";
+import { Tuner } from "./tuner.ts";
+import { isManual } from "../sim/gearbox.ts";
+import { Mobile, handheld, touchCapable } from "./mobile.ts";
+import { prof } from "../view/prof.ts";
+import { QUALITY } from "../ui/setup.ts";
+import { TEX } from "../view/assets.ts";
+import { loadRounds } from "../view/fx/rounds.ts";
+
+const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+
+export class Game {
+  params: URLSearchParams;
+  players = 1;
+  /** Cars in the world (the attract mode runs four cars in one view). */
+  field = 1;
+  /** match: play; attract: sim + render without the HUD hint; idle: input and onFrame only (menus over it). */
+  mode: "match" | "attract" | "idle" = "match";
+  /** Set by the front end: per-frame menu update (after input polling), pause / match-over / event hooks. */
+  onFrame: ((dt: number) => void) | null = null;
+  onPause: ((seat: number) => void) | null = null;
+  /** A menu is open over the battle (the pause screen, also while an online battle goes on under it). */
+  menuUp: (() => boolean) | null = null;
+  onOver: ((world: World) => void) | null = null;
+  onEvents: ((world: World, events: readonly GameEvent[]) => void) | null = null;
+  /** CPU commands per car (attract mode); null falls through to the pad. */
+  autopilot: ((world: World, car: number) => Command | null) | null = null;
+  /** CPU drivers in the empty seats (?bots=N &botskill=0..1, src/sim/bot.ts). */
+  bots: ((world: World, car: number) => Command | null) | null = null;
+  /** After each rendered frame (the menus copy the preview out of the canvas). */
+  onRendered: (() => void) | null = null;
+  /** Online: the cars this machine shows and drives (null: cars 0..players-1) and the input seat of each. */
+  local: number[] | null = null;
+  pads: number[] | null = null;
+  /** Online lockstep (src/app/net.ts): steps the world through step() on its own clock instead of the FixedLoop. */
+  net: { update(nowMs: number): void; readonly alpha: number } | null = null;
+  /** Replaces the chase cams (menu previews, attract camera). */
+  camera: ((dt: number) => { cam: THREE.PerspectiveCamera; rect: ViewRect; car: number }[]) | null = null;
+  private overDone = false;
+  world!: World;
+  renderer = new Renderer(document.body);
+  controls = new Controls();
+  sound = new Sound();
+  hud: Hud;
+  rulesHud = new RulesHud();
+  rulesView: RulesView | null = null;
+  /** The match rules from the params (only the given ones; the World fills in the rest). */
+  rules: Partial<Rules> = {};
+  cams: ChaseCam[] = [];
+  /** The cars between their last two ticks, for every view (no 60 Hz stepping on faster screens). */
+  poses = new Poses();
+  carViews!: CarViews;
+  fx!: Fx;
+  loop!: FixedLoop;
+  tuner: Tuner;
+  stats: RenderStats | null = null;
+  perfEl: PerfOverlay | null = null;
+  /** Scripted commands per car (window.rb.override), for tests and clips. */
+  override: (Command | null)[] = [null, null, null, null];
+  paused = false;
+  /** Clip mode (tools/shots.ts): the page only steps through advance(). */
+  clip = false;
+  arenaFx: ArenaMesh | null = null;
+  /** Dressing outside the play space; the Stadium's has `userData.crowd` (src/view/stadium.ts Crowd). */
+  props: THREE.Group | null = null;
+  lighting: ArenaLighting | null = null;
+  /** Resolves when the arena's textures are on the GPU (tools/shots waits for it). */
+  arenaLoaded: Promise<void> = Promise.resolve();
+  showHelp = false;
+  /** Largest car body texture (px; the LOW / MEDIUM quality presets set it lower; &cartex= in the URL). */
+  carTex = Number(new URLSearchParams(location.search).get("cartex")) || 4096;
+  private last = performance.now();
+  private colors = RENDER.playerColors;
+  /** Phones and tablets: fullscreen on the first tap, the wake lock, the "turn your phone" card. */
+  mobile = touchCapable() ? new Mobile() : null;
+  /** The car the touchscreen drives while its controls are up (-1: none): haptics. */
+  private touchCar = -1;
+  /** The MOBILE quality preset: step the render scale down while the frame rate stays under 45. */
+  autoScale = false;
+  private slow = { t: 0, n: 0, bad: 0, good: 0, wait: 20, since: 0, up: false };
+
+  constructor(params = new URLSearchParams(location.search)) {
+    const T = TUNING;
+    this.params = params;
+    this.applyParams();
+    this.hud = new Hud(T, this.colors);
+    // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
+    if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
+    // (iOS Safari only counts the end of a touch as the gesture that may start audio)
+    if (this.mobile)
+      for (const k of ["touchend", "click"]) window.addEventListener(k, () => this.sound.audio.unlock(), true);
+    this.tuner = new Tuner(T, defaultTuning());
+    if (this.params.has("tune")) this.tuner.toggle(true);
+    // a dev URL has no options screen: &quality=mobile|low|medium|high|ultra (the perf tools)
+    const q = new URLSearchParams(location.search).get("quality");
+    if (q) this.setQuality(q);
+    if (this.params.has("perf")) {
+      this.stats = new RenderStats(this.renderer.gl);
+      prof.on = true;
+      this.perfEl = new PerfOverlay(document.body, "rbPerf");
+    }
+  }
+
+  /** The GPU's own texture size limit (the MOBILE preset lowers the renderer's). */
+  private maxTex: number | undefined;
+
+  /** A quality preset (src/ui/setup.ts QUALITY; the options screen): render scale, pixel ratio, texture sizes. */
+  setQuality(id: string): void {
+    const q = QUALITY.find((x) => x.id === id) ?? QUALITY.find((x) => x.id === "high")!;
+    this.renderer.scale = q.scale;
+    this.carTex = Number(new URLSearchParams(location.search).get("cartex")) || q.carTex;
+    this.autoScale = "auto" in q && q.auto;
+    // MOBILE: image and canvas textures over 1024 px (the weapons' 3072 atlas: 50 MB with its mips; the props'
+    // atlas, the floor paint, a generated model's albedo) upload at 1024 (three.js resizes anything over the
+    // renderer's limit); the compressed arena textures and the light map have their own smaller files (TEX.lite)
+    const caps = this.renderer.gl.capabilities as { maxTextureSize: number };
+    this.maxTex ??= caps.maxTextureSize;
+    caps.maxTextureSize = q.id === "mobile" ? Math.min(1024, this.maxTex) : this.maxTex;
+    TEX.lite = q.id === "mobile";
+    (RENDER as { maxDpr: number }).maxDpr = q.dpr === 1 ? 1 : 1.5;
+  }
+
+  /** Rules and cheats from the params (absent ones go back to tuning.json's defaults). */
+  private applyParams(): void {
+    const T = TUNING,
+      D = DEFAULTS,
+      p = this.params;
+    this.players = Math.max(1, Math.min(4, Number(p.get("players") ?? 1)));
+    const bots = Math.max(0, Math.min(4 - this.players, Number(p.get("bots") ?? 0) || 0));
+    this.field = Math.max(this.players + bots, Math.min(4, Number(p.get("field") ?? this.players)));
+    const list = (k: string) =>
+      p
+        .get(k)
+        ?.split(",")
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0);
+    this.local = list("local")?.filter((n) => n < this.field) ?? null;
+    this.pads = list("pads") ?? null;
+    // &watch: every car is a CPU driver (rule clips, tools/ruleshots.ts)
+    const from = p.has("watch") ? 0 : this.players;
+    this.bots = bots || from === 0 ? botAutopilot(from, Number(p.get("botskill")) || 0.7) : null;
+    const { rules, given } = parseRules(p);
+    this.rules = Object.fromEntries(given.map((k) => [k, rules[k as keyof Rules]]));
+    // the World applies the rules over the tuning; these few are mirrored into the shared tuning for the views
+    // that read it (the HUD's "first to", the wheels' spread with big tyres)
+    T.rules.killsToWin = rules.kills;
+    T.rules.teams = rules.teams;
+    T.rules.negativePoints = rules.neg;
+    T.wheels.tyreScale = rules.tyres;
+    T.wheels.loseWheels = D.wheels.loseWheels;
+    T.sim.gravity = D.sim.gravity;
+  }
+
+  /** New params (from the front end) and a new match on them. */
+  configure(params: URLSearchParams): void {
+    this.params = params;
+    this.applyParams();
+    this.newMatch();
+  }
+
+  /** Loads what the first battle needs (its cars' bodies, the weapons) and starts the frame loop; `build` false
+   * leaves the first match to the caller (the front end's attract battle: one arena build on boot, not two). */
+  async start(build = true): Promise<void> {
+    // (a dev URL loads every body, as it always did: the capture tools' pictures depend on what was created before
+    // the match, through the random phases of its effects; &lazycars loads like the menus do, for load timings)
+    const all = build && !new URLSearchParams(location.search).has("lazycars");
+    await loadCarModels(all ? undefined : Array.from({ length: this.field }, (_, i) => this.carFor(i)));
+    if (build) this.newMatch();
+    window.addEventListener("keydown", (e) => {
+      if (this.onPause) return;
+      if (e.code === "KeyP") this.paused = !this.paused;
+      if (e.code === "F2") this.newMatch();
+      if (e.code === "KeyH" && !e.ctrlKey) this.showHelp = !this.showHelp;
+    });
+    const frame = () => {
+      this.frame();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  newMatch(): void {
+    const T = TUNING;
+    const teams = T.rules.teams;
+    const arena = ARENAS[this.params.get("arena") ?? "test"] ?? TEST_ARENA;
+    const teamOf = (i: number) => {
+      const t = Number(this.params.get("team")?.split(",")[i]);
+      return teams ? (Number.isInteger(t) && t >= 0 ? t : i % 2) : i;
+    };
+    const weapon = this.params.get("weapon") as WeaponKind | null;
+    this.world = new World({
+      arena,
+      players: Array.from({ length: this.field }, (_, i) => ({
+        team: teamOf(i),
+        car: this.carFor(i),
+        parts: parseParts(this.params.get("parts")?.split(",")[i]),
+      })),
+      seed: Number(this.params.get("seed") ?? 7),
+      tuning: T,
+      startWeapon: weapon ?? undefined,
+      rules: this.rules,
+    });
+    useCarTextures(
+      this.world.spec.players.map((p) => p.car ?? CAR_IDS[0]),
+      this.carTex,
+    );
+    const scene = this.renderer.scene;
+    for (const c of [...scene.children])
+      if (c.userData.match) {
+        scene.remove(c);
+        disposeTree(c);
+      }
+    this.overDone = false;
+    this.overAt = undefined;
+    this.paused = false;
+    const theme = THEMES[arena.theme ?? arena.name] ?? THEMES.test;
+    this.renderer.setTheme(theme);
+    const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl);
+    this.arenaFx = am;
+    am.mesh.userData.match = true;
+    scene.add(am.mesh);
+    const decals = makeDecals(this.world.arena, theme.fogDensity);
+    if (decals) {
+      decals.userData.match = true;
+      scene.add(decals);
+    }
+    const back = makeBackdrop(arena, theme);
+    const boards = makeBillboards(placeBoards(arena), this.renderer.gl, new THREE.Color(theme.fog), theme.fogDensity);
+    this.props = makeProps(arena, new THREE.Color(theme.fog), theme.fogDensity, this.world.arena);
+    const crowd = this.props.userData.crowd;
+    if (crowd && "shadows" in crowd)
+      crowd.lightAt = (p: { x: number; y: number; z: number }, out: THREE.Color) =>
+        am.lightmap?.lightAt(p, out) ?? null;
+    back.add(boards, this.props);
+    const arena3d = Promise.all([am.loaded, boards.userData.loaded]);
+    back.userData.match = true;
+    scene.add(back);
+    this.carViews = new CarViews(
+      this.world,
+      T,
+      this.world.cars.map((c) => this.paintFor(c.id, c.team)),
+    );
+    this.carViews.root.userData.match = true;
+    this.lighting = new ArenaLighting(am, T, theme);
+    scene.add(this.carViews.root);
+    this.fx = new Fx(this.world, T, this.colors);
+    this.fx.attach(this.carViews);
+    // (the projectiles' and the debris' models with it: a capture that waits for this draws the same rounds and
+    // wreck pieces, and the same random numbers, whatever order the files land in)
+    this.arenaLoaded = Promise.all([arena3d, this.fx.loaded, loadRounds().catch(() => undefined)]).then(
+      () => undefined,
+    );
+    this.fx.root.userData.match = true;
+    scene.add(this.fx.root);
+    this.rulesView = new RulesView(this.world);
+    this.rulesView.root.userData.match = true;
+    scene.add(this.rulesView.root);
+    this.cams = this.world.cars.map(() => new ChaseCam(T));
+    this.poses = new Poses();
+    this.sound.startMatch(this.world, arena.theme ?? arena.name);
+    this.hear = null;
+    this.loop = new FixedLoop({ dt: this.world.dt, step: () => this.tick() });
+    (window as unknown as { rb: unknown }).rb = this;
+  }
+
+  /** Player i's car: ?cars= list, else a spread of four different ones. */
+  private carFor(i: number): string {
+    const list = (this.params.get("cars") ?? "").split(",").filter((m) => CAR_IDS.includes(m));
+    return list.length ? list[i % list.length] : ["vortex", "stomper", "brawler", "glider"][i];
+  }
+
+  /** Player i's paint: zone 1 in the team colour unless ?paint= says otherwise; a livery and rims per player. */
+  private paintFor(i: number, team: number): Paint {
+    const pick = (k: string) => (this.params.get(k) ?? "").split(",")[i];
+    const teamCol = ["blue", "red", "yellow", "green"][team % 4];
+    const zones = (pick("paint")?.split("-") ?? []).filter((z) => z in PALETTE);
+    const def: [string, string, string] = [teamCol, ["white", "black", "black", "white"][i % 4], "gunmetal"];
+    const liv = pick("livery");
+    const rim = pick("rims");
+    const car = carDef(this.world.cars[i].model);
+    return {
+      zones: [zones[0] ?? def[0], zones[1] ?? def[1], zones[2] ?? def[2]],
+      livery:
+        liv === "none"
+          ? null
+          : liv && LIVERIES.includes(liv)
+            ? liv
+            : ["stripes", "flames", "chevrons", "lightning"][i % 4],
+      rim: rim ?? `${RIM_DESIGNS[car?.rim ?? 0]}-chrome`,
+    };
+  }
+
+  /** The cars with a view on this screen. */
+  get viewCars(): number[] {
+    return this.local ?? Array.from({ length: Math.min(this.players, this.world.cars.length) }, (_, i) => i);
+  }
+
+  /** The input seat driving a car on this screen. */
+  padOf(car: number): number {
+    const k = this.local?.indexOf(car) ?? -1;
+    return k >= 0 ? (this.pads?.[k] ?? car) : car;
+  }
+
+  private tick(): void {
+    const cmds = this.world.cars.map(
+      (_, i) =>
+        this.override[i] ?? this.autopilot?.(this.world, i) ?? this.bots?.(this.world, i) ?? this.controls.command(i),
+    );
+    this.step(cmds);
+  }
+
+  /** One sim tick on these commands, then its events to the presentation (`quiet`: a rejoin's replay, sim only). */
+  step(cmds: Command[], quiet = false): void {
+    this.poses.before(this.world);
+    this.world.step(cmds);
+    if (quiet) return;
+    const ev = this.world.events;
+    this.hud.handle(this.world, ev);
+    this.rulesHud.handle(this.world, ev);
+    this.fx.handle(ev);
+    this.props?.userData.crowd?.handle(this.world, ev);
+    this.lighting?.handle(ev, this.world.time);
+    this.sound.handle(this.world, ev, this.hearing(), cmds);
+    this.onEvents?.(this.world, ev);
+    this.haptics(ev);
+    // camera shake from what happens near each player
+    for (const e of ev) {
+      if (e.type === "hit" && e.car < this.cams.length) this.cams[e.car].addShake(Math.min(0.6, e.dmg / 80));
+      if (e.type === "crash") {
+        if (e.car < this.cams.length) this.cams[e.car].addShake(Math.min(0.5, e.speed / 50));
+        if (e.other < this.cams.length) this.cams[e.other].addShake(Math.min(0.6, e.speed / 40));
+      }
+      if (e.type === "land" && e.car < this.cams.length && e.speed > 6)
+        this.cams[e.car].addShake(Math.min(0.4, e.speed / 60));
+      if (e.type === "explode")
+        this.world.cars.forEach((c, i) => {
+          const d = Math.hypot(c.body.pos.x - e.pos.x, c.body.pos.y - e.pos.y, c.body.pos.z - e.pos.z);
+          if (d < 40) this.cams[i].addShake(((e.kind === "car" ? 0.9 : 0.5) * (40 - d)) / 40);
+        });
+    }
+    if (this.world.over && !this.overDone && this.world.time - (this.overAt ??= this.world.time) > 7) {
+      this.overAt = undefined;
+      if (this.onOver) {
+        this.overDone = true;
+        this.onOver(this.world);
+      } else this.newMatch();
+    }
+  }
+  private overAt: number | undefined;
+
+  /** What the touchscreen's driver feels: hits taken by their size, crashes, hard landings, kills, their own wreck. */
+  private haptics(ev: readonly GameEvent[]): void {
+    const me = this.touchCar;
+    const t = this.controls.touch;
+    if (me < 0 || !t) return;
+    for (const e of ev) {
+      if (e.type === "hit" && e.car === me && !e.shielded) t.buzz(Math.round(Math.min(70, 12 + e.dmg * 1.5)));
+      else if (e.type === "crash" && (e.car === me || e.other === me)) t.buzz(Math.round(Math.min(60, e.speed * 2)));
+      else if (e.type === "land" && e.car === me && e.speed > 6) t.buzz(Math.round(Math.min(40, e.speed * 2)));
+      else if (e.type === "kill" && e.victim === me) t.buzz([90, 50, 160]);
+      else if (e.type === "kill" && e.killer === me) t.buzz([25, 40, 25]);
+    }
+  }
+
+  /** The touchscreen each frame: its controls up while it drives a car here, the HUD's layout, the phone's needs. */
+  private touchFrame(dt: number): void {
+    const t = this.controls.touch;
+    if (!t) return;
+    const seat = this.controls.touchSeat;
+    const car = seat < 0 || !this.world ? -1 : (this.viewCars.find((c) => this.padOf(c) === seat) ?? -1);
+    const upright = this.mobile?.rotateCard() ?? false;
+    const match = this.mode === "match" && !this.camera && !this.clip;
+    // (a dev URL has no menus to seat anyone: the controls come up for the first touch)
+    const mine = car >= 0 || (!this.onPause && handheld());
+    // (online a pause menu doesn't stop the battle, `paused` stays false: the menu still takes the screen's touches)
+    const menu = this.paused || !!this.menuUp?.();
+    t.mode = match && mine && !menu && !upright ? "play" : "off";
+    const c = this.world?.cars[car];
+    t.manual = !!c && isManual(c.T.car);
+    t.accent = this.hud.accent;
+    t.update(dt);
+    this.touchCar = t.mode === "play" ? car : -1;
+    const pause = t.plan?.buttons.find((b) => b.key === "pause");
+    this.hud.touch =
+      match && mine && t.live && t.plan && this.viewCars.length === 1
+        ? { ...t.safe, corner: pause ? pause.r * 2 + 8 : 0, lefty: t.opts.lefty }
+        : null;
+    this.mobile?.keepAwake(this.mode === "match");
+    // held upright mid-battle: pause it (offline; an online battle goes on, as with any pause there)
+    if (upright && match && car >= 0 && !this.paused && !this.net && !this.world.over) this.onPause?.(seat);
+  }
+
+  /**
+   * MOBILE quality's dynamic resolution: two slow 2 s windows in a row (under 45 fps) take the render scale down a
+   * step (to 0.5 at the lowest). A long good spell (55+ fps for `wait` seconds, 20 at first) tries one step back
+   * up, so one bad moment (a shader compiling, a busy phone) doesn't cost the picture for the rest of the session;
+   * a step up that has to be taken back within 10 s doubles the wait, so it settles instead of hunting.
+   */
+  private pace(dt: number): void {
+    if (!this.autoScale || this.mode !== "match" || this.paused || this.clip) return;
+    const s = this.slow;
+    s.t += dt;
+    s.n++;
+    if (s.t < 2) return;
+    const fps = s.n / s.t;
+    s.bad = fps < 45 ? s.bad + 1 : 0;
+    s.good = fps >= 55 ? s.good + s.t : 0;
+    s.since += s.t;
+    s.t = s.n = 0;
+    const r = this.renderer;
+    if (s.bad >= 2 && r.scale > 0.5) {
+      r.scale = Math.max(0.5, r.scale - 0.125);
+      if (s.up && s.since < 10) s.wait = Math.min(320, s.wait * 2);
+      s.bad = s.good = 0;
+      s.up = false;
+    } else if (s.good >= s.wait && r.scale < 1) {
+      r.scale = Math.min(1, r.scale + 0.125);
+      s.good = s.since = 0;
+      s.up = true;
+    }
+  }
+
+  /** The screen's frame interval (ms, smoothed) and the frame counter the MOBILE preset's 60 fps pacing reads. */
+  private screen = { ms: 16.7, last: 0, n: 0 };
+
+  /**
+   * MOBILE quality's frame pacing: on a screen faster than 100 Hz (a 120 Hz phone) every other frame is skipped,
+   * so the battle draws at 60 (or 72 of 144) instead of twice that for the same picture and twice the heat.
+   */
+  private skipFrame(now: number): boolean {
+    const sc = this.screen;
+    const d = now - sc.last;
+    sc.last = now;
+    if (d > 0 && d < 100) sc.ms += (d - sc.ms) * 0.05;
+    return this.autoScale && !this.clip && sc.ms < 10 && ++sc.n % 2 === 1;
+  }
+
+  private hear: Hearing | null = null;
+  private hearAt = new THREE.Vector3();
+
+  /** One listener per view (built once per match, positions refreshed per call), panned by the camera. */
+  private hearing(): Hearing {
+    const w = this.world;
+    const mine = this.viewCars;
+    const n = mine.length;
+    if (!this.hear) {
+      const views = mine
+        .map((car) => w.cars[car])
+        .map((c, i) => ({
+          x: 0,
+          z: 0,
+          range: 90,
+          left: n <= 2 ? 0 : (i % 2) * 0.5,
+          span: n <= 2 ? 1 : 0.5,
+          owner: c.id,
+          project: (x: number, y: number, z: number) => {
+            const cam = this.camera ? null : this.cams[c.id]?.cam;
+            if (!cam) return { sx: 0, visible: true };
+            const v = this.hearAt.set(x, y, z).project(cam);
+            return {
+              sx: Math.max(-1, Math.min(1, v.x)),
+              visible: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1,
+            };
+          },
+        }));
+      this.hear = { views, own: new Set(w.cars.map((c) => c.id)) };
+    }
+    for (const v of this.hear.views) {
+      const c = w.cars[v.owner ?? 0];
+      v.x = c.body.pos.x;
+      v.z = c.body.pos.z;
+    }
+    return this.hear;
+  }
+
+  private views(dt: number) {
+    const w = this.world;
+    const poses = this.poses.at(w, this.clip || this.paused ? 1 : (this.net?.alpha ?? this.loop.alpha));
+    this.carViews.sync(w, w.time, dt, poses);
+    this.rulesView?.update(w.time, this.carViews);
+    if (this.camera) return this.camera(dt).map((v) => ({ ...v, flash: 0 }));
+    const mine = this.viewCars;
+    const rects = splitRects(mine.length, this.renderer.width, this.renderer.height);
+    return mine.map((i, k) => {
+      const car = w.cars[i];
+      const look = this.override[i] ? false : this.controls.pad(this.padOf(i)).held.look;
+      // the view's shape first: the camera frames per aspect (2 players stacked are 32:9)
+      this.cams[i].cam.aspect = rects[k].w / rects[k].h;
+      if (dt > 0) this.cams[i].update(car, dt, look, w.arena.world, w.time, poses[i]);
+      return {
+        cam: this.cams[i].cam,
+        rect: rects[k],
+        flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]),
+        car: i,
+      };
+    });
+  }
+
+  /** Clip mode: step the sim, cameras and effects by `secs` of game time. */
+  advance(secs: number): void {
+    this.clip = true;
+    const dt = this.world.dt;
+    for (let k = 0; k < Math.round(secs / dt); k++) {
+      this.loop.paused = false;
+      this.loop.advance(dt);
+      this.loop.paused = true;
+      const v = this.views(dt);
+      this.fx.update(dt, this.world.time, v[0]?.cam);
+      for (let i = 0; i < 4; i++) this.hud.hurt[i] = Math.max(0, this.hud.hurt[i] - dt * 1.6);
+    }
+  }
+
+  private cpuMs = 0;
+  /** The frame profiler (src/view/prof.ts; on with ?perf), for tools/perf.ts. */
+  prof = prof;
+
+  private frame(): void {
+    const now = performance.now();
+    if (this.skipFrame(now)) return;
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    prof.begin();
+    this.controls.poll(now / 1000);
+    for (let i = 0; i < 4; i++)
+      if (this.controls.pad(i).pressed.pause) {
+        if (!this.onPause) this.paused = !this.paused;
+        else if (this.mode === "match" && !this.paused && !this.world.over) this.onPause(i);
+      }
+    this.onFrame?.(dt);
+    this.touchFrame(dt);
+    this.pace(dt);
+    if (this.paused) this.controls.clearLatches();
+    if (this.mode === "idle") {
+      this.sound.quiet();
+      return;
+    }
+    prof.mark("input");
+    if (this.net) this.net.update(now);
+    else if (!this.clip) {
+      this.loop.paused = this.paused;
+      this.loop.advance(dt);
+    }
+    prof.mark("sim");
+    const w = this.world;
+    const views = this.views(this.clip ? 0 : dt);
+    prof.mark("views");
+    if (!this.clip) this.fx.update(this.paused ? 0 : dt, w.time, views[0]?.cam);
+    prof.mark("fx");
+    this.sound.update(w, this.hearing(), this.paused, this.mode);
+    prof.mark("sound");
+    this.arenaFx?.update(w.time);
+    this.props?.userData.crowd?.update(w);
+    this.lighting?.frame(w, this.carViews, w.time, this.clip ? 1 : dt);
+    prof.mark("arena");
+    this.renderer.render(views, (i) => {
+      const car = views[i]?.car ?? i;
+      this.carViews.setViewer(w, car);
+      this.fx.setViewer(car);
+    });
+    const joined = this.controls.input.players.filter((p) => p.connected).length;
+    this.hud.hint =
+      this.clip || this.onPause
+        ? ""
+        : !this.net && joined < this.players
+          ? `P${joined + 1}: press a button on a pad, or W / ↑ on the keyboard, to drive`
+          : !this.sound.ready
+            ? "click or press a key for sound  ·  ` tuning  ·  P pause  ·  F2 restart  ·  H controls"
+            : this.paused
+              ? "PAUSED"
+              : "";
+    this.hud.help = this.showHelp ? CONTROLS_HELP : [];
+    this.hud.draw(w, views, dt, this.mode === "match" && !this.camera ? this.rulesHud : null);
+    this.onRendered?.();
+    prof.mark("hud");
+    if (this.stats) {
+      this.cpuMs = this.cpuMs * 0.95 + (performance.now() - now) * 0.05;
+      const s = this.stats.frame(now);
+      if (s && this.perfEl)
+        this.perfEl.show(s, {
+          cpuMs: this.cpuMs,
+          views: views.length,
+          shots: w.shots.length,
+          particles: this.fx.particles.live,
+        });
+    }
+  }
+}
+
+const DEFAULTS = defaultTuning();
+
+/** Frees the GPU side of a removed match object (shared car / wheel resources re-upload on their next use). */
+function disposeTree(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+    for (const mat of mats) {
+      // (a loader's cached texture stays on the GPU for the next match in this arena: src/view/assets.ts keep)
+      const free = (v: unknown) => v instanceof THREE.Texture && !v.userData.cached && v.dispose();
+      for (const v of Object.values(mat)) free(v);
+      if (mat instanceof THREE.ShaderMaterial) for (const u of Object.values(mat.uniforms)) free(u.value);
+      mat.dispose();
+    }
+  });
+}
+
+export { IDLE, THREE };

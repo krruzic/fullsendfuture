@@ -1,0 +1,460 @@
+"""Arena lightmap bake (run by tools/bake.ts): blender -b --factory-startup -P bake_light.py -- in.json out_base
+
+Builds the arena mesh from the exported triangles with the lightmap UVs, a diffuse material per texture layer (its
+mean colour, so bounce light is tinted) plus emission where the layer glows, the wall-foot glow strips as emitters,
+the arena's lights (data/lights.json), and bakes Cycles DIFFUSE (direct + indirect, no colour) = the light arriving at
+each texel. Charts are dilated into their padding, then the result is written as RGBM PNG (rgb * m * RANGE) by a
+tiny PNG writer (exact bytes, no colour management), with <out>.json = {hash, size, range}.
+"""
+import json, math, os, struct, sys, time, zlib
+import bpy
+import numpy as np
+from mathutils import Vector
+
+RANGE = 8.0
+T_START = time.time()
+argv = sys.argv[sys.argv.index("--") + 1 :]
+src, out = argv[0], argv[1]
+D = json.load(open(src))
+L = D["lights"]
+SIZE = D["size"]
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def col(h, s=1.0):
+    h = h.lstrip("#")
+    c = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return (lin[0] * s, lin[1] * s, lin[2] * s)
+
+
+scene = bpy.context.scene
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+scene.render.engine = "CYCLES"
+# quality / speed knobs from tools/bake.ts (absent = the original full bake: CPU, every thread, fixed samples)
+Q = D.get("q", {})
+scene.cycles.device = "CPU"
+if Q.get("device") == "GPU":
+    # Cycles HIP on the Radeon (needs libamdhip64 on the loader path: tools/bake.ts finds it); falls back to the CPU
+    try:
+        cp = bpy.context.preferences.addons["cycles"].preferences
+        cp.compute_device_type = "HIP"
+        cp.refresh_devices()
+        gpus = [d for d in cp.devices if d.type == "HIP"]
+        for d in cp.devices:
+            d.use = d.type == "HIP"
+        if gpus:
+            scene.cycles.device = "GPU"
+            print("device: HIP", gpus[0].name)
+        else:
+            print("device: no HIP device, using the CPU")
+    except Exception as e:
+        print("device: HIP unavailable, using the CPU:", e)
+if scene.cycles.device == "CPU" and Q.get("threads"):
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = int(Q["threads"])
+scene.cycles.samples = D.get("samples", 256)
+if Q.get("adaptive"):
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = float(Q["adaptive"])
+    scene.cycles.adaptive_min_samples = int(Q.get("minSamples", 16))
+else:
+    scene.cycles.use_adaptive_sampling = False
+if "lightTree" in Q:
+    scene.cycles.use_light_tree = bool(Q["lightTree"])
+if Q.get("seed") is not None:
+    scene.cycles.seed = int(Q["seed"])
+scene.cycles.max_bounces = 6
+scene.cycles.diffuse_bounces = 5
+scene.cycles.glossy_bounces = 0
+scene.cycles.transmission_bounces = 0
+scene.cycles.use_denoising = False
+scene.cycles.sample_clamp_indirect = 8
+
+# world: ambient sky
+sky = L.get("sky", ["#000000", 0])
+world = bpy.data.worlds.new("w")
+scene.world = world
+world.use_nodes = True
+bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+bg.inputs[0].default_value = (*col(sky[0]), 1)
+bg.inputs[1].default_value = sky[1]
+
+# layer stats: mean albedo, mean emissive (rgb * alpha)
+stats = {}
+for i, f in enumerate(D["files"]):
+    p = os.path.join(ROOT, f)
+    try:
+        img = bpy.data.images.load(p)
+        a = np.empty(len(img.pixels), dtype=np.float32)
+        img.pixels.foreach_get(a)
+        a = a.reshape(-1, 4)
+        alb = a[:, :3].mean(axis=0)
+        em = (a[:, :3] * a[:, 3:4]).mean(axis=0)
+        stats[i] = (alb, em)
+        bpy.data.images.remove(img)
+    except Exception as e:
+        print("layer", f, e)
+        stats[i] = (np.array([0.3, 0.3, 0.3]), np.zeros(3))
+
+lm = bpy.data.images.new("lm", SIZE, SIZE, float_buffer=True, alpha=True)
+emit_scale = L.get("emit", 1.0)
+mats = {}
+
+
+def material(fi, glow, m):
+    key = (fi, round(glow, 3), m)
+    if key in mats:
+        return mats[key]
+    mat = bpy.data.materials.new(f"m{len(mats)}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    outn = nt.nodes.new("ShaderNodeOutputMaterial")
+    alb, em = stats.get(fi, (np.array([0.3, 0.3, 0.3]), np.zeros(3)))
+    alb = np.clip(alb * L.get("albedo", 1.0), 0, 0.85)
+    dif = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    dif.inputs[0].default_value = (*alb, 1)
+    shader = dif
+    extra = L.get("emitMats", {}).get(str(m))
+    if (glow > 0 and emit_scale > 0) or extra:
+        e = nt.nodes.new("ShaderNodeEmission")
+        if extra:
+            e.inputs[0].default_value = (*col(extra[0]), 1)
+            e.inputs[1].default_value = extra[1]
+        else:
+            e.inputs[0].default_value = (*em, 1)
+            e.inputs[1].default_value = glow * 2.0 * emit_scale
+        add = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(dif.outputs[0], add.inputs[0])
+        nt.links.new(e.outputs[0], add.inputs[1])
+        shader = add
+    nt.links.new(shader.outputs[0], outn.inputs[0])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = lm
+    nt.nodes.active = tex
+    mats[key] = len(mats)
+    mesh_mats.append(mat)
+    return mats[key]
+
+
+mesh_mats = []
+pos = D["pos"]
+n = len(pos) // 9
+verts = [(pos[i * 3], -pos[i * 3 + 2], pos[i * 3 + 1]) for i in range(n * 3)]  # three (y up) -> blender (z up)
+faces = [(i * 3, i * 3 + 1, i * 3 + 2) for i in range(n)]
+me = bpy.data.meshes.new("arena")
+me.from_pydata(verts, [], faces)
+uvl = me.uv_layers.new(name="lm")
+uv = D["uv"]
+for poly in me.polygons:
+    for k, li in enumerate(poly.loop_indices):
+        t = poly.index
+        uvl.data[li].uv = (uv[t * 6 + k * 2], 1.0 - uv[t * 6 + k * 2 + 1])
+face = D["face"]
+for t in range(n):
+    me.polygons[t].material_index = material(face[t * 3], face[t * 3 + 1], face[t * 3 + 2])
+for m in mesh_mats:
+    me.materials.append(m)
+arena = bpy.data.objects.new("arena", me)
+scene.collection.objects.link(arena)
+# the baked surface casts nothing itself: a copy pushed 3 mm behind every face does the shadowing and bounce, so a face
+# lying on another (a slab's side flush with a wall) is not half-shadowed by its twin's coplanar triangles
+for attr in ("visible_diffuse", "visible_glossy", "visible_transmission", "visible_shadow", "visible_volume_scatter"):
+    setattr(arena, attr, False)
+occ_verts = []
+for t in range(n):
+    a, b, c = (Vector(verts[t * 3 + k]) for k in range(3))
+    nrm = (b - a).cross(c - a)
+    nrm = nrm.normalized() if nrm.length > 1e-9 else Vector((0, 0, 0))
+    occ_verts += [tuple(v - nrm * 0.003) for v in (a, b, c)]
+ome = bpy.data.meshes.new("occluder")
+ome.from_pydata(occ_verts, [], faces)
+for t in range(n):
+    ome.polygons[t].material_index = me.polygons[t].material_index
+for m in mesh_mats:
+    ome.materials.append(m)
+occ = bpy.data.objects.new("occluder", ome)
+occ.visible_camera = False
+scene.collection.objects.link(occ)
+
+# emitters: wall-foot strips
+foot = L.get("foot")
+if foot and D["foot"]:
+    fv, ff = [], []
+    for q in D["foot"]:
+        b = len(fv)
+        for k in range(4):
+            fv.append((q[k * 3], -q[k * 3 + 2], q[k * 3 + 1]))
+        ff.append((b, b + 1, b + 2, b + 3))
+    fm = bpy.data.meshes.new("foot")
+    fm.from_pydata(fv, [], ff)
+    em = bpy.data.materials.new("foot")
+    em.use_nodes = True
+    e = next(x for x in em.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+    e.inputs["Base Color"].default_value = (0, 0, 0, 1)
+    e.inputs["Emission Color"].default_value = (*col(foot["color"]), 1)
+    e.inputs["Emission Strength"].default_value = foot["strength"]
+    fm.materials.append(em)
+    fo = bpy.data.objects.new("foot", fm)
+    scene.collection.objects.link(fo)
+
+
+def to_b(p):
+    return Vector((p[0], -p[2], p[1]))
+
+
+def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None):
+    ld = bpy.data.lights.new("l", kind)
+    ld.color = col(color)
+    ld.energy = power
+    if kind in ("POINT", "SPOT"):
+        ld.shadow_soft_size = radius
+    if kind == "SPOT":
+        ld.spot_size = math.radians(angle or 45)
+        ld.spot_blend = 0.6
+    if kind == "AREA":
+        ld.shape = "RECTANGLE"
+        ld.size, ld.size_y = size
+    ob = bpy.data.objects.new("l", ld)
+    ob.location = to_b(p)
+    if at is not None:
+        d = to_b(at) - ob.location
+        ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(ob)
+
+
+moon = L.get("moon")
+if moon:
+    ld = bpy.data.lights.new("moon", "SUN")
+    ld.color = col(moon["color"])
+    ld.energy = moon["strength"]
+    ld.angle = math.radians(moon.get("angle", 5))
+    ob = bpy.data.objects.new("moon", ld)
+    ob.rotation_euler = to_b(moon["dir"]).to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(ob)
+for l in L.get("lamps", []):
+    add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5))
+for l in L.get("spots", []):
+    add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40))
+for l in L.get("rects", []):
+    add_light("AREA", l["p"], l["color"], l["power"], at=[l["p"][0], l["p"][1] - 10, l["p"][2] + 0.001], size=l["size"])
+for g in L.get("rings", []):
+    for i in range(g["n"]):
+        a = math.radians(g.get("off", 0)) + i / g["n"] * math.pi * 2
+        p = [math.sin(a) * g["r"], g["y"], math.cos(a) * g["r"]]
+        if g.get("spot"):
+            k = g.get("aim", 0.0)
+            at = [-math.sin(a) * g["r"] * k, 0, -math.cos(a) * g["r"] * k]
+            add_light("SPOT", p, g["color"], g["power"], g.get("r0", 1), at=at, angle=g["spot"])
+        else:
+            add_light("POINT", p, g["color"], g["power"], g.get("r0", 0.5))
+for g in L.get("grids", []):
+    x = g["x0"]
+    while x <= g["x1"] + 1e-6:
+        z = g["z0"]
+        while z <= g["z1"] + 1e-6:
+            p = [x, g["y"], z]
+            if g.get("size"):
+                add_light("AREA", p, g["color"], g["power"], at=[x, g["y"] - 10, z + 0.001], size=g["size"])
+            else:
+                add_light("POINT", p, g["color"], g["power"], g.get("r0", 0.5))
+            z += g["step"][1]
+        x += g["step"][0]
+# blockers (opt-in, lights.json `blockers`: boxes {p centre, s size}, three coordinates): black shadow casters that are
+# not part of the arena (Melee's hangar roof and upper walls: the moon comes in through the skylights and clerestory,
+# the apron's floodlight through the open doors)
+if L.get("blockers"):
+    bv, bf = [], []
+    for q in L["blockers"]:
+        (cx, cy, cz), (sx, sy, sz) = q["p"], q["s"]
+        b0 = len(bv)
+        for dx in (-0.5, 0.5):
+            for dy in (-0.5, 0.5):
+                for dz in (-0.5, 0.5):
+                    bv.append((cx + dx * sx, -(cz + dz * sz), cy + dy * sy))
+        bf += [(b0 + a, b0 + b, b0 + c, b0 + d) for a, b, c, d in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    bm = bpy.data.meshes.new("blockers")
+    bm.from_pydata(bv, [], bf)
+    bmat = bpy.data.materials.new("blocker")
+    bmat.use_nodes = True
+    next(x for x in bmat.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0, 0, 0, 1)
+    bm.materials.append(bmat)
+    bo = bpy.data.objects.new("blockers", bm)
+    bo.visible_camera = False
+    scene.collection.objects.link(bo)
+
+
+
+def chart_guide():
+    """A flat colour per lightmap chart (charts sit >= 6 texels apart in the atlas: triangles whose texel boxes
+    touch are one chart), black between them: the denoiser's albedo guide, so it never mixes two charts."""
+    lab = np.zeros((SIZE, SIZE), dtype=np.int32)
+    parent = list(range(n + 1))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for t in range(n):
+        us = [uv[t * 6 + k * 2] * SIZE for k in range(3)]
+        vs = [uv[t * 6 + k * 2 + 1] * SIZE for k in range(3)]
+        if max(us) < 3 and max(vs) < 3:
+            continue  # faces without lightmap space sit on the reserved texel
+        x0, x1 = max(0, int(math.floor(min(us))) - 1), min(SIZE, int(math.ceil(max(us))) + 1)
+        y0, y1 = max(0, int(math.floor(min(vs))) - 1), min(SIZE, int(math.ceil(max(vs))) + 1)
+        reg = lab[y0:y1, x0:x1]
+        for o in np.unique(reg):
+            if o:
+                parent[find(int(o))] = t + 1
+        reg[...] = t + 1
+    roots = np.array([find(i) for i in range(n + 1)], dtype=np.int64)
+    ids = roots[lab]
+    g = np.stack([((ids * k) % 251 + 4) / 255.0 for k in (7919, 104729, 1299709)], axis=2).astype(np.float32)
+    g[lab == 0] = 0
+    return g
+
+
+def write_pfm(path, a):
+    with open(path, "wb") as f:
+        f.write(b"PF\n%d %d\n-1.0\n" % (a.shape[1], a.shape[0]))
+        f.write(a[::-1].astype("<f4").tobytes())
+
+
+def read_pfm(path):
+    with open(path, "rb") as f:
+        assert f.readline().strip() == b"PF"
+        w, h = (int(x) for x in f.readline().split())
+        f.readline()
+        return np.frombuffer(f.read(), dtype="<f4").reshape(h, w, 3)[::-1].copy()
+
+
+def spread(a, valid, steps):
+    """Grow the valid texels outward `steps` texels (each empty texel takes the mean of its filled 4-neighbours)."""
+    a = a.copy()
+    valid = valid.copy()
+    for _ in range(steps):
+        acc = np.zeros_like(a)
+        cnt = np.zeros(valid.shape, dtype=np.float32)
+        for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            v = np.roll(valid, sh, axis=ax)
+            acc += np.roll(a, sh, axis=ax) * v[..., None]
+            cnt += v
+        fill = ~valid & (cnt > 0)
+        a[fill] = acc[fill] / cnt[fill][..., None]
+        valid |= fill
+    return a
+
+
+def denoise(px):
+    """OpenImageDenoise over the baked atlas (few samples + this ~ many samples), guided per chart; texels the bake
+    left empty stay empty. Falls back to the noisy bake when oidnDenoise is missing."""
+    import subprocess, tempfile
+
+    t1 = time.time()
+    lit = px.max(axis=2) > 0
+    guide = chart_guide()
+    print(f"chart guide in {time.time() - t1:.1f}s")
+    tmp = tempfile.mkdtemp(prefix="rbbake")
+    try:
+        # no black next to a chart: its edge texels would be averaged with the gap (dark seams)
+        write_pfm(tmp + "/c.pfm", spread(px, lit, 4))
+        write_pfm(tmp + "/a.pfm", spread(guide, guide.max(axis=2) > 0, 4))
+        cmd = ["oidnDenoise", "-d", "cpu", "--clean_aux", "--hdr", tmp + "/c.pfm", "--alb", tmp + "/a.pfm", "-o", tmp + "/o.pfm", "-q", "high"]
+        cmd += ["--threads", str(int(Q.get("threads") or 8))]
+        t2 = time.time()
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        print(f"oidn in {time.time() - t2:.1f}s")
+        out = np.clip(np.nan_to_num(read_pfm(tmp + "/o.pfm")), 0, RANGE)
+        out[~lit] = 0
+        print(f"denoised in {time.time() - t1:.1f}s")
+        return out
+    except Exception as e:
+        print("denoise skipped:", e)
+        return px
+    finally:
+        import shutil
+
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# bake
+for o in scene.objects:
+    o.select_set(False)
+arena.select_set(True)
+bpy.context.view_layer.objects.active = arena
+bk = scene.render.bake
+bk.use_pass_direct = True
+bk.use_pass_indirect = True
+bk.use_pass_color = False
+bk.margin = 3
+bk.margin_type = "EXTEND"
+bk.target = "IMAGE_TEXTURES"
+bk.use_clear = True
+print(f"scene built in {time.time() - T_START:.1f}s")
+t0 = time.time()
+bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True, margin=3)
+print(f"baked in {time.time() - t0:.1f}s on {scene.cycles.device}")
+
+px = np.empty(SIZE * SIZE * 4, dtype=np.float32)
+lm.pixels.foreach_get(px)
+px = px.reshape(SIZE, SIZE, 4)[::-1, :, :3]  # top row first
+px = np.nan_to_num(np.clip(px, 0, RANGE))
+# draft bakes: OpenImageDenoise first (on the raw samples), then the arena's own blur below
+if Q.get("denoise"):
+    px = denoise(px)
+# denoise (lights.json `denoise`: gaussian sigma in texels): many small lamps under low ceilings leave sampling noise;
+# a blur over the lit texels only (normalised by coverage, so charts don't darken at their edges)
+sig = float(L.get("denoise", 0) or 0)
+if sig > 0:
+    valid = (px.sum(axis=2) > 0).astype(np.float32)
+    r = int(math.ceil(sig * 2.5))
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sig) ** 2).astype(np.float32)
+    k /= k.sum()
+
+    def blur(a):
+        out = np.zeros_like(a)
+        for i, w in enumerate(k):
+            out += w * np.roll(a, i - r, axis=0)
+        a = out
+        out = np.zeros_like(a)
+        for i, w in enumerate(k):
+            out += w * np.roll(a, i - r, axis=1)
+        return out
+
+    wsum = blur(valid)
+    acc = np.stack([blur(px[:, :, c] * valid) for c in range(3)], axis=2)
+    den = acc / np.maximum(wsum, 1e-4)[..., None]
+    px = np.where((valid > 0)[..., None], den, px)
+# RGBM
+m = np.clip(px.max(axis=2) / RANGE, 1e-6, 1.0)
+m = np.ceil(m * 255) / 255
+rgb = np.clip(px / (m[..., None] * RANGE), 0, 1)
+img = np.concatenate([np.round(rgb * 255), np.round(m * 255)[..., None]], axis=2).astype(np.uint8)
+img[px.max(axis=2) <= 0] = 0
+
+
+def write_png(path, a):
+    h, w, c = a.shape
+    raw = b"".join(b"\x00" + a[y].tobytes() for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 3 if Q.get("draft") else 9)) + chunk(b"IEND", b"")
+    open(path, "wb").write(png)
+
+
+t_w = time.time()
+write_png(out + ".png", img)
+print(f"png written in {time.time() - t_w:.1f}s")
+meta = {"hash": D["hash"], "size": SIZE, "density": round(D["density"], 4), "range": RANGE, "exposure": L.get("exposure", 1)}
+if Q.get("draft"):
+    meta["draft"] = True  # fine while iterating; the release gate (pnpm check --release) wants a full bake
+json.dump(meta, open(out + ".json", "w"))
+print("wrote", out + ".png")

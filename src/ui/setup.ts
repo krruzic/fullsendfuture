@@ -1,0 +1,448 @@
+// What the front end decides before a battle, as plain data with no DOM: each player's car (model, parts, three
+// paint zones, livery, rims, team), the rules (arena, points to win, negative points, teams, wheel loss, which
+// weapons are in the arena), the cheats, and the video / audio options. Saved to localStorage (versioned, every
+// field validated on load, so an old or hand-edited save can't break the menus) and turned into the Game's URL
+// params (src/app/game.ts) for a match.
+import { CAR_IDS } from "../sim/cars.ts";
+import { PARTS, PART_SLOTS, STOCK_PARTS, partsKey, type Parts } from "../sim/parts.ts";
+import { PICKUP_WEAPONS, type WeaponKind } from "../sim/tuning.ts";
+import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS } from "../view/carModels.ts";
+import { CAR_DEFS } from "../sim/cars.ts";
+import type { TouchOpts } from "../app/touchMap.ts";
+
+export const COLOURS = Object.keys(PALETTE);
+/** URL params the setup itself writes: a mutator can't take these names. */
+export const RESERVED = new Set([
+  "players",
+  "bots",
+  "botskill",
+  "arena",
+  "cars",
+  "parts",
+  "paint",
+  "livery",
+  "rims",
+  "team",
+  "seed",
+  "field",
+  "menu",
+  "rules",
+  "kills",
+  "neg",
+  "teams",
+  "weapons",
+]);
+/** Team colours, in team order (red, blue, yellow, green: Rush's four). */
+export const TEAMS = [
+  { id: "blue", name: "BLUE", css: "#2a5cff" },
+  { id: "red", name: "RED", css: "#ff2a2a" },
+  { id: "yellow", name: "YELLOW", css: "#ffc020" },
+  { id: "green", name: "GREEN", css: "#30c040" },
+];
+export const ARENA_IDS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+export const ARENA_INFO: Record<string, { name: string; line: string; n: number; facts: [string, string][] }> = {
+  stadium: {
+    n: 1,
+    name: "STADIUM",
+    line: "A floodlit bowl: jumps round the rim launch you onto the sniper decks; the tower top only wings reach.",
+    facts: [
+      ["SURFACE", "ASPHALT"],
+      ["LIGHT", "FLOODLIGHTS"],
+      ["TIME", "NIGHT"],
+    ],
+  },
+  melee: {
+    n: 2,
+    name: "MELEE",
+    line: "Two floors in a teal hangar, ramps at either end, gaps to fly across and a hidden loft.",
+    facts: [
+      ["SURFACE", "TEAL TILE"],
+      ["LIGHT", "ROOF STRIPS"],
+      ["TIME", "INDOOR"],
+    ],
+  },
+  tundra: {
+    n: 3,
+    name: "TUNDRA",
+    line: "Ice, a frozen river and a quarter-pipe that throws you onto the upper ring.",
+    facts: [
+      ["SURFACE", "ICE"],
+      ["LIGHT", "SKYLIGHTS"],
+      ["TIME", "COVERED HALL"],
+    ],
+  },
+  atomic: {
+    n: 4,
+    name: "ATOMIC",
+    line: "Four ramps to a reactor apex; leap off it to the floating pads over the ring.",
+    facts: [
+      ["SURFACE", "CONCRETE"],
+      ["LIGHT", "REACTOR LAMPS"],
+      ["TIME", "NIGHT"],
+    ],
+  },
+  downtown: {
+    n: 5,
+    name: "DOWNTOWN",
+    line: "A street grid between building shells; ramps at the street ends, rooftop routes by air.",
+    facts: [
+      ["SURFACE", "STREETS"],
+      ["LIGHT", "SODIUM LAMPS"],
+      ["TIME", "DUSK"],
+    ],
+  },
+  plaza: {
+    n: 6,
+    name: "PLAZA",
+    line: "Car parks, a tunnel under the square and gantries only the brave can reach.",
+    facts: [
+      ["SURFACE", "GRANITE"],
+      ["LIGHT", "TUNNEL LAMPS"],
+      ["TIME", "DUSK"],
+    ],
+  },
+  roadkill: {
+    n: 7,
+    name: "ROAD KILL",
+    line: "The big one: twilight highways, interchanges and the longest glides in the game.",
+    facts: [
+      ["SURFACE", "HIGHWAY"],
+      ["LIGHT", "SODIUM LAMPS"],
+      ["TIME", "SMOG"],
+    ],
+  },
+  dungeon: {
+    n: 8,
+    name: "DUNGEON",
+    line: "A mossy stone vault: two levels of tunnels, glowing blocks and narrow high platforms.",
+    facts: [
+      ["SURFACE", "FLAGSTONE"],
+      ["LIGHT", "GREEN GLOW"],
+      ["TIME", "UNDERGROUND"],
+    ],
+  },
+  hirise: {
+    n: 9,
+    name: "HIRISE",
+    line: "Four decks of a car park among the towers: a corkscrew, ramps, a car lift, and holes to drop through.",
+    facts: [
+      ["SURFACE", "CONCRETE"],
+      ["LIGHT", "TUBE LIGHTS"],
+      ["TIME", "NIGHT"],
+    ],
+  },
+};
+export const WEAPON_NAMES: Record<string, string> = {
+  gatling: "GATLING",
+  grenade: "GRENADES",
+  missile: "MISSILE",
+  sonic: "SONIC",
+  mine: "MINES",
+  plasma: "PLASMA",
+  rocket: "ROCKETS",
+  ram: "RAM",
+};
+export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES];
+
+export interface PlayerSetup {
+  car: string;
+  parts: Parts;
+  zones: [string, string, string];
+  livery: string | null;
+  rim: string;
+  /** Team colour index (TEAMS); only used with teams on. */
+  team: number;
+}
+
+export interface Rules {
+  arena: string;
+  kills: number;
+  neg: boolean;
+  teams: boolean;
+  wheels: boolean;
+  weapons: WeaponKind[];
+  /** CPU cars filling the empty seats (0-3, or BOTS_FILL: every empty seat; never more than 4 cars). */
+  bots: number;
+  /** BOT_SKILL index. */
+  botSkill: number;
+  /** The GAMEPLAY mutators set away from their defaults (src/ui/mutators.ts), by URL param: `?<key>=<value>`. */
+  mutators: Record<string, boolean | number | string>;
+}
+
+export interface Cheats {
+  bigTyres: boolean;
+  gravity: number;
+  startWeapon: WeaponKind | "none";
+}
+
+export interface Settings {
+  quality: "mobile" | "low" | "medium" | "high" | "ultra";
+  fullscreen: boolean;
+  master: number;
+  sfx: number;
+  music: number;
+  /** Touch controls (src/app/touchMap.ts): gas held by itself, mirrored, button size and opacity in steps 0..10. */
+  touchAutoGas: boolean;
+  touchLefty: boolean;
+  touchSize: number;
+  touchAlpha: number;
+}
+
+/** The settings' touch rows as the controls' options: size 0.8 .. 1.3 (4 = standard), opacity 0.2 .. 0.95. */
+export function touchOpts(s: Settings): TouchOpts {
+  return {
+    autoGas: s.touchAutoGas,
+    lefty: s.touchLefty,
+    size: 0.8 + 0.05 * s.touchSize,
+    opacity: 0.2 + 0.075 * s.touchAlpha,
+  };
+}
+
+export interface Save {
+  /** 2: CPU CARS defaults to FILL (v1 saves with the old default 0 move to it once). */
+  v: 2;
+  players: PlayerSetup[];
+  rules: Rules;
+  cheats: Cheats;
+  settings: Settings;
+}
+
+/** CPU CARS "FILL": CPU drivers in every empty seat, up to four cars. */
+export const BOTS_FILL = 4;
+
+const DEFAULT_CARS = ["vortex", "brawler", "glider", "inferno"];
+const DEFAULT_ZONES: [string, string, string][] = [
+  ["blue", "white", "gunmetal"],
+  ["red", "black", "gunmetal"],
+  ["yellow", "black", "gunmetal"],
+  ["green", "white", "gunmetal"],
+];
+const DEFAULT_LIVERY = ["stripes", "flames", "chevrons", "lightning"];
+
+export function defaultPlayer(seat: number): PlayerSetup {
+  const car = DEFAULT_CARS[seat % 4];
+  const def = CAR_DEFS.find((c) => c.id === car);
+  return {
+    car,
+    parts: { ...STOCK_PARTS },
+    zones: [...DEFAULT_ZONES[seat % 4]],
+    livery: DEFAULT_LIVERY[seat % 4],
+    rim: `${RIM_DESIGNS[def?.rim ?? 0]}-chrome`,
+    team: seat % 2,
+  };
+}
+
+export function defaultSave(): Save {
+  return {
+    v: 2,
+    players: [0, 1, 2, 3].map(defaultPlayer),
+    rules: {
+      arena: "stadium",
+      kills: 10,
+      neg: false,
+      teams: false,
+      wheels: true,
+      weapons: [...PICKUP_WEAPONS],
+      bots: BOTS_FILL,
+      botSkill: 1,
+      mutators: {},
+    },
+    cheats: { bigTyres: false, gravity: 1, startWeapon: "none" },
+    settings: {
+      quality: "high",
+      fullscreen: false,
+      master: 0.8,
+      sfx: 0.8,
+      music: 0.6,
+      touchAutoGas: false,
+      touchLefty: false,
+      touchSize: 4,
+      touchAlpha: 4,
+    },
+  };
+}
+
+const pick = <T>(v: unknown, ok: (x: unknown) => boolean, d: T): T => (ok(v) ? (v as T) : d);
+const isIn = (list: readonly unknown[]) => (x: unknown) => list.includes(x);
+const isNum = (lo: number, hi: number) => (x: unknown) => typeof x === "number" && x >= lo && x <= hi;
+const isBool = (x: unknown) => typeof x === "boolean";
+
+/** A save from anything (JSON of any age): every field checked, bad ones replaced by the default. */
+export function cleanSave(raw: unknown): Save {
+  const d = defaultSave();
+  if (!raw || typeof raw !== "object") return d;
+  const r = raw as Partial<Save>;
+  const players = d.players.map((dp, i) => {
+    const p = (Array.isArray(r.players) ? r.players[i] : null) as Partial<PlayerSetup> | null;
+    if (!p || typeof p !== "object") return dp;
+    const parts = { ...dp.parts };
+    for (const s of PART_SLOTS)
+      if (p.parts && PARTS[s].some((x) => x.id === (p.parts as Record<string, unknown>)[s])) parts[s] = p.parts[s];
+    const zones = dp.zones.map((z, k) => pick(Array.isArray(p.zones) ? p.zones[k] : null, isIn(COLOURS), z)) as [
+      string,
+      string,
+      string,
+    ];
+    return {
+      car: pick(p.car, isIn(CAR_IDS), dp.car),
+      parts,
+      zones,
+      livery: pick(p.livery, isIn(LIVERY_OPTIONS), dp.livery),
+      rim: pick(p.rim, isIn(RIMS), dp.rim),
+      team: pick(p.team, isNum(0, 3), dp.team),
+    };
+  });
+  const rr = (r.rules ?? {}) as Partial<Rules>;
+  const rules: Rules = {
+    arena: pick(rr.arena, isIn(ARENA_IDS), d.rules.arena),
+    kills: pick(rr.kills, (x) => Number.isInteger(x) && isNum(0, 99)(x), d.rules.kills),
+    neg: pick(rr.neg, isBool, d.rules.neg),
+    teams: pick(rr.teams, isBool, d.rules.teams),
+    wheels: pick(rr.wheels, isBool, d.rules.wheels),
+    weapons: Array.isArray(rr.weapons)
+      ? PICKUP_WEAPONS.filter((w) => (rr.weapons as unknown[]).includes(w))
+      : d.rules.weapons,
+    // v1 saves always wrote the old default 0 (owner: CPU cars on by default): FILL once, then 0 sticks
+    bots:
+      (r.v ?? 1) < 2 && rr.bots === 0
+        ? BOTS_FILL
+        : pick(rr.bots, (x) => Number.isInteger(x) && isNum(0, BOTS_FILL)(x), d.rules.bots),
+    botSkill: pick(rr.botSkill, (x) => Number.isInteger(x) && isNum(0, BOT_SKILL.length - 1)(x), 1),
+    mutators: Object.fromEntries(
+      Object.entries(rr.mutators && typeof rr.mutators === "object" ? rr.mutators : {}).filter(
+        ([k, v]) =>
+          /^[A-Za-z][\w.-]*$/.test(k) &&
+          !RESERVED.has(k) &&
+          (typeof v === "boolean" || typeof v === "string" || (typeof v === "number" && Number.isFinite(v))),
+      ),
+    ),
+  };
+  const rc = (r.cheats ?? {}) as Partial<Cheats>;
+  const cheats: Cheats = {
+    bigTyres: pick(rc.bigTyres, isBool, false),
+    gravity: pick(rc.gravity, isIn(GRAVITY.map((g) => g.v)), 1),
+    startWeapon: pick(rc.startWeapon, isIn(["none", ...PICKUP_WEAPONS]), "none"),
+  };
+  const rs = (r.settings ?? {}) as Partial<Settings>;
+  const settings: Settings = {
+    quality: pick(rs.quality, isIn(QUALITY.map((q) => q.id)), d.settings.quality),
+    fullscreen: pick(rs.fullscreen, isBool, false),
+    master: pick(rs.master, isNum(0, 1), d.settings.master),
+    sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
+    music: pick(rs.music, isNum(0, 1), d.settings.music),
+    touchAutoGas: pick(rs.touchAutoGas, isBool, false),
+    touchLefty: pick(rs.touchLefty, isBool, false),
+    touchSize: pick(rs.touchSize, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchSize),
+    touchAlpha: pick(rs.touchAlpha, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchAlpha),
+  };
+  return { v: 2, players, rules, cheats, settings };
+}
+
+export const SAVE_KEY = "rushbattle.save.v1";
+
+export interface KeyStore {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+
+export function loadSave(store: KeyStore | null): Save {
+  try {
+    const s = store?.getItem(SAVE_KEY);
+    return cleanSave(s ? JSON.parse(s) : null);
+  } catch {
+    return defaultSave();
+  }
+}
+
+export function writeSave(store: KeyStore | null, save: Save): void {
+  try {
+    store?.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // private mode / full storage: the menus work without saving
+  }
+}
+
+// MOBILE (a phone's first pick): 1.5 device px per CSS px at most, small car textures, and the render scale steps
+// down by itself while the frame rate stays low (src/app/game.ts pace).
+export const QUALITY = [
+  {
+    id: "mobile",
+    name: "MOBILE",
+    scale: 1,
+    dpr: 2,
+    carTex: 1024,
+    auto: true,
+    note: "phones: adapts to hold the frame rate",
+  },
+  { id: "low", name: "LOW", scale: 0.5, dpr: 1, carTex: 1024, note: "half resolution: integrated graphics" },
+  { id: "medium", name: "MEDIUM", scale: 0.75, dpr: 1, carTex: 1536, note: "three-quarter resolution" },
+  { id: "high", name: "HIGH", scale: 1, dpr: 1, carTex: 4096, note: "full resolution" },
+  { id: "ultra", name: "ULTRA", scale: 1, dpr: 2, carTex: 4096, note: "full resolution on high-DPI screens" },
+] as const;
+
+export const BOT_SKILL = [
+  { name: "EASY", skill: 0.35 },
+  { name: "NORMAL", skill: 0.7 },
+  { name: "HARD", skill: 0.95 },
+];
+
+export const GRAVITY = [
+  { v: 1, name: "NORMAL" },
+  { v: 0.6, name: "LOW" },
+  { v: 0.35, name: "MOON" },
+];
+
+/** CPU cars' setups (seat `i` of the battle). */
+export function botSetup(i: number, seed: number): PlayerSetup {
+  const p = defaultPlayer(i);
+  p.car = CAR_IDS[(seed + i * 5) % CAR_IDS.length];
+  p.zones = [COLOURS[(seed + i * 3) % COLOURS.length], "black", "gunmetal"];
+  p.livery = LIVERIES[(seed + i) % LIVERIES.length];
+  p.team = i % 2;
+  return p;
+}
+
+/** The Game's params for a battle of `players` (seats in order) under these rules and cheats; CPU cars fill the
+ * empty seats when the rules ask for them. */
+export function matchParams(players: PlayerSetup[], rules: Rules, cheats: Cheats, seed = 7): URLSearchParams {
+  const p = new URLSearchParams();
+  p.set("players", String(players.length));
+  const bots = Math.max(0, Math.min(rules.bots, 4 - players.length));
+  const all = [...players];
+  for (let k = 0; k < bots; k++) all.push(botSetup(players.length + k, seed));
+  if (bots > 0) {
+    p.set("bots", String(bots));
+    p.set("botskill", String(BOT_SKILL[rules.botSkill]?.skill ?? 0.7));
+  }
+  p.set("arena", rules.arena);
+  p.set("kills", String(rules.kills));
+  p.set("neg", rules.neg ? "1" : "0");
+  p.set("teams", rules.teams ? "1" : "0");
+  p.set("wheels", rules.wheels ? "1" : "0");
+  if (rules.weapons.length < PICKUP_WEAPONS.length) p.set("weapons", rules.weapons.join(",") || "none");
+  p.set("cars", all.map((s) => s.car).join(","));
+  p.set("parts", all.map((s) => partsKey(s.parts)).join(","));
+  p.set("paint", all.map((s) => teamPaint(s, rules.teams).zones.join("-")).join(","));
+  p.set("livery", all.map((s) => s.livery ?? "none").join(","));
+  p.set("rims", all.map((s) => s.rim).join(","));
+  if (rules.teams) p.set("team", all.map((s) => s.team).join(","));
+  if (cheats.bigTyres) p.set("tyres", "1.5");
+  if (cheats.gravity !== 1) p.set("gravity", String(cheats.gravity));
+  if (cheats.startWeapon !== "none") p.set("weapon", cheats.startWeapon);
+  for (const [k, v] of Object.entries(rules.mutators ?? {}))
+    if (!RESERVED.has(k)) p.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+  p.set("seed", String(seed));
+  return p;
+}
+
+/** With teams on, zone 1 follows the team colour (Rush: your team is your paint). */
+export function teamPaint(s: PlayerSetup, teams: boolean): PlayerSetup {
+  return teams ? { ...s, zones: [TEAMS[s.team].id, s.zones[1], s.zones[2]] } : s;
+}
+
+/** Whether the joined seats make a valid battle: at least one player; with teams on, at least two teams. */
+export function canStart(players: PlayerSetup[], teams: boolean): boolean {
+  if (!players.length) return false;
+  if (!teams) return true;
+  return players.length === 1 || new Set(players.map((p) => p.team)).size >= 2;
+}

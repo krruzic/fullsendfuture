@@ -1,0 +1,30 @@
+{
+  "_about": "The look (grudge's lighting and grade as the base): one sun + hemisphere fill on Lambert materials, a gradient sky, distance fog, one grade pass (sRGB, saturation, contrast, vignette). No shadow maps: blob shadows under cars.",
+  "skyZenith": "#3d7fd0",
+  "skyHorizon": "#d9e6ef",
+  "fogColor": "#c4d4e2",
+  "fogNear": 140,
+  "fogFar": 520,
+  "sunColor": "#fff0d6",
+  "sunIntensity": 2.6,
+  "sunDir": [
+    -0.5,
+    0.78,
+    -0.38
+  ],
+  "ambientSky": "#bcd6ff",
+  "ambientGround": "#6e604a",
+  "ambientIntensity": 2.1,
+  "saturation": 1.18,
+  "contrast": 1.06,
+  "vignette": 0.22,
+  "playerColors": [
+    "#2a5cff",
+    "#ff2a2a",
+    "#ffc020",
+    "#30c040"
+  ],
+  "renderScale": 1,
+  "maxDpr": 1.5,
+  "bloom": 0.9
+}

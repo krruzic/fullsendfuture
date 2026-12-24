@@ -1,0 +1,18 @@
+{
+  "_about": "Weapon / power-up models (docs/weapons.md), written by tools/blender/weapon_build.py: per item its atlas cell, size (x, y, z m), muzzles and animated parts (pivot `at`, axis) in the item's frame (x left, y up, z forward, origin = bottom centre of the mount).",
+  "items": {
+    "pea": {"cell": 0, "size": [0.6, 0.355, 0.999], "muzzles": {"muzzle": [0.0, 0.175, 0.68]}, "parts": {"barrel": {"at": [0, 0.175, 0.24], "axis": [0, 0, 1], "tris": 654}, "base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1745}}, "tris": 2399},
+    "ram": {"cell": 1, "size": [1.993, 0.775, 0.435], "muzzles": {"muzzle": [0.0, 0.0, 0.3]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 216}, "ram": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 984}}, "tris": 1200},
+    "gatling": {"cell": 2, "size": [0.901, 0.525, 1.708], "muzzles": {"muzzle": [0.0, 0.275, 1.27]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1162}, "spin": {"at": [0, 0.275, 0.29], "axis": [0, 0, 1], "tris": 1638}}, "tris": 2800},
+    "grenade": {"cell": 3, "size": [0.86, 0.712, 1.261], "muzzles": {"muzzle": [0.0, 0.4686, 0.8051]}, "parts": {"barrel": {"at": [0, 0.355, 0.3], "axis": [0, 0, 1], "tris": 396}, "base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 975}, "drum": {"at": [0, 0.355, -0.05], "axis": [0, 0, 1], "tris": 1028}}, "tris": 2399},
+    "missile": {"cell": 4, "size": [0.95, 0.36, 1.13], "muzzles": {"muzzle": [0.0, 0.24, 0.62], "muzzle_0": [0.29, 0.24, 0.62], "muzzle_1": [0.0, 0.24, 0.62], "muzzle_2": [-0.29, 0.24, 0.62]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1404}, "missile_0": {"at": [0.29, 0.24, 0.0], "axis": [0, 0, 1], "tris": 537}, "missile_1": {"at": [0.0, 0.24, 0.0], "axis": [0, 0, 1], "tris": 524}, "missile_2": {"at": [-0.29, 0.24, 0.0], "axis": [0, 0, 1], "tris": 535}}, "tris": 3000},
+    "sonic": {"cell": 5, "size": [1.12, 0.888, 1.018], "muzzles": {"muzzle": [0.0, 0.7882, 0.2113]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 987}, "dish": {"at": [0, 0.415, 0.0], "axis": [0, 1, 0], "tris": 1413}}, "tris": 2400},
+    "mine": {"cell": 6, "size": [0.86, 0.81, 1.09], "muzzles": {"muzzle": [0.0, 0.055, -0.72]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1550}, "hatch": {"at": [0, 0.205, -0.66], "axis": [1, 0, 0], "tris": 76}, "mine_0": {"at": [0, 0.455, 0.02], "axis": [0, 1, 0], "tris": 371}, "mine_1": {"at": [0, 0.575, 0.02], "axis": [0, 1, 0], "tris": 444}, "mine_2": {"at": [0, 0.695, 0.02], "axis": [0, 1, 0], "tris": 359}}, "tris": 2800},
+    "plasma": {"cell": 7, "size": [0.808, 0.545, 1.545], "muzzles": {"muzzle": [0.0, 0.295, 1.1]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 2399}}, "tris": 2399},
+    "rocket": {"cell": 8, "size": [0.756, 0.852, 2.127], "muzzles": {"muzzle": [0.0, 0.7635, 1.3445]}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 578}, "tube": {"at": [0, 0.355, 0], "axis": [0, 0, 1], "tris": 2150}, "warhead": {"at": [0, 0.475, 0.8], "axis": [0, 0, 1], "tris": 272}}, "tris": 3000},
+    "repair": {"cell": 9, "size": [0.6, 1.645, 0.2], "muzzles": {}, "parts": {"icon": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1200}}, "tris": 1200},
+    "shield": {"cell": 10, "size": [0.996, 1.091, 0.175], "muzzles": {}, "parts": {"icon": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1400}}, "tris": 1400},
+    "invis": {"cell": 11, "size": [1.12, 0.733, 0.275], "muzzles": {}, "parts": {"icon": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1400}}, "tris": 1400},
+    "landmine": {"cell": 12, "size": [1.42, 0.434, 1.64], "muzzles": {}, "parts": {"base": {"at": [0, 0, 0], "axis": [0, 0, 1], "tris": 1854}, "spikes": {"at": [0, 0, 0], "axis": [0, 1, 0], "tris": 146}}, "tris": 2000}
+  }
+}

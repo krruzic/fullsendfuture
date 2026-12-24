@@ -1,0 +1,52 @@
+{
+ "test": {
+  "hash": "abee293d-1068",
+  "density": 4.430749417714514,
+  "mode": 3
+ },
+ "stadium": {
+  "hash": "2a94189e-59856",
+  "density": 4.79460851894164,
+  "mode": 1
+ },
+ "melee": {
+  "hash": "1905175d-31033",
+  "density": 4.583320808410645,
+  "mode": 0
+ },
+ "tundra": {
+  "hash": "b42be32c-64228",
+  "density": 4.444438444960042,
+  "mode": 3
+ },
+ "atomic": {
+  "hash": "529d93a9-33132",
+  "density": 3.499977756155931,
+  "mode": 1
+ },
+ "downtown": {
+  "hash": "dfcb97cd-36698",
+  "density": 4.027724933624267,
+  "mode": 0
+ },
+ "plaza": {
+  "hash": "c8765a77-79572",
+  "density": 4.374955425981899,
+  "mode": 3
+ },
+ "roadkill": {
+  "hash": "bb93edb9-71064",
+  "density": 3.289037933692092,
+  "mode": 3
+ },
+ "dungeon": {
+  "hash": "9ae4d9dc-77008",
+  "density": 3.5469181664262583,
+  "mode": 1
+ },
+ "hirise": {
+  "hash": "d34e4451-116202",
+  "density": 3.069165046554236,
+  "mode": 1
+ }
+}

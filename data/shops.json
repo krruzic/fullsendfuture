@@ -1,0 +1,355 @@
+{
+  "_about": "Shopfront atlas (tools/shopfronts.py -> public/textures/shops.ktx2, docs/brands.md 'Shops'): 16 made-up shops in a 4 x 4 atlas, each cell one front 6.25 m wide x 5 m tall (kickplate, display windows and door, transom, awning rail at 3.35-3.6 m, sign fascia 3.6-4.6 m, cornice). Fronts are Nano Banana 3 paintings on a template (runs/gen/shops/), the signs are drawn by the tool from our fonts. sheet / cell: where the painting is (sheets runs/gen/shops/shops_<sheet>.png, cells TL TR BL BR). door: where the door is (l, c, r, lr = two). sign: [panel, letters, glow] colours; font: assets/fonts file, weight for variable fonts; style: box (lit panel, dark letters), neon (tube letters on a dark panel), channel (lit letters on the panel). awning: the 3D awning's colour and stripe (surroundings).",
+  "cell": {
+    "w": 6.25,
+    "h": 5
+  },
+  "shops": [
+    {
+      "name": "MOONLITE",
+      "sub": "DINER",
+      "kind": "diner",
+      "sheet": 1,
+      "cell": 0,
+      "door": "r",
+      "sign": [
+        "#1c2a3a",
+        "#ff4d6d",
+        "#ff4d6d"
+      ],
+      "font": [
+        "Fredoka-Variable.ttf",
+        600
+      ],
+      "style": "neon",
+      "awning": [
+        "#b02a30",
+        "#f0e6d0"
+      ]
+    },
+    {
+      "name": "LUCKY STAR",
+      "sub": "PAWN · GOLD · GUITARS",
+      "kind": "pawn shop",
+      "sheet": 1,
+      "cell": 1,
+      "door": "c",
+      "sign": [
+        "#f2c230",
+        "#1a1a1a",
+        "#ffd860"
+      ],
+      "font": [
+        "BigShouldersDisplay.woff2",
+        900
+      ],
+      "style": "box",
+      "awning": [
+        "#1d3a2a",
+        null
+      ]
+    },
+    {
+      "name": "SUDS CITY",
+      "sub": "COIN LAUNDRY",
+      "kind": "laundromat",
+      "sheet": 1,
+      "cell": 2,
+      "door": "l",
+      "sign": [
+        "#f4f6f8",
+        "#1d5fbf",
+        "#bfe0ff"
+      ],
+      "font": [
+        "Fredoka-Variable.ttf",
+        700
+      ],
+      "style": "box",
+      "awning": [
+        "#2a68c0",
+        "#f4f6f8"
+      ]
+    },
+    {
+      "name": "PIXEL PALACE",
+      "sub": "ARCADE",
+      "kind": "arcade",
+      "sheet": 1,
+      "cell": 3,
+      "door": "c",
+      "sign": [
+        "#120a22",
+        "#38e8ff",
+        "#ff3ad0"
+      ],
+      "font": [
+        "Saira-Variable.ttf",
+        800
+      ],
+      "style": "neon",
+      "awning": [
+        "#3a1a5a",
+        null
+      ]
+    },
+    {
+      "name": "TORQUE BARN",
+      "sub": "AUTO PARTS",
+      "kind": "auto parts",
+      "sheet": 2,
+      "cell": 0,
+      "door": "l",
+      "sign": [
+        "#a8281e",
+        "#f3e6c8",
+        "#ffe2b0"
+      ],
+      "font": [
+        "BigShouldersDisplay.woff2",
+        800
+      ],
+      "style": "channel",
+      "awning": [
+        "#a8281e",
+        "#f3e6c8"
+      ]
+    },
+    {
+      "name": "GOLDEN BOWL",
+      "sub": "NOODLE BAR",
+      "kind": "noodle bar",
+      "sheet": 2,
+      "cell": 1,
+      "door": "r",
+      "sign": [
+        "#1a1414",
+        "#ffb21c",
+        "#ff9a1c"
+      ],
+      "font": [
+        "Archivo.woff2",
+        800
+      ],
+      "style": "channel",
+      "awning": [
+        "#c02020",
+        null
+      ]
+    },
+    {
+      "name": "SPIN CITY",
+      "sub": "RECORDS",
+      "kind": "record shop",
+      "sheet": 2,
+      "cell": 2,
+      "door": "c",
+      "sign": [
+        "#14141a",
+        "#ff7a2a",
+        "#ff7a2a"
+      ],
+      "font": [
+        "Saira-Variable.ttf",
+        700
+      ],
+      "style": "neon",
+      "awning": [
+        "#1a1a1e",
+        "#ff7a2a"
+      ]
+    },
+    {
+      "name": "SHARP & SONS",
+      "sub": "BARBERS",
+      "kind": "barber",
+      "sheet": 2,
+      "cell": 3,
+      "door": "l",
+      "sign": [
+        "#18284a",
+        "#f4f0e6",
+        "#e8eeff"
+      ],
+      "font": [
+        "BarlowSemiCondensed-Bold.ttf",
+        null
+      ],
+      "style": "channel",
+      "awning": [
+        "#18284a",
+        "#f4f0e6"
+      ]
+    },
+    {
+      "name": "BIG SLICE",
+      "sub": "PIZZA",
+      "kind": "pizzeria",
+      "sheet": 3,
+      "cell": 0,
+      "door": "r",
+      "sign": [
+        "#f4efe2",
+        "#c8281e",
+        "#ffe8c0"
+      ],
+      "font": [
+        "Fredoka-Variable.ttf",
+        700
+      ],
+      "style": "box",
+      "awning": [
+        "#2e7a3a",
+        "#f4efe2"
+      ]
+    },
+    {
+      "name": "ALL NIGHT",
+      "sub": "PHARMACY",
+      "kind": "pharmacy",
+      "sheet": 3,
+      "cell": 1,
+      "door": "lr",
+      "sign": [
+        "#f6f8f6",
+        "#1a8a4a",
+        "#d0ffe0"
+      ],
+      "font": [
+        "Archivo.woff2",
+        800
+      ],
+      "style": "box",
+      "awning": null
+    },
+    {
+      "name": "DIAL TONE",
+      "sub": "TV · RADIO · REPAIRS",
+      "kind": "electronics",
+      "sheet": 3,
+      "cell": 2,
+      "door": "l",
+      "sign": [
+        "#101820",
+        "#4ae0ff",
+        "#4ae0ff"
+      ],
+      "font": [
+        "Saira-Variable.ttf",
+        700
+      ],
+      "style": "channel",
+      "awning": [
+        "#20303c",
+        null
+      ]
+    },
+    {
+      "name": "DONUT ORBIT",
+      "sub": "OPEN LATE",
+      "kind": "donut shop",
+      "sheet": 3,
+      "cell": 3,
+      "door": "c",
+      "sign": [
+        "#e8609a",
+        "#ffffff",
+        "#ffd0e4"
+      ],
+      "font": [
+        "Fredoka-Variable.ttf",
+        700
+      ],
+      "style": "channel",
+      "awning": [
+        "#ff8ab8",
+        "#ffffff"
+      ]
+    },
+    {
+      "name": "IRON ROSE",
+      "sub": "TATTOO",
+      "kind": "tattoo parlour",
+      "sheet": 4,
+      "cell": 0,
+      "door": "r",
+      "sign": [
+        "#0e0e10",
+        "#ff2a3a",
+        "#ff2a3a"
+      ],
+      "font": [
+        "BigShouldersDisplay.woff2",
+        900
+      ],
+      "style": "neon",
+      "awning": [
+        "#111114",
+        null
+      ]
+    },
+    {
+      "name": "QUIK 24",
+      "sub": "MINI MART",
+      "kind": "convenience store",
+      "sheet": 4,
+      "cell": 1,
+      "door": "c",
+      "sign": [
+        "#b81e18",
+        "#ffd21a",
+        "#ffe070"
+      ],
+      "font": [
+        "Archivo.woff2",
+        900
+      ],
+      "style": "channel",
+      "awning": null
+    },
+    {
+      "name": "BOLT & BRACKET",
+      "sub": "HARDWARE",
+      "kind": "hardware store",
+      "sheet": 4,
+      "cell": 2,
+      "door": "l",
+      "sign": [
+        "#28402a",
+        "#f0e8d0",
+        "#fff0c8"
+      ],
+      "font": [
+        "BarlowSemiCondensed-Bold.ttf",
+        null
+      ],
+      "style": "channel",
+      "awning": [
+        "#28402a",
+        "#e0d4b0"
+      ]
+    },
+    {
+      "name": "ROCKET TACOS",
+      "sub": "",
+      "kind": "taqueria",
+      "sheet": 4,
+      "cell": 3,
+      "door": "r",
+      "sign": [
+        "#1e6a5a",
+        "#ffcf3a",
+        "#ffcf3a"
+      ],
+      "font": [
+        "BarlowSemiCondensed-ExtraBoldItalic.ttf",
+        null
+      ],
+      "style": "channel",
+      "awning": [
+        "#e8682a",
+        "#ffcf3a"
+      ]
+    }
+  ]
+}

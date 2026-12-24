@@ -1,0 +1,128 @@
+// The per-frame lights that aren't baked: car headlights, pickup / power-up glows and explosion flashes go to the
+// arena shader (src/view/arenaView.ts); each car gets the baked light of the spot it is on (plus a floor) and a rim
+// light in the arena's tint (src/view/carModels.ts) so it reads in the dark. Reads the world, never writes it.
+import * as THREE from "three";
+import type { GameEvent, World } from "../sim/world.ts";
+import type { Tuning } from "../sim/tuning.ts";
+import { fwdOf } from "../sim/car.ts";
+import type { ArenaMesh } from "./arenaView.ts";
+import type { CarViews } from "./cars.ts";
+import type { Theme } from "./themes.ts";
+
+export class ArenaLighting {
+  private booms: { pos: THREE.Vector3; t: number; k: number }[] = [];
+  private local: THREE.Color[] = [];
+  private tmp = new THREE.Color();
+  private tmp2 = new THREE.Color();
+  private rim: THREE.Color;
+  private floor: THREE.Color;
+  private sweepC: THREE.Color | null = null;
+
+  constructor(
+    private am: ArenaMesh,
+    private T: Tuning,
+    private th: Theme,
+  ) {
+    this.rim = new THREE.Color(th.rim).convertSRGBToLinear().multiplyScalar(th.rimPower);
+    this.floor = new THREE.Color(th.hemiSky).convertSRGBToLinear().multiplyScalar(th.carFloor);
+    if (th.beacons) this.sweepC = new THREE.Color(th.beacons.color).convertSRGBToLinear();
+  }
+
+  handle(ev: GameEvent[], time: number): void {
+    for (const e of ev)
+      if (e.type === "explode")
+        this.booms.push({
+          pos: new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z),
+          t: time,
+          k: e.kind === "car" ? 9 : 5,
+        });
+  }
+
+  frame(w: World, cars: CarViews, time: number, dt: number): void {
+    const carL = w.cars.map((c) => {
+      const f = fwdOf(c.body.q);
+      const fwd = new THREE.Vector3(f.x, f.y - 0.12, f.z).normalize();
+      return {
+        pos: new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2),
+        fwd,
+        on: c.alive && !(c.invisUntil > w.time),
+      };
+    });
+    const picks: { pos: THREE.Vector3; r: number; color: THREE.Color }[] = [];
+    for (const p of w.pickups)
+      if (p.holder < 0 && w.time >= p.readyAt)
+        picks.push({
+          pos: new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z),
+          r: 7,
+          color: new THREE.Color(this.T.weapons[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
+        });
+    for (const p of w.powers)
+      if (w.time >= p.readyAt) {
+        const pos = w.powerPos(p);
+        picks.push({
+          pos: new THREE.Vector3(pos.x, pos.y + 0.6, pos.z),
+          r: 7,
+          color: new THREE.Color(this.T.powerups[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
+        });
+      }
+    // nearest pickups to any player first (the shader takes 8)
+    const me = w.cars[0]?.body.pos ?? { x: 0, z: 0 };
+    picks.sort((a, b) => Math.hypot(a.pos.x - me.x, a.pos.z - me.z) - Math.hypot(b.pos.x - me.x, b.pos.z - me.z));
+    this.booms = this.booms.filter((b) => time - b.t < 0.7 && time >= b.t - 0.01);
+    const booms = this.booms.slice(-4).map((b) => ({ pos: b.pos, k: b.k * Math.pow(1 - (time - b.t) / 0.7, 2) }));
+    this.am.lights(carL, picks, booms);
+    // cars: baked light under them, eased
+    w.cars.forEach((c, i) => {
+      const l = (this.local[i] ??= new THREE.Color(0.2, 0.2, 0.2));
+      const lm = this.am.lightmap;
+      const got = lm?.lightAt(c.body.pos, this.tmp);
+      const target = got ? got.multiplyScalar(lm!.exposure * 0.5).add(this.floor) : this.floor;
+      // the theme's moving light, as the arena shader puts it on the ground (arenaView.ts uCoreP / uSweep): the
+      // core's breathing, the nearest beacon's beam passing over
+      const { corePulse: cp, beacons: bk } = this.th;
+      const px = c.body.pos.x,
+        pz = c.body.pos.z;
+      if (cp) {
+        const t = Math.min(1, Math.max(0, (Math.hypot(px, pz) - cp.r1) / (cp.r0 - cp.r1)));
+        target.multiplyScalar(1 + cp.amp * Math.sin(time * cp.rate) * t * t * (3 - 2 * t));
+      }
+      if (bk && this.sweepC) {
+        const sec = (Math.PI * 2) / bk.n,
+          off = (bk.off * Math.PI) / 180;
+        const k = Math.floor((Math.atan2(px, pz) - off) / sec + 0.5);
+        const ba = k * sec + off;
+        const dx = px - Math.sin(ba) * bk.r,
+          dy = c.body.pos.y + 0.6 - bk.y,
+          dz = pz - Math.cos(ba) * bk.r;
+        const dist = Math.hypot(dx, dy, dz),
+          flat = Math.max(Math.hypot(dx, dz), 0.05 * dist);
+        const ph = time * bk.rate + k * 2.4;
+        const cc = (dx * Math.sin(ph) + dz * Math.cos(ph)) / flat;
+        const e = Math.max(0, 1 - (dist - bk.reach * 0.35) / (bk.reach * 0.65));
+        const att = ((cc ** 48 + 0.004) / (1 + dist * dist * 0.006)) * Math.min(1, e) ** 2 * (3 - 2 * Math.min(1, e));
+        const g = att * bk.power * 0.12;
+        target.r += this.sweepC.r * g;
+        target.g += this.sweepC.g * g;
+        target.b += this.sweepC.b * g;
+      }
+      // a screen's shifting light (Downtown's LED wall), as the ground under the car takes it
+      if (got && this.am.ambientAt) {
+        this.tmp2.setRGB(0, 0, 0);
+        this.am.ambientAt(c.body.pos, this.tmp2);
+        target.add(this.tmp2.multiplyScalar(0.5));
+      }
+      // explosions nearby light the cars too
+      for (const b of booms) {
+        const d = b.pos.distanceTo(new THREE.Vector3(c.body.pos.x, c.body.pos.y, c.body.pos.z));
+        target.r += (b.k * 0.3) / (1 + d * d * 0.03);
+        target.g += (b.k * 0.16) / (1 + d * d * 0.03);
+        target.b += (b.k * 0.06) / (1 + d * d * 0.03);
+      }
+      // never more than a well-lit spot: a car parked against a strip light or in a blast must not blow out
+      const m = Math.max(target.r, target.g, target.b);
+      if (m > 0.9) target.multiplyScalar(0.9 / m);
+      l.lerp(target, Math.min(1, dt * 6));
+      cars.setLight(i, l, this.rim);
+    });
+  }
+}

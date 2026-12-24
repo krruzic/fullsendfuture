@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Served for every page on the old address (rushbattle.couchbox.games): FULL SEND FUTURE moved to
+     fsf.couchbox.games. Storage doesn't cross origins, so this packs the game's keys (src/app/handoff.ts MOVED_KEYS)
+     into the URL fragment (#import=..., never sent to a server) and goes to the same path there; the game takes
+     them in at boot where the new host has none. Old "/" was the game: with a save it goes to /play. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FULL SEND FUTURE has moved</title>
+    <meta name="robots" content="noindex" />
+    <noscript><meta http-equiv="refresh" content="0; url=https://fsf.couchbox.games/" /></noscript>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0c10; color: #8a90a0; font: 700 16px sans-serif; }
+      body { display: flex; align-items: center; justify-content: center; letter-spacing: 0.2em; }
+      a { color: #ff5b14; }
+    </style>
+  </head>
+  <body>
+    <p>MOVED TO <a href="https://fsf.couchbox.games/">FSF.COUCHBOX.GAMES</a></p>
+    <script>
+      (async () => {
+        const NEW = "https://fsf.couchbox.games";
+        const KEYS = ["rushbattle.save.v1", "rushbattle.tags"];
+        const go = (path, frag) => location.replace(NEW + path + location.search + frag);
+        let path = location.pathname;
+        try {
+          const data = {};
+          for (const k of KEYS) {
+            const v = localStorage.getItem(k);
+            if (v !== null) data[k] = v;
+          }
+          if (!Object.keys(data).length) return go(path, "");
+          if (path === "/") path = "/play";
+          const bytes = new TextEncoder().encode(JSON.stringify(data));
+          let tag = "j";
+          let out = bytes;
+          if (typeof CompressionStream !== "undefined") {
+            tag = "z";
+            const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+            out = new Uint8Array(await new Response(s).arrayBuffer());
+          }
+          let b = "";
+          for (const c of out) b += String.fromCharCode(c);
+          const b64 = btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+          go(path, "#import=" + tag + b64);
+        } catch {
+          go(path, "");
+        }
+      })();
+    </script>
+  </body>
+</html>

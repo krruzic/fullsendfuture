@@ -1,0 +1,146 @@
+[
+ {
+  "out": "runs/gen/audio/engine/v8.idle.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a American V8 muscle car with a supercharger, deep lumpy cross-plane rumble, recorded from behind the exhaust, idling steadily at constant low rpm, steady and unchanging. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v8 idle"
+ },
+ {
+  "out": "runs/gen/audio/engine/v8.mid.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a American V8 muscle car with a supercharger, deep lumpy cross-plane rumble, recorded from behind the exhaust, held at a constant medium 4000 rpm under full load on a dyno, steady unchanging pitch, no revving up or down. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v8 mid"
+ },
+ {
+  "out": "runs/gen/audio/engine/v8.high.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a American V8 muscle car with a supercharger, deep lumpy cross-plane rumble, recorded from behind the exhaust, held at a constant high rpm near the redline under full load on a dyno, steady unchanging pitch, screaming, no shifting. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v8 high"
+ },
+ {
+  "out": "runs/gen/audio/engine/v8.off.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a American V8 muscle car with a supercharger, deep lumpy cross-plane rumble, recorded from behind the exhaust, coasting off the throttle at constant medium rpm, steady unchanging pitch, burbling overrun. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v8 off"
+ },
+ {
+  "out": "runs/gen/audio/engine/v6t.idle.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a twin-turbo V6 supercar, raspy and aggressive, recorded from behind the exhaust, idling steadily at constant low rpm, steady and unchanging. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v6t idle"
+ },
+ {
+  "out": "runs/gen/audio/engine/v6t.mid.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a twin-turbo V6 supercar, raspy and aggressive, recorded from behind the exhaust, held at a constant medium 4000 rpm under full load on a dyno, steady unchanging pitch, no revving up or down. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v6t mid"
+ },
+ {
+  "out": "runs/gen/audio/engine/v6t.high.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a twin-turbo V6 supercar, raspy and aggressive, recorded from behind the exhaust, held at a constant high rpm near the redline under full load on a dyno, steady unchanging pitch, screaming, no shifting. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v6t high"
+ },
+ {
+  "out": "runs/gen/audio/engine/v6t.off.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a twin-turbo V6 supercar, raspy and aggressive, recorded from behind the exhaust, coasting off the throttle at constant medium rpm, steady unchanging pitch, burbling overrun. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test v6t off"
+ },
+ {
+  "out": "runs/gen/audio/engine/f1.idle.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a V10 formula race car, screaming high-revving, recorded trackside, idling steadily at constant low rpm, steady and unchanging. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test f1 idle"
+ },
+ {
+  "out": "runs/gen/audio/engine/f1.mid.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a V10 formula race car, screaming high-revving, recorded trackside, held at a constant medium 4000 rpm under full load on a dyno, steady unchanging pitch, no revving up or down. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test f1 mid"
+ },
+ {
+  "out": "runs/gen/audio/engine/f1.high.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a V10 formula race car, screaming high-revving, recorded trackside, held at a constant high rpm near the redline under full load on a dyno, steady unchanging pitch, screaming, no shifting. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test f1 high"
+ },
+ {
+  "out": "runs/gen/audio/engine/f1.off.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a V10 formula race car, screaming high-revving, recorded trackside, coasting off the throttle at constant medium rpm, steady unchanging pitch, burbling overrun. Engine only, no music, no wind.",
+   "duration_seconds": 4,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: engine loop test f1 off"
+ }
+]

@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+runs
+ref
+.agent
+__pycache__/
+assets/cars/*/tripo_hd_rejected.glb
+docs/deploy.local.md

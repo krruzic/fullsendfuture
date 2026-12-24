@@ -1,0 +1,147 @@
+// Showroom (showroom.html): every car on a turntable in a grid of viewports, for reviewing models, paint, liveries,
+// rims and the big-tyres cheat (and later the car select). URL: ?scheme=0..2 (paint schemes) &livery=flames|none
+// &tyres=1.5 &yaw=deg (fixed angle; default turning) &only=vortex,stomper &cols=5
+// &wings=0..1 (glide wings out) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
+// when the models are loaded.
+import * as THREE from "three";
+import { CAR_IDS, carDef, carTuning, tyreRadius } from "../sim/cars.ts";
+import { defaultTuning } from "../sim/tuning.ts";
+import { RENDER } from "../view/renderer.ts";
+import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS, loadCarModels, makeBody, staticWheels } from "../view/carModels.ts";
+import { makeWings, poseWings } from "../view/carWings.ts";
+import { TYRE_KINDS } from "../view/tyres.ts";
+
+const P = new URLSearchParams(location.search);
+const SCHEMES: [string, string, string][][] = [
+  [
+    ["red", "white", "gunmetal"],
+    ["blue", "yellow", "black"],
+    ["yellow", "black", "gunmetal"],
+  ],
+  [
+    ["green", "black", "silver"],
+    ["purple", "cyan", "black"],
+    ["orange", "navy", "gunmetal"],
+  ],
+  [
+    ["white", "red", "black"],
+    ["magenta", "white", "gunmetal"],
+    ["teal", "orange", "black"],
+  ],
+];
+const T = defaultTuning();
+if (P.has("tyres")) T.wheels.tyreScale = Number(P.get("tyres"));
+const ids =
+  P.get("only")
+    ?.split(",")
+    .filter((i) => CAR_IDS.includes(i)) ?? CAR_IDS;
+const cols = Number(P.get("cols") ?? Math.min(5, ids.length));
+const rows = Math.ceil(ids.length / cols);
+const scheme = SCHEMES[Number(P.get("scheme") ?? 0) % SCHEMES.length];
+/** Fixed review cameras (&view=, use with &yaw=0): position, look-at (above the ground), fov. */
+const VIEWS: Record<string, number[]> = {
+  close: [2.2, 1.2, 4.6, 0, 0.55, 1.4, 34],
+  front34: [4.6, 2.0, 6.0, 0, 0.6, 0, 34],
+  side: [8.5, 0.9, 0, 0, 0.6, 0, 34],
+  rear: [-4.2, 2.2, -6.2, 0, 0.6, 0, 34],
+  top: [0, 9.5, 0.01, 0, 0, 0, 34],
+  tyre: [2.6, 0.75, 2.9, 0.85, 0.32, 1.4, 30],
+  rearlow: [-2.9, 0.55, -4.6, 0.1, 0.65, -0.6, 34],
+};
+
+const gl = new THREE.WebGLRenderer({ antialias: true });
+gl.setPixelRatio(1);
+gl.setSize(innerWidth, innerHeight);
+gl.setScissorTest(true);
+gl.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(gl.domElement);
+const label = document.createElement("div");
+label.style.cssText = "position:fixed;inset:0;pointer-events:none;font:bold 15px sans-serif;color:#cfe";
+document.body.appendChild(label);
+
+interface Stand {
+  scene: THREE.Scene;
+  car: THREE.Group;
+  cam: THREE.PerspectiveCamera;
+}
+
+async function main(): Promise<void> {
+  await loadCarModels(P.get("models") ?? undefined);
+  const stands: Stand[] = ids.map((id, i) => {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x10182a);
+    const sun = new THREE.DirectionalLight(RENDER.sunColor, RENDER.sunIntensity);
+    sun.position.set(-4, 8, 6);
+    scene.add(sun, new THREE.HemisphereLight(RENDER.ambientSky, RENDER.ambientGround, RENDER.ambientIntensity));
+    const CT = carTuning(T, id);
+    const c = CT.car;
+    const def = carDef(id)!;
+    const z = (P.get("paint")?.split("-") as [string, string, string] | undefined) ?? scheme[i % 3];
+    const livery = P.get("livery") ?? LIVERIES[i % LIVERIES.length];
+    const rim = P.get("rim") ?? (P.has("rims") ? RIMS[i % RIMS.length] : `${RIM_DESIGNS[def.rim]}-chrome`);
+    const car = new THREE.Group();
+    car.add(makeBody(id, { zones: z, livery: livery === "none" ? null : livery, rim }));
+    const comp = T.sim.gravity / (2 * Math.PI * c.springHz) ** 2;
+    const yc = c.wheelY - c.suspRest + comp;
+    car.add(
+      ...staticWheels(
+        id,
+        CT,
+        rim,
+        yc,
+        P.get("tyre") === "all" ? TYRE_KINDS[i % TYRE_KINDS.length] : (P.get("tyre") ?? "stock"),
+      ),
+    );
+    if (P.has("wings")) {
+      const wings = makeWings(z.map((n) => new THREE.Color(PALETTE[n] ?? n)));
+      poseWings(id, wings, Number(P.get("wings")));
+      car.add(...wings);
+    }
+    const ground = yc - Math.max(tyreRadius(CT, true), tyreRadius(CT, false));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48), new THREE.MeshLambertMaterial({ color: 0x24324e }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = ground - 0.01;
+    scene.add(car, disc);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    const view = VIEWS[P.get("view") ?? ""];
+    if (view) {
+      const [px, py, pz, lx, ly, lz, fov] = view;
+      cam.fov = fov;
+      cam.position.set(px, ground + py, pz);
+      cam.lookAt(lx, ground + ly, lz);
+    } else {
+      cam.position.set(0, ground + 3.2, 10.5);
+      cam.lookAt(0, ground + 0.75, 0);
+    }
+    return { scene, car, cam };
+  });
+  label.innerHTML = ids
+    .map((id, i) => {
+      const x = ((i % cols) / cols) * 100,
+        y = (Math.floor(i / cols) / rows) * 100;
+      return `<div style="position:absolute;left:calc(${x}% + 8px);top:calc(${y}% + 6px)">${carDef(id)!.name}</div>`;
+    })
+    .join("");
+  const t0 = performance.now();
+  const frame = () => {
+    const W = gl.domElement.width,
+      H = gl.domElement.height;
+    const cw = W / cols,
+      ch = H / rows;
+    const yaw = P.has("yaw") ? (Number(P.get("yaw")) * Math.PI) / 180 : (performance.now() - t0) / 2000;
+    stands.forEach((s, i) => {
+      const x = (i % cols) * cw,
+        y = H - (Math.floor(i / cols) + 1) * ch;
+      gl.setViewport(x, y, cw, ch);
+      gl.setScissor(x, y, cw, ch);
+      s.cam.aspect = cw / ch;
+      s.cam.updateProjectionMatrix();
+      s.car.rotation.y = yaw;
+      gl.render(s.scene, s.cam);
+    });
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
+
+(window as unknown as { showroom: { ready: Promise<void> } }).showroom = { ready: main() };

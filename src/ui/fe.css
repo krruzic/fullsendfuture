@@ -1,0 +1,8 @@
+/* The front end's stylesheets. The desktop / TV layouts (the 1920 x 1080 stage) live in the cascade layer `fe`; the
+   phone layouts (phone.css, #fe.phone) are unlayered, so they win over any desktop rule without a specificity
+   fight, and the phone screens start from a clean slate (phone.css resets the desktop rules inside a screen). */
+@layer fe;
+@import "./menu.css" layer(fe);
+@import "./tags.css" layer(fe);
+@import "./online.css" layer(fe);
+@import "./phone.css";

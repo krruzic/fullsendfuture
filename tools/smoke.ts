@@ -1,0 +1,67 @@
+// Release smoke test (docs/deploy.md): loads the landing page (/), then the game's title screen (/play) and a 2-player
+// battle of CPU drivers (/play?watch...) in headless Chromium against a URL, for 20 s real time, and fails on any page
+// error or console error, a landing page without its PLAY link, a title that never shows, or a battle that doesn't
+// run. Screenshots in runs/smoke/. On the dev server (http://localhost:5230/) / is the game too, so the landing check
+// is skipped there (its page is /site/).
+// Usage: node --experimental-transform-types tools/smoke.ts [url] [arena] (default https://fsf.couchbox.games/)
+import { launchBrowser } from "./lib/capture.ts";
+import { mkdirSync } from "node:fs";
+
+const url = process.argv[2] ?? "https://fsf.couchbox.games/";
+const arena = process.argv[3] ?? "melee";
+const play = new URL("play", url).href;
+mkdirSync("runs/smoke", { recursive: true });
+const browser = await launchBrowser({
+  executablePath: "/usr/bin/chromium",
+  headless: true,
+  args: ["--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist", "--mute-audio"],
+});
+const errors: string[] = [];
+let ok = true;
+try {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e}`));
+  page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
+  page.on("requestfailed", (r) => errors.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
+  await page.goto(url);
+  const link = await page.$("a.play");
+  if (!link) console.log("/ is the game here (dev server?): landing page not checked");
+  else {
+    const href = await link.getAttribute("href");
+    if (href !== "/play") errors.push(`landing page: PLAY goes to ${href}`);
+    await page.screenshot({ path: "runs/smoke/landing.jpg", type: "jpeg", quality: 85 });
+    console.log("landing page ok");
+  }
+  const t0 = Date.now();
+  await page.goto(play);
+  await page.waitForFunction(() => !document.getElementById("boot") && document.querySelector(".logo"), null, {
+    timeout: 60000,
+  });
+  console.log(`title up in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: "runs/smoke/title.jpg", type: "jpeg", quality: 85 });
+  await page.goto(`${play}?players=2&watch&arena=${arena}`);
+  await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
+    timeout: 60000,
+  });
+  await page.evaluate(() => (window as unknown as { rb: { arenaLoaded: Promise<void> } }).rb.arenaLoaded);
+  await page.waitForTimeout(20000);
+  type W = { time: number; cars: { score: number; body: { pos: { x: number; z: number } } }[] };
+  const s = await page.evaluate(() => {
+    const w = (window as unknown as { rb: { world: W } }).rb.world;
+    return { time: w.time, scores: w.cars.map((c) => c.score) };
+  });
+  await page.screenshot({ path: "runs/smoke/battle.jpg", type: "jpeg", quality: 85 });
+  console.log(`battle: ${s.time.toFixed(1)} s of match time, scores ${s.scores.join(" ")}`);
+  if (s.time < 10) ok = false;
+} catch (e) {
+  errors.push(String(e));
+} finally {
+  await browser.close();
+}
+for (const e of errors) console.log(e);
+if (errors.length || !ok) {
+  console.log("SMOKE FAILED");
+  process.exit(1);
+}
+console.log("smoke ok (runs/smoke/landing.jpg, title.jpg, battle.jpg)");

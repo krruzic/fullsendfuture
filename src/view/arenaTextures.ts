@@ -1,0 +1,462 @@
+// Arena textures (docs/textures-plan.md, data/textures.json): each arena's KTX2 albedo / normal-roughness arrays
+// plus the shared ones, and the per-material table the arena shader reads (which layer on tops, sides, a bottom
+// band, ceilings; metres per repeat; emissive strength). Arrays come from tools/textures.py.
+import * as THREE from "three";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import cfg from "../../data/textures.json" with { type: "json" };
+import shops from "../../data/shops.json" with { type: "json" };
+import { MATS, matOf } from "./matNames.ts";
+import { TEX, keep } from "./assets.ts";
+
+/** var: a facade, cells fitted to each wall face, picking one of `var` consecutive layers per cell (the first is the
+ * plain wall used where a storey doesn't fit); atlas: cells from the shopfront atlas (m wide, h tall). */
+type Layer = {
+  m: number;
+  h?: number;
+  glow?: number;
+  tint?: string;
+  gain?: number;
+  vary?: number;
+  /** Anti-tiling second sample: true = rotated and shifted; "v" = shifted along v only (planks: seams stay put). */
+  bomb?: boolean | "v" | "u" | "hex";
+  /** bomb "hex" (stochastic triangle-lattice sampling): [cell size in repeats, 1 = random turns (0: the layer has a
+   * grain), snap = offsets in 1/snap steps (a pattern that repeats `snap` times across the texture stays whole)]. */
+  hex?: [number, number?, number?];
+  /** Pavers: the layer is the jointless material, the shader draws the joints and varies every tile: [tile w, h (m),
+   * bond (row shift in tiles; -1 random), joint width (m)]. */
+  pave?: [number, number, number?, number?];
+  /** Up to two other layers shown in macro patches (world noise): [[layer, amount 0..1], ...]. */
+  blend?: [string, number][];
+  var?: number;
+  atlas?: string;
+};
+type MatMap = {
+  top?: string;
+  side?: string;
+  base?: string;
+  baseH?: number;
+  zone?: { r: number; layer: string; c?: [number, number] };
+};
+type ArenaCfg = {
+  layers: Record<string, Layer>;
+  mats: Record<string, MatMap>;
+  ceil?: string;
+  /** Brightness of generated models' own albedo (default 0.4: studio renders are lighter than the layers). */
+  modelGain?: number;
+  /** The same for the shared props' atlas (models/arena/props.webp; default: modelGain). */
+  propGain?: number;
+  /** Wear on the shared props' paint (rust, fade, grime at the foot, scuffed tops): 0 none (default) .. 1. */
+  propWear?: number;
+  /** Glowing faces take their prim's tint (coloured tubes and lanterns; HIRISE): default off. */
+  glowTint?: boolean;
+  foot?: [string, number, string[]?];
+  /** A used wall (arenaView.ts): the layer, the dust colour at its foot, amount 0..1. */
+  wallWear?: [string, string, number];
+  stands?: string;
+  /** Top band on wall sides (layer, height m, Mat names) and a trim along the outer edges of tops. */
+  cap?: { layer: string; h: number; mats: string[] };
+  edge?: { layer: string; w: number; mats: string[] };
+  /** Lying snow blended over the other layers (arenaView.ts uSnow): drifts at wall feet (m), a feather over ice
+   * edges (m), rime under tops (0..1). */
+  snow?: { layer: string; drift: number; ice: number; rime: number };
+  /** Flush pavements: tops of `mats` inside a rect [x0, z0, x1, z1, kx, kz] draw `layer`, with a `kerb` course along
+   * the side (kx, kz) points at and a dirty gutter beyond it. Up to 4. */
+  strips?: { layer: string; kerb: string; mats: string[]; rects: number[][] };
+  /** Long facade walls read as a row of buildings: [bays per building, the shortest wall (m) that gets them]. */
+  blocks?: [number, number];
+  /** Facade fitting: `align` the bays over a shop row to whole fractions of a shop bay; walls lower than `min` m
+   * above their base band get no windows (and, with `panels`, a sunk brick panel per shop); `exact` storeys of the
+   * layer's own height counted from the foot (not stretched to fill the wall). */
+  facade?: {
+    align?: boolean;
+    min?: number;
+    exact?: boolean;
+    panels?: boolean;
+    /** Where the ground stands against the walls that have no base band (`exact` only): the storey at the ground's
+     * height is a blind one (plain brick under a string course), so no window starts at the floor of a terrace or a
+     * roof. [x, zRoof, zStreet, yStreetSouth, yStreetNorth, yRoofSouth, yRoofNorth]: |x| over `x` is roof (south
+     * of zRoof one height, north the other), under it street (split at zStreet). */
+    ground?: number[];
+  };
+  /** Overgrowth blended over stone (floor, wall, ramp, deck, trim, struct) in noisy patches: the moss layer, how
+   * much (0..1), puddles on floors (0..1), and the strength of the wall-top grime streaks (default 1). */
+  grow?: { layer: string; amount: number; puddles?: number; streak?: number };
+  /** Mat.Glow faces are plain lit lenses of this colour and strength (lamp heads, light panels), not a layer. */
+  lamp?: [string, number];
+  /** A damp street (Downtown): the shop rows on the walls at x = +-`x` streak in the floor between them (`k`
+   * strength, `dry` = what the driest patches keep of it, `rough` = roughness of the wet patches). */
+  wet?: Wet;
+  /** A screen that throws shifting light on tops above `minY` (Downtown's LED wall): centre `p`, facing -z,
+   * strength `k`, stepping through `colors` every `hold` s. */
+  screen?: Screen;
+  /** The surroundings draw the shopfront atlas. */
+  shopfronts?: boolean;
+  /** The paving plan: tops (of `mats`, default floor / deck / struct / trim) inside rect [x0, z0, x1, z1] and between
+   * heights y [y0, y1] (default the ground, -0.5..0.5) draw `layer`; later entries win. Up to 24. */
+  zones?: { layer: string; rect: number[]; y?: number[]; mats?: string[] }[];
+  /** This arena's own settings for shared layers (by name: tint, gain, vary, m ...), over data's shared.layers. */
+  shared?: Record<string, Partial<Layer>>;
+};
+
+/** `occ`: boxes [x0, y0, z0, x1, y1, z1] (up to 16) that stand between the floor and the shop rows (columns, decks,
+ * bastions): the mirror shows nothing behind them. */
+export type Wet = { k: number; dry: number; rough: number; x: number; occ?: number[][] };
+export type Screen = { p: [number, number, number]; k: number; minY: number; hold: number; colors: string[] };
+
+/** Shared layers are numbered from here in the shader. */
+export const SHARED = 100;
+const SHARED_SLOT = 16;
+
+export interface TexTable {
+  /** Per Mat: top, side, base layer (-1 none). */
+  layer: number[];
+  baseH: number[];
+  /** Per layer slot (arena 0..15, shared 16..): metres per repeat and emissive strength. */
+  scale: number[];
+  glow: number[];
+  /** Per layer slot: albedo tint (linear rgb), macro variation strength, anti-tiling (rotated second sample). */
+  tint: THREE.Vector3[];
+  vary: number[];
+  bomb: number[];
+  /** Per layer slot: blend layers and amounts. */
+  blend: THREE.Vector4[];
+  zoneR: THREE.Vector4[];
+  zoneP: THREE.Vector4[];
+  zoneN: number;
+  /** Per layer slot: paver / hex parameters (arenaView.ts uPave). */
+  pave: THREE.Vector4[];
+  /** Per layer slot: facade variants (0 none, n layers from this one, -1 the shopfront atlas). */
+  vari: number[];
+  /** Shopfront atlas cell (m wide, m tall), grid size, fronts; w 0 = none. */
+  atlas: THREE.Vector4;
+  ceil: number;
+  /** Pavement strips: rects (x0, z0, x1, z1), their kerb sides, and layer / kerb layer / Mat bitmask (layer -1: none). */
+  strips: THREE.Vector4[];
+  stripK: THREE.Vector2[];
+  strip: THREE.Vector3;
+  blocks: THREE.Vector2;
+  facade: THREE.Vector4;
+  ground: THREE.Vector4;
+  groundY: THREE.Vector4;
+  modelGain: number;
+  propGain: number;
+  propWear: number;
+  glowTint: number;
+  zone: THREE.Vector2;
+  /** The zone's centre (x, z). */
+  zoneC: THREE.Vector2;
+  foot: THREE.Vector4;
+  wallWear: THREE.Vector4;
+  wallWearL: number;
+  /** Mats (bitmask) whose wall feet carry the strip. */
+  footMats: number;
+  /** Wall top band and top-edge trim: layer, size (m), Mat bitmask (layer -1: none). */
+  cap: THREE.Vector3;
+  edge: THREE.Vector3;
+  /** Lying snow: layer (-1 none), drift height, ice-edge feather, rime. */
+  snow: THREE.Vector4;
+  /** Overgrowth: moss layer (-1 none), amount, puddles, streak strength. */
+  grow: THREE.Vector4;
+  /** Glow-material lens colour (linear rgb) and strength; 0 = the material's layer as before. */
+  lamp: THREE.Vector4;
+  wet?: Wet;
+  screen?: Screen;
+  /** Layer for the grandstand backdrop, or -1. */
+  stands: number;
+}
+
+const ARENAS = cfg.arenas as unknown as Record<string, ArenaCfg>;
+const SHARED_LAYERS = Object.keys(cfg.shared.layers);
+
+/** The test arena borrows the stadium's set. */
+export function texName(name: string): string {
+  return name === "test" ? "stadium" : name;
+}
+
+export function hasTextures(name: string): boolean {
+  return name in ARENAS;
+}
+
+export function texTable(name: string): TexTable {
+  const a = ARENAS[name];
+  const names = Object.keys(a.layers);
+  // (slots 0..15 are the arena's, the shared layers follow: a 17th layer would land on a shared slot)
+  if (names.length > SHARED_SLOT) throw new Error(`${name}: ${names.length} texture layers, ${SHARED_SLOT} at most`);
+  const idx = (s?: string) =>
+    !s ? -1 : s.startsWith("shared/") ? SHARED + SHARED_LAYERS.indexOf(s.slice(7)) : names.indexOf(s);
+  const layer: number[] = [];
+  const baseH: number[] = [];
+  for (const m of MATS) {
+    const mm = matOf(a.mats, m);
+    const top = idx(mm.top ?? mm.side) >= 0 ? idx(mm.top ?? mm.side) : 0;
+    layer.push(top, mm.side ? idx(mm.side) : top, idx(mm.base));
+    baseH.push(mm.baseH ?? 0);
+  }
+  const scale = new Array(28).fill(4);
+  const glow = new Array(28).fill(0);
+  const tint = Array.from({ length: 28 }, () => new THREE.Vector3(1, 1, 1));
+  const vary = new Array(28).fill(0.3);
+  const bomb = new Array(28).fill(0);
+  const pave = Array.from({ length: 28 }, () => new THREE.Vector4(1, 1, 0, 0.02));
+  const blend = Array.from({ length: 28 }, () => new THREE.Vector4(-1, 0, -1, 0));
+  const vari = new Array(28).fill(0);
+  const atlas = new THREE.Vector4(0, 0, 0, 0);
+  const fill = (i: number, l: Layer) => {
+    scale[i] = l.m;
+    glow[i] = l.glow ?? 0;
+    if (l.tint) {
+      const c = new THREE.Color(l.tint).convertSRGBToLinear();
+      tint[i].set(c.r, c.g, c.b);
+    }
+    // gain: albedo multiplier (the painted asphalt / stone is darker than a lit floor should read)
+    tint[i].multiplyScalar(l.gain ?? 1);
+    vary[i] = l.vary ?? 0.3;
+    bomb[i] = l.pave ? 4 : l.bomb === "hex" ? 3 : l.bomb === "u" ? 5 : l.bomb === "v" ? 2 : l.bomb ? 1 : 0;
+    if (l.pave) pave[i].set(l.pave[0], l.pave[1], l.pave[2] ?? 0, l.pave[3] ?? 0.02);
+    else if (l.bomb === "hex") pave[i].set(l.hex?.[0] ?? 1.5, l.hex?.[1] ?? 1, l.hex?.[2] ?? 0, 0);
+    if (l.blend) blend[i].set(idx(l.blend[0][0]), l.blend[0][1], idx(l.blend[1]?.[0]), l.blend[1]?.[1] ?? 0);
+    vari[i] = l.atlas ? -1 : (l.var ?? 0);
+    if (l.atlas) atlas.set(l.m, l.h ?? l.m, Math.ceil(Math.sqrt(shops.shops.length)), shops.shops.length);
+  };
+  names.forEach((n, i) => fill(i, a.layers[n]));
+  SHARED_LAYERS.forEach((n, i) =>
+    fill(SHARED_SLOT + i, { ...(cfg.shared.layers as Record<string, Layer>)[n], ...a.shared?.[n] }),
+  );
+  const band = (l?: string, size?: number, mats?: string[]) =>
+    new THREE.Vector3(
+      l ? idx(l) : -1,
+      size ?? 0,
+      (mats ?? []).reduce((m, k) => m | (1 << MATS.indexOf(k)), 0),
+    );
+  const z = a.mats.floor?.zone;
+  const foot = new THREE.Color(a.foot?.[0] ?? "#000000").convertSRGBToLinear();
+  const wdust = new THREE.Color(a.wallWear?.[1] ?? "#000000").convertSRGBToLinear();
+  const lamp = new THREE.Color(a.lamp?.[0] ?? "#000000").convertSRGBToLinear();
+  const zones = a.zones ?? [];
+  if (zones.length > 24) throw new Error(`${name}: ${zones.length} paving zones, 24 at most`);
+  const zoneR = Array.from({ length: 24 }, (_, i) => new THREE.Vector4(...(zones[i]?.rect ?? [0, 0, 0, 0])));
+  const zoneP = Array.from({ length: 24 }, (_, i) => {
+    const zn = zones[i];
+    if (!zn) return new THREE.Vector4();
+    if (idx(zn.layer) < 0) throw new Error(`${name}: zone layer ${zn.layer}?`);
+    const mask = (zn.mats ?? ["floor", "deck", "struct", "trim"]).reduce((mm, k) => mm | (1 << MATS.indexOf(k)), 0);
+    return new THREE.Vector4(idx(zn.layer), zn.y?.[0] ?? -0.5, zn.y?.[1] ?? 0.5, mask);
+  });
+  return {
+    blend,
+    zoneR,
+    zoneP,
+    zoneN: zones.length,
+    lamp: new THREE.Vector4(lamp.r, lamp.g, lamp.b, a.lamp?.[1] ?? 0),
+    wet: a.wet,
+    screen: a.screen,
+    layer,
+    baseH,
+    scale,
+    glow,
+    tint,
+    vary,
+    bomb,
+    pave,
+    vari,
+    atlas,
+    ceil: idx(a.ceil),
+    blocks: new THREE.Vector2(a.blocks?.[0] ?? 0, a.blocks?.[1] ?? 0),
+    facade: new THREE.Vector4(
+      a.facade?.align ? 1 : 0,
+      a.facade?.min ?? 0,
+      a.facade?.exact ? 1 : 0,
+      a.facade?.panels ? 1 : 0,
+    ),
+    ground: new THREE.Vector4(
+      a.facade?.ground?.[0] ?? 0,
+      a.facade?.ground?.[1] ?? 0,
+      a.facade?.ground?.[2] ?? 0,
+      a.facade?.ground ? 1 : 0,
+    ),
+    groundY: new THREE.Vector4(...(a.facade?.ground?.slice(3, 7) ?? [0, 0, 0, 0])),
+    strips: [0, 1, 2, 3].map((i) => {
+      const r = a.strips?.rects[i];
+      return r ? new THREE.Vector4(r[0], r[1], r[2], r[3]) : new THREE.Vector4(0, 0, -1, -1);
+    }),
+    stripK: [0, 1, 2, 3].map((i) => new THREE.Vector2(a.strips?.rects[i]?.[4] ?? 0, a.strips?.rects[i]?.[5] ?? 0)),
+    strip: new THREE.Vector3(
+      a.strips ? idx(a.strips.layer) : -1,
+      a.strips ? idx(a.strips.kerb) : -1,
+      (a.strips?.mats ?? []).reduce((m, k) => m | (1 << MATS.indexOf(k)), 0),
+    ),
+    modelGain: a.modelGain ?? 0.4,
+    propGain: a.propGain ?? a.modelGain ?? 0.4,
+    propWear: a.propWear ?? 0,
+    glowTint: a.glowTint ? 1 : 0,
+    zone: new THREE.Vector2(z ? z.r : 0, z ? idx(z.layer) : -1),
+    zoneC: new THREE.Vector2(z?.c?.[0] ?? 0, z?.c?.[1] ?? 0),
+    foot: new THREE.Vector4(foot.r, foot.g, foot.b, a.foot?.[1] ?? 0),
+    wallWear: new THREE.Vector4(wdust.r, wdust.g, wdust.b, a.wallWear?.[2] ?? 0),
+    wallWearL: a.wallWear ? idx(a.wallWear[0]) : -1,
+    footMats: (a.foot?.[2] ?? ["wall", "brick"]).reduce((m, k) => m | (1 << MATS.indexOf(k)), 0),
+    stands: idx(a.stands),
+    snow: new THREE.Vector4(a.snow ? idx(a.snow.layer) : -1, a.snow?.drift ?? 0, a.snow?.ice ?? 0, a.snow?.rime ?? 0),
+    cap: band(a.cap?.layer, a.cap?.h, a.cap?.mats),
+    edge: band(a.edge?.layer, a.edge?.w, a.edge?.mats),
+    grow: new THREE.Vector4(
+      a.grow ? idx(a.grow.layer) : -1,
+      a.grow?.amount ?? 0,
+      a.grow?.puddles ?? 0,
+      a.grow?.streak ?? 1,
+    ),
+  };
+}
+
+let loader: KTX2Loader | null = null;
+/** The one KTX2 loader (transcoder in public/basis/). */
+export function ktx2(gl: THREE.WebGLRenderer): KTX2Loader {
+  if (!loader) loader = new KTX2Loader().setTranscoderPath("basis/").detectSupport(gl);
+  return loader;
+}
+const cache = new Map<string, { file: string; tex: Promise<THREE.Texture> }>();
+
+/**
+ * A KTX2 texture from public/textures, fetched and transcoded once and kept on the GPU until dropKtx: its cache owns
+ * it (a match's teardown leaves it alone), and the transcoded copy in RAM is let go once it has been uploaded (it
+ * was held for a re-upload after every match: 45-85 MB an arena). The MOBILE preset (TEX.lite) takes the same file
+ * one mip level down (textures/m/, cut by the build; the dev server drops the level here).
+ */
+export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Texture> {
+  const lite = TEX.lite;
+  const key = `${file}${lite ? ":m" : ""}`;
+  let e = cache.get(key);
+  if (!e) {
+    const cut = lite && import.meta.env.PROD;
+    const tex = ktx2(gl)
+      .loadAsync(`textures/${cut ? "m/" : ""}${file}`)
+      .then((t) => {
+        const c = t as THREE.CompressedTexture;
+        if (lite && !cut && c.mipmaps.length > 1) {
+          c.mipmaps.shift();
+          const im = c.image as { width: number; height: number };
+          im.width = c.mipmaps[0].width;
+          im.height = c.mipmaps[0].height;
+        }
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 4;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.needsUpdate = true;
+        t.onUpdate = () => {
+          for (const m of c.mipmaps) (m as { data: unknown }).data = null;
+          t.onUpdate = null as unknown as () => void;
+        };
+        return keep(t);
+      });
+    e = { file, tex };
+    cache.set(key, e);
+    tex.catch(() => cache.delete(key));
+  }
+  return e.tex;
+}
+
+/** Frees the cached KTX2 textures `gone` picks (another arena's arrays, the other preset's copies). */
+export function dropKtx(gone: (file: string, key: string) => boolean): void {
+  for (const [key, e] of cache)
+    if (gone(e.file, key)) {
+      cache.delete(key);
+      void e.tex.then((t) => t.dispose()).catch(() => undefined);
+    }
+}
+
+const load = loadKtx;
+
+/** The shopfront atlas (tools/shopfronts.py), shared by the arena shader and the surroundings' shops; `on` once
+ * loaded. */
+export const SHOPS = { tex: { value: null as THREE.Texture | null }, on: { value: 0 } };
+/** The shops' rooms (tools/shoprooms.py): the same grid as the front atlas, rgb = the room behind the glass as a
+ * one-point-perspective box, alpha = where the front is glass. Only arenas whose shop band you drive past load it. */
+export const ROOMS = { tex: { value: null as THREE.Texture | null }, on: { value: 0 } };
+
+/** Per shop (data/shops.json order) its awning's colour and stripe (linear); shops without an awning get a dark
+ * steel canopy. */
+export const AWNINGS = (() => {
+  const c = (h: string) => {
+    const k = new THREE.Color(h).convertSRGBToLinear();
+    return new THREE.Vector3(k.r, k.g, k.b);
+  };
+  const a: THREE.Vector3[] = [],
+    b: THREE.Vector3[] = [];
+  for (let i = 0; i < 16; i++) {
+    const aw = (shops.shops[i]?.awning ?? null) as (string | null)[] | null;
+    a.push(c(aw?.[0] ?? "#3a3c40"));
+    b.push(c(aw?.[1] ?? aw?.[0] ?? "#3a3c40"));
+  }
+  return { a, b };
+})();
+
+export function usesShops(name: string): boolean {
+  const a = ARENAS[name];
+  return !!a && (!!a.shopfronts || Object.values(a.layers).some((l) => l.atlas));
+}
+
+export function loadShops(gl: THREE.WebGLRenderer, rooms = false): Promise<THREE.Texture> {
+  // (off until this load lands: the uniforms may still hold a texture its cache has since dropped)
+  SHOPS.tex.value = ROOMS.tex.value = null;
+  SHOPS.on.value = 0;
+  ROOMS.on.value = 0;
+  if (rooms)
+    void load(gl, "shoprooms.ktx2").then((t) => {
+      t.anisotropy = 8;
+      ROOMS.tex.value = t;
+      ROOMS.on.value = 1;
+    });
+  return load(gl, "shops.ktx2").then((t) => {
+    t.anisotropy = 8;
+    SHOPS.tex.value = t;
+    SHOPS.on.value = 1;
+    return t;
+  });
+}
+
+export interface ArenaArrays {
+  alb: THREE.Texture;
+  nrm: THREE.Texture;
+  sAlb: THREE.Texture;
+  sNrm: THREE.Texture;
+}
+
+export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Promise<ArenaArrays> {
+  // one arena's textures at a time: the last arena's arrays (and the shops' atlases where this one has no shops,
+  // and anything loaded for the other preset) leave the GPU before this one's arrive
+  const mine = new Set([`${name}_alb.ktx2`, `${name}_nrm.ktx2`, "shared_alb.ktx2", "shared_nrm.ktx2", "ads.ktx2"]);
+  if (usesShops(name)) (mine.add("shops.ktx2"), mine.add("shoprooms.ktx2"));
+  else {
+    SHOPS.tex.value = ROOMS.tex.value = null;
+    SHOPS.on.value = ROOMS.on.value = 0;
+  }
+  dropKtx((file, key) => !mine.has(file) || key.endsWith(":m") !== TEX.lite);
+  loadedArrays.clear();
+  const [alb, nrm, sAlb, sNrm] = await Promise.all([
+    load(gl, `${name}_alb.ktx2`),
+    load(gl, `${name}_nrm.ktx2`),
+    load(gl, "shared_alb.ktx2"),
+    load(gl, "shared_nrm.ktx2"),
+  ]);
+  const a = { alb, nrm, sAlb, sNrm };
+  for (const f of waiting.get(name) ?? []) f(a);
+  waiting.delete(name);
+  loadedArrays.set(name, a);
+  return a;
+}
+
+const waiting = new Map<string, ((a: ArenaArrays) => void)[]>();
+const loadedArrays = new Map<string, ArenaArrays>();
+/** The arena's arrays once the arena mesh has loaded them (for dressing that has no renderer at hand: the
+ * surroundings draw the same layers). */
+export function whenArenaArrays(name: string, f: (a: ArenaArrays) => void): void {
+  const a = loadedArrays.get(name);
+  if (a) f(a);
+  else waiting.set(name, [...(waiting.get(name) ?? []), f]);
+}
+
+/** A layer's index in the arena's arrays (the order of data/textures.json), -1 if it has none. */
+export function layerIndex(arena: string, layer: string): number {
+  return Object.keys(ARENAS[arena]?.layers ?? {}).indexOf(layer);
+}

@@ -1,0 +1,567 @@
+/* FULL SEND FUTURE's landing page: the front end's FSF LIVE broadcast look (docs/style.md "Menus"; src/ui/menu.css)
+   on a web page. Studio black, graphic white, signal orange, each arena's accent; hard flat slabs, hairline rules, huge
+   condensed numerals (Big Shoulders Display), expanded labels (Archivo), mono data (JetBrains Mono). No glow, no
+   bevels, no screen filters. The ticker is CSS; one small script only lazy-loads the beats' loops (their posters show without it). */
+
+@font-face {
+  font-family: "Big Shoulders";
+  src: url(fonts/BigShouldersDisplay.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url(fonts/Archivo.woff2) format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url(fonts/JetBrainsMono.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0a0b0f;
+  --paper: #f2efe8;
+  --sig: #ff5b14;
+  --air: #e3122d;
+  --slate: #161b27;
+  --hair: rgba(242, 239, 232, 0.16);
+  --pad: clamp(18px, 4.5vw, 72px);
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--ink);
+}
+body {
+  margin: 0;
+  color: var(--paper);
+  font: 500 18px/1.45 "Archivo", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background:
+    linear-gradient(90deg, rgba(242, 239, 232, 0.035) 1px, transparent 1px) 0 0 / 160px 160px,
+    radial-gradient(1500px 900px at 70% 0%, #1b2030, var(--ink) 72%) no-repeat;
+  overflow-x: hidden;
+}
+a {
+  color: inherit;
+}
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+/* ── the network bug and the LIVE bug ──────────────── */
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: clamp(14px, 2.6vw, 40px) var(--pad) 0;
+}
+.bug {
+  display: flex;
+  height: 50px;
+}
+.bug .sq {
+  padding: 0 9px 0 8px;
+  display: grid;
+  place-items: center;
+  background: var(--sig);
+  color: var(--ink);
+  font: 900 38px/1 "Big Shoulders";
+}
+.bug .tx,
+.bug .seg {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 14px;
+}
+.bug .tx {
+  background: var(--paper);
+  color: var(--ink);
+}
+.bug .tx b {
+  font: 900 24px/0.9 "Big Shoulders";
+}
+.bug i {
+  font: 600 10px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.16em;
+}
+.bug .tx i {
+  opacity: 0.7;
+}
+.bug .seg {
+  background: rgba(10, 11, 15, 0.85);
+  border-left: 4px solid var(--sig);
+}
+.bug .seg i {
+  color: var(--sig);
+  font-weight: 700;
+}
+.bug .seg b {
+  font: 800 17px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.1em;
+}
+.live {
+  display: flex;
+  height: 50px;
+  text-decoration: none;
+}
+.live .rec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background: var(--air);
+  color: #fff;
+  font: 900 18px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.14em;
+}
+.live .rec::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  animation: blink 1s steps(1) infinite;
+}
+.live .tc {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: rgba(10, 11, 15, 0.85);
+  font: 700 13px "JetBrains Mono";
+  letter-spacing: 0.14em;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ── hero: logo, the line, PLAY; the four-way split beside it ── */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: clamp(24px, 3.5vw, 64px);
+  align-items: center;
+  padding: clamp(18px, 3vw, 48px) var(--pad) clamp(30px, 4vw, 64px);
+}
+.logo {
+  width: min(100%, 560px);
+  margin: 0 0 clamp(10px, 1.6vw, 24px) -2%;
+}
+h1 {
+  font: 900 clamp(44px, 5.2vw, 92px) / 0.9 "Big Shoulders";
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+.kick {
+  margin: 16px 0 0;
+  font: 700 clamp(11px, 0.9vw, 14px) "JetBrains Mono";
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--sig);
+}
+.play {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  margin-top: clamp(22px, 2.4vw, 40px);
+  padding: 6px 64px 14px 34px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: -12px 0 0 var(--sig);
+  margin-left: 12px;
+  transition: transform 0.12s;
+}
+.play b {
+  font: 900 clamp(64px, 6.4vw, 112px) / 0.95 "Big Shoulders";
+  letter-spacing: 0.01em;
+}
+.play i {
+  font: 700 12px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.2em;
+}
+.play::after {
+  content: "";
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  margin-top: -18px;
+  border: 18px solid transparent;
+  border-left: 26px solid var(--sig);
+  border-right: 0;
+}
+.play:hover,
+.play:focus-visible {
+  transform: translateX(6px);
+  outline: none;
+}
+.play:hover::after,
+.play:focus-visible::after {
+  border-left-color: var(--ink);
+}
+.phone {
+  display: none;
+  margin-top: 14px;
+  max-width: 34em;
+  font-size: 15px;
+  color: rgba(242, 239, 232, 0.75);
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .phone {
+    display: block;
+  }
+}
+
+.feed {
+  position: relative;
+  margin: 0;
+  background: #000;
+  box-shadow:
+    0 0 0 1px var(--hair),
+    0 30px 60px rgba(0, 0, 0, 0.55);
+}
+.feed video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.feed figcaption {
+  position: absolute;
+  left: 0;
+  bottom: -18px;
+  display: flex;
+  align-items: stretch;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 12px/36px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  padding-right: 16px;
+}
+.feed figcaption b {
+  margin-right: 14px;
+  padding: 0 12px;
+  background: var(--sig);
+  font: 900 20px/36px "Big Shoulders";
+  letter-spacing: 0.08em;
+}
+
+/* ── the paddock ticker ──────────────────────────── */
+
+.ticker {
+  display: flex;
+  height: 48px;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker .lead {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 34px 0 var(--pad);
+  background: var(--ink);
+  color: var(--sig);
+  font: 900 16px "Archivo";
+  font-stretch: 125%;
+  letter-spacing: 0.18em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+}
+.ticker .crawl {
+  flex: 1;
+  overflow: hidden;
+}
+.ticker .run {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  align-items: center;
+  animation: crawl 48s linear infinite;
+}
+.ticker .run span {
+  font: 800 20px "Archivo";
+  font-stretch: 85%;
+  text-transform: uppercase;
+}
+.ticker .run span::after {
+  content: "◆";
+  margin: 0 28px;
+  color: var(--sig);
+  font-size: 14px;
+  vertical-align: 2px;
+}
+@keyframes crawl {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ── the tale of the tape: big numerals ──────────── */
+
+.tape {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: clamp(28px, 4vw, 60px) var(--pad);
+  list-style: none;
+}
+.tape li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 0 clamp(10px, 2vw, 30px);
+  border-left: 1px solid var(--hair);
+}
+.tape li:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.tape b {
+  font: 900 clamp(64px, 8vw, 140px) / 0.85 "Big Shoulders";
+  color: var(--sig);
+}
+.tape span {
+  font: 700 clamp(11px, 0.95vw, 15px) "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── the four beats ──────────────────────────────── */
+
+.beats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 4vw, 64px) clamp(24px, 3.5vw, 56px);
+  padding: clamp(10px, 2vw, 30px) var(--pad) clamp(40px, 6vw, 100px);
+}
+.beat {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.beat video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--slate);
+  box-shadow: 0 0 0 1px var(--hair);
+  border-bottom: 6px solid var(--acc);
+}
+.beat .say {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 18px;
+  align-items: end;
+}
+.beat .n {
+  grid-row: span 2;
+  font: 900 clamp(84px, 8vw, 140px) / 0.78 "Big Shoulders";
+  color: var(--acc);
+}
+.beat h2 {
+  font: 900 clamp(34px, 3.4vw, 60px) / 0.9 "Big Shoulders";
+  text-transform: uppercase;
+}
+.beat p {
+  margin-top: 6px;
+  font-size: clamp(16px, 1.2vw, 20px);
+  color: rgba(242, 239, 232, 0.82);
+}
+
+/* ── the arenas, each on its own colour ──────────── */
+
+.arenas {
+  padding: 0 var(--pad);
+}
+.arenas h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: clamp(16px, 2vw, 28px);
+  font: 900 clamp(40px, 4vw, 72px) / 0.9 "Big Shoulders";
+  text-transform: uppercase;
+}
+.arenas h2 b {
+  font-size: 1.9em;
+  line-height: 0.8;
+  color: var(--sig);
+}
+.arenas ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(10px, 1.2vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arenas li {
+  position: relative;
+  background: var(--acc);
+  overflow: hidden;
+}
+.arenas li img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--slate);
+  transition: transform 0.3s;
+}
+.arenas li:hover img {
+  transform: scale(1.04);
+}
+.arenas li span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px 6px 0;
+  background: var(--acc);
+  color: var(--ink);
+  font: 900 clamp(24px, 2vw, 36px) / 1 "Big Shoulders";
+  text-transform: uppercase;
+}
+.arenas li span b {
+  padding: 4px 10px 2px;
+  background: var(--ink);
+  color: var(--acc);
+  font-size: 1.15em;
+}
+
+/* ── controls, the last PLAY, the footer ─────────── */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: clamp(40px, 6vw, 96px) var(--pad) 0;
+  padding: 18px 20px;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  font: 700 clamp(12px, 1vw, 15px) "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.controls span + span::before {
+  content: "·";
+  margin: 0 18px;
+  color: var(--sig);
+}
+.last {
+  display: flex;
+  justify-content: center;
+  padding: clamp(30px, 4vw, 60px) var(--pad) 0;
+}
+.last .play {
+  margin-top: 0;
+}
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(40px, 5vw, 80px) var(--pad) 40px;
+  font: 600 12px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(242, 239, 232, 0.55);
+}
+footer a {
+  color: var(--sig);
+  font-weight: 800;
+  text-decoration: none;
+}
+footer a:hover {
+  text-decoration: underline;
+}
+
+/* ── narrower screens ────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .pitch {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .arenas ol {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  /* nine cards in two columns: the last one runs the full width, as tall as the others */
+  .arenas li:last-child {
+    grid-column: 1 / -1;
+  }
+  .arenas li:last-child img {
+    aspect-ratio: 32 / 9;
+    /* HIRISE's signs are in the upper half of its card */
+    object-position: 50% 20%;
+  }
+}
+@media (max-width: 760px) {
+  .beats {
+    grid-template-columns: 1fr;
+  }
+  .tape {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 22px;
+  }
+  .tape li:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .tape li {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .bug .seg,
+  .live .tc {
+    display: none;
+  }
+  .controls {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .controls span + span::before {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .arenas li span {
+    font-size: 22px;
+  }
+  .ticker .run span {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker .run,
+  .live .rec::before {
+    animation: none;
+  }
+}

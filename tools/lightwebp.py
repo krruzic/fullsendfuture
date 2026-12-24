@@ -1,0 +1,37 @@
+"""Lightmap PNG -> lossless WebP (exact: RGB kept under zero alpha, so bilinear taps at chart edges match the PNG).
+An output named *.m.webp is the MOBILE preset's map at half size: each 2x2 block's decoded light (rgb x m) averaged
+over its baked texels only (unbaked ones are zero and would darken chart edges), re-encoded as RGBM.
+Usage: python3 tools/lightwebp.py <in.png> <out.webp> [<in.png> <out.webp> ...] (vite.config.ts runs it on build)."""
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+from PIL import Image
+
+
+def half(im):
+    import numpy as np
+
+    a = np.asarray(im.convert("RGBA"), dtype=np.float64)
+    lin = a[..., :3] * a[..., 3:4] / 255.0  # 0..255 at m = 1
+    on = (a[..., 3] > 0).astype(np.float64)
+    h, w = on.shape
+    blk = lambda x: x.reshape(h // 2, 2, w // 2, 2, *x.shape[2:]).sum(axis=(1, 3))
+    n = blk(on)
+    avg = blk(lin * on[..., None]) / np.maximum(n, 1)[..., None]
+    m = np.clip(np.ceil(avg.max(axis=-1)), 1, 255)
+    rgb = np.clip(np.round(avg * 255.0 / m[..., None]), 0, 255)
+    out = np.dstack([rgb, m]) * (n > 0)[..., None]
+    return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+
+def conv(pair):
+    im = Image.open(pair[0])
+    if pair[1].endswith(".m.webp"):
+        im = half(im)
+    im.save(pair[1], "WEBP", lossless=True, quality=100, method=6, exact=True)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    with ProcessPoolExecutor() as ex:
+        list(ex.map(conv, zip(a[::2], a[1::2])))

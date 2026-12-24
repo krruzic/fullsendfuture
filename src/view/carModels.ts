@@ -1,0 +1,341 @@
+// Car models (docs/cars.md): the 13 bodies (public/models/cars/<id>.glb, Draco + webp, built by
+// tools/blender/car_build.py from Tripo meshes), their paint-zone masks, the rim and livery atlases, and the
+// wheels (src/view/tyres.ts: a closed lathe per tyre part, rim face + tyre in one mesh, one draw).
+// Paint: the body texture keeps a grey shade where the paint goes and <id>_mask.webp holds the 3 zone weights; the
+// body material (src/view/carPaint.ts: clear coat, metallic flake, reflections) paints zone 1-3 from the palette.
+// Liveries are alpha decals projected in the car's own space (sides and top), drawn over zone 1 in the livery
+// colour. Rims: 9 designs x 3 finishes.
+import * as THREE from "three";
+import { TEX, dropGlb, loadGlb } from "./assets.ts";
+import { CAR_DEFS, CAR_IDS, carDef, tyreRadius } from "../sim/cars.ts";
+import type { Tuning } from "../sim/tuning.ts";
+import { loadTyres, tyreGeometry, tyreMaterial } from "./tyres.ts";
+import { bodyMaterial, metalZones } from "./carPaint.ts";
+
+export const PALETTE: Record<string, string> = {
+  red: "#d81818",
+  orange: "#ff6a10",
+  yellow: "#ffc820",
+  lime: "#8fe020",
+  green: "#10a040",
+  teal: "#10b0a0",
+  cyan: "#20c8ff",
+  blue: "#1848e0",
+  navy: "#16226a",
+  purple: "#7a30d0",
+  magenta: "#e02890",
+  pink: "#ff80b0",
+  white: "#f0f0f0",
+  silver: "#a8aeb8",
+  gunmetal: "#3a3e46",
+  black: "#141416",
+};
+export const LIVERIES = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
+export const RIM_DESIGNS = ["star", "mesh", "turbine", "tri", "steel", "wire", "blade", "honeycomb", "smoothie"];
+export const RIM_FINISHES: Record<string, [number, number, number]> = {
+  chrome: [1, 1, 1],
+  gold: [1.0, 0.78, 0.38],
+  black: [0.2, 0.2, 0.23],
+};
+/** All rims: design x finish (27). */
+export const RIMS = Object.keys(RIM_FINISHES).flatMap((f) => RIM_DESIGNS.map((d) => `${d}-${f}`));
+
+export interface Paint {
+  zones: [string, string, string];
+  livery: string | null;
+  /** Livery colour (default: zone 2). */
+  liveryColor?: string;
+  rim: string;
+}
+
+interface BodyTpl {
+  geo: THREE.BufferGeometry;
+  map: THREE.Texture;
+  mask: THREE.Texture;
+  box: THREE.Box3;
+  /** Loaded from the MOBILE preset's files. */
+  lite: boolean;
+}
+
+const bodies = new Map<string, BodyTpl>();
+let rimTex: THREE.Texture;
+let liveryTex: THREE.Texture;
+
+const tex = async (url: string, srgb: boolean) => {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  t.flipY = false;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
+};
+let common: Promise<void> | null = null;
+/** What every car shares: the rim and livery atlases, the tyres. */
+function loadCommon(): Promise<void> {
+  return (common ??= (async () => {
+    const [rims, liveries] = await Promise.all([
+      tex("models/cars/rims.webp", true),
+      tex("models/cars/liveries.webp", false),
+      loadTyres(),
+    ]);
+    rimTex = rims;
+    liveryTex = liveries;
+    rimTex.flipY = true;
+    liveryTex.flipY = true;
+    liveryTex.wrapS = liveryTex.wrapT = THREE.ClampToEdgeWrapping;
+  })());
+}
+const loading = new Map<string, Promise<void>>();
+const BASE = "models/cars/";
+let epoch = 0;
+/** Changes whenever a body is let go (a display car built before then holds textures that are gone). */
+export function carEpoch(): number {
+  return epoch;
+}
+
+/** Whether these bodies (default: every car) are loaded. */
+export function carsLoaded(ids: readonly string[] = CAR_IDS): boolean {
+  return !!rimTex && ids.every((id) => bodies.get(id)?.lite === TEX.lite || !CAR_IDS.includes(id));
+}
+
+/** The bodies that are loaded (the title's battles pick from these while the rest are still on their way). */
+export function loadedCars(): string[] {
+  return CAR_IDS.filter((id) => bodies.has(id));
+}
+
+/**
+ * Loads car bodies (each once; default: all thirteen). The game asks for the cars a battle needs and for the rest
+ * when the menus open, so the title screen downloads four of them.
+ * base: the bodies' folder (the showroom's ?models= for A/B reviews).
+ */
+export async function loadCarModels(base = BASE, ids: readonly string[] = CAR_IDS): Promise<void> {
+  await Promise.all([
+    loadCommon(),
+    ...ids
+      .filter((id) => CAR_IDS.includes(id))
+      .map((id) => {
+        // (per preset: MOBILE has its own smaller files, and a change of preset in the options reloads the bodies)
+        const lite = TEX.lite;
+        const key = `${id}${lite ? ":m" : ""}`;
+        let p = loading.get(key);
+        if (p) return p;
+        p = (async () => {
+          const [g, mask] = await Promise.all([loadGlb(`${base}${id}.glb`), tex(`${base}${id}_mask.webp`, false)]);
+          let mesh: THREE.Mesh | null = null;
+          g.scene.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh && !mesh) mesh = o as THREE.Mesh;
+          });
+          const m = mesh! as THREE.Mesh;
+          m.updateWorldMatrix(true, false);
+          const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+          geo.computeBoundingBox();
+          const map = (m.material as THREE.MeshStandardMaterial).map!;
+          map.anisotropy = 4;
+          bodies.set(id, { geo, map, mask, box: geo.boundingBox!.clone(), lite });
+          epoch++;
+        })();
+        loading.set(key, p);
+        p.catch(() => loading.delete(key));
+        return p;
+      }),
+  ]);
+}
+
+/** A body that is loaded: the car's own, else (never in a battle: the loading card waits for them) any other. */
+function bodyOf(id: string): BodyTpl {
+  return bodies.get(id) ?? bodies.get(CAR_IDS[0]) ?? bodies.values().next().value!;
+}
+
+const fullImage = new WeakMap<THREE.Texture, CanvasImageSource & { width: number; height: number }>();
+
+/** Fits a texture's image to at most px (a downscaled copy; the full image is kept to go back up). */
+function fitTexture(t: THREE.Texture, px: number): void {
+  const full = fullImage.get(t) ?? (t.image as CanvasImageSource & { width: number; height: number });
+  if (!full?.width) return;
+  fullImage.set(t, full);
+  const want = full.width > px ? px : full.width;
+  if ((t.image as { width: number }).width === want) return;
+  if (want === full.width) t.image = full;
+  else {
+    const c = document.createElement("canvas");
+    c.width = want;
+    c.height = Math.round((full.height * want) / full.width);
+    const g = c.getContext("2d")!;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(full, 0, 0, c.width, c.height);
+    t.image = c;
+  }
+  t.needsUpdate = true;
+}
+
+/**
+ * The cars a match uses: their body textures fitted to px (the LOW / MEDIUM presets draw them smaller), every other
+ * body's textures freed on the GPU (they upload again when a menu shows them).
+ */
+export function useCarTextures(ids: Iterable<string>, px: number): void {
+  const keep = new Set(ids);
+  for (const [id, tpl] of bodies) {
+    if (!keep.has(id)) {
+      tpl.map.dispose();
+      tpl.mask.dispose();
+      // MOBILE: a body no car in the battle wears is let go altogether (its decoded 2048 px image alone is 16 MB of
+      // RAM; thirteen of them after one visit to the car select). The menus load it again from the browser's cache.
+      if (TEX.lite) {
+        (fullImage.get(tpl.map) as { close?: () => void } | undefined)?.close?.();
+        (tpl.map.image as { close?: () => void } | null)?.close?.();
+        tpl.geo.dispose();
+        bodies.delete(id);
+        loading.delete(`${id}:m`);
+        epoch++;
+        dropGlb(`${BASE}${id}.glb`);
+      }
+      continue;
+    }
+    fitTexture(tpl.map, px);
+    fitTexture(tpl.mask, px);
+  }
+}
+
+export function bodyBox(id: string): THREE.Box3 {
+  return bodyOf(id).box;
+}
+
+/** The body mesh in the car frame (wing roots are found on it). */
+export function bodyGeometry(id: string): THREE.BufferGeometry | undefined {
+  return bodies.get(id)?.geo;
+}
+
+const col = (name: string) => new THREE.Color(PALETTE[name] ?? name);
+
+/** The body: one mesh, one material with the paint, livery and a burn uniform (wrecks). */
+export function makeBody(id: string, paint: Paint): THREE.Mesh {
+  const tpl = bodyOf(id);
+  const li = paint.livery ? LIVERIES.indexOf(paint.livery) : -1;
+  const u = {
+    uMask: { value: tpl.mask },
+    uZ1: { value: col(paint.zones[0]) },
+    uZ2: { value: col(paint.zones[1]) },
+    uZ3: { value: col(paint.zones[2]) },
+    uLiv: { value: liveryTex },
+    uLivOn: { value: li >= 0 ? 1 : 0 },
+    uLivCell: { value: new THREE.Vector2(li % 2, 3 - Math.floor(Math.max(0, li) / 2)) },
+    uLivMirror: { value: paint.livery === "number" ? 1 : 0 },
+    uLivCol: { value: col(paint.liveryColor ?? paint.zones[1]) },
+    uBoxMin: { value: tpl.box.min.clone() },
+    uBoxMax: { value: tpl.box.max.clone() },
+    uBurn: { value: 0 },
+    /** The baked light where the car is (src/view/lightmap.ts) and a rim light so it reads in the dark. */
+    uLocal: { value: new THREE.Color(0, 0, 0) },
+    uRim: { value: new THREE.Color(0, 0, 0) },
+    /** 1 per zone painted in a metallic (src/view/carPaint.ts). */
+    uMetal: { value: metalZones(paint.zones) },
+    /** Look tools (tools/carlook.ts): 1 / 2 draw the paint zones as flat code colours (and their complements). */
+    uDbg: { value: 0 },
+  };
+  const m = bodyMaterial(tpl.map, u);
+  m.userData.u = u;
+  const mesh = new THREE.Mesh(tpl.geo, m);
+  return mesh;
+}
+
+/** A wheel material for one rim: the atlas cell, the finish tint on the rim face only; the tyre from the tyre atlas
+ * (src/view/tyres.ts). */
+export function wheelMaterial(rim: string, lights?: Record<string, { value: unknown }>): THREE.Material {
+  const [design, finish] = rim.split("-");
+  const d = Math.max(0, RIM_DESIGNS.indexOf(design));
+  const t = rimTex.clone();
+  t.repeat.set(1 / 3, 1 / 3);
+  t.offset.set((d % 3) / 3, (2 - Math.floor(d / 3)) / 3);
+  return tyreMaterial(t, new THREE.Color(...(RIM_FINISHES[finish] ?? RIM_FINISHES.chrome)), lights);
+}
+
+/** The wheel mesh for a tyre part (data/parts.json tyres; default stock radials). */
+export function wheelGeometry(tyre = "stock"): THREE.BufferGeometry {
+  return tyreGeometry(tyre);
+}
+
+/** Suspension for exposed wheels (cars.json `arms`: body anchor half-x and height for the front and back axle):
+ * per wheel an axle stub, an upright and upper / lower wishbones (two rods each) from the body to the upright,
+ * re-posed every frame so they follow the travel, the big-tyres spread and the steer. One instanced draw a car. */
+export class Arms {
+  readonly mesh: THREE.InstancedMesh;
+  private ax: number[];
+  private ay: number[];
+  private static geo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false);
+  private static mat = new THREE.MeshPhongMaterial({ color: 0x2c2e33, shininess: 60, specular: 0x555555 });
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private v = new THREE.Vector3();
+  private s = new THREE.Vector3();
+  private static up = new THREE.Vector3(0, 1, 0);
+
+  static for(id: string): Arms | null {
+    const a = carDef(id)?.arms;
+    return a ? new Arms(a.x, a.y) : null;
+  }
+
+  private constructor(ax: number[], ay: number[]) {
+    this.ax = ax;
+    this.ay = ay;
+    this.mesh = new THREE.InstancedMesh(Arms.geo, Arms.mat, 24);
+    this.mesh.frustumCulled = false;
+  }
+
+  private rod(i: number, a: THREE.Vector3, b: THREE.Vector3, r: number): void {
+    this.v.subVectors(b, a);
+    const len = this.v.length();
+    this.q.setFromUnitVectors(Arms.up, this.v.multiplyScalar(1 / Math.max(len, 1e-6)));
+    this.s.set(r, len, r);
+    this.m.compose(this.v.addVectors(a, b).multiplyScalar(0.5), this.q, this.s);
+    this.mesh.setMatrixAt(i, this.m);
+  }
+
+  /** Wheel k (0..3: FL, FR, BL, BR order is free) at centre (x, y, z) in the car frame, tyre width w, radius r. */
+  pose(k: number, front: boolean, x: number, y: number, z: number, w: number, r: number): void {
+    const sx = Math.sign(x) || 1;
+    const ax = this.ax[front ? 0 : 1],
+      ay = this.ay[front ? 0 : 1];
+    const ix = x - sx * (w * 0.5 + 0.03);
+    const C = new THREE.Vector3(x, y, z),
+      I = new THREE.Vector3(ix, y, z),
+      top = new THREE.Vector3(ix, y + r * 0.42, z),
+      bot = new THREE.Vector3(ix, y - r * 0.42, z);
+    const b = k * 6;
+    this.rod(b, I, C, 0.05);
+    this.rod(b + 1, top.clone().setY(top.y + 0.04), bot.clone().setY(bot.y - 0.04), 0.04);
+    const d = r * 0.3;
+    this.rod(b + 2, new THREE.Vector3(sx * ax, ay + d, z + 0.24), top, 0.022);
+    this.rod(b + 3, new THREE.Vector3(sx * ax, ay + d, z - 0.24), top, 0.022);
+    this.rod(b + 4, new THREE.Vector3(sx * ax, ay - d, z + 0.28), bot, 0.026);
+    this.rod(b + 5, new THREE.Vector3(sx * ax, ay - d, z - 0.28), bot, 0.026);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** The four wheels (and arms) of a display car standing still at rest: showroom, armoury, menus. */
+export function staticWheels(id: string, CT: Tuning, rim: string, yc: number, tyre = "stock"): THREE.Object3D[] {
+  const c = CT.car;
+  const tyreScale = CT.wheels.tyreScale;
+  const def = carDef(id)!;
+  const mat = wheelMaterial(rim);
+  const arms = Arms.for(id);
+  const out: THREE.Object3D[] = [];
+  [
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ].forEach(([front, left], k) => {
+    const r = tyreRadius(CT, front);
+    const w = r * def.tyreWidth * (front ? 1 : 1.08);
+    const m = new THREE.Mesh(wheelGeometry(tyre), mat);
+    m.scale.set(w, r, r);
+    if (!left) m.rotation.y = Math.PI;
+    m.position.set((left ? 1 : -1) * (c.wheelX + w * (tyreScale - 1) * 0.5), yc, front ? c.wheelFront : c.wheelBack);
+    arms?.pose(k, front, m.position.x, yc, m.position.z, w, r);
+    out.push(m);
+  });
+  if (arms) out.push(arms.mesh);
+  return out;
+}
+
+export { CAR_DEFS };

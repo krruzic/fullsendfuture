@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- The share image and the icons, composed with the page's own fonts and art; site/tools/shots.ts --only=art
+     screenshots #og (1200 x 630, over the hero's poster), #icon (64) and #touch (180). Not shipped. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../site.css" />
+    <style>
+      body {
+        margin: 0;
+        background: none;
+      }
+      #og {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: url(../img/hero.webp) 60% 50% / cover;
+      }
+      #og::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(10, 11, 15, 0.96) 30%, rgba(10, 11, 15, 0.55) 62%, rgba(10, 11, 15, 0.1));
+      }
+      #og .in {
+        position: absolute;
+        left: 64px;
+        top: 70px;
+        width: 620px;
+      }
+      #og .logo {
+        width: 560px;
+        margin: 0 0 18px -10px;
+      }
+      #og h1 {
+        font-size: 74px;
+      }
+      #og .kick {
+        font-size: 16px;
+        margin-top: 20px;
+      }
+      #og .tag {
+        position: absolute;
+        right: 0;
+        bottom: 44px;
+        display: flex;
+        background: var(--paper);
+        color: var(--ink);
+        font: 900 44px/64px "Big Shoulders";
+        padding: 0 30px 0 0;
+        box-shadow: -12px 0 0 var(--sig);
+      }
+      #og .tag b {
+        margin-right: 24px;
+        padding: 0 18px;
+        background: var(--sig);
+      }
+      .icon img {
+        display: block;
+        width: 100%;
+      }
+      #icon {
+        width: 64px;
+        height: 64px;
+      }
+      #touch {
+        width: 180px;
+        height: 180px;
+        padding: 22px;
+        box-sizing: border-box;
+        background: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="og">
+      <div class="in">
+        <img class="logo" src="../img/logo.svg" alt="" />
+        <h1>Bring three friends.<br />Wreck their cars.</h1>
+        <p class="kick">Car combat · wings on · 2–4 drivers</p>
+      </div>
+      <div class="tag"><b>PLAY</b>FSF.COUCHBOX.GAMES</div>
+    </div>
+    <div id="icon" class="icon"><img src="../img/mark.svg" alt="" /></div>
+    <div id="touch" class="icon"><img src="../img/mark.svg" alt="" /></div>
+  </body>
+</html>

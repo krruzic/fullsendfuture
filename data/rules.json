@@ -1,0 +1,788 @@
+{
+  "_about": "Battle rules and mutators (src/sim/rules.ts reads this; src/sim/mutators.ts implements them). Every rule: id, group, type (bool | int | float | enum | set | perPlayer), default, range (min / max / step) or options, label, one-line desc; optional needs (only matters when another rule has a value), conflicts (combinations the setup refuses), tuning (the data/tuning.json key a plain value lands on), live (the roulette may switch it on for a while), param (URL alias). Presets are partial: unlisted rules keep their defaults. Mode numbers (hill size, bomb fuse...) live in data/tuning.json `modes`.",
+  "groups": [
+    { "id": "match", "label": "MATCH" },
+    { "id": "weapons", "label": "WEAPONS" },
+    { "id": "cars", "label": "CARS" },
+    { "id": "physics", "label": "PHYSICS" },
+    { "id": "chaos", "label": "CHAOS" }
+  ],
+  "rules": [
+    {
+      "id": "mode",
+      "group": "match",
+      "type": "enum",
+      "default": "frag",
+      "options": [
+        { "value": "frag", "label": "BATTLE", "desc": "A point a kill." },
+        { "value": "stock", "label": "LAST CAR STANDING", "desc": "Everyone has lives; out of lives, out of the match." },
+        { "value": "koth", "label": "KING OF THE HILL", "desc": "Points for holding the glowing zone alone; it moves." },
+        { "value": "juggernaut", "label": "JUGGERNAUT", "desc": "One huge-health car; only it scores kills; kill it to become it." },
+        { "value": "tag", "label": "TAG", "desc": "IT can't be hurt or shoot and scores while it runs; hit IT to take it." }
+      ],
+      "label": "GAME",
+      "desc": "What scores and how the match ends.",
+      "conflicts": [
+        { "when": ["juggernaut", "tag"], "rule": "teams", "is": true, "why": "Juggernaut and Tag are every car for itself" }
+      ]
+    },
+    {
+      "id": "kills",
+      "group": "match",
+      "type": "int",
+      "default": 10,
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "label": "POINTS TO WIN",
+      "desc": "First to this many points wins (0: no limit, play to the clock).",
+      "tuning": "rules.killsToWin",
+      "conflicts": [{ "when": [0], "rule": "time", "is": 0, "unless": { "rule": "mode", "is": "stock" }, "why": "No points limit and no clock: the match would never end" }]
+    },
+    {
+      "id": "time",
+      "group": "match",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 15,
+      "step": 1,
+      "unit": "min",
+      "label": "TIME LIMIT",
+      "desc": "Minutes; when it runs out the most points wins (0: no clock)."
+    },
+    {
+      "id": "lives",
+      "group": "match",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "label": "LIVES",
+      "desc": "Lives per car in Last Car Standing.",
+      "needs": { "rule": "mode", "is": "stock" }
+    },
+    {
+      "id": "teams",
+      "group": "match",
+      "type": "bool",
+      "default": false,
+      "label": "TEAMS",
+      "desc": "Same colour, same team: kills pool, no friendly fire.",
+      "tuning": "rules.teams"
+    },
+    {
+      "id": "friendlyFire",
+      "group": "match",
+      "type": "bool",
+      "default": false,
+      "label": "FRIENDLY FIRE",
+      "desc": "Your shots and blasts hurt your team-mates too (no points for it).",
+      "needs": { "rule": "teams", "is": true }
+    },
+    {
+      "id": "neg",
+      "group": "match",
+      "type": "bool",
+      "default": false,
+      "label": "NEGATIVE POINTS",
+      "desc": "Wrecking yourself (roll-overs, falls, hazards) costs a point.",
+      "tuning": "rules.negativePoints"
+    },
+    {
+      "id": "knockouts",
+      "group": "match",
+      "type": "bool",
+      "default": true,
+      "label": "KNOCKOUTS",
+      "desc": "A car that wrecks or burns within 2.5 s of an enemy's hit or shove is that enemy's kill. Off: your own fault.",
+      "live": true
+    },
+    {
+      "id": "suddenDeath",
+      "group": "match",
+      "type": "bool",
+      "default": true,
+      "label": "SUDDEN DEATH",
+      "desc": "A tie at the clock goes to overtime where every hit kills (off: overtime, normal damage); next point wins.",
+      "needs": { "rule": "time", "not": 0 }
+    },
+    {
+      "id": "respawnDelay",
+      "group": "match",
+      "type": "float",
+      "default": 2.6,
+      "min": 0.5,
+      "max": 10,
+      "step": 0.5,
+      "unit": "s",
+      "label": "RESPAWN DELAY",
+      "desc": "Seconds from a wreck to the respawn.",
+      "tuning": "rules.respawnDelay"
+    },
+    {
+      "id": "spawnShield",
+      "group": "match",
+      "type": "float",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "step": 0.5,
+      "unit": "s",
+      "label": "SPAWN PROTECTION",
+      "desc": "Seconds a respawned car can't be hurt (firing ends it early).",
+      "tuning": "rules.spawnShield"
+    },
+    {
+      "id": "handicap",
+      "group": "match",
+      "type": "perPlayer",
+      "default": [100, 100, 100, 100],
+      "min": 25,
+      "max": 400,
+      "step": 25,
+      "unit": "%",
+      "label": "HANDICAP",
+      "desc": "Health per seat, in % (give the champion 50)."
+    },
+    {
+      "id": "underdog",
+      "group": "match",
+      "type": "bool",
+      "default": false,
+      "label": "UNDERDOG",
+      "desc": "Every point you trail the leader adds 15% to the damage you deal.",
+      "live": true
+    },
+    {
+      "id": "weapons",
+      "group": "weapons",
+      "type": "set",
+      "default": ["gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram"],
+      "options": [
+        { "value": "gatling", "label": "GATLING" },
+        { "value": "grenade", "label": "GRENADES" },
+        { "value": "missile", "label": "MISSILE" },
+        { "value": "sonic", "label": "SONIC" },
+        { "value": "mine", "label": "MINES" },
+        { "value": "plasma", "label": "PLASMA" },
+        { "value": "rocket", "label": "ROCKETS" },
+        { "value": "ram", "label": "RAM" }
+      ],
+      "label": "WEAPONS IN THE ARENA",
+      "desc": "Which pickups stay in the arena (none: pea shooters only)."
+    },
+    {
+      "id": "only",
+      "group": "weapons",
+      "type": "enum",
+      "default": "off",
+      "options": [
+        { "value": "off", "label": "OFF" },
+        { "value": "random", "label": "MYSTERY", "desc": "Every pickup is a random weapon, re-rolled each time it comes back." },
+        { "value": "pea", "label": "PEA SHOOTERS" },
+        { "value": "gatling", "label": "GATLINGS" },
+        { "value": "grenade", "label": "GRENADES" },
+        { "value": "missile", "label": "MISSILES" },
+        { "value": "sonic", "label": "SONICS" },
+        { "value": "mine", "label": "MINES" },
+        { "value": "plasma", "label": "PLASMA" },
+        { "value": "rocket", "label": "ROCKETS" },
+        { "value": "ram", "label": "RAMS" }
+      ],
+      "label": "ONE WEAPON ONLY",
+      "desc": "Every pickup in the arena becomes this weapon (pea shooters: no pickups at all)."
+    },
+    {
+      "id": "spawnWeapon",
+      "group": "weapons",
+      "type": "enum",
+      "default": "pea",
+      "options": [
+        { "value": "pea", "label": "PEA SHOOTER" },
+        { "value": "random", "label": "RANDOM" },
+        { "value": "gatling", "label": "GATLING" },
+        { "value": "grenade", "label": "GRENADES" },
+        { "value": "missile", "label": "MISSILE" },
+        { "value": "sonic", "label": "SONIC" },
+        { "value": "mine", "label": "MINES" },
+        { "value": "plasma", "label": "PLASMA" },
+        { "value": "rocket", "label": "ROCKETS" },
+        { "value": "ram", "label": "RAM" }
+      ],
+      "label": "SPAWN WITH",
+      "desc": "The weapon every car starts and respawns holding."
+    },
+    {
+      "id": "ammo",
+      "group": "weapons",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "double", "label": "DOUBLE" },
+        { "value": "infinite", "label": "UNLIMITED" }
+      ],
+      "label": "AMMO",
+      "desc": "Unlimited: a weapon is yours until you drop it or die.",
+      "live": true,
+      "param": { "inf": "infinite", "unlimited": "infinite", "x2": "double" }
+    },
+    {
+      "id": "pickupReturn",
+      "group": "weapons",
+      "type": "float",
+      "default": 3,
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "unit": "s",
+      "label": "PICKUP RETURN",
+      "desc": "Seconds before a used-up or dropped weapon reappears on its spot.",
+      "tuning": "rules.pickupReturn"
+    },
+    {
+      "id": "pickupSwap",
+      "group": "weapons",
+      "type": "bool",
+      "default": true,
+      "label": "PICKUP SWAP",
+      "desc": "Drive over a weapon to swap yours for it (the same weapon reloads); off: drop yours first."
+    },
+    {
+      "id": "powerups",
+      "group": "weapons",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "off", "label": "OFF" },
+        { "value": "frenzy", "label": "FRENZY", "desc": "Back after 2 s instead of 12." }
+      ],
+      "label": "POWER-UPS",
+      "desc": "Repair, shield and invisibility."
+    },
+    {
+      "id": "damage",
+      "group": "weapons",
+      "type": "float",
+      "default": 1,
+      "min": 0.25,
+      "max": 4,
+      "step": 0.25,
+      "unit": "x",
+      "label": "DAMAGE",
+      "desc": "Multiplies every hit, crashes included.",
+      "live": true
+    },
+    {
+      "id": "instagib",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "ONE-HIT KILLS",
+      "desc": "Any weapon hit destroys the car (crashes still do normal damage).",
+      "live": true
+    },
+    {
+      "id": "refire",
+      "group": "weapons",
+      "type": "float",
+      "default": 1,
+      "min": 0.25,
+      "max": 4,
+      "step": 0.25,
+      "unit": "x",
+      "label": "FIRE RATE",
+      "desc": "Shots per second, times this.",
+      "live": true
+    },
+    {
+      "id": "homing",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "HOMING EVERYTHING",
+      "desc": "Pea shots, plasma, rockets and grenades all curve toward a target.",
+      "live": true
+    },
+    {
+      "id": "ricochet",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "RICOCHET",
+      "desc": "Shots bounce off walls and floors three times before they die.",
+      "live": true
+    },
+    {
+      "id": "explosive",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "EXPLOSIVE ROUNDS",
+      "desc": "Pea, gatling and plasma shots burst with splash damage.",
+      "live": true
+    },
+    {
+      "id": "blast",
+      "group": "weapons",
+      "type": "float",
+      "default": 1,
+      "min": 0.5,
+      "max": 3,
+      "step": 0.25,
+      "unit": "x",
+      "label": "BLAST SIZE",
+      "desc": "Explosion and sonic radius and their shove.",
+      "live": true
+    },
+    {
+      "id": "mineField",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "MINEFIELD",
+      "desc": "Live mines rain from the sky all match and hurt everyone."
+    },
+    {
+      "id": "hp",
+      "group": "cars",
+      "type": "float",
+      "default": 1,
+      "min": 0.25,
+      "max": 4,
+      "step": 0.25,
+      "unit": "x",
+      "label": "TOUGHNESS",
+      "desc": "Every car's health, times this."
+    },
+    {
+      "id": "carMode",
+      "group": "cars",
+      "type": "enum",
+      "default": "chosen",
+      "options": [
+        { "value": "chosen", "label": "AS CHOSEN" },
+        { "value": "random", "label": "RANDOM", "desc": "Everyone gets a random car." },
+        { "value": "same", "label": "ALL THE SAME", "desc": "Everyone drives player 1's car." }
+      ],
+      "label": "CARS",
+      "desc": "Override the car select."
+    },
+    {
+      "id": "size",
+      "group": "cars",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "giant", "label": "GIANT", "desc": "1.6x size, 3x weight." },
+        { "value": "tiny", "label": "TINY", "desc": "0.6x size, light, nimble." }
+      ],
+      "label": "CAR SIZE",
+      "desc": "Monster trucks or micro machines."
+    },
+    {
+      "id": "tyres",
+      "group": "cars",
+      "type": "float",
+      "default": 1,
+      "min": 0.6,
+      "max": 2,
+      "step": 0.1,
+      "unit": "x",
+      "label": "TYRE SIZE",
+      "desc": "The big-tyres cheat (and tiny tyres).",
+      "tuning": "wheels.tyreScale"
+    },
+    {
+      "id": "mass",
+      "group": "cars",
+      "type": "float",
+      "default": 1,
+      "min": 0.4,
+      "max": 3,
+      "step": 0.2,
+      "unit": "x",
+      "label": "WEIGHT",
+      "desc": "Heavy cars shrug off blasts and win shoving matches; light ones fly (same top speed)."
+    },
+    {
+      "id": "wheels",
+      "group": "cars",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "off", "label": "OFF" },
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "always", "label": "ALWAYS", "desc": "Any solid hit can take a wheel; two can go." }
+      ],
+      "label": "WHEEL LOSS",
+      "desc": "Big hits knock wheels off damaged cars.",
+      "param": { "0": "off", "1": "normal", "2": "always" }
+    },
+    {
+      "id": "wings",
+      "group": "cars",
+      "type": "enum",
+      "default": "on",
+      "options": [
+        { "value": "on", "label": "ON" },
+        { "value": "off", "label": "OFF", "desc": "Rush 2049's own battle rule." },
+        { "value": "super", "label": "SUPER", "desc": "Twice the lift: soar." }
+      ],
+      "label": "WINGS",
+      "desc": "Hold the wing button in the air.",
+      "live": true,
+      "param": { "0": "off", "1": "on", "2": "super" }
+    },
+    {
+      "id": "ghosts",
+      "group": "cars",
+      "type": "bool",
+      "default": false,
+      "label": "GHOST CARS",
+      "desc": "Every car is invisible to the others; firing shows you for a moment."
+    },
+    {
+      "id": "gravity",
+      "group": "physics",
+      "type": "float",
+      "default": 1,
+      "min": 0.15,
+      "max": 2.5,
+      "step": 0.05,
+      "unit": "x",
+      "label": "GRAVITY",
+      "desc": "0.17 is the moon; 2 is a brick.",
+      "live": true
+    },
+    {
+      "id": "speed",
+      "group": "physics",
+      "type": "float",
+      "default": 1,
+      "min": 0.5,
+      "max": 1.6,
+      "step": 0.1,
+      "unit": "x",
+      "label": "CAR SPEED",
+      "desc": "Engines and top speed.",
+      "live": true
+    },
+    {
+      "id": "gameSpeed",
+      "group": "physics",
+      "type": "float",
+      "default": 1,
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.1,
+      "unit": "x",
+      "label": "GAME SPEED",
+      "desc": "Slow motion or turbo: everything, timers included.",
+      "live": true
+    },
+    {
+      "id": "grip",
+      "group": "physics",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "ice", "label": "ICE RINK" },
+        { "value": "slippy", "label": "SLIPPY" },
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "sticky", "label": "STICKY", "desc": "Glue tyres: more grip, pinned down, rights itself fast." }
+      ],
+      "label": "GRIP",
+      "desc": "Tyre grip everywhere.",
+      "live": true
+    },
+    {
+      "id": "crashDamage",
+      "group": "physics",
+      "type": "float",
+      "default": 1,
+      "min": 0,
+      "max": 4,
+      "step": 0.25,
+      "unit": "x",
+      "label": "CRASH DAMAGE",
+      "desc": "Car-to-car damage, times this (0: bumper cars; rams still kill).",
+      "live": true
+    },
+    {
+      "id": "rubber",
+      "group": "physics",
+      "type": "bool",
+      "default": false,
+      "label": "RUBBER WORLD",
+      "desc": "Walls, floors and the air fence bounce cars like a ball.",
+      "live": true
+    },
+    {
+      "id": "pinball",
+      "group": "physics",
+      "type": "bool",
+      "default": false,
+      "label": "PINBALL",
+      "desc": "Cars bounce off each other like bumpers.",
+      "live": true
+    },
+    {
+      "id": "boostPads",
+      "group": "physics",
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "off", "label": "OFF" },
+        { "value": "normal", "label": "NORMAL" },
+        { "value": "mega", "label": "MEGA", "desc": "Two and a half times the push." }
+      ],
+      "label": "BOOST PADS",
+      "desc": "The arrow strips.",
+      "live": true
+    },
+    {
+      "id": "roulette",
+      "group": "chaos",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 5,
+      "unit": "s",
+      "label": "MUTATOR ROULETTE",
+      "desc": "Every this many seconds a random mutator takes over until the next (0: off)."
+    },
+    {
+      "id": "meteors",
+      "group": "chaos",
+      "type": "enum",
+      "default": "off",
+      "options": [
+        { "value": "off", "label": "OFF" },
+        { "value": "light", "label": "SHOWER" },
+        { "value": "heavy", "label": "STORM" }
+      ],
+      "label": "METEORS",
+      "desc": "Rocks fall from the sky; a red ring marks where.",
+      "live": true
+    },
+    {
+      "id": "lava",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "THE FLOOR IS LAVA",
+      "desc": "Every so often the ground floor turns to lava: get up high, jump or fly."
+    },
+    {
+      "id": "shrink",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "SHRINKING ARENA",
+      "desc": "A closing ring burns any car outside it (over the time limit, or 4 minutes)."
+    },
+    {
+      "id": "bomb",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "HOT POTATO",
+      "desc": "One car carries a ticking bomb; bump someone to pass it; the last car to pass it scores the kill."
+    },
+    {
+      "id": "ramAll",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "EVERYONE'S A RAM",
+      "desc": "Every car has a battering-ram nose on top of its weapon.",
+      "live": true
+    },
+    {
+      "id": "chainWrecks",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "CHAIN REACTION",
+      "desc": "Wrecks explode and can blow up the cars next to them (the original killer scores).",
+      "live": true
+    },
+    {
+      "id": "vampire",
+      "group": "chaos",
+      "type": "bool",
+      "default": false,
+      "label": "VAMPIRE",
+      "desc": "Half the damage you deal comes back to you as health.",
+      "live": true
+    }
+  ],
+  "presets": [
+    { "id": "standard", "label": "STANDARD", "desc": "Our defaults: Rush's battle with wings.", "rules": {} },
+    {
+      "id": "classic",
+      "label": "CLASSIC",
+      "desc": "San Francisco Rush 2049's battle rules: no wings, first to 10.",
+      "rules": { "wings": "off", "kills": 10 }
+    },
+    {
+      "id": "chaos",
+      "label": "CHAOS",
+      "desc": "Roulette every 20 s, meteors, a hot potato and chain reactions, for 5 minutes.",
+      "rules": { "knockouts": true,
+        "roulette": 20,
+        "meteors": "light",
+        "bomb": true,
+        "chainWrecks": true,
+        "ammo": "double",
+        "powerups": "frenzy",
+        "spawnWeapon": "random",
+        "time": 5,
+        "kills": 0
+      }
+    },
+    {
+      "id": "snipers",
+      "label": "SNIPERS ONLY",
+      "desc": "Plasma only, endless, one shot kills, slow trigger.",
+      "rules": { "only": "plasma", "spawnWeapon": "plasma", "ammo": "infinite", "damage": 2, "refire": 0.5 }
+    },
+    {
+      "id": "derby",
+      "label": "DEMOLITION DERBY",
+      "desc": "Rams only, heavy cars, no wings, three lives, wrecks chain-react.",
+      "rules": {
+        "mode": "stock",
+        "lives": 3,
+        "only": "ram",
+        "spawnWeapon": "ram",
+        "ramAll": true,
+        "ammo": "infinite",
+        "mass": 1.6,
+        "hp": 1.5,
+        "wings": "off",
+        "chainWrecks": true
+      }
+    },
+    {
+      "id": "moon",
+      "label": "MOON BATTLE",
+      "desc": "A fifth of the gravity (grip stays) and mega boost pads.",
+      "rules": { "gravity": 0.2, "boostPads": "mega" }
+    },
+    {
+      "id": "pinball",
+      "label": "PINBALL",
+      "desc": "Bumper cars in a rubber arena, endless grenades, big blasts.",
+      "rules": { "knockouts": true,
+        "pinball": true,
+        "rubber": true,
+        "mass": 0.6,
+        "only": "grenade",
+        "spawnWeapon": "grenade",
+        "ammo": "infinite",
+        "blast": 2,
+        "boostPads": "mega"
+      }
+    },
+    {
+      "id": "instagib",
+      "label": "INSTAGIB",
+      "desc": "Endless plasma, every hit kills, fast respawns, first to 20.",
+      "rules": {
+        "instagib": true,
+        "only": "plasma",
+        "spawnWeapon": "plasma",
+        "ammo": "infinite",
+        "respawnDelay": 1,
+        "spawnShield": 1.5,
+        "kills": 20
+      }
+    },
+    {
+      "id": "rockets",
+      "label": "ROCKET ARENA",
+      "desc": "Endless rockets, faster reloads, homing, bigger blasts.",
+      "rules": { "knockouts": true,
+        "only": "rocket",
+        "spawnWeapon": "rocket",
+        "ammo": "infinite",
+        "refire": 1.5,
+        "homing": true,
+        "blast": 1.25
+      }
+    },
+    {
+      "id": "survivor",
+      "label": "SURVIVOR",
+      "desc": "Three lives, a closing ring and a meteor shower.",
+      "rules": { "mode": "stock", "lives": 3, "shrink": true, "meteors": "light", "time": 4 }
+    },
+    {
+      "id": "hill",
+      "label": "KING OF THE HILL",
+      "desc": "Hold the zone alone; first to 20.",
+      "rules": { "mode": "koth", "kills": 20, "powerups": "frenzy" }
+    },
+    {
+      "id": "juggernaut",
+      "label": "JUGGERNAUT",
+      "desc": "Everyone hunts the giant; kill it to become it.",
+      "rules": { "mode": "juggernaut", "kills": 10 }
+    },
+    {
+      "id": "tag",
+      "label": "TAG",
+      "desc": "Hit IT to take it; IT scores while it runs; first to 15.",
+      "rules": { "mode": "tag", "kills": 15, "ammo": "infinite" }
+    },
+    {
+      "id": "bigfoot",
+      "label": "BIGFOOT",
+      "desc": "Giant tyres, heavy trucks, low gravity, everyone's a ram.",
+      "rules": { "knockouts": true, "tyres": 2, "mass": 1.6, "gravity": 0.6, "ramAll": true }
+    },
+    {
+      "id": "micro",
+      "label": "MICRO MACHINES",
+      "desc": "Tiny cars on sticky tyres in a huge world.",
+      "rules": { "size": "tiny", "grip": "sticky", "spawnWeapon": "gatling", "ammo": "infinite" }
+    },
+    {
+      "id": "kaiju",
+      "label": "KAIJU",
+      "desc": "Giant cars, every one a ram, wrecks chain-react.",
+      "rules": { "knockouts": true, "size": "giant", "ramAll": true, "chainWrecks": true, "hp": 2 }
+    },
+    {
+      "id": "ghosts",
+      "label": "GHOST TOWN",
+      "desc": "Invisible cars in a minefield; fire and they see you.",
+      "rules": { "ghosts": true, "mineField": true, "ammo": "double" }
+    },
+    {
+      "id": "minefield",
+      "label": "MINEFIELD",
+      "desc": "Mines rain from the sky, mines in every pickup, endless.",
+      "rules": { "mineField": true, "only": "mine", "ammo": "infinite" }
+    },
+    {
+      "id": "icecapades",
+      "label": "ICE CAPADES",
+      "desc": "Slippy tyres, ricochets, rubber walls.",
+      "rules": { "grip": "slippy", "ricochet": true, "rubber": true }
+    },
+    {
+      "id": "lava",
+      "label": "FLOOR IS LAVA",
+      "desc": "Lava tides, super wings, endless ammo.",
+      "rules": { "knockouts": true, "lava": true, "wings": "super", "ammo": "infinite" }
+    }
+  ]
+}

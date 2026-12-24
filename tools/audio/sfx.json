@@ -1,0 +1,1466 @@
+[
+ {
+  "out": "runs/gen/audio/sfx/pea.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Punchy futuristic arcade pea shooter blaster shot, a short bright snappy energy pop with a tight low thump, video game weapon, dry, no reverb",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pea 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pea.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Punchy futuristic arcade pea shooter blaster shot, a short bright snappy energy pop with a tight low thump, video game weapon, dry, no reverb",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pea 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pea.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Punchy futuristic arcade pea shooter blaster shot, a short bright snappy energy pop with a tight low thump, video game weapon, dry, no reverb",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pea 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gat.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single shot of a heavy futuristic vehicle-mounted gatling chaingun, sharp mechanical crack with a metallic punch, very short, dry, video game",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gat 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gat.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single shot of a heavy futuristic vehicle-mounted gatling chaingun, sharp mechanical crack with a metallic punch, very short, dry, video game",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gat 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gat.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single shot of a heavy futuristic vehicle-mounted gatling chaingun, sharp mechanical crack with a metallic punch, very short, dry, video game",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gat 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/plasma.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Plasma cannon shot, a fat electric zap with a descending sci-fi sizzle and a heavy low punch, arcade video game weapon, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx plasma 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/plasma.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Plasma cannon shot, a fat electric zap with a descending sci-fi sizzle and a heavy low punch, arcade video game weapon, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx plasma 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/plasma.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Plasma cannon shot, a fat electric zap with a descending sci-fi sizzle and a heavy low punch, arcade video game weapon, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx plasma 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/rocket.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Rocket launcher firing, a heavy thump then a roaring rocket whoosh launching away, arcade car combat game, punchy",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx rocket 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/rocket.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Rocket launcher firing, a heavy thump then a roaring rocket whoosh launching away, arcade car combat game, punchy",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx rocket 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/rocket.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Rocket launcher firing, a heavy thump then a roaring rocket whoosh launching away, arcade car combat game, punchy",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx rocket 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/missile.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Guided missile launch, a pneumatic clunk then a hissing, screaming missile motor igniting and accelerating away, video game",
+   "duration_seconds": 1.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx missile 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/missile.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Guided missile launch, a pneumatic clunk then a hissing, screaming missile motor igniting and accelerating away, video game",
+   "duration_seconds": 1.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx missile 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/rocketfly.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a small rocket motor in flight, steady roaring hiss with crackle, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx rocketfly 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/rocketfly.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a small rocket motor in flight, steady roaring hiss with crackle, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx rocketfly 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/lock.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Missile lock-on warning beep, two fast high-pitched electronic beeps, military cockpit tone, clean",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx lock 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/lock.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Missile lock-on warning beep, two fast high-pitched electronic beeps, military cockpit tone, clean",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx lock 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/grenade.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Grenade launcher firing, a deep hollow thoonk with a mechanical clack, short, dry, video game",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx grenade 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/grenade.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Grenade launcher firing, a deep hollow thoonk with a mechanical clack, short, dry, video game",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx grenade 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/grenade.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Grenade launcher firing, a deep hollow thoonk with a mechanical clack, short, dry, video game",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx grenade 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gbounce.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Small heavy metal grenade bouncing once on concrete, a single sharp clink thud, short, dry",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gbounce 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gbounce.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Small heavy metal grenade bouncing once on concrete, a single sharp clink thud, short, dry",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gbounce 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/gbounce.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Small heavy metal grenade bouncing once on concrete, a single sharp clink thud, short, dry",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx gbounce 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/minedrop.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy metal land mine dropped onto asphalt with a clunk, then a quick electronic arming chirp, video game",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx minedrop 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/minedrop.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy metal land mine dropped onto asphalt with a clunk, then a quick electronic arming chirp, video game",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx minedrop 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/minebeep.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single short electronic proximity beep of an armed land mine, high-pitched, clean",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx minebeep 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/minebeep.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single short electronic proximity beep of an armed land mine, high-pitched, clean",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx minebeep 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/sonic.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Sonic blaster shockwave, a massive deep bass whoomp with a distorted rippling energy wave that rushes outward, arcade car combat weapon, huge",
+   "duration_seconds": 2.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx sonic 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/sonic.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Sonic blaster shockwave, a massive deep bass whoomp with a distorted rippling energy wave that rushes outward, arcade car combat weapon, huge",
+   "duration_seconds": 2.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx sonic 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/sonic.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Sonic blaster shockwave, a massive deep bass whoomp with a distorted rippling energy wave that rushes outward, arcade car combat weapon, huge",
+   "duration_seconds": 2.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx sonic 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/hit.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Projectile hitting a car's armored metal body, a hard crunchy metallic impact with sparks, punchy, short, video game",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx hit 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/hit.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Projectile hitting a car's armored metal body, a hard crunchy metallic impact with sparks, punchy, short, video game",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx hit 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/hit.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Projectile hitting a car's armored metal body, a hard crunchy metallic impact with sparks, punchy, short, video game",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx hit 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/hit.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Projectile hitting a car's armored metal body, a hard crunchy metallic impact with sparks, punchy, short, video game",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx hit 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/shieldhit.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Energy shield deflecting a bullet, a resonant electric force-field zing and shimmer, sci-fi, short",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx shieldhit 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/shieldhit.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Energy shield deflecting a bullet, a resonant electric force-field zing and shimmer, sci-fi, short",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx shieldhit 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/shieldhit.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Energy shield deflecting a bullet, a resonant electric force-field zing and shimmer, sci-fi, short",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx shieldhit 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boom.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Medium explosion of a rocket hitting the ground, a sharp punchy blast with crackling debris and a short rumble, arcade video game, loud, punchy",
+   "duration_seconds": 2.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boom 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boom.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Medium explosion of a rocket hitting the ground, a sharp punchy blast with crackling debris and a short rumble, arcade video game, loud, punchy",
+   "duration_seconds": 2.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boom 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boom.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Medium explosion of a rocket hitting the ground, a sharp punchy blast with crackling debris and a short rumble, arcade video game, loud, punchy",
+   "duration_seconds": 2.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boom 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boom.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Medium explosion of a rocket hitting the ground, a sharp punchy blast with crackling debris and a short rumble, arcade video game, loud, punchy",
+   "duration_seconds": 2.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boom 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bigboom.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge car explosion in an arcade combat racing game, a massive deep fireball blast with metal shrapnel, a fuel tank whump and a long rolling rumble tail, cinematic, powerful",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bigboom 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bigboom.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge car explosion in an arcade combat racing game, a massive deep fireball blast with metal shrapnel, a fuel tank whump and a long rolling rumble tail, cinematic, powerful",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bigboom 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bigboom.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge car explosion in an arcade combat racing game, a massive deep fireball blast with metal shrapnel, a fuel tank whump and a long rolling rumble tail, cinematic, powerful",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bigboom 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bigboom.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge car explosion in an arcade combat racing game, a massive deep fireball blast with metal shrapnel, a fuel tank whump and a long rolling rumble tail, cinematic, powerful",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bigboom 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/crash.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Two cars slamming into each other at speed, a heavy metal crunch and bang with crumpling sheet metal, punchy, short, video game",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx crash 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/crash.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Two cars slamming into each other at speed, a heavy metal crunch and bang with crumpling sheet metal, punchy, short, video game",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx crash 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/crash.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Two cars slamming into each other at speed, a heavy metal crunch and bang with crumpling sheet metal, punchy, short, video game",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx crash 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/crash.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Two cars slamming into each other at speed, a heavy metal crunch and bang with crumpling sheet metal, punchy, short, video game",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx crash 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bump.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Light metallic car bump, a short dull thud of two car bodies touching, small",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bump 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bump.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Light metallic car bump, a short dull thud of two car bodies touching, small",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bump 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/bump.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Light metallic car bump, a short dull thud of two car bodies touching, small",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx bump 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/land.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car landing hard on asphalt after a big jump, a deep heavy suspension thump with a metallic clunk and a short tyre chirp, punchy",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx land 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/land.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car landing hard on asphalt after a big jump, a deep heavy suspension thump with a metallic clunk and a short tyre chirp, punchy",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx land 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/land.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car landing hard on asphalt after a big jump, a deep heavy suspension thump with a metallic clunk and a short tyre chirp, punchy",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx land 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/land.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car landing hard on asphalt after a big jump, a deep heavy suspension thump with a metallic clunk and a short tyre chirp, punchy",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx land 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/scrape.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a car's metal body scraping along a concrete wall at speed, harsh grinding screech with sparks, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx scrape 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/scrape.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of a car's metal body scraping along a concrete wall at speed, harsh grinding screech with sparks, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx scrape 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/squeal.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of car tyres squealing in a long powerslide drift on asphalt, a steady high rubber screech, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx squeal 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/squeal.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of car tyres squealing in a long powerslide drift on asphalt, a steady high rubber screech, constant, no start or stop",
+   "duration_seconds": 3.0,
+   "loop": true,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx squeal 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/clank.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy car wheel breaking off and clattering against metal, a loud clank and rattle, short",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx clank 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/clank.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy car wheel breaking off and clattering against metal, a loud clank and rattle, short",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx clank 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/clank.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy car wheel breaking off and clattering against metal, a loud clank and rattle, short",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx clank 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pickup.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade weapon pickup sound, a bright rising synth power-up chime layered with a heavy mechanical gun reload clack, satisfying, video game",
+   "duration_seconds": 0.9,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pickup 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pickup.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade weapon pickup sound, a bright rising synth power-up chime layered with a heavy mechanical gun reload clack, satisfying, video game",
+   "duration_seconds": 0.9,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pickup 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pickup.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade weapon pickup sound, a bright rising synth power-up chime layered with a heavy mechanical gun reload clack, satisfying, video game",
+   "duration_seconds": 0.9,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pickup 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/repair.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade health repair power-up, quick air-wrench ratchet whirrs followed by a warm rising sparkle chime, video game",
+   "duration_seconds": 1.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx repair 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/repair.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade health repair power-up, quick air-wrench ratchet whirrs followed by a warm rising sparkle chime, video game",
+   "duration_seconds": 1.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx repair 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/shieldon.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Energy shield activating around a vehicle, a deep powering-up hum rising into a bright crystalline shimmer, sci-fi video game",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx shieldon 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/shieldon.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Energy shield activating around a vehicle, a deep powering-up hum rising into a bright crystalline shimmer, sci-fi video game",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx shieldon 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/cloak.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Invisibility cloak activating, a glassy shimmering whoosh that fades and warps away, sci-fi video game",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx cloak 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/cloak.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Invisibility cloak activating, a glassy shimmering whoosh that fades and warps away, sci-fi video game",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx cloak 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/powerdown.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Power-up running out, a descending electronic power-down whine with a soft fizzle, sci-fi video game",
+   "duration_seconds": 1.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx powerdown 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/respawn.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Vehicle respawn teleport in an arcade game, a rising electric charge into a bright materialising zap with a low punch, sci-fi",
+   "duration_seconds": 1.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx respawn 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/respawn.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Vehicle respawn teleport in an arcade game, a rising electric charge into a bright materialising zap with a low punch, sci-fi",
+   "duration_seconds": 1.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx respawn 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/kill.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Satisfying kill confirmation sound in an arcade combat game, a punchy bright metallic ding layered with a deep synth hit and a short rising sparkle, rewarding",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx kill 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/kill.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Satisfying kill confirmation sound in an arcade combat game, a punchy bright metallic ding layered with a deep synth hit and a short rising sparkle, rewarding",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx kill 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/lowhp.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single urgent low health warning alarm beep in a vehicle cockpit, a harsh two-tone electronic blip, clean, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx lowhp 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/empty.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Empty weapon dry fire click, a hollow mechanical click with a tiny electronic error blip, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx empty 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/empty.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Empty weapon dry fire click, a hollow mechanical click with a tiny electronic error blip, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx empty 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/drop.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Dropping a weapon pod from a car, a metallic release clunk with a short pneumatic hiss",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx drop 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wingout.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Futuristic car wings snapping open in mid air, a fast servo motor whirr and a solid mechanical clack with an air whoosh",
+   "duration_seconds": 0.9,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wingout 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wingout.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Futuristic car wings snapping open in mid air, a fast servo motor whirr and a solid mechanical clack with an air whoosh",
+   "duration_seconds": 0.9,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wingout 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wingin.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Futuristic car wings folding shut, a quick reversed servo whirr ending in a firm latch click",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wingin 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wingin.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Futuristic car wings folding shut, a quick reversed servo whirr ending in a firm latch click",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wingin 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boost.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Speed boost pad in an arcade racing game, a huge electric whoosh with a rising turbine surge and a punchy low kick, exciting",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boost 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boost.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Speed boost pad in an arcade racing game, a huge electric whoosh with a rising turbine surge and a punchy low kick, exciting",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boost 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/boost.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Speed boost pad in an arcade racing game, a huge electric whoosh with a rising turbine surge and a punchy low kick, exciting",
+   "duration_seconds": 1.6,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx boost 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single loud car exhaust backfire pop, a sharp crackling bang from a tuned race car exhaust, dry, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single loud car exhaust backfire pop, a sharp crackling bang from a tuned race car exhaust, dry, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single loud car exhaust backfire pop, a sharp crackling bang from a tuned race car exhaust, dry, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single loud car exhaust backfire pop, a sharp crackling bang from a tuned race car exhaust, dry, short",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 3"
+ },
+ {
+  "out": "runs/gen/audio/sfx/blowoff.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Turbocharger blow-off valve release, a sharp pressurised air pssht with a fluttering chatter, race car, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx blowoff 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/blowoff.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Turbocharger blow-off valve release, a sharp pressurised air pssht with a fluttering chatter, race car, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx blowoff 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/blowoff.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Turbocharger blow-off valve release, a sharp pressurised air pssht with a fluttering chatter, race car, dry",
+   "duration_seconds": 0.8,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx blowoff 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wheeloff.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car wheel ripping off its axle after a hard impact, a violent metallic snap and tearing crunch then a bouncing tyre, video game",
+   "duration_seconds": 1.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wheeloff 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/wheeloff.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A car wheel ripping off its axle after a hard impact, a violent metallic snap and tearing crunch then a bouncing tyre, video game",
+   "duration_seconds": 1.2,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx wheeloff 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_move.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu cursor move sound, a crisp short futuristic digital tick, clean, high quality UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_move 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_move.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu cursor move sound, a crisp short futuristic digital tick, clean, high quality UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_move 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_move.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu cursor move sound, a crisp short futuristic digital tick, clean, high quality UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_move 2"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_select.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu select sound, a punchy bright futuristic digital confirm blip with a small low thump, clean UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_select 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_select.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu select sound, a punchy bright futuristic digital confirm blip with a small low thump, clean UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_select 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_back.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu back sound, a short descending futuristic digital blip, soft, clean UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_back 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_back.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu back sound, a short descending futuristic digital blip, soft, clean UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_back 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_confirm.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Big menu confirmation sound for starting a race, a heavy cinematic synth impact with a rising metallic whoosh and an engine rev, exciting arcade",
+   "duration_seconds": 1.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_confirm 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_confirm.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Big menu confirmation sound for starting a race, a heavy cinematic synth impact with a rising metallic whoosh and an engine rev, exciting arcade",
+   "duration_seconds": 1.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_confirm 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/ui_error.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Menu error buzz, a short low digital buzz denial, clean UI",
+   "duration_seconds": 0.5,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx ui_error 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/count.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Race countdown beep, a single loud clean electronic tone like a starting light beep, arcade racing",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx count 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/count.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Race countdown beep, a single loud clean electronic tone like a starting light beep, arcade racing",
+   "duration_seconds": 0.7,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx count 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/go.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Race start GO signal, a loud high electronic starting tone with a huge synth stab and a whoosh, arcade racing, exciting",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx go 0"
+ },
+ {
+  "out": "runs/gen/audio/sfx/go.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Race start GO signal, a loud high electronic starting tone with a huge synth stab and a whoosh, arcade racing, exciting",
+   "duration_seconds": 1.4,
+   "loop": false,
+   "prompt_influence": 0.55,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx go 1"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.4.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A single very loud, sharp car exhaust backfire bang with a short crackle, close-up and punchy, like a gunshot from a tuned race car tailpipe, isolated, dry",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 4 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.5.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A single very loud, sharp car exhaust backfire bang with a short crackle, close-up and punchy, like a gunshot from a tuned race car tailpipe, isolated, dry",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 5 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.6.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A single very loud, sharp car exhaust backfire bang with a short crackle, close-up and punchy, like a gunshot from a tuned race car tailpipe, isolated, dry",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 6 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/backfire.7.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A single very loud, sharp car exhaust backfire bang with a short crackle, close-up and punchy, like a gunshot from a tuned race car tailpipe, isolated, dry",
+   "duration_seconds": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx backfire 7 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/squeal.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of loud steady car tyre squeal, a continuous high-pitched rubber screech at around 1.5 kHz during a long drift on smooth asphalt, constant pitch and volume, close-up, no engine, no start or stop",
+   "duration_seconds": 4.0,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx squeal 2 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/squeal.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Seamless loop of loud steady car tyre squeal, a continuous high-pitched rubber screech at around 1.5 kHz during a long drift on smooth asphalt, constant pitch and volume, close-up, no engine, no start or stop",
+   "duration_seconds": 4.0,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx squeal 3 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pickup.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade video game weapon pickup: a quick bright rising synth arpeggio chime with a solid metallic gun reload clack on top, rewarding, punchy, clean",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pickup 3 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/pickup.4.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade video game weapon pickup: a quick bright rising synth arpeggio chime with a solid metallic gun reload clack on top, rewarding, punchy, clean",
+   "duration_seconds": 1.0,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx pickup 4 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/repair.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade video game health repair pickup: two quick air-wrench ratchet whirrs then a warm, bright rising magical sparkle chime, rewarding, clean",
+   "duration_seconds": 1.3,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx repair 2 (retake)"
+ },
+ {
+  "out": "runs/gen/audio/sfx/repair.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Arcade video game health repair pickup: two quick air-wrench ratchet whirrs then a warm, bright rising magical sparkle chime, rewarding, clean",
+   "duration_seconds": 1.3,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "audio: sfx repair 3 (retake)"
+ }
+]

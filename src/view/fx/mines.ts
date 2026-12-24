@@ -1,0 +1,429 @@
+// Dropped land mines: the generated `landmine` model (public/models/weapons/weapons.glb: a squat gunmetal puck with a
+// domed top, hazard band, trigger prongs, an owner-coloured ring (mask r) and a lamp (mask g)) with its six spikes
+// as a separate part that pops out once it lands; a simple lathed stand-in until the models load. Instanced (body,
+// spikes) plus one additive halo per lamp. The lamp is per view: hostile mines tick amber while arming, then blink
+// red, faster as an enemy car closes in; a mine that can't hurt the viewer (their own, a teammate's) glows a calm
+// green. It tumbles as it falls, lands flush on slopes with a squash and settle, and lays a soft contact shadow.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { World } from "../../sim/world.ts";
+import { landmineModel } from "../weapons.ts";
+
+const CAP = 32;
+const SPIKES_IN = 0.74;
+
+function paint(g: THREE.BufferGeometry, hex: string, part = 0): THREE.BufferGeometry {
+  const ng = g.index ? g.toNonIndexed() : g;
+  ng.deleteAttribute("uv");
+  ng.computeVertexNormals();
+  const n = ng.getAttribute("position").count;
+  const c = new THREE.Color(hex).convertSRGBToLinear();
+  const col = new Float32Array(n * 3);
+  const prt = new Float32Array(n).fill(part);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  ng.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  ng.setAttribute("part", new THREE.BufferAttribute(prt, 1));
+  return ng;
+}
+
+const lathe = (pts: number[][], seg = 28) =>
+  new THREE.LatheGeometry(
+    pts.map(([r, y]) => new THREE.Vector2(r, y)),
+    seg,
+  );
+
+/** Yellow / black hazard chevrons round a lathed band: each triangle by the angle of its centre. */
+function hazard(g: THREE.BufferGeometry, n: number): THREE.BufferGeometry {
+  const ng = paint(g, "#000000");
+  const p = ng.getAttribute("position");
+  const c = ng.getAttribute("color");
+  const y = new THREE.Color("#ffb400").convertSRGBToLinear();
+  const k = new THREE.Color("#141416").convertSRGBToLinear();
+  for (let t = 0; t < p.count; t += 3) {
+    let ax = 0,
+      az = 0,
+      ay = 0;
+    for (let j = 0; j < 3; j++) {
+      ax += p.getX(t + j);
+      ay += p.getY(t + j);
+      az += p.getZ(t + j);
+    }
+    const a = Math.atan2(az, ax) + (ay / 3) * 6;
+    const on = Math.floor(((a + Math.PI * 4) / (Math.PI * 2)) * n) % 2 === 0;
+    for (let j = 0; j < 3; j++) c.setXYZ(t + j, ...((on ? y : k).toArray() as [number, number, number]));
+  }
+  return ng;
+}
+
+function bodyGeometry(): THREE.BufferGeometry {
+  const list = [
+    paint(
+      lathe([
+        [0, 0],
+        [0.6, 0],
+        [0.645, 0.03],
+      ]),
+      "#3a3e46",
+    ),
+    hazard(
+      lathe(
+        [
+          [0.645, 0.03],
+          [0.645, 0.1],
+        ],
+        56,
+      ),
+      16,
+    ),
+    paint(
+      lathe([
+        [0.645, 0.1],
+        [0.6, 0.13],
+        [0.5, 0.135],
+      ]),
+      "#5a5f68",
+    ),
+    paint(
+      lathe([
+        [0.5, 0.135],
+        [0.47, 0.16],
+        [0.42, 0.215],
+        [0.33, 0.262],
+        [0.2, 0.29],
+        [0, 0.3],
+      ]),
+      "#6a707a",
+    ),
+    paint(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 16).translate(0, 0.305, 0), "#16171a"),
+  ];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    list.push(
+      paint(
+        new THREE.CylinderGeometry(0.022, 0.03, 0.08, 6).translate(Math.cos(a) * 0.24, 0.29, Math.sin(a) * 0.24),
+        "#c8ccd2",
+      ),
+    );
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const b = new THREE.BoxGeometry(0.05, 0.03, 0.05)
+      .rotateY(-a)
+      .translate(Math.cos(a) * 0.56, 0.135, Math.sin(a) * 0.56);
+    list.push(paint(b, "#9a9ea6"));
+  }
+  return mergeGeometries(list)!;
+}
+
+/** Six radial spikes (base inside the body); scaled in x / z they slide in and out of the side wall. */
+function spikeGeometry(): THREE.BufferGeometry {
+  const list: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const g = new THREE.ConeGeometry(0.055, 0.42, 6).rotateZ(-Math.PI / 2 - 0.12).translate(0.6, 0.04, 0);
+    list.push(paint(g.rotateY(a), "#b8bcc4"));
+  }
+  return mergeGeometries(list)!;
+}
+
+/** Part 0 = owner ring (the shoulder ring and a thin band round the side), 1 = the lamp. */
+function glowGeometry(): THREE.BufferGeometry {
+  return mergeGeometries([
+    paint(new THREE.TorusGeometry(0.5, 0.024, 6, 40).rotateX(Math.PI / 2).translate(0, 0.14, 0), "#ffffff", 0),
+    paint(new THREE.TorusGeometry(0.647, 0.014, 4, 40).rotateX(Math.PI / 2).translate(0, 0.065, 0), "#ffffff", 0),
+    paint(new THREE.SphereGeometry(0.075, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.325, 0), "#ffffff", 1),
+  ])!;
+}
+
+// shared per-view logic: is this mine safe to the viewer, and the lamp's colour
+const LAMP = /* glsl */ `
+uniform float uViewer;
+uniform float uTime;
+attribute vec3 aTeam;
+attribute vec4 aState;
+vec3 lampColor(out float safe) {
+  safe = mod(floor(aState.z / exp2(uViewer) + 0.01), 2.0);
+  float blink = aState.x;
+  if (aState.y < 1.0) return vec3(1.0, 0.55, 0.12) * (0.25 + 2.2 * blink);
+  if (safe > 0.5) return vec3(0.25, 1.0, 0.35) * (0.7 + 0.35 * sin(uTime * 2.6 + aState.w));
+  return vec3(1.0, 0.1, 0.05) * (0.18 + 5.5 * blink);
+}`;
+
+function glowMaterial(u: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: /* glsl */ `${LAMP}
+      attribute float part;
+      varying vec3 vCol;
+      void main() {
+        float safe;
+        vec3 lamp = lampColor(safe);
+        float k = aState.y >= 1.0 && safe < 0.5 ? 1.0 + 0.7 * aState.x : 1.0;
+        vCol = part > 0.5 ? lamp : aTeam * 1.6 * k;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `varying vec3 vCol; void main() { gl_FragColor = vec4(vCol, 1.0); }`,
+  });
+}
+
+function haloMaterial(u: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `${LAMP}
+      varying vec3 vCol;
+      varying vec2 vUv;
+      void main() {
+        float safe;
+        vCol = lampColor(safe) * (safe > 0.5 ? 0.3 : 0.42);
+        vUv = position.xy;
+        vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.34, 0.0, 1.0);
+        float s = max(0.4, -c.z * 0.012);
+        c.xy += position.xy * s;
+        c.z += 0.3;
+        gl_Position = projectionMatrix * c;
+      }`,
+    fragmentShader: /* glsl */ `varying vec3 vCol; varying vec2 vUv;
+      void main() { float d = length(vUv); float a = exp(-d * d * 9.0) * (1.0 - smoothstep(0.7, 1.0, d));
+        gl_FragColor = vec4(vCol, a); }`,
+  });
+}
+
+/** The landmine model's material: the weapons atlas, the mask's ring (r) in the owner's colour and lit from within,
+ * the lamp (g) in the per-view lamp colour. */
+function modelMaterial(u: Record<string, THREE.IUniform>, map: THREE.Texture, mask: THREE.Texture): THREE.Material {
+  const m = new THREE.MeshLambertMaterial({ map });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u, { uMask: { value: mask } });
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\n${LAMP}\nvarying vec3 vLamp; varying vec3 vRing;`)
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float safe;
+        vLamp = lampColor(safe) * 1.4;
+        vRing = aTeam * (aState.y >= 1.0 && safe < 0.5 ? 1.0 + 0.8 * aState.x : 1.0);`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform sampler2D uMask; varying vec3 vLamp; varying vec3 vRing;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec3 wm = texture2D(uMask, vMapUv).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vRing * diffuseColor.g * 2.0, wm.r);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += wm.g * vLamp + wm.r * vRing * 0.9 + diffuseColor.rgb * 0.45
+          + vec3(0.12) * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`,
+      );
+  };
+  m.customProgramCacheKey = () => "landmine";
+  return m;
+}
+
+interface MineState {
+  land: number;
+  phase: number;
+  armed: boolean;
+  seen: number;
+  q: THREE.Quaternion;
+  gy: number;
+  n: THREE.Vector3;
+}
+
+const up = new THREE.Vector3(0, 1, 0);
+const qa = new THREE.Quaternion();
+const qb = new THREE.Quaternion();
+const e = new THREE.Euler();
+const m4 = new THREE.Matrix4();
+const pos = new THREE.Vector3();
+const scl = new THREE.Vector3();
+
+export interface MineHooks {
+  /** Ground under a point: y and normal, or null. */
+  ground(x: number, y: number, z: number): { y: number; nx: number; ny: number; nz: number } | null;
+  /** The contact shadow (a soft dark disc on the ground). */
+  shadow(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number, alpha: number): void;
+  /** The mine just armed (a small flash). */
+  armed(x: number, y: number, z: number): void;
+  /** It landed (a puff of dust). */
+  landed(x: number, y: number, z: number): void;
+}
+
+export class MineViews {
+  readonly root = new THREE.Group();
+  private body: THREE.InstancedMesh;
+  private spikes: THREE.InstancedMesh;
+  private glow: THREE.InstancedMesh;
+  private halo: THREE.InstancedMesh;
+  private team = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+  private state = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
+  private u = { uViewer: { value: 0 }, uTime: { value: 0 } };
+  private st = new Map<number, MineState>();
+  private modelled = false;
+  private frame = 0;
+
+  constructor(
+    private world: World,
+    private teamCols: THREE.Color[],
+  ) {
+    const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2c30 });
+    this.body = new THREE.InstancedMesh(bodyGeometry(), lit, CAP);
+    this.spikes = new THREE.InstancedMesh(spikeGeometry(), lit, CAP);
+    const gg = glowGeometry();
+    gg.setAttribute("aTeam", this.team);
+    gg.setAttribute("aState", this.state);
+    this.glow = new THREE.InstancedMesh(gg, glowMaterial(this.u), CAP);
+    const hg = new THREE.PlaneGeometry(2, 2);
+    hg.setAttribute("aTeam", this.team);
+    hg.setAttribute("aState", this.state);
+    this.halo = new THREE.InstancedMesh(hg, haloMaterial(this.u), CAP);
+    this.halo.renderOrder = 6;
+    for (const m of [this.body, this.spikes, this.glow, this.halo]) {
+      m.frustumCulled = false;
+      m.count = 0;
+      this.root.add(m);
+    }
+    this.team.setUsage(THREE.DynamicDrawUsage);
+    this.state.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  /** Swap the stand-in shapes for the generated model once the weapon models have loaded. */
+  private useModel(): void {
+    const lm = landmineModel();
+    if (!lm) return;
+    this.modelled = true;
+    const mat = modelMaterial(this.u, lm.map, lm.mask);
+    for (const [mesh, g] of [
+      [this.body, lm.body],
+      [this.spikes, lm.spikes],
+    ] as const) {
+      g.setAttribute("aTeam", this.team);
+      g.setAttribute("aState", this.state);
+      mesh.geometry = g;
+      mesh.material = mat;
+    }
+    this.glow.removeFromParent();
+    this.glow.visible = false;
+  }
+
+  /** The view about to be drawn (car index): picks which mines read as safe. */
+  setViewer(i: number): void {
+    this.u.uViewer.value = i;
+  }
+
+  update(now: number, dt: number, armTime: number, trigger: number, hooks: MineHooks): void {
+    const w = this.world;
+    this.frame++;
+    if (!this.modelled) this.useModel();
+    this.u.uTime.value = now;
+    let n = 0;
+    for (const m of w.mines) {
+      if (n >= CAP) break;
+      let s = this.st.get(m.id);
+      if (!s) {
+        s = { land: -1, phase: 0, armed: false, seen: 0, q: new THREE.Quaternion(), gy: 0, n: new THREE.Vector3() };
+        this.st.set(m.id, s);
+      }
+      s.seen = this.frame;
+      const age = w.time - m.born;
+      if (m.resting && s.land < 0) {
+        s.land = now;
+        const g = hooks.ground(m.pos.x, m.pos.y, m.pos.z);
+        s.n.set(g?.nx ?? 0, g?.ny ?? 1, g?.nz ?? 0);
+        s.gy = g ? g.y : m.pos.y - 0.12;
+        qa.setFromUnitVectors(up, s.n);
+        qb.setFromAxisAngle(up, (m.id * 2.399) % (Math.PI * 2));
+        s.q.copy(qa).multiply(qb);
+        hooks.landed(m.pos.x, s.gy, m.pos.z);
+      }
+      // nearest car it would go off for: the blink quickens as one closes in
+      let near = 1e9;
+      for (const c of w.cars) {
+        if (!c.alive || !w.mods.hostile(m.owner, c)) continue;
+        const b = c.body.pos;
+        near = Math.min(near, Math.hypot(b.x - m.pos.x, b.y - m.pos.y, b.z - m.pos.z));
+      }
+      const armed = age > armTime;
+      const rate = armed ? 1.4 + 8 * (1 - smooth(trigger + 1, 22, near)) : 6;
+      s.phase += rate * dt;
+      const p = s.phase % 1;
+      const blink = smooth(0, 0.04, p) * (1 - smooth(armed ? 0.22 : 0.3, armed ? 0.36 : 0.5, p));
+      let safe = 0;
+      w.cars.forEach((c, i) => {
+        if (i < 4 && m.owner >= 0 && !w.mods.hostile(m.owner, c)) safe |= 1 << i;
+      });
+      let flash = 0;
+      if (armed && !s.armed) {
+        s.armed = true;
+        hooks.armed(m.pos.x, m.pos.y, m.pos.z);
+      }
+      if (s.armed) flash = Math.max(0, 1 - (w.time - m.born - armTime) * 6);
+
+      let spikeK = SPIKES_IN;
+      if (s.land < 0) {
+        // falling: tumbling end over end, centred on its position
+        e.set(age * 9 + m.id, m.id * 1.3, age * 5);
+        qa.setFromEuler(e);
+        pos
+          .set(0, -0.15, 0)
+          .applyQuaternion(qa)
+          .add(m.pos as THREE.Vector3Like);
+        scl.set(1, 1, 1);
+        m4.compose(pos, qa, scl);
+      } else {
+        const t = now - s.land;
+        // land: squash and settle; spikes pop out with an overshoot after a beat
+        const sq = 1 - 0.32 * Math.exp(-t * 9) * Math.cos(t * 26);
+        const wide = 1 + (1 - sq) * 0.45;
+        const k = clamp01((t - 0.12) / 0.2);
+        spikeK = SPIKES_IN + (1 - SPIKES_IN) * (k < 1 ? backOut(k) : 1);
+        pos.set(m.pos.x - s.n.x * 0.12, m.pos.y - s.n.y * 0.12, m.pos.z - s.n.z * 0.12);
+        scl.set(wide, sq, wide);
+        m4.compose(pos, s.q, scl);
+        const sh = 1 - 0.2 * Math.max(0, 1 - t * 4);
+        hooks.shadow(pos.x, s.gy, pos.z, s.n.x, s.n.y, s.n.z, 1.9 * sh, 0.75);
+      }
+      this.body.setMatrixAt(n, m4);
+      this.glow.setMatrixAt(n, m4);
+      this.halo.setMatrixAt(n, m4);
+      m4.multiply(new THREE.Matrix4().makeScale(spikeK, 1, spikeK));
+      this.spikes.setMatrixAt(n, m4);
+      const tc = m.owner >= 0 ? this.teamCols[(w.cars[m.owner]?.team ?? 0) % this.teamCols.length] : HAZARD;
+      this.team.setXYZ(n, tc.r, tc.g, tc.b);
+      this.state.setXYZW(n, Math.max(blink, flash), armed ? 1 : age / armTime, safe, m.id);
+      n++;
+    }
+    for (const m of [this.body, this.spikes, this.glow, this.halo]) {
+      if (m === this.glow && this.modelled) continue;
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    this.team.needsUpdate = this.state.needsUpdate = true;
+    if (this.frame % 60 === 0) for (const [id, s] of this.st) if (s.seen !== this.frame) this.st.delete(id);
+  }
+}
+
+const HAZARD = new THREE.Color("#ffb020");
+
+function smooth(a: number, b: number, x: number): number {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+}
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+function backOut(t: number): number {
+  const c = 2.2;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+}

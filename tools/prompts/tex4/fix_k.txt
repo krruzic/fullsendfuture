@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: every cell is a flat technical scan: strictly orthographic, no perspective, no curvature shading, no gradient from edge to edge.
+
+Top left cell: flat plan view of steel floor decking seen from below: dark teal corrugated sheet with ribs running exactly vertically, crossed by two straight horizontal painted steel joists with rivets, rust and dust (3 m across).
+Top centre cell: flat plan view of dark steel bar grating with hoar frost: a perfectly regular square grid of thin bars crossed by two straight horizontal steel joists (2 m across).
+Top right cell: flat plan view of the underside of a concrete bridge deck: plywood formwork sheet joints in a regular grid, soot, damp tide marks, a few spots of rust (5 m across).
+Middle left cell: flat scan of weathered bridge pier concrete: two thin vertical formwork seams, scraped faint paint, hairline cracks, tide marks, evenly lit (3 m across).
+Centre cell: flat scan of an aluminium aircraft fuel tank skin: vertical rows of flush rivets, horizontal lap joints, circular polish swirls, fuel stains, evenly lit, no reflections (3 m across).
+Middle right cell: flat scan of dull aluminium pipe lagging sheet with narrow vertical steel straps at regular spacing, dents, frost, evenly lit, no reflections (2 m across).
+Bottom left cell: flat scan of dull grey aluminium insulation jacket: vertical banding straps, rivet rows, brown leak streaks, evenly lit, no reflections (2 m across).
+Bottom centre cell: flat scan of brushed stainless steel: dense fine horizontal hairline grain, a few smears and scratches, perfectly even grey, no reflections (1 m across).
+Bottom right cell: flat scan of red painted steel: thick gloss enamel paint chipped to grey steel and brown rust in many small spots, scratches, dust, evenly lit (1 m across).

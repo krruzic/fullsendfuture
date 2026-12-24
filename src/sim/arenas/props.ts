@@ -1073,6 +1073,7 @@ export function building(
     ],
     closed: true,
     shut: true,
+    skin: "cornice",
     mat: Mat.Trim,
     deco: true,
   });
@@ -1083,6 +1084,7 @@ export function building(
       prof: rectProf(0.35, 0, 0.9, 0.2),
       closed: true,
       shut: true,
+      skin: "parapet",
       mat: Mat.Trim,
       deco: true,
     });
@@ -1098,6 +1100,7 @@ export function building(
     ],
     closed: true,
     shut: true,
+    skin: "cornice",
     mat: Mat.Trim,
     deco: true,
   });
@@ -1116,7 +1119,16 @@ export function building(
       const [lx, lz] = [dm.cos(yaw * RAD) * t * len, -dm.sin(yaw * RAD) * t * len];
       out.push(
         ...xf(
-          [{ t: "box", p: [0, (h - 5.5) / 2 + 5, -0.15], s: [0.7, h - 5.5, 0.3], mat: Mat.Trim, deco: true }],
+          [
+            {
+              t: "box",
+              p: [0, (h - 5.5) / 2 + 5, -0.15],
+              s: [0.7, h - 5.5, 0.3],
+              mat: Mat.Trim,
+              deco: true,
+              skin: "pilaster",
+            },
+          ],
           fx + lx,
           0,
           fz + lz,

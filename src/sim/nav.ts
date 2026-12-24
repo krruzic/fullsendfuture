@@ -18,6 +18,21 @@ const MAX_DROP = 26;
 const DOWN = { x: 0, y: -1, z: 0 };
 const UP = { x: 0, y: 1, z: 0 };
 
+/** A built grid as plain arrays, to hand from one thread to another (src/view/arenaGeo.ts builds it in the arena
+ * worker): everything the constructor works out. */
+export interface NavData {
+  nodes: [x: Float32Array, y: Float32Array, z: Float32Array];
+  flags: Uint8Array;
+  /** Nodes per cell: cellAt[c] .. cellAt[c + 1] of cellNode. */
+  cellAt: Int32Array;
+  cellNode: Int32Array;
+  forward: [start: Int32Array, to: Int32Array];
+  reverse: [start: Int32Array, from: Int32Array, cost: Float32Array];
+  lips: NavGrid["lips"];
+  ramps: NavGrid["ramps"];
+  rampOf: Int16Array;
+}
+
 export class NavGrid {
   readonly cell = CELL;
   readonly cols: number;
@@ -41,7 +56,7 @@ export class NavGrid {
   readonly fStart: Int32Array;
   readonly fTo: Int32Array;
   private fields = new Map<number, Float32Array>();
-  private heap: MinHeap | null = null;
+  private queue: Buckets | null = null;
   /** Ramp / kicker tops that launch the car somewhere (their uphill direction): wing routes start here. */
   readonly lips: { node: number; dir: V3 }[] = [];
   /** Boost ramps: the foot and lip centres, the arrows' direction, the node the launch comes down on. */
@@ -52,11 +67,27 @@ export class NavGrid {
   constructor(
     readonly world: CollisionWorld,
     size: number,
+    /** A grid built for the same collision world elsewhere. */
+    built?: NavData,
   ) {
     const half = size / 2 + CELL;
     this.minX = -half;
     this.minZ = -half;
     this.cols = this.rows = Math.ceil((half * 2) / CELL);
+    if (built) {
+      [this.x, this.y, this.z] = built.nodes;
+      this.count = this.x.length;
+      this.flags = built.flags;
+      this.cellNodes = Array.from({ length: this.cols * this.rows }, (_, c) =>
+        built.cellNode.subarray(built.cellAt[c], built.cellAt[c + 1]),
+      );
+      [this.fStart, this.fTo] = built.forward;
+      [this.rStart, this.rFrom, this.rCost] = built.reverse;
+      this.lips = built.lips;
+      this.ramps = built.ramps;
+      this.rampOf = built.rampOf;
+      return;
+    }
     const xs: number[] = [],
       ys: number[] = [],
       zs: number[] = [],
@@ -270,6 +301,25 @@ export class NavGrid {
     [this.rStart, this.rFrom, this.rCost] = csr(to, from);
   }
 
+  /** This grid for another thread (`built` above). */
+  data(): NavData {
+    const cellAt = new Int32Array(this.cellNodes.length + 1);
+    this.cellNodes.forEach((l, i) => (cellAt[i + 1] = cellAt[i] + l.length));
+    const cellNode = new Int32Array(this.count);
+    this.cellNodes.forEach((l, i) => cellNode.set(l, cellAt[i]));
+    return {
+      nodes: [this.x, this.y, this.z],
+      flags: this.flags,
+      cellAt,
+      cellNode,
+      forward: [this.fStart, this.fTo],
+      reverse: [this.rStart, this.rFrom, this.rCost],
+      lips: this.lips,
+      ramps: this.ramps,
+      rampOf: this.rampOf,
+    };
+  }
+
   /** Nothing in the way at bumper height, and the floor between is continuous (no steps: ramp sides, kerbs). */
   private clearBetween(a: number, b: number, h: number): boolean {
     return this.drivable(this.pos(a), this.pos(b), h, 0.5);
@@ -350,29 +400,8 @@ export class NavGrid {
     let f = this.fields.get(goal);
     if (f) return f;
     f = new Float32Array(this.count).fill(Infinity);
-    if (goal >= 0) {
-      // (one heap for the grid's life, nothing allocated per node: a field is ~5000 pops in the bots' tick)
-      const heap = (this.heap ??= new MinHeap(this.count));
-      heap.size = 0;
-      const rStart = this.rStart,
-        rFrom = this.rFrom,
-        rCost = this.rCost;
-      f[goal] = 0;
-      heap.push(goal, 0);
-      while (heap.size) {
-        const b = heap.pop();
-        const db = heap.key;
-        if (db > f[b]) continue;
-        for (let k = rStart[b], end = rStart[b + 1]; k < end; k++) {
-          const a = rFrom[k];
-          const nd = db + rCost[k];
-          if (nd < f[a]) {
-            f[a] = nd;
-            heap.push(a, nd);
-          }
-        }
-      }
-    }
+    if (goal >= 0)
+      (this.queue ??= new Buckets(this.count, this.rCost)).fill(goal, f, this.rStart, this.rFrom, this.rCost);
     if (this.fields.size > 160) this.fields.delete(this.fields.keys().next().value!);
     this.fields.set(goal, f);
     return f;
@@ -390,64 +419,99 @@ export class NavGrid {
   }
 }
 
-class MinHeap {
-  private ids: Int32Array;
-  private keys: Float32Array;
-  size = 0;
-  constructor(cap: number) {
-    this.ids = new Int32Array(cap * 4);
-    this.keys = new Float32Array(cap * 4);
+/**
+ * Shortest path costs by buckets of the smallest edge's cost instead of a heap: ~5000 nodes a field, in the bots' tick,
+ * so nothing is allocated per node. The costs are the only ones for which every node is the smallest of its neighbours'
+ * plus the edge (rounded to float), so the order the nodes are taken in cannot show in them.
+ */
+class Buckets {
+  private width: number;
+  /** A ring of buckets longer than the longest edge: the first entry of each, the entries' node and next entry. */
+  private head: Int32Array;
+  private node: Int32Array;
+  private link: Int32Array;
+  /** The cost a node was last expanded at. */
+  private done: Float32Array;
+
+  constructor(count: number, cost: Float32Array) {
+    let lo = Infinity,
+      hi = 0;
+    for (const c of cost) {
+      if (c < lo) lo = c;
+      if (c > hi) hi = c;
+    }
+    this.width = Math.max(lo === Infinity ? 1 : lo, hi / 4000, 1e-3);
+    this.head = new Int32Array(Math.ceil(hi / this.width) + 3).fill(-1);
+    this.node = new Int32Array(count * 2);
+    this.link = new Int32Array(count * 2);
+    this.done = new Float32Array(count);
   }
-  push(id: number, key: number): void {
-    if (this.size >= this.ids.length) {
-      const ni = new Int32Array(this.ids.length * 2),
-        nk = new Float32Array(this.ids.length * 2);
-      ni.set(this.ids);
-      nk.set(this.keys);
-      this.ids = ni;
-      this.keys = nk;
-    }
-    let i = this.size++;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (this.keys[p] <= key) break;
-      this.ids[i] = this.ids[p];
-      this.keys[i] = this.keys[p];
-      i = p;
-    }
-    this.ids[i] = id;
-    this.keys[i] = key;
-  }
-  /** The key of the last pop. */
-  key = 0;
-  /** Removes the smallest: returns its id, its key in `key`. */
-  pop(): number {
-    const id = this.ids[0];
-    this.key = this.keys[0];
-    const lid = this.ids[--this.size],
-      lk = this.keys[this.size];
-    let i = 0;
-    for (;;) {
-      let c = i * 2 + 1;
-      if (c >= this.size) break;
-      if (c + 1 < this.size && this.keys[c + 1] < this.keys[c]) c++;
-      if (this.keys[c] >= lk) break;
-      this.ids[i] = this.ids[c];
-      this.keys[i] = this.keys[c];
-      i = c;
-    }
-    this.ids[i] = lid;
-    this.keys[i] = lk;
-    return id;
+
+  /** `f` (all Infinity) becomes the cost from every node to `goal`; edges into node b: rStart[b] .. rStart[b + 1]. */
+  fill(goal: number, f: Float32Array, rStart: Int32Array, rFrom: Int32Array, rCost: Float32Array): void {
+    const { head, done } = this;
+    const ring = head.length,
+      inv = 1 / this.width;
+    let { node, link } = this;
+    done.fill(-1);
+    // free entries are chained too, so the pool stays as long as the most that wait at once
+    let free = -1,
+      top = 0,
+      live = 1;
+    f[goal] = 0;
+    node[top] = goal;
+    link[top] = -1;
+    head[0] = top++;
+    for (let k = 0; live; k = k + 1 === ring ? 0 : k + 1)
+      while (head[k] >= 0) {
+        const e = head[k];
+        head[k] = link[e];
+        link[e] = free;
+        free = e;
+        live--;
+        const b = node[e],
+          db = f[b];
+        if (done[b] === db) continue;
+        done[b] = db;
+        for (let j = rStart[b], end = rStart[b + 1]; j < end; j++) {
+          const a = rFrom[j];
+          const nd = db + rCost[j];
+          if (nd >= f[a]) continue;
+          f[a] = nd;
+          let n = free;
+          if (n >= 0) free = link[n];
+          else {
+            n = top++;
+            if (n >= node.length) {
+              const nn = new Int32Array(node.length * 2),
+                nl = new Int32Array(node.length * 2);
+              nn.set(node);
+              nl.set(link);
+              this.node = node = nn;
+              this.link = link = nl;
+            }
+          }
+          const at = Math.floor(f[a] * inv) % ring;
+          node[n] = a;
+          link[n] = head[at];
+          head[at] = n;
+          live++;
+        }
+      }
   }
 }
 
 const cache = new WeakMap<CollisionWorld, NavGrid>();
+const made = new WeakMap<CollisionWorld, NavData>();
+/** A grid built elsewhere for this very arena: navFor takes it instead of building one (0.1-0.3 s, x4 on a phone). */
+export function giveNav(world: CollisionWorld, data: NavData): void {
+  made.set(world, data);
+}
 /** The arena's nav grid (built once per collision world), with the fields to its fixed places (`spots`) ready. */
 export function navFor(world: CollisionWorld, size: number, spots: V3[] = []): NavGrid {
   let g = cache.get(world);
   if (!g) {
-    cache.set(world, (g = new NavGrid(world, size)));
+    cache.set(world, (g = new NavGrid(world, size, made.get(world))));
     for (const p of spots) g.field(g.nearest(p, 1.6, 1));
   }
   return g;

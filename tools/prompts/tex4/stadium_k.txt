@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a hard-used demolition derby bowl: olive-yellow, clay dust, grey concrete, dark steel.
+
+Top left cell: olive-yellow painted steel wall sheeting, the paint blistered, chalked and scraped to primer and brown rust in patches, rain streaks running straight down, clay dust (4 m across).
+Top centre cell: folded galvanised steel flashing, dull spangle, dents, white oxide, thin horizontal lap seam (2 m across).
+Top right cell: cast concrete kerb face, pale grey, black tyre rubber smeared along it horizontally, chipped edges, clay dust (3 m across).
+Middle left cell: underside of a steel deck: grey-green painted trapezoidal steel decking with ribs running horizontally, rust along the ribs (3 m across).
+Centre cell: board-marked cast concrete, vertical plank imprint with strong grain, tie holes, dirty water stains (3 m across).
+Middle right cell: olive green powder-coated steel, paint chipped to bright bare metal and orange rust all over, scratches (1 m across).
+Bottom left cell: black-red oxide painted steel channel plates in a horizontal row, bolt heads in pairs, vertical butt joints, scrapes to bare metal (2 m across).
+Bottom centre cell: dark gunmetal riveted steel plates, rows of rivets, brushed scratches, burnt blueing (2 m across).
+Bottom right cell: rough precast concrete blocks, large rectangular units with recessed joints, exposed gravel aggregate, tyre scuffs, clay splashes (4 m across).

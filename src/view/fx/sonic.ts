@@ -11,6 +11,7 @@ import type { Tuning } from "../../sim/tuning.ts";
 import { FX } from "./presets.ts";
 import { Tile } from "./atlas.ts";
 import { Mode, hx, spec, type Sprites } from "./sprites.ts";
+import { rnd } from "../rand.ts";
 
 /** s a dome takes to fade once it has stopped growing. */
 const FADE = 0.3;
@@ -191,8 +192,8 @@ export class SonicView {
       // energy arcs crawling over the shell (not under the floor)
       const arcs = Math.round(2 + 4 * (1 - k));
       for (let j = 0, put = 0; j < arcs * 3 && put < arcs; j++) {
-        const a = Math.random() * Math.PI * 2;
-        const u = Math.random() * 2 - 1;
+        const a = rnd() * Math.PI * 2;
+        const u = rnd() * 2 - 1;
         const s = Math.sqrt(1 - u * u);
         const y = c.y + u * r;
         if (gy !== null && y < gy + 0.2) continue;

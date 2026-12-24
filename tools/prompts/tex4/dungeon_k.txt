@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a vast ancient crypt: dark slate, mossy limestone, black iron, damp.
+
+Top left cell: ancient coursed ashlar wall, dark grey-brown blocks crumbling and eroded, deep joints with moss and white salt bloom, water runs straight down (4 m across).
+Top centre cell: column drum limestone, finely tooled vertical flutes worn smooth, cracks, soot (2 m across).
+Top right cell: smooth dressed pale limestone voussoir blocks, tight joints, chisel margins, candle soot (2 m across).
+Middle left cell: ancient dark oak beams, deep cracks along the horizontal grain, adze marks, iron nail heads (2 m across).
+Centre cell: carved stone moulding band: repeating interlaced knot relief, worn, dirt in the hollows (1.5 m across).
+Middle right cell: polished black-green basalt with fine white veins, dusty, chipped (2 m across).
+Bottom left cell: hammered black wrought iron, dense hammer marks, brown rust, dull sheen (1 m across).
+Bottom centre cell: rough rubble masonry, irregular fitted fieldstones, dark mortar, moss (4 m across).
+Bottom right cell: eroded wet rock-cut stone, vertical water channels, green algae and black slime (5 m across).

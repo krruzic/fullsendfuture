@@ -5,6 +5,7 @@
 // One canvas atlas drawn with the game's own typeface (Big Shoulders Display), blended as dst x (1 + paint) so it
 // sits in the baked light, worn through by noise.
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import { ATOMIC_LAMPS, ATOMIC_PUMPS, ATOMIC_SUMPS } from "../sim/arenas/battle.ts";
@@ -209,14 +210,16 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
   drawAtlas(cv, "sans-serif");
   const atlas = new THREE.CanvasTexture(cv);
   atlas.anisotropy = 8;
-  new FontFace("AtomicBS", `url(${bsUrl})`, { weight: "100 900" })
-    .load()
-    .then((f) => {
-      document.fonts.add(f);
-      drawAtlas(cv, "AtomicBS");
-      atlas.needsUpdate = true;
-    })
-    .catch(() => undefined);
+  void dressing(
+    new FontFace("AtomicBS", `url(${bsUrl})`, { weight: "100 900" })
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        drawAtlas(cv, "AtomicBS");
+        atlas.needsUpdate = true;
+      })
+      .catch(() => undefined),
+  );
   const yellow = lin("#f2c21c", 1 / BASE),
     white = lin("#e2e2d8", 1 / BASE),
     black = lin("#101010", 0.25);

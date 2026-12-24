@@ -33,7 +33,9 @@ import {
   type Lamp,
   type Spark,
   type V3,
+  HASH_GLSL,
 } from "./kit.ts";
+import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 
 /** Street grid: centre lines at C0 + PITCH * k on both axes (mirrored), carriageway half width RW, pavement to SW. */
 const C0 = 126,
@@ -101,7 +103,7 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
   return new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a), tNoise: { value: noiseTexture() } },
+      uniforms: { ...airUniforms(a), ...envUniforms(), tNoise: { value: noiseTexture() } },
       defines: lite ? { LITE: "" } : {},
       vertexShader: /* glsl */ `
         varying vec3 vW;
@@ -110,7 +112,8 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
         ${FOG_GLSL}
         uniform sampler2D tNoise;
         varying vec3 vW;
-        float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        ${HASH_GLSL}
+        ${ENV_GLSL}
         const float C0 = ${C0.toFixed(1)}, PITCH = ${PITCH.toFixed(1)}, RW = ${RW.toFixed(1)}, SW = ${SW.toFixed(1)};
         float nearC(float a) { return C0 + PITCH * max(0.0, floor((a - C0) / PITCH + 0.5)); }
         // a painted line of half width w at distance d, box filtered over aa (m a pixel): thin lines fade, never alias
@@ -128,11 +131,14 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
           float ax = abs(lx), az = abs(lz);
           bool onX = ax < RW, onZ = az < RW;
           vec4 n0 = texture2D(tNoise, vW.xz / 57.0), n1 = texture2D(tNoise, vW.xz / 7.3 + 0.31);
-          float aa = max(length(fwidth(vW.xz)), 1e-3);
+          // (once, before the branches: a derivative inside one reads undefined neighbours along its edge)
+          vec2 fw = fwidth(vW.xz);
+          float aa = max(length(fw), 1e-3);
+          vec3 gRoad = envTex(${envL("asphalt")}.0, vW.xz), gPave = envTex(${envL("terrace")}.0, vW.xz), gLawn = envTex(${envL("grass")}.0, vW.xz);
           vec3 col;
           if (onX || onZ) {
             // asphalt: patches, darker wheel tracks, lighter worn crown
-            col = vec3(0.10, 0.10, 0.112) * (0.78 + 0.34 * n1.r) * (0.82 + 0.36 * n0.g);
+            col = vec3(0.10, 0.10, 0.112) * (0.78 + 0.34 * n1.r) * (0.82 + 0.36 * n0.g) * gRoad;
             col = mix(col, col * vec3(0.6, 0.58, 0.56), smoothstep(0.55, 0.85, n0.a) * 0.6);
             if (!(onX && onZ)) {
               float lat = onX ? lx : lz, along = onX ? q.y : q.x, dj = onX ? az : ax;
@@ -140,12 +146,12 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
               col *= 1.0 - 0.16 * (1.0 - smoothstep(0.3, 1.1, abs(abs(al - 4.6) - 1.0))) * (0.5 + 0.5 * n1.g);
               float wear = 0.5 + 0.5 * smoothstep(0.2, 0.7, n1.b);
               float open = step(RW + 8.2, dj);
-              float da = fwidth(along / 9.0);
+              float da = (onX ? fw.y : fw.x) / 9.0;
               float dash = mix(step(fract(along / 9.0), 0.34), 0.34, smoothstep(0.3, 0.8, da));
               float white = max(line(abs(al - 4.6), 0.07, aa) * dash, line(abs(al - 8.45), 0.07, aa)) * open;
               // zebra crossings and stop lines before each junction
               float zb = step(RW + 1.6, dj) * step(dj, RW + 5.4);
-              float bars = mix(step(fract(lat / 1.3 + 0.25), 0.5), 0.5, smoothstep(0.3, 0.8, fwidth(lat / 1.3)));
+              float bars = mix(step(fract(lat / 1.3 + 0.25), 0.5), 0.5, smoothstep(0.3, 0.8, (onX ? fw.x : fw.y) / 1.3));
               white = max(white, zb * bars);
               white = max(white, line(abs(dj - (RW + 7.0)), 0.22, aa));
               col = mix(col, vec3(0.62, 0.62, 0.6), white * wear);
@@ -160,24 +166,24 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
               vec2 uvp = vW.xz / 1.25;
               vec2 gp = abs(fract(uvp) - 0.5);
               float joint = (1.0 - smoothstep(0.455, 0.49, max(gp.x, gp.y))) ;
-              joint = mix(joint, 0.93, smoothstep(0.25, 0.7, max(fwidth(uvp.x), fwidth(uvp.y))));
-              col = vec3(0.2, 0.195, 0.2) * (0.8 + 0.35 * n1.r) * (0.9 + 0.2 * n0.g) * (0.72 + 0.28 * joint);
+              joint = mix(joint, 0.93, smoothstep(0.25, 0.7, max(fw.x, fw.y) / 1.25));
+              col = vec3(0.2, 0.195, 0.2) * (0.8 + 0.35 * n1.r) * (0.9 + 0.2 * n0.g) * (0.72 + 0.28 * joint) * gPave;
               col *= 0.8 + 0.2 * smoothstep(RW + 0.4, RW + 2.0, d);
             } else {
               // inside the blocks: big paving slabs, lawns with a mown edge
               vec2 uvp = vW.xz / 3.0;
               vec2 gp = abs(fract(uvp) - 0.5);
               float joint = 1.0 - smoothstep(0.47, 0.495, max(gp.x, gp.y));
-              joint = mix(joint, 0.95, smoothstep(0.25, 0.7, max(fwidth(uvp.x), fwidth(uvp.y))));
-              col = vec3(0.15, 0.15, 0.165) * (0.8 + 0.35 * n0.g) * (0.9 + 0.2 * n1.r) * (0.75 + 0.25 * joint);
+              joint = mix(joint, 0.95, smoothstep(0.25, 0.7, max(fw.x, fw.y) / 3.0));
+              col = vec3(0.15, 0.15, 0.165) * (0.8 + 0.35 * n0.g) * (0.9 + 0.2 * n1.r) * (0.75 + 0.25 * joint) * gPave;
               // lawns: square beds with a stone edge between the paths, in some cells of the block
               vec2 bc = vW.xz / 26.0;
               vec2 bf = abs(fract(bc) - 0.5);
               float bd = 0.38 - max(bf.x, bf.y);
               float has = step(0.42, h21(floor(bc))) * smoothstep(SW + 5.0, SW + 7.0, d) * step(${(GROUND0 + 12).toFixed(1)}, max(q.x, q.y));
-              float baa = max(fwidth(bc.x), fwidth(bc.y));
+              float baa = max(fw.x, fw.y) / 26.0;
               col = mix(col, vec3(0.3, 0.29, 0.28), has * smoothstep(-0.012 - baa, -0.012, bd) * (1.0 - smoothstep(0.0, baa, bd)));
-              col = mix(col, vec3(0.04, 0.085, 0.04) * (0.75 + 0.5 * n1.g) * (0.85 + 0.3 * n0.r), has * smoothstep(0.0, baa, bd));
+              col = mix(col, vec3(0.04, 0.085, 0.04) * (0.75 + 0.5 * n1.g) * (0.85 + 0.3 * n0.r) * gLawn, has * smoothstep(0.0, baa, bd));
             }
           }
           // the forecourt west of the plaza: rings of pale stone round the fountain, its water light
@@ -187,13 +193,24 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
             float ring = abs(fract(fr / 6.0) - 0.5);
             float spoke = abs(fract(atan(vW.z - ${FOUNTAIN.z.toFixed(1)}, vW.x - ${FOUNTAIN.x.toFixed(1)}) * 3.8197) - 0.5);
             float j = min(smoothstep(0.0, 0.03 + aa * 0.2, ring), smoothstep(0.0, 0.02 + aa * 0.1, spoke));
-            col = mix(vec3(0.24, 0.235, 0.23), vec3(0.17, 0.17, 0.18), step(0.5, fract(fr / 12.0))) * (0.8 + 0.3 * n1.r) * (0.7 + 0.3 * j);
+            col = mix(vec3(0.24, 0.235, 0.23), vec3(0.17, 0.17, 0.18), step(0.5, fract(fr / 12.0))) * (0.8 + 0.3 * n1.r) * (0.7 + 0.3 * j) * gPave;
             light += vec3(0.25, 0.9, 1.1) * 1.4 / (1.0 + fr * fr / 150.0);
           }
           // light: the evening sky, the lamps' pools along both streets, shop light off the frontages
           float L = pool(lx, q.y) * step(ax, 45.0) + pool(lz, q.x) * step(az, 45.0);
           light += vec3(1.25, 1.36, 1.6) * L;
           col *= light;
+          // damp paving: the lamps mirrored in it, the evening sky at a slant
+          {
+            float dist = length(vW - cameraPosition);
+            vec3 vd = (vW - cameraPosition) / dist;
+            vec3 rd = reflect(vd, normalize(vec3((gRoad.r - 1.0) * 0.05, 1.0, (gRoad.b - 1.0) * 0.05)));
+            float gl = envGloss(${envL("asphalt")}.0, onX || onZ ? gRoad : gPave, dist * 0.6) * (0.3 + 0.7 * smoothstep(0.35, 0.65, n0.g));
+            float fr = 0.05 + 0.95 * pow(1.0 - max(-vd.y, 0.0), 4.0);
+            vec2 m = abs(vW.xz + rd.xz * ${LAMP_H.toFixed(1)} / max(rd.y, 0.03));
+            float mx = pool(m.x - nearC(m.x), m.y), mz = pool(m.y - nearC(m.y), m.x);
+            col += gl * (vec3(1.25, 1.36, 1.6) * (pow(mx, 6.0) + pow(mz, 6.0)) * (0.12 + fr) * 1.6 + hazeCol * fr * 0.9);
+          }
           gl_FragColor = vec4(air(col, length(vW - cameraPosition)), 1.0);
         }`,
     }),

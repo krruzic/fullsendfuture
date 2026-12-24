@@ -13,6 +13,8 @@ import * as THREE from "three";
 import type { GameEvent, World } from "../sim/world.ts";
 import { SKY_TIME } from "./backdrop.ts";
 import { noiseTexture } from "./noise.ts";
+import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
+import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
 import { THEMES, showColor } from "./themes.ts";
 
 const NS = 32;
@@ -206,11 +208,12 @@ const C = {
   housing: [0.02, 0.021, 0.024] as V3,
 };
 
+const FAN = [0, 1, 2, 0, 2, 3];
 /** Vertex-coloured triangles; colours are linear albedo x baked light (emissive ones as given, w = 0). */
 class Builder {
   pos: number[] = [];
   col: number[] = [];
-  private cache = new Map<string, number>();
+  private cache = new Map<number, number>();
   /** The bake, cached: the six towers repeat every 60 degrees, so a point is looked up in its 60-degree slice
    * (0.5 degree, 0.25 m, normal in the radial frame to 0.1). */
   private light(p: V3, n: V3): number {
@@ -225,7 +228,12 @@ class Builder {
       nt = n[0] * ca - n[2] * sa;
     const q4 = (v: number) => Math.round(v * 4),
       q10 = (v: number) => Math.round(v * 10);
-    const k = `${Math.round(am * 1000)},${q4(r)},${q4(p[1])},${q10(nr)},${q10(nt)},${q10(n[1])}`;
+    // (11 + 13 + 11 + 5 + 5 + 5 bits: one exact integer)
+    const k =
+      ((((Math.round(am * 1000) * 8192 + q4(r)) * 2048 + q4(p[1]) + 1024) * 32 + q10(nr) + 16) * 32 + q10(nt) + 16) *
+        32 +
+      q10(n[1]) +
+      16;
     let v = this.cache.get(k);
     if (v === undefined) {
       const b = am + off,
@@ -259,9 +267,11 @@ class Builder {
       const L = this.light(p, n) * ao[i];
       return [alb[0] * L, alb[1] * L, alb[2] * L, 1];
     });
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      this.pos.push(...ps[i]);
-      this.col.push(...cs[i]);
+    for (const i of FAN) {
+      const p = ps[i],
+        c = cs[i];
+      this.pos.push(p[0], p[1], p[2]);
+      this.col.push(c[0], c[1], c[2], c[3]);
     }
   }
   /** A box from its centre, half sizes along the radial frame at angle a (x: tangent, y: up, z: inward). */
@@ -491,8 +501,12 @@ void main(){
   float aa = max(fw, 0.004);
   // near: back to front: seat back, legs, torso, arms, head
   vec3 c = vec3(0.0); float a = 0.0;
+  float k;
+  // (each only where the blend at the end shows any of it)
+  float lod = smoothstep(0.05, 0.12, fw);
+  if (lod < 1.0) {
   float dSeat = box(vec2(x, y), vec2(0.0, 0.45), vec2(0.23, 0.3), 0.04);
-  float k = 1.0 - smoothstep(-aa, aa, dSeat);
+  k = 1.0 - smoothstep(-aa, aa, dSeat);
   c = mix(c, seatC * (0.6 + 0.5 * smoothstep(0.15, 0.75, y)), k); a = max(a, k);
   if (y < 0.2) { a = 1.0; c = mix(vec3(0.0), c, k); }
   if (occ) {
@@ -516,8 +530,10 @@ void main(){
     vec3 head = y > hc.y + 0.02 + 0.05 * sr(s, 10u) ? hair : skin * (0.85 + 0.3 * (y - hc.y + 0.1) / 0.2);
     c = mix(c, head, k); a = max(a, k);
   }
+  }
   // far: the seat's average colour, a band up to the shoulders (standing: taller)
   // far: a shirt block with a head on it per occupied seat (seat back when empty), pulled toward the crowd's tone
+  if (lod > 0.0) {
   vec3 crowd = vec3(0.16, 0.12, 0.1);
   float top = occ ? hip + 0.8 : 0.75;
   float neck = hip + 0.56;
@@ -539,8 +555,8 @@ void main(){
   vec3 blk = mix(occ ? (y > neck ? mix(skin, hair, 0.4) : shirt) : seatC * 0.55, crowd, 0.3);
   avg = mix(avg, blk, lod2);
   af = mix(af, y < (occ ? 1.12 + 0.42 * stand : 0.75) ? 1.0 : 0.0, lod2);
-  float lod = smoothstep(0.05, 0.12, fw);
   c = mix(c, avg, lod); a = mix(a, af, lod);
+  }
   if (a < 0.5) discard;
   c *= vLight * ${KEY_TINT} + vShow;
   gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0);
@@ -860,7 +876,12 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   // the rim: back wall above the top row, cap, the outside face down to the ground
   b.arcWall(0, Math.PI * 2, RIM.r, lastU.y, RIM.y, C.wall);
   b.arcFloor(0, Math.PI * 2, RIM.r, RIM.r + 0.6, RIM.y, C.steel);
-  b.arcWall(0, Math.PI * 2, RIM.r + 0.6, -25, RIM.y, C.dark, { out: true });
+  b.arcWall(0, Math.PI * 2, RIM.r + 0.6, -25, RIM.y, C.concrete, { out: true });
+  // buttress ribs up it
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    b.box(P(a, RIM.r + 1.3, (RIM.y - 26) / 2), [0.7, (RIM.y + 24) / 2, 0.75], a, C.concrete, { faces: "xXz" });
+  }
 
   // floodlight towers: tapering lattice masts behind the rim (legs, ring girts and cross bracing every bay, a
   // service platform under the head, a red beacon on top), the head a framed bank of lamps in dark housings
@@ -1068,6 +1089,7 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
       fogDensity: { value: fogDensity },
       tNoise: { value: noiseTexture() },
       uShowC: show,
+      ...envUniforms(),
     },
     vertexShader: `attribute vec4 color; varying vec4 vC; varying float vD; varying vec3 vW; varying vec3 vShow;
       ${SHOW_GLSL}
@@ -1077,6 +1099,8 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
     // streaks running down the walls are continuous; pour joints every 1.2 m up the walls and every 2.4 m round
     // them, tread wear and stains on the flats. Lines fade out as they shrink under a pixel (no shimmer).
     fragmentShader: `uniform vec3 fogCol; uniform float fogDensity; uniform sampler2D tNoise;
+      ${N2_GLSL}
+      ${ENV_GLSL}
       varying vec4 vC; varying float vD; varying vec3 vW; varying vec3 vShow;
       float line(float x, float w){ float f = abs(fract(x) - 0.5); float a = fwidth(x);
         return (1.0 - smoothstep(w, w + a, f)) * clamp(1.0 - a * 3.0, 0.0, 1.0); }
@@ -1089,7 +1113,14 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
           // d(angle) from the position's own derivatives (atan's jump at the south seam would break the mips)
           vec2 dA = vec2(vW.z * dFdx(vW.x) - vW.x * dFdx(vW.z), vW.z * dFdy(vW.x) - vW.x * dFdy(vW.z)) / (r * r);
           float k = 1.0;
-          if (abs(n.y) < 0.6) {
+          // the cast face's grain: poured concrete up the walls (157 repeats round the bowl: no seam), worn terrace
+          // on the treads
+          bool up = abs(n.y) < 0.6;
+          const float RA = 149.924;
+          c *= up
+            ? envTexG(${envL("concrete")}.0, vec2(ang * RA, vW.y), vec2(dA.x * RA, dFdx(vW.y)), vec2(dA.y * RA, dFdy(vW.y)))
+            : envTexG(${envL("terrace")}.0, vW.xz, dFdx(vW.xz), dFdy(vW.xz));
+          if (up) {
             vec2 dY = vec2(dFdx(vW.y), dFdy(vW.y));
             const float T = 0.15915494;
             vec4 mac = textureGrad(tNoise, vec2(ang * T * 14.0, vW.y / 60.0), vec2(dA.x * T * 14.0, dY.x / 60.0), vec2(dA.y * T * 14.0, dY.y / 60.0));
@@ -1108,6 +1139,18 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
           }
           // cool floodlight on the concrete; the screens' colour where it had light to begin with
           c *= k * (${KEY_TINT} * 1.25 + vShow * 2.0);
+        }
+        // outside the bowl (the bake has no light there: a black drum in the orbit): uplights along its foot, a warm
+        // wash between the ribs, the night sky on the rest
+        float ro = length(vW.xz);
+        if (vC.a > 0.5 && ro > ${(RIM.r + 0.4).toFixed(2)} && vW.y < ${(RIM.y - 0.1).toFixed(2)}) {
+          float an = atan(vW.x, vW.z) * 10.1859;
+          float du = (fract(an) - 0.5) * 2.0 * ro * 0.0982 * 0.5;
+          float up = max(vW.y, 0.0);
+          float cone = exp(-du * du / (2.0 + up * 0.55)) * exp(-up / 15.0);
+          float rib = ro > ${(RIM.r + 1).toFixed(2)} ? 1.25 : 1.0;
+          vec3 g = envTexG(${envL("concrete")}.0, vec2(an * 6.0, vW.y), vec2(dFdx(vW.x + vW.z), dFdx(vW.y)), vec2(dFdy(vW.x + vW.z), dFdy(vW.y)));
+          c = vec3(0.3, 0.29, 0.27) * g * rib * (vec3(0.16, 0.2, 0.32) + vec3(2.4, 1.35, 0.6) * cone) * (0.35 + 0.65 * smoothstep(-6.0, 3.0, vW.y));
         }
         gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
   });
@@ -1902,7 +1945,7 @@ export class Crowd {
     this.screens?.update(w, now);
     const sh = THEMES.stadium.show;
     if (sh) this.show.value.forEach((c, i) => c.fromArray(showColor(sh, i, now, SHOW_TMP)));
-    this.shadows?.update(w, this.lightAt);
+    this.shadows?.update(w, dt, this.lightAt);
   }
 }
 
@@ -2181,6 +2224,7 @@ class FloodShadows {
         new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, depthWrite: false, fog: false }),
       );
       m.renderOrder = 1;
+      m.userData.moves = true;
       m.visible = false;
       this.quads.push(m);
       this.root.add(m);
@@ -2188,7 +2232,7 @@ class FloodShadows {
   }
   private lit = new Float32Array(FloodShadows.MAX).fill(1);
   private tmp = new THREE.Color();
-  update(w: World, lightAt?: Crowd["lightAt"]): void {
+  update(w: World, dt: number, lightAt?: Crowd["lightAt"]): void {
     this.quads.forEach((q) => (q.visible = false));
     w.cars.forEach((car, i) => {
       if (i >= FloodShadows.MAX || !car.alive || w.time < car.invisUntil) return;
@@ -2204,7 +2248,7 @@ class FloodShadows {
         1,
         Math.max(0, (lum - FloodShadows.SHADE[0]) / (FloodShadows.SHADE[1] - FloodShadows.SHADE[0])),
       );
-      this.lit[i] += (want - this.lit[i]) * 0.2;
+      this.lit[i] += (want - this.lit[i]) * (1 - 0.8 ** (dt * 60));
       const lit = this.lit[i];
       if (lit < 0.02) return;
       FloodShadows.KEYS.forEach((t, j) => {

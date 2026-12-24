@@ -12,6 +12,9 @@ import type { Theme } from "./themes.ts";
 export class ArenaLighting {
   private booms: { pos: THREE.Vector3; t: number; k: number }[] = [];
   private local: THREE.Color[] = [];
+  /** Where each car's light comes from, eased. */
+  private toward: THREE.Vector3[] = [];
+  private tmpD = new THREE.Vector3();
   private tmp = new THREE.Color();
   private tmp2 = new THREE.Color();
   private rim: THREE.Color;
@@ -23,9 +26,15 @@ export class ArenaLighting {
     private T: Tuning,
     private th: Theme,
   ) {
-    this.rim = new THREE.Color(th.rim).convertSRGBToLinear().multiplyScalar(th.rimPower);
-    this.floor = new THREE.Color(th.hemiSky).convertSRGBToLinear().multiplyScalar(th.carFloor);
+    this.rim = new THREE.Color(th.rim).convertSRGBToLinear().multiplyScalar((th.rimPower * 1.3) / th.exposure);
+    this.floor = new THREE.Color(th.hemiSky).convertSRGBToLinear().multiplyScalar((th.carFloor * 1.5) / th.exposure);
     if (th.beacons) this.sweepC = new THREE.Color(th.beacons.color).convertSRGBToLinear();
+  }
+
+  /** The light level (linear luminance) where car i is, eased. */
+  level(i: number): number | undefined {
+    const c = this.local[i];
+    return c && 0.3 * c.r + 0.5 * c.g + 0.2 * c.b;
   }
 
   handle(ev: GameEvent[], time: number): void {
@@ -75,7 +84,9 @@ export class ArenaLighting {
     w.cars.forEach((c, i) => {
       const l = (this.local[i] ??= new THREE.Color(0.2, 0.2, 0.2));
       const lm = this.am.lightmap;
-      const got = lm?.lightAt(c.body.pos, this.tmp);
+      const to = (this.toward[i] ??= new THREE.Vector3(0, 1, 0));
+      const got = lm?.lightAt(c.body.pos, this.tmp, this.tmpD.set(0, 1, 0));
+      to.lerp(this.tmpD, Math.min(1, dt * 5));
       const target = got ? got.multiplyScalar(lm!.exposure * 0.5).add(this.floor) : this.floor;
       // the theme's moving light, as the arena shader puts it on the ground (arenaView.ts uCoreP / uSweep): the
       // core's breathing, the nearest beacon's beam passing over
@@ -118,11 +129,14 @@ export class ArenaLighting {
         target.g += (b.k * 0.16) / (1 + d * d * 0.03);
         target.b += (b.k * 0.06) / (1 + d * d * 0.03);
       }
+      // (a car keeps its paint: a lamp's colour tints it, a sodium tube or a sunset must not repaint it)
+      const grey = 0.3 * target.r + 0.5 * target.g + 0.2 * target.b;
+      target.lerp(this.tmp2.setRGB(grey, grey, grey), 0.4);
       // never more than a well-lit spot: a car parked against a strip light or in a blast must not blow out
       const m = Math.max(target.r, target.g, target.b);
       if (m > 0.9) target.multiplyScalar(0.9 / m);
       l.lerp(target, Math.min(1, dt * 6));
-      cars.setLight(i, l, this.rim);
+      cars.setLight(i, l, this.rim, to);
     });
   }
 }

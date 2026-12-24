@@ -20,9 +20,15 @@ import { makeSurround } from "./surround.ts";
 import { THEMES } from "./themes.ts";
 import { tundraLightBanks } from "./env/tundraBanks.ts";
 
-export function makeProps(def: ArenaDef, fog: THREE.Color, fogDensity: number, arena?: Arena): THREE.Group {
+export function makeProps(
+  def: ArenaDef,
+  fog: THREE.Color,
+  fogDensity: number,
+  arena?: Arena,
+  /** Made ahead (Game.build: the two in separate slices); made here otherwise. */
+  env = makeSurround(def, THEMES[def.theme ?? def.name] ?? THEMES.test),
+): THREE.Group {
   const root = new THREE.Group();
-  const env = makeSurround(def, THEMES[def.theme ?? def.name] ?? THEMES.test);
   if (env) {
     root.add(env.root);
     // the game loop drives it like the Stadium's crowd (game.ts: props.userData.crowd.update(world))

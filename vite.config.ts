@@ -22,6 +22,7 @@ import { createRelay } from "@kindling/net/relay";
 import { landing } from "./site/vite.ts";
 import { stripTopMip } from "./tools/lib/ktxlod.ts";
 import { litePath, wantsLite } from "./tools/lib/litetex.ts";
+import { meshSplit } from "./tools/lib/meshsplit.ts";
 
 // The build id online peers compare (another build would desync: the relay refuses the join): UTC yymmdd.hhmm of
 // the dev server's start or of the build.
@@ -29,7 +30,7 @@ const d = new Date();
 const p2 = (n: number) => String(n).padStart(2, "0");
 const BUILD = `${String(d.getUTCFullYear()).slice(2)}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())}.${p2(d.getUTCHours())}${p2(d.getUTCMinutes())}`;
 
-const GZIP = /\.(js|css|html|json|wasm|glb|ttf|svg|txt|mjs)$/;
+const GZIP = /\.(js|css|html|json|wasm|glb|bin|ttf|svg|txt|mjs)$/;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -44,19 +45,29 @@ function assetVersions(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dir of ["light", "textures", "models", "basis", "draco"])
     for (const f of walk(join("public", dir))) {
-      const v = createHash("sha1").update(LIGHT_CODEC).update(readFileSync(f)).digest("hex").slice(0, 8);
+      const v = createHash("sha1")
+        .update(f.endsWith(".d.png") ? DIR_CODEC : LIGHT_CODEC)
+        .update(readFileSync(f))
+        .digest("hex")
+        .slice(0, 8);
       const rel = f.slice("public/".length);
       out[rel] = v;
       if (dir === "light" && rel.endsWith(".png"))
-        out[rel.slice(0, -4) + ".webp"] = out[rel.slice(0, -4) + ".m.webp"] = v;
+        // (<arena>.webp / .m.webp; the direction map's MOBILE copy is <arena>.m.d.webp)
+        out[rel.slice(0, -4) + ".webp"] = out[mobileLight(rel)] = v;
       // (the MOBILE preset's copies, release() below: a KTX2 one mip down, an image or a model's images at 1024 px)
       if (dir === "textures" && rel.endsWith(".ktx2")) out[litePath(rel)] = v;
       if ((dir === "textures" || dir === "models") && wantsLite(rel, readFileSync(f))) out[litePath(rel)] = v;
     }
   return out;
 }
+/** light/<arena>.png -> light/<arena>.m.webp, light/<arena>.d.png -> light/<arena>.m.d.webp */
+const mobileLight = (png: string) =>
+  png.endsWith(".d.png") ? png.slice(0, -6) + ".m.d.webp" : png.slice(0, -4) + ".m.webp";
 /** Bumped when the build's own encodings of public/ files change (the light maps' WebP settings). */
 const LIGHT_CODEC = "1";
+/** The same for the light direction maps (tools/lightwebp.py --dir). */
+const DIR_CODEC = "2";
 
 function release(dist: string): void {
   // release gate: a draft lightmap (pnpm bake --draft) never ships; RB_ALLOW_DRAFT=1 for a local perf build
@@ -72,15 +83,17 @@ function release(dist: string): void {
   const todo: string[] = [];
   const pngs = walk(join(dist, "light")).filter((f) => f.endsWith(".png"));
   const keys = (png: string) => {
-    const h = createHash("sha1").update(readFileSync(png)).digest("hex");
+    const h =
+      createHash("sha1").update(readFileSync(png)).digest("hex") + (png.endsWith(".d.png") ? `.d${DIR_CODEC}` : "");
     return [join(cache, h + ".webp"), join(cache, h + ".m.webp")];
   };
-  for (const png of pngs) for (const key of keys(png)) if (!existsSync(key)) todo.push(png, key);
+  for (const png of pngs)
+    for (const key of keys(png)) if (!existsSync(key)) todo.push(png.endsWith(".d.png") ? `--dir=${png}` : png, key);
   if (todo.length) execFileSync("python3", ["tools/lightwebp.py", ...todo], { stdio: "inherit" });
   for (const png of pngs) {
     const [full, half] = keys(png);
     copyFileSync(full, png.slice(0, -4) + ".webp");
-    copyFileSync(half, png.slice(0, -4) + ".m.webp");
+    copyFileSync(half, mobileLight(png));
     rmSync(png);
   }
   // the MOBILE preset's arena textures: each KTX2 without its largest mip (tools/lib/ktxlod.ts: lossless)
@@ -133,6 +146,7 @@ export default defineConfig({
     __ASSETS__: process.argv.includes("build") ? JSON.stringify(assetVersions()) : "undefined",
   },
   plugins: [
+    meshSplit(),
     // the landing page (site/): /site/ on the dev server, /play = the game; copied into dist/site by the build
     landing(),
     createRelay({ kinds: ["rushbattle"], maxPeers: 6 }).vitePlugin(),

@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: an old American downtown at dusk: brownstone, limestone, cast iron, soot, damp.
+
+Top left cell: brownstone ashlar pier blocks, sooty red-brown sandstone, tooled vertical chisel marks, deep joints (3 m across).
+Top centre cell: underside of a parking garage: white painted concrete waffle slab, square coffers, peeling paint, water stains (4 m across).
+Top right cell: limestone cornice course: horizontal moulded bands, carved egg-shaped repeat, soot in the hollows (2 m across).
+Middle left cell: glazed terracotta wall coping tiles in a row, brown-green glaze, crazed, chipped edges (2 m across).
+Centre cell: black painted cast iron, thick layered paint with chips and orange rust, fine casting grain (1 m across).
+Middle right cell: board-formed retaining wall concrete, horizontal plank lines, soot, dark water runs straight down (4 m across).
+Bottom left cell: scored street concrete: transverse grooves, oil drips, tyre polish, aggregate showing (4 m across).
+Bottom centre cell: rough split granite kerb blocks in a row, grey-pink, sparkling grain, mossy joints (2 m across).
+Bottom right cell: dark green pressed-tin panels with a small square embossed pattern, chipped paint, rust (2 m across).

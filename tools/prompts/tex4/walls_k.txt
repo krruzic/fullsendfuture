@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: nine different large perimeter walls, each a heavily weathered repaired state of its material, strictly flat evenly lit scans.
+
+Top left cell: olive-yellow steel wall sheeting patched with overlapping riveted repair plates in slightly different yellows, long horizontal bumper scrapes, dried clay (4 m across).
+Top centre cell: teal steel wall plates with welded-on lighter teal repair patches, vertical stiffener ribs, weld beads, old bolt holes, grease (4 m across).
+Top right cell: cold blue-grey insulated wall panels half covered by rime ice and packed snow in the horizontal seams, dents, frost feathers (4 m across).
+Middle left cell: grey concrete wall with rectangular cement repair patches in different greys, a horizontal construction joint, green algae and fine cracks (5 m across).
+Centre cell: sooty red-brown brick wall with bricked-up window outlines, repointed patches and a horizontal limestone string course (4 m across).
+Middle right cell: large honed dark grey granite panels in stacked bond, wider horizontal bands of bush-hammered granite between them, dark joints (4 m across).
+Bottom left cell: grey-brown precast concrete wall, rolled-over squares of slightly different grey masonry paint, soot, water stains, exposed aggregate at the bottom edge (4 m across).
+Bottom centre cell: ancient dark ashlar wall with roots, ferns of green moss and wet black streaks, some blocks replaced by thin flat slate courses (4 m across).
+Bottom right cell: board-marked concrete car park wall with a faded white painted lower dado, patched cable chases, scrapes, water runs (4 m across).

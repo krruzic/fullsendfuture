@@ -44,6 +44,8 @@ type P2 = [number, number];
 /** deco: drawn and baked, no collision. ghost: collision only, not drawn. */
 /** tint: albedo multiplier (hex) for this piece (painted containers, cars...). */
 /** tag: the set piece it belongs to (tools/hitbox.ts groups and names props by it; no effect on the build). */
+/** skin: which part of a structure it is ("cove", "leg", "fascia" ...; view only): the arena's textures.json gives parts
+ * and set pieces (by tag) their own materials ("skins"). */
 /** mover: part of the moving platform with this id (ArenaDef.lifts): collision only, at its rest position. */
 type Flags = {
   deco?: boolean;
@@ -52,6 +54,7 @@ type Flags = {
   col?: string;
   tint?: string;
   tag?: string;
+  skin?: string;
   mover?: string;
   /** With surf Launch (a boost ramp's strip): the speed (m/s) a car leaves it at. With surf Pad: the speed the
    * strip pushes up to and no further (none: tuning boost.speed). */
@@ -129,6 +132,9 @@ export interface MeshModel {
   colTris: number;
   colPos: string;
   colIdx: string;
+  /** In the release build the drawn arrays (pos .. idx) are empty here and in this file, one after the other
+   * (tools/lib/meshsplit.ts); giveDrawn() must hand it over before anything reads them. */
+  drawn?: { url: string; sizes: number[] };
 }
 
 export interface ArenaDef {
@@ -215,12 +221,17 @@ export interface Tri {
   lm?: { k: number; uv: [number, number, number, number, number, number] };
   /** A model's triangle: its texture name and corner uvs (MeshModel). */
   tex?: { name: string; uv: [number, number, number, number, number, number]; mark?: number };
+  /** The piece's skin and tag (view only: src/view/matNames.ts skinOf). */
+  part?: [string | undefined, string | undefined];
 }
 
 export interface Arena {
   def: ArenaDef;
-  /** Everything drawn: the collision triangles first (index = the collision world's), then the deco. */
-  tris: Tri[];
+  /** The collision triangles (index = the collision world's): all the sim needs. */
+  col: Tri[];
+  /** Everything drawn: the collision triangles first, then the deco (most of them): built when first read, which
+   * the client leaves to its worker (src/view/arenaGeo.ts). */
+  readonly tris: Tri[];
   /** How many of `tris` are collision triangles. */
   nCol: number;
   world: CollisionWorld;
@@ -324,29 +335,65 @@ function unb64(s: string): Uint8Array {
   }
   return out;
 }
-const decoded = new WeakMap<MeshModel, Record<string, Int16Array | Int8Array | Uint16Array>>();
-function unpack(m: MeshModel) {
-  let d = decoded.get(m);
+const files = new Map<string, Uint8Array>();
+/** A model's file (MeshModel.drawn), once fetched. */
+export function giveDrawn(url: string, bytes: ArrayBuffer): void {
+  files.set(url, new Uint8Array(bytes));
+}
+/** The files the arena's drawn meshes (and `extra` models) still need. */
+export function drawnFiles(def: ArenaDef, extra: MeshModel[] = []): string[] {
+  const all = [...def.prims.flatMap((p) => (p.t === "mesh" && p.part === "draw" ? [p.model] : [])), ...extra];
+  return [...new Set(all.flatMap((m) => (m.drawn && !files.has(m.drawn.url) ? [m.drawn.url] : [])))];
+}
+
+type Arrays = Record<string, Int16Array | Int8Array | Uint16Array>;
+const decodedDraw = new WeakMap<MeshModel, Arrays>(),
+  decodedCol = new WeakMap<MeshModel, Arrays>();
+/** The model's arrays; the drawn ones only when asked for (the sim asks for the collision mesh alone). */
+function unpack(m: MeshModel, part: "draw" | "col") {
+  let d = (part === "draw" ? decodedDraw : decodedCol).get(m);
   if (!d) {
-    const view = <T>(s: string, C: { new (b: ArrayBuffer): T }) => new C(unb64(s).slice().buffer as ArrayBuffer);
-    d = {
-      pos: view(m.pos, Int16Array),
-      nrm: view(m.nrm, Int8Array),
-      uv: view(m.uv, Uint16Array),
-      lm: view(m.lm, Int16Array),
-      isl: view(m.isl, Uint16Array),
-      idx: view(m.idx, Uint16Array),
-      colPos: view(m.colPos, Int16Array),
-      colIdx: view(m.colIdx, Uint16Array),
+    const view = <T>(s: string, C: { new (b: ArrayBuffer): T }, k = -1) => {
+      if (k < 0 || !m.drawn) return new C(unb64(s).slice().buffer as ArrayBuffer);
+      const file = files.get(m.drawn.url);
+      if (!file) throw new Error(`the mesh file ${m.drawn.url} is not loaded`);
+      const at = m.drawn.sizes.slice(0, k).reduce((a, b) => a + b, 0);
+      return new C(file.slice(at, at + m.drawn.sizes[k]).buffer as ArrayBuffer);
     };
-    decoded.set(m, d);
+    if (part === "col") {
+      d = { colPos: view(m.colPos, Int16Array), colIdx: view(m.colIdx, Uint16Array) };
+      decodedCol.set(m, d);
+    } else {
+      d = {
+        pos: view(m.pos, Int16Array, 0),
+        nrm: view(m.nrm, Int8Array, 1),
+        uv: view(m.uv, Uint16Array, 2),
+        lm: view(m.lm, Int16Array, 3),
+        isl: view(m.isl, Uint16Array, 4),
+        idx: view(m.idx, Uint16Array, 5),
+      };
+      decodedDraw.set(m, d);
+    }
   }
   return d;
 }
 
+export interface MeshArrays {
+  pos: Float32Array;
+  nrm: Float32Array;
+  uv: Float32Array;
+  idx: Uint16Array;
+}
+const given = new WeakMap<MeshModel, MeshArrays>();
+/** Hands over a model's drawn mesh unpacked elsewhere (the arena worker: src/view/arenaPrep.ts). */
+export function giveMesh(m: MeshModel, a: MeshArrays): void {
+  given.set(m, a);
+}
 /** A model's drawn mesh as plain arrays (metres, unit normals, texture uvs): for pieces the view draws itself. */
-export function meshArrays(m: MeshModel): { pos: Float32Array; nrm: Float32Array; uv: Float32Array; idx: Uint16Array } {
-  const d = unpack(m);
+export function meshArrays(m: MeshModel): MeshArrays {
+  const have = given.get(m);
+  if (have) return have;
+  const d = unpack(m, "draw");
   return {
     pos: Float32Array.from(d.pos as Int16Array, (v) => v / 1000),
     nrm: Float32Array.from(d.nrm as Int8Array, (v) => v / 127),
@@ -362,7 +409,7 @@ function meshPrim(
   T: (x: number, y: number, z: number) => V3,
   q: Quat,
 ): void {
-  const d = unpack(p.model);
+  const d = unpack(p.model, p.part);
   const col = p.col ?? DEFAULT_COL;
   const mat = p.mat ?? Mat.Prop;
   const [kx, ky, kz] = p.scale ?? [1, 1, 1];
@@ -826,12 +873,14 @@ function sweep(
   }
 }
 
-export function buildArena(def: ArenaDef): Arena {
+/** The arena's collision triangles (movers last) and, unless `colOnly`, its deco. */
+function buildTris(def: ArenaDef, colOnly: boolean) {
   const col: Tri[] = [];
   const deco: Tri[] = [];
   const moving = new Map<string, Tri[]>();
   CHART = 0;
   for (const p of def.prims) {
+    if (colOnly && p.deco && !p.mover) continue;
     let out = p.deco ? deco : col;
     if (p.mover) {
       if (!moving.has(p.mover)) moving.set(p.mover, []);
@@ -841,6 +890,7 @@ export function buildArena(def: ArenaDef): Arena {
     addPrim(out, p);
     if (p.ghost || p.mover) for (let i = n0; i < out.length; i++) out[i].hidden = true;
     if (p.tint) for (let i = n0; i < out.length; i++) out[i].tint = p.tint;
+    if (!colOnly && (p.skin || p.tag)) for (let i = n0; i < out.length; i++) out[i].part = [p.skin, p.tag];
     if (p.t === "lathe" || p.t === "sweep" || p.t === "poly") {
       let lo = Infinity,
         hi = -Infinity;
@@ -855,7 +905,27 @@ export function buildArena(def: ArenaDef): Arena {
     movers.push({ id, first: col.length, count: tris.length });
     col.push(...tris);
   }
-  return { def, tris: [...col, ...deco], nCol: col.length, world: new CollisionWorld(col, 4, dynFrom), movers };
+  return { col, deco, dynFrom, movers };
+}
+
+export function buildArena(def: ArenaDef): Arena {
+  const { col, dynFrom, movers } = buildTris(def, true);
+  let all: Tri[] | null = null;
+  return {
+    def,
+    col,
+    get tris() {
+      if (!all) {
+        // (both lists again: the lightmap charts are numbered across them in the order of the pieces)
+        const b = buildTris(def, false);
+        all = [...b.col, ...b.deco];
+      }
+      return all;
+    },
+    nCol: col.length,
+    world: new CollisionWorld(col, 4, dynFrom),
+    movers,
+  };
 }
 
 /** A boost pad: chevrons pushing toward yaw. */

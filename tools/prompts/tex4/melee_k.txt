@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: an old aircraft hangar at night: teal and sea-green industrial paint, yellow safety paint, bare aluminium.
+
+Top left cell: teal painted riveted steel wall plates, big faded patches, paint flaking to grey primer and rust round the rivets, oil runs straight down (4 m across).
+Top centre cell: underside of a steel mezzanine: dark teal corrugated steel decking crossed by painted steel joists every quarter of the cell, dust and rust (4 m across).
+Top right cell: dark teal painted built-up steel column face, vertical rows of rivets along both edges, chipped paint, grease (1.5 m across).
+Middle left cell: yellow painted steel channel, horizontal, scraped and chipped to dark steel, bolt heads evenly spaced (2 m across).
+Centre cell: safety yellow powder-coated steel worn to bare metal in many small patches, scratches, grime (1 m across).
+Middle right cell: black rubber bumper strip moulded with horizontal ridges, scuffed grey, paint transfer streaks (1.5 m across).
+Bottom left cell: galvanised steel cable tray lid, dull grey, horizontal fold lines, screws, dust (2 m across).
+Bottom centre cell: brushed aluminium tank skin, vertical riveted seams, horizontal weld lines, fine circular polish marks, fuel stains (3 m across).
+Bottom right cell: safety orange painted heavy steel plate, chipped edges, black grease streaks, welds (2 m across).

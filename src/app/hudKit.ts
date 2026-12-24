@@ -4,6 +4,7 @@
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import arUrl from "../../assets/fonts/Archivo.woff2?url";
 import jbUrl from "../../assets/fonts/JetBrainsMono.woff2?url";
+import type { HudCtx } from "./hudGl.ts";
 
 export const INK = "#0a0b0f";
 export const PAPER = "#f2efe8";
@@ -61,7 +62,11 @@ const BIG = 900;
 export class SpriteCache {
   private map = new Map<string, Sprite>();
   private measure = document.createElement("canvas").getContext("2d")!;
-  private page = document.createElement("canvas");
+  /** The atlas (src/app/hudGl.ts keeps a texture of it: `dirty` is what was drawn since it last looked, x, y, w, h). */
+  readonly page = document.createElement("canvas");
+  readonly dirty: [number, number, number, number][] = [];
+  /** Before the atlas starts over. */
+  onClear: (() => void) | null = null;
   private pg: CanvasRenderingContext2D;
   private shelves: { y: number; h: number; x: number }[] = [];
   private top = 0;
@@ -128,6 +133,7 @@ export class SpriteCache {
       g.translate(at.x + ox, at.y + oy);
       draw(g);
       g.restore();
+      if (this.onClear) this.dirty.push([at.x, at.y, cw, ch]);
       s = { c: this.page, sx: at.x, sy: at.y, w: cw, h: ch, ox, oy };
     }
     this.map.set(key, s);
@@ -194,6 +200,8 @@ export class SpriteCache {
   }
 
   clear(): void {
+    this.onClear?.();
+    this.dirty.length = 0;
     this.digitSets.clear();
     this.map.clear();
     this.widths.clear();
@@ -212,7 +220,7 @@ export interface DigitSet {
 }
 
 /** Draw a sprite with its anchor at x, y. */
-export function blit(g: CanvasRenderingContext2D, s: Sprite, x: number, y: number): void {
+export function blit(g: HudCtx, s: Sprite, x: number, y: number): void {
   g.drawImage(s.c, s.sx, s.sy, s.w, s.h, Math.round(x - s.ox), Math.round(y - s.oy), s.w, s.h);
 }
 
@@ -223,7 +231,7 @@ const NUMERIC = /^[0-9.:]+$/;
  * Returns the width.
  */
 export function label(
-  g: CanvasRenderingContext2D,
+  g: HudCtx,
   k: SpriteCache,
   face: Face,
   px: number,

@@ -8,19 +8,13 @@ import * as THREE from "three";
 import type { Car, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { carDef, tyreRadius } from "../sim/cars.ts";
-import {
-  Arms,
-  loadCarModels as loadBodies,
-  makeBody,
-  PALETTE,
-  wheelGeometry,
-  wheelMaterial,
-  type Paint,
-} from "./carModels.ts";
+import { Arms, loadCarModels as loadBodies, makeBody, PALETTE, rimCell, type Paint } from "./carModels.ts";
 import { loadWeaponModels, RoofWeapon } from "./weapons.ts";
 import { makeWings, poseWings } from "./carWings.ts";
-import { setWheelSpin } from "./tyres.ts";
+import { wheelSpin } from "./tyres.ts";
+import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
+import { rnd } from "./rand.ts";
 
 /** Car bodies, wheels and the roof weapons. */
 export async function loadCarModels(ids?: readonly string[]): Promise<void> {
@@ -28,11 +22,9 @@ export async function loadCarModels(ids?: readonly string[]): Promise<void> {
 }
 
 interface WheelView {
-  /** Positioned and steered on the strut. */
-  holder: THREE.Group;
-  /** Spins about X. */
-  spin: THREE.Group;
-  mesh: THREE.Mesh;
+  /** Where the wheel is, on its strut in the car's frame or flying in the world (drawn with all the others:
+   * src/view/wheelBatch.ts). */
+  mesh: THREE.Object3D;
   front: boolean;
   left: boolean;
   /** Flying off (debris) since this time; null = on the car. */
@@ -60,29 +52,46 @@ export interface CarView {
   weapon: RoofWeapon;
   /** Exposed-wheel suspension arms (open-wheelers), or null. */
   arms: Arms | null;
+  /** The wheels' tread blur and normal strength. */
+  spin: { blur: number; k: number };
   /** The weapon flying off the wreck. */
   weaponOff: Flying | null;
 }
 
+/** The contact shadow: the car's plan (a soft-edged rounded box), dark under the sills, a faint wide penumbra. */
 const shadowTex = (() => {
+  const W = 64,
+    H = 128;
   const c = document.createElement("canvas");
-  c.width = c.height = 64;
+  c.width = W;
+  c.height = H;
   const g = c.getContext("2d")!;
-  const grd = g.createRadialGradient(32, 32, 4, 32, 32, 31);
-  grd.addColorStop(0, "rgba(0,0,0,0.55)");
-  grd.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
+  const im = g.createImageData(W, H);
+  const ss = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      // metres from the middle of a 4.4 x 8 plane; the car about 2 x 4.4
+      const px = Math.abs(((x + 0.5) / W - 0.5) * 4.4) - 0.8,
+        py = Math.abs(((y + 0.5) / H - 0.5) * 8) - 1.95;
+      const d = Math.hypot(Math.max(px, 0), Math.max(py, 0)) + Math.min(Math.max(px, py), 0);
+      im.data[(y * W + x) * 4 + 3] = 255 * (0.62 * (1 - ss(0.1, 0.85, d)) + 0.2 * (1 - ss(0.3, 1.4, d)));
+    }
+  g.putImageData(im, 0, 0);
   return new THREE.CanvasTexture(c);
 })();
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const X = new THREE.Vector3(1, 0, 0),
+  Y = new THREE.Vector3(0, 1, 0);
+const HALF = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI);
+const turn = new THREE.Quaternion();
+const rand = (a: number, b: number) => a + rnd() * (b - a);
 
 export class CarViews {
   views: CarView[] = [];
   readonly root = new THREE.Group();
   /** Wheels flying loose in the world. */
   private loose: { w: WheelView; f: Flying }[] = [];
+  private wheelParts: WheelPart[] = [];
 
   constructor(
     private world: World,
@@ -90,6 +99,10 @@ export class CarViews {
     paints: Paint[],
   ) {
     world.cars.forEach((car, i) => this.views.push(this.make(car, paints[i % paints.length])));
+    RoofWeapon.shareCowls(this.views.map((v) => v.weapon));
+    const wheels = new WheelBatches(this.wheelParts);
+    this.root.add(wheels.root);
+    this.root.userData.beforeView = (cam: THREE.Camera, i: number) => wheels.beforeView(cam, i);
   }
 
   private make(car: Car, paint: Paint): CarView {
@@ -100,16 +113,21 @@ export class CarViews {
     const weapon = new RoofWeapon(car.model, new THREE.Color(PALETTE[paint.zones[0]] ?? paint.zones[0]), bu);
     root.add(weapon.root);
     weapon.seat(body);
-    const mat = wheelMaterial(paint.rim, bu);
+    const { cell, tint } = rimCell(paint.rim);
+    const wheelsSpin = { blur: 0, k: 1 };
     const wheels: WheelView[] = car.body.wheels.map((sw) => {
-      const holder = new THREE.Group();
-      const spin = new THREE.Group();
-      const mesh = new THREE.Mesh(wheelGeometry(car.parts?.tyres), mat);
-      if (!sw.left) mesh.rotation.y = Math.PI;
-      spin.add(mesh);
-      holder.add(spin);
-      root.add(holder);
-      return { holder, spin, mesh, front: sw.front, left: sw.left, off: null };
+      const mesh = new THREE.Object3D();
+      this.wheelParts.push({
+        o: mesh,
+        tyre: car.parts?.tyres ?? "stock",
+        cell,
+        tint,
+        spin: wheelsSpin,
+        local: bu.uLocal.value,
+        rim: bu.uRim.value,
+      });
+      root.add(mesh);
+      return { mesh, front: sw.front, left: sw.left, off: null };
     });
     const arms = Arms.for(car.model);
     if (arms) root.add(arms.mesh);
@@ -133,7 +151,7 @@ export class CarViews {
     shield.visible = false;
     root.add(shield);
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 5.2),
+      new THREE.PlaneGeometry(4.4, 8),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
@@ -151,15 +169,17 @@ export class CarViews {
       hulk: null,
       weapon,
       arms,
+      spin: wheelsSpin,
       weaponOff: null,
     };
   }
 
-  /** Car i's local light (baked light where it is) and rim light. */
-  setLight(i: number, local: THREE.Color, rim: THREE.Color): void {
+  /** Car i's local light (baked light where it is, and the way toward it) and rim light. */
+  setLight(i: number, local: THREE.Color, rim: THREE.Color, toward: THREE.Vector3): void {
     const u = (this.views[i].body.material as THREE.Material).userData.u;
     u.uLocal.value.copy(local);
     u.uRim.value.copy(rim);
+    u.uToward.value.copy(toward);
   }
 
   /** Wheel size on a car: radius (physics, with the cheat) and tyre width. */
@@ -194,16 +214,13 @@ export class CarViews {
     this.loose.push({ w, f });
   }
 
-  /** Put a flung / knocked-off wheel back on its strut. */
-  private reattach(w: WheelView): void {
+  /** Put a flung / knocked-off wheel back on its strut (sync poses it there). */
+  private reattach(v: CarView, w: WheelView): void {
     if (!w.off) return;
     this.loose = this.loose.filter((l) => l.w !== w);
     w.off = null;
-    w.mesh.position.set(0, 0, 0);
-    w.mesh.quaternion.identity();
     w.mesh.visible = true;
-    if (!w.left) w.mesh.rotation.set(0, Math.PI, 0);
-    w.spin.add(w.mesh);
+    v.root.add(w.mesh);
   }
 
   /** `poses`: the cars' render-frame poses (src/view/poses.ts); without them each car's latest tick. */
@@ -217,7 +234,7 @@ export class CarViews {
         const at = v.root.position.clone();
         for (const w of v.wheels) if (!w.off) this.fling(v, w, at, rand(9, 14), this.wheelSize(car, w.front)[0]);
         v.hulk = {
-          vel: new THREE.Vector3(b.vel.x * 0.5, 7 + Math.random() * 3, b.vel.z * 0.5),
+          vel: new THREE.Vector3(b.vel.x * 0.5, 7 + rnd() * 3, b.vel.z * 0.5),
           rot: new THREE.Vector3(rand(-3, 3), rand(-2, 2), rand(-4, 4)),
           life: 0,
           r: 0.6,
@@ -228,7 +245,7 @@ export class CarViews {
       if (!v.alive && car.alive) {
         v.hulk = null;
         (v.body.material as THREE.Material).userData.u.uBurn.value = 0;
-        for (const w of v.wheels) this.reattach(w);
+        for (const w of v.wheels) this.reattach(v, w);
         v.weaponOff = null;
         v.root.add(v.weapon.root);
         v.weapon.reset();
@@ -258,18 +275,20 @@ export class CarViews {
         if (sw.lost && !w.off) {
           const p = v.root.localToWorld(new THREE.Vector3(0, 0, 0));
           this.fling(v, w, p, 5, this.wheelSize(car, w.front)[0]);
-        } else if (!sw.lost && w.off) this.reattach(w);
+        } else if (!sw.lost && w.off) this.reattach(v, w);
         const [r, width] = this.wheelSize(car, w.front);
         const len = sw.contact ? c.suspRest - sw.comp : c.suspRest;
         const x = sw.hp.x + Math.sign(sw.hp.x) * width * spread;
-        w.holder.position.set(x, c.wheelY - len, sw.hp.z);
         v.arms?.pose(k, w.front, x, c.wheelY - len, sw.hp.z, width, r);
-        w.holder.rotation.set(0, w.front ? b.steer : 0, 0);
         if (!sw.lost) fastest = Math.max(fastest, Math.hypot(b.vel.x, b.vel.y, b.vel.z) / r);
-        w.spin.rotation.x = sw.spin;
-        if (!w.off) w.mesh.scale.set(width, r, r);
+        if (w.off) return;
+        w.mesh.position.set(x, c.wheelY - len, sw.hp.z);
+        // steered about Y, spun about X, the right side's wheels turned round
+        w.mesh.quaternion.setFromAxisAngle(Y, w.front ? b.steer : 0).multiply(turn.setFromAxisAngle(X, sw.spin));
+        if (!w.left) w.mesh.quaternion.multiply(HALF);
+        w.mesh.scale.set(width, r, r);
       });
-      setWheelSpin(v.wheels[0].mesh.material as THREE.Material, fastest, 1 / 60);
+      wheelSpin(fastest, 1 / 60, v.spin);
       poseWings(car.model, v.wings, b.wingsOpen);
       v.weapon.update(car, time, dt);
       v.shield.visible = time < car.shieldUntil;
@@ -283,9 +302,9 @@ export class CarViews {
         v.shadow.position.set(hit.point.x, hit.point.y + 0.04, hit.point.z);
         const yaw = Math.atan2(2 * (b.q.w * b.q.y + b.q.x * b.q.z), 1 - 2 * (b.q.y * b.q.y + b.q.x * b.q.x));
         v.shadow.rotation.set(-Math.PI / 2, 0, yaw);
-        const k = Math.max(0, 1 - h / 25);
+        const k = Math.max(0, 1 - h / 18) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, 0.8, 4));
         (v.shadow.material as THREE.MeshBasicMaterial).opacity = k;
-        v.shadow.scale.setScalar(1 + h * 0.04);
+        v.shadow.scale.setScalar(1 + Math.max(0, h - 0.6) * 0.05);
       } else v.shadow.visible = false;
       v.shadowOn = v.shadow.visible;
     });
@@ -320,6 +339,8 @@ export class CarViews {
 
   /** View-only debris physics: gravity, bounces on the arena floor, spin dying down. */
   private tumble(o: THREE.Object3D, f: Flying, dt: number, r: number): void {
+    // (a frame with no time in it: a bounce would still flip and damp the speed)
+    if (dt <= 0) return;
     const g = this.T.sim.gravity;
     f.vel.y -= g * dt;
     o.position.addScaledVector(f.vel, dt);

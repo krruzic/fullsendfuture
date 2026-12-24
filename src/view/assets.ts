@@ -4,7 +4,12 @@
 // `?v=<hash>` and tools/server.ts answers those with a year's cache (a deploy changes the hash of what changed, so
 // nothing stale and nothing downloaded twice). The dev server has no versions.
 import * as THREE from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  GLTFLoader,
+  type GLTF,
+  type GLTFLoaderPlugin,
+  type GLTFParser,
+} from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
 const VERSIONS: Record<string, string> = typeof __ASSETS__ === "undefined" ? {} : __ASSETS__;
@@ -41,6 +46,45 @@ export function keep<T extends THREE.Texture>(t: T): T {
   return t;
 }
 
+const late = new Set<Promise<unknown>>();
+/** Something of the arena's picture that comes in after its match is built (a dressing's texture, lettering painted
+ * again in its own font): the arena counts as loaded, and its reflections are taken, once every one of them is in. */
+export function dressing<T>(p: Promise<T>): Promise<T> {
+  late.add(p);
+  const done = () => late.delete(p);
+  p.then(done, done);
+  return p;
+}
+/** Resolves when nothing `dressing` was told of is on its way. */
+export async function dressed(): Promise<void> {
+  while (late.size) {
+    await Promise.allSettled([...late]);
+    // (what waits on them runs first)
+    await new Promise((r) => setTimeout(r));
+  }
+}
+
+const files = new Map<string, Promise<THREE.Texture>>();
+/** An image file several GLBs name (the debris pieces' palette) is fetched, and put on the GPU, once. */
+function sharedImages(parser: GLTFParser): GLTFLoaderPlugin {
+  return {
+    name: "rush-shared-images",
+    loadTexture(i) {
+      const json = parser.json as { textures: { source: number }[]; images?: { uri?: string }[] };
+      const { source } = json.textures[i];
+      const uri = json.images?.[source]?.uri;
+      if (!uri || uri.startsWith("data:")) return null as unknown as Promise<THREE.Texture>;
+      const key = `${(parser.options as { path: string }).path}${uri}`;
+      let t = files.get(key);
+      if (!t) {
+        const loader = (parser as unknown as { textureLoader: THREE.Loader }).textureLoader;
+        files.set(key, (t = parser.loadTextureImage(i, source, loader)));
+      }
+      return t;
+    },
+  };
+}
+
 let draco: DRACOLoader | null = null;
 let users = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +98,7 @@ export function loadGlb(url: string): Promise<GLTF> {
     clearTimeout(idle);
     draco ??= new DRACOLoader().setDecoderPath("draco/");
     users++;
-    p = new GLTFLoader().setDRACOLoader(draco).loadAsync(url);
+    p = new GLTFLoader().setDRACOLoader(draco).register(sharedImages).loadAsync(url);
     glbs.set(key, p);
     const done = () => {
       if (--users > 0) return;

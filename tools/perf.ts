@@ -266,12 +266,15 @@ async function glCounters(frames: number): Promise<Record<string, number>> {
                     : k === "bindFramebuffer"
                       ? "fboBinds"
                       : "state";
+  // (the culling's own drawArrays / drawElements sit on the context object: wrapped, and put back)
+  const own = new Map<string, unknown>();
+  for (const k of Object.keys(gl)) if (typeof gl[k] === "function") own.set(k, gl[k]);
   const patched: string[] = [];
   for (let o = Object.getPrototypeOf(gl); o && o !== Object.prototype; o = Object.getPrototypeOf(o))
     for (const k of Object.getOwnPropertyNames(o)) {
       const d = Object.getOwnPropertyDescriptor(o, k);
       if (!d || typeof d.value !== "function" || k === "constructor") continue;
-      const f = d.value as (...a: unknown[]) => unknown;
+      const f = (own.get(k) ?? d.value) as (...a: unknown[]) => unknown;
       const kd = kind(k);
       const isBuf = kd === "bufUploads";
       gl[k] = function (this: unknown, ...a: unknown[]) {
@@ -293,7 +296,10 @@ async function glCounters(frames: number): Promise<Record<string, number>> {
     };
     requestAnimationFrame(f);
   });
-  for (const k of patched) delete gl[k];
+  for (const k of patched) {
+    delete gl[k];
+    if (own.has(k)) gl[k] = own.get(k);
+  }
   for (const k in c) c[k] = +(c[k] / frames).toFixed(k === "bufKB" ? 1 : 0);
   c.programs = rb.renderer.gl.info.programs?.length ?? 0;
   return c;

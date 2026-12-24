@@ -24,7 +24,9 @@ import {
   wire,
   type Spark,
   type V3,
+  HASH_GLSL,
 } from "./kit.ts";
+import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 
 const HX = 124,
   HZ = 84;
@@ -83,8 +85,7 @@ export function tundra(c: EnvCtx): Surround {
     fill: lin("#86969c"),
   });
   const snow = lin("#dfe8f4"),
-    rock = lin("#6a7080"),
-    ice = lin("#c4d2e2");
+    ice = as("render", lin("#c4d2e2"));
   const inLake = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 0.97;
   const nearHall = (x: number, z: number) => Math.abs(x) < HX + 2 && Math.abs(z) < HZ + 2;
   root.add(snowTerrain(c, b, moonDir, nearHall));
@@ -102,7 +103,7 @@ export function tundra(c: EnvCtx): Surround {
       r = 0.3 + R() * 0.5;
     const x = LAKE.x + Math.cos(a) * LAKE.rx * r,
       z = LAKE.z + Math.sin(a) * LAKE.rz * r;
-    const col = [lin("#b85a48"), lin("#5a86b0"), lin("#b0a058")][i % 3];
+    const col = as("timber", [lin("#b85a48"), lin("#5a86b0"), lin("#b0a058")][i % 3]);
     b.box(x, -0.6, z, 3, 2.4, 2.4, R() * 3, col, { faces: "xXzZ" });
     b.quad(
       [x - 1.6, 1.8, z - 1.3],
@@ -124,9 +125,9 @@ export function tundra(c: EnvCtx): Surround {
   }
   // the lodge: a two-storey timber hall under a steep snowy roof with closed gables, a stone chimney, a lit porch
   // facing the hall, warm windows (the lamps above light the snow round it)
-  const wood = lin("#b08e74"),
-    roofC = lin("#c8d4e4"),
-    stone = lin("#a8a49c");
+  const wood = as("timber", lin("#b08e74")),
+    roofC = as("snow", lin("#c8d4e4")),
+    stone = as("ashlar", lin("#a8a49c"));
   const ly = height(LODGE.x, LODGE.z);
   const L = { w: 14, d: 40, h: 7.5, r: 6 };
   b.box(LODGE.x, ly - 2, LODGE.z, L.w, L.h + 2, L.d, 0, wood, { fac: [Win.Lodge, 3] });
@@ -235,8 +236,8 @@ export function tundra(c: EnvCtx): Surround {
     lights.push({ p0: [x, height(x, z) + 2, z], col: mul(lin("#ffb060"), 1.2 + R()), size: 0.8 });
   }
   // pine forests on the hills: tiered cones, snow lying on each tier's upper half, the moon side lit
-  const pine = lin("#8fb0a6"),
-    pineSnow = mul(snow, 1.15);
+  const pine = as("pine", lin("#8fb0a6")),
+    pineSnow = as("pine", mul(snow, 1.15));
   let n = 0;
   const maxTrees = c.lite ? 600 : 1000;
   for (let i = 0; i < 6000 && n < maxTrees; i++) {
@@ -267,7 +268,7 @@ export function tundra(c: EnvCtx): Surround {
           [0.3, g + h * 0.2],
         ],
         4,
-        lin("#4a3a30"),
+        as("timber", lin("#4a3a30")),
       );
     for (let k = 0; k < tiers; k++) {
       const f = k / tiers;
@@ -461,6 +462,7 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
       lift: { value: new THREE.Vector4(la[0], la[2], lb[0], lb[2]) },
       lite: { value: c.lite ? 1 : 0 },
       tNoise: { value: noiseTexture() },
+      ...envUniforms(),
     },
     vertexShader: /* glsl */ `
       attribute vec3 aLit; varying vec3 vLit; varying vec3 vW; varying vec3 vN;
@@ -472,6 +474,8 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
     fragmentShader: /* glsl */ `
       uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
       uniform vec3 moon; uniform vec3 moonCol; uniform vec3 snowCol; uniform vec3 rockCol; uniform vec4 lift;
+      ${HASH_GLSL}
+      ${ENV_GLSL}
       uniform float lite; uniform sampler2D tNoise;
       varying vec3 vLit; varying vec3 vW; varying vec3 vN;
       vec3 air(vec3 c, float d) {
@@ -482,6 +486,9 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
         float d = length(vW - cameraPosition);
         vec3 n = normalize(vN);
         vec2 p = vW.xz;
+        // the crust close by, the same wind marks at the scale of a hillside; rock faces, hung down the slope
+        vec3 gSnow = envTex(${envL("snow")}.0, p) * mix(vec3(1.0), envTex(${envL("snow")}.0, p.yx / 7.0), 0.9);
+        vec3 gRock = envTex(${envL("rock")}.0, vec2(p.x + p.y, vW.y * 1.6 + (p.x - p.y) * 0.35) / 1.6);
         // drifts: dunes from the shared noise (its gradient tilts the normal), finer ridges near by
         vec4 A = texture2D(tNoise, p / 700.0);
         vec4 Ax = texture2D(tNoise, (p + vec2(5.0, 0.0)) / 700.0), Az = texture2D(tNoise, (p + vec2(0.0, 5.0)) / 700.0);
@@ -494,13 +501,18 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
         // rock: steep faces, broken by noise, in strata
         float rk = 0.8 * smoothstep(0.24, 0.4, slope + (A.g - 0.5) * 0.3);
         vec3 rock = rockCol;
+        // (its gradient before the branch: inside, the pixels along the edge read undefined neighbours)
+        vec2 st = vec2(vW.y * 0.021 + A.r * 0.4, dot(p, vec2(0.0021, 0.0013)));
+        vec2 stx = dFdx(st), sty = dFdy(st);
         if (rk > 0.01) {
-          float strata = texture2D(tNoise, vec2(vW.y * 0.021 + A.r * 0.4, dot(p, vec2(0.0021, 0.0013)))).b;
-          rock *= (0.55 + 0.8 * strata) * (0.75 + 0.5 * Bn.r);
+          float strata = textureGrad(tNoise, st, stx, sty).b;
+          rock *= (0.55 + 0.8 * strata) * (0.75 + 0.5 * Bn.r) * gRock * 1.25;
+          // (snow lies on the ledges)
+          rk *= 1.0 - 0.75 * smoothstep(1.1, 1.7, gRock.g);
         }
         // snow: wind crust in the hollows (greyer), powder on the crests
         float crust = smoothstep(0.45, 0.65, A.r);
-        vec3 sn = snowCol * mix(1.0, 0.8, crust) * (0.92 + 0.16 * h0);
+        vec3 sn = snowCol * mix(1.0, 0.8, crust) * (0.92 + 0.16 * h0) * mix(vec3(1.0), gSnow, 0.9);
         // the piste under the gondola: groomed corduroy, brighter
         vec2 ab = lift.zw - lift.xy;
         float t = clamp(dot(p - lift.xy, ab) / dot(ab, ab), 0.0, 1.0);

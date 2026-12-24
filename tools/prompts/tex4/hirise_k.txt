@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a multi-storey car park at night: grey concrete, galvanised steel, chipped traffic paint.
+
+Top left cell: slipformed concrete wall, horizontal lift lines, fine drag marks, tie holes in rows, tyre and bumper scrapes low contrast (4 m across).
+Top centre cell: painted concrete blockwork wall, running bond, white-grey masonry paint, scuffs, dirty joints (3 m across).
+Top right cell: precast concrete parapet panels with vertical ribs and smooth borders, exposed aggregate, rain streaks (4 m across).
+Middle left cell: underside of a concrete slab: plywood sheet imprint in a regular grid, grease stains, white lime cracks, rust spots (4 m across).
+Centre cell: concrete column face with chamfer lines, white traffic paint chipped off in scales, car paint scrapes along it (2 m across).
+Middle right cell: glossy red painted steel pipe, chipped, dust on it, screw marks (1 m across).
+Bottom left cell: grey powder-coated steel barrier, chipped to bright galvanised metal, bumper scrapes (1 m across).
+Bottom centre cell: aluminium condenser fins, dense fine vertical fins in framed panels, bent and dusty (1.5 m across).
+Bottom right cell: blue-grey painted heavy steel I-beam web, stiffener plates, bolt groups, chipped paint, rust edges (2 m across).

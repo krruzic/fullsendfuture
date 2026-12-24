@@ -73,3 +73,29 @@ biggest thing, re-measure, repeat. Report honestly what gave what.
 `src/view/arenaView.ts` got a small fix on master: boost strips' chevrons are centred per strip (aTuv z = 0.25 on
 boost top faces carries the strip's centre line; one line in the fragment shader before `tuv = uv / sc`). Rebase and
 keep it. Pixel baselines taken before it differ on every boost pad and ramp: re-save your pixdiff baseline from master.
+
+## Round 2 (owner, 2026-12-23 evening): "continue the perf work, finish anything that got tabled, and implement proper culling"
+
+Round 1 landed measuring tools, sim / nav / HUD savings and the loading work, but no frame-time gain: the 2x target
+stands, with no quality loss. No deadline this time: do it properly. Read docs/handoff/perf-render.md, perf-cpu.md
+and perf-load.md first (what was measured, what is parked and why).
+
+Facts from round 1: at 4 players 1080p the frame is GPU-bound (2.3-3.1 ms GPU against ~2 ms main thread); the arena
+fragment shader is the biggest single cost (0.86-1.34 ms), surroundings 0.6-1.1 ms (HIRISE and Downtown draw
+0.8-0.9 M unculled triangles of them), effects 0.3-0.9 ms; draw calls are cheap at x1 and matter on the throttled
+profile. Parked branches: `wt/perf-render-parked` (depth pre-pass, arena pass after other solids, sky last, world
+matrices once a frame: fails pixdiff, cause not found), `perf-cpu-worker` (CPU drivers on a worker: untested online,
+pause, phones; an unexplained small picture difference).
+
+Lanes for round 2 (own worktree each; rebase often; say in docs/handoff/perf2-<lane>.md what you changed in shared files):
+- **cull**: proper culling. Owns how geometry is split and submitted (arena mesh chunks, surroundings, props).
+- **shade**: per-pixel cost and pass order. Owns GLSL and the renderer's passes; first job: make pixdiff trustworthy.
+- **cpu**: main-thread leftovers (bots worker, HUD in WebGL, instancing / fewer draws for the throttled profile).
+- **load**: loading leftovers (arena build off the main thread, mesh data per arena, desktop texture memory).
+
+## Note (2026-12-23): a look-development agent is changing the picture on purpose
+
+A lighting agent (worktree `look`, notes in docs/handoff/look.md) is reworking tone mapping, the arena shader's
+surface model (PBR), image-based lighting, fog and the bakes, at the owner's request. Its merges change every picture.
+When docs/handoff/look.md says "look merged <hash>", rebase and re-save your pixdiff baseline from that master before
+comparing; SHADE: it edits the same shader, so keep your changes structural and rebase often.

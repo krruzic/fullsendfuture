@@ -6,7 +6,7 @@
         "boost",
         "hazard",
         "steel",
-        "glass"
+        "-glass"
       ],
       "shared_b": [
         "corrugated",
@@ -34,38 +34,53 @@
           "sat": 0.45,
           "val": 0.45
         },
-        "glow": 2.2
+        "glow": 2.2,
+        "pbr": [
+          0.45,
+          0
+        ]
       },
       "hazard": {
         "m": 2,
         "bump": 1,
         "rough": 0.6,
-        "vary": 0.25
+        "vary": 0.25,
+        "pbr": [
+          0.5,
+          0.2
+        ]
       },
       "steel": {
         "m": 2,
         "bump": 0.8,
         "rough": 0.35,
-        "vary": 0.2
-      },
-      "glass": {
-        "m": 3,
-        "bump": 0.4,
-        "rough": 0.1
+        "vary": 0.2,
+        "pbr": [
+          0.34,
+          0.8
+        ]
       },
       "corrugated": {
         "m": 2.5,
         "bump": 1.4,
         "rough": 0.55,
         "vary": 0.25,
-        "tint": "#b0b0b0"
+        "tint": "#b0b0b0",
+        "pbr": [
+          0.45,
+          0.35
+        ]
       },
       "concrete": {
         "m": 4,
         "bump": 0.8,
         "rough": 0.8,
         "vary": 0.35,
-        "tint": "#8a8782"
+        "tint": "#8a8782",
+        "pbr": [
+          0.72,
+          0
+        ]
       },
       "rubber": {
         "m": 1.2,
@@ -80,7 +95,11 @@
         "emit": {
           "all": 0.0
         },
-        "glow": 0.7
+        "glow": 0.7,
+        "pbr": [
+          0.15,
+          0
+        ]
       },
       "canvas": {
         "m": 1.5,
@@ -88,18 +107,116 @@
         "rough": 0.85,
         "vary": 0.2
       },
-      "canopy": {
-        "m": 3,
-        "bump": 1,
-        "rough": 0.4,
-        "vary": 0.15,
-        "tint": "#e8e4dc"
-      },
       "patch": {
         "m": 4,
         "bump": 1.0,
         "rough": 0.6,
-        "vary": 0.3
+        "vary": 0.3,
+        "pbr": [
+          0.55,
+          0
+        ]
+      },
+      "k_paint": {
+        "m": 1.5,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.42,
+          -0.5
+        ],
+        "gain": 0.9
+      },
+      "k_walltop": {
+        "m": 3,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.55,
+          0.2
+        ],
+        "gain": 0.9
+      },
+      "k_canvasw": {
+        "m": 1.5,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.9,
+          0
+        ]
+      },
+      "k_housing": {
+        "m": 0.6,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.5,
+          0.4
+        ]
+      },
+      "k_frame": {
+        "m": 1.2,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.5,
+          0.6
+        ]
+      },
+      "k_pedestal": {
+        "m": 1.6,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.36,
+          0.8
+        ]
+      },
+      "k_door": {
+        "m": 2,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.5,
+          0.2
+        ]
+      },
+      "k_scaffold": {
+        "m": 2,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.85,
+          0
+        ]
+      },
+      "k_craney": {
+        "m": 1.2,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.5,
+          -0.5
+        ]
+      },
+      "k_planter": {
+        "m": 1.5,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.8,
+          0
+        ]
+      },
+      "k_fibre": {
+        "m": 0.8,
+        "rough": 0.6,
+        "vary": 0.35,
+        "pbr": [
+          0.6,
+          0
+        ]
       }
     }
   },
@@ -108,8 +225,8 @@
       "sheets": {
         "stadium_a": [
           "floor",
-          "turf",
-          "track",
+          "-turf",
+          "-track",
           "tread"
         ],
         "stadium_b": [
@@ -143,17 +260,11 @@
               "mud",
               0.45
             ]
+          ],
+          "pbr": [
+            0.88,
+            0
           ]
-        },
-        "turf": {
-          "m": 5,
-          "bump": 1.4,
-          "rough": 0.9
-        },
-        "track": {
-          "m": 3,
-          "bump": 1,
-          "rough": 0.85
         },
         "tread": {
           "m": 2,
@@ -165,6 +276,10 @@
             -1.2,
             0.5,
             0.012
+          ],
+          "pbr": [
+            0.42,
+            0.6
           ]
         },
         "wall": {
@@ -173,21 +288,43 @@
           "rough": 0.6,
           "bomb": "v",
           "vary": 0.4,
-          "tint": "#f4e478"
+          "tint": "#f4e478",
+          "pbr": [
+            0.45,
+            0
+          ],
+          "blend": [
+            [
+              "k_wallb",
+              -0.55
+            ],
+            [
+              "k_wallc",
+              -0.4
+            ]
+          ]
         },
         "block": {
           "m": 2.4,
           "bump": 1.2,
           "rough": 0.8,
           "vary": 0.3,
-          "tint": "#b0aca0"
+          "tint": "#b0aca0",
+          "pbr": [
+            0.75,
+            0
+          ]
         },
         "steel": {
           "m": 2,
           "bump": 1.2,
           "rough": 0.45,
           "vary": 0.3,
-          "tint": "#9aa0a8"
+          "tint": "#9aa0a8",
+          "pbr": [
+            0.42,
+            0.7
+          ]
         },
         "crowd": {
           "m": 8,
@@ -204,7 +341,11 @@
           "rough": 0.95,
           "vary": 0.3,
           "tint": "#d8d0c8",
-          "gain": 1.5
+          "gain": 1.5,
+          "pbr": [
+            0.95,
+            0
+          ]
         },
         "mud": {
           "m": 5,
@@ -212,7 +353,118 @@
           "rough": 0.5,
           "vary": 0.3,
           "tint": "#d8d0c8",
-          "gain": 1.6
+          "gain": 1.6,
+          "pbr": [
+            0.62,
+            0
+          ]
+        },
+        "k_wallc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.55,
+            -0.5
+          ],
+          "tint": "#fff37a",
+          "gain": 0.922
+        },
+        "k_wallb": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.55,
+            -0.5
+          ],
+          "tint": "#fff374",
+          "gain": 0.866
+        },
+        "k_coping": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.7
+          ],
+          "tint": "#fff2ec",
+          "gain": 0.887
+        },
+        "k_cove": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f7ffff",
+          "gain": 0.735
+        },
+        "k_soffit": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.3
+          ],
+          "tint": "#fff5f2",
+          "gain": 1.16
+        },
+        "k_leg": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.78,
+            0
+          ],
+          "tint": "#fbffff",
+          "gain": 0.64
+        },
+        "k_rail": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.45,
+            -0.7
+          ]
+        },
+        "k_fascia": {
+          "m": 1.2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.6
+          ],
+          "gain": 0.4
+        },
+        "k_ring": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.36,
+            0.75
+          ],
+          "tint": "#fbfffe",
+          "gain": 0.283
+        },
+        "k_cheek": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.82,
+            0
+          ],
+          "tint": "#f7feff",
+          "gain": 0.719
         }
       },
       "mats": {
@@ -252,24 +504,26 @@
           "top": "shared/boost"
         },
         "trim": {
-          "top": "shared/concrete",
-          "side": "shared/concrete"
+          "top": "k_cove",
+          "side": "k_cove",
+          "under": "k_soffit"
         },
         "struct": {
-          "top": "shared/concrete",
-          "side": "shared/concrete"
+          "top": "k_leg",
+          "side": "k_leg",
+          "under": "k_soffit"
         },
         "prop": {
-          "top": "steel",
-          "side": "steel"
+          "top": "k_ring",
+          "side": "k_ring"
         },
         "prop2": {
           "top": "shared/rubber",
           "side": "shared/rubber"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_rail",
+          "side": "k_rail"
         }
       },
       "foot": [
@@ -322,6 +576,44 @@
           14,
           12
         ]
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_cove",
+        "coping": "k_coping",
+        "rib": "k_leg",
+        "railing": "k_rail",
+        "ramp": {
+          "side": "k_cheek",
+          "under": "k_cheek"
+        },
+        "edge": "k_fascia",
+        "lip": "k_fascia",
+        "pier": "k_leg",
+        "slab": {
+          "side": "k_fascia",
+          "under": "k_soffit"
+        },
+        "leg": "k_leg",
+        "foot": "k_cove",
+        "beam": "k_fascia",
+        "block": {
+          "side": "k_cheek"
+        },
+        "fascia": "k_fascia",
+        "truss": "k_coping",
+        "deflector": "k_cheek",
+        "jersey": "k_cove"
       }
     },
     "melee": {
@@ -387,6 +679,10 @@
               "worn",
               0.5
             ]
+          ],
+          "pbr": [
+            0.3,
+            0
           ]
         },
         "pool": {
@@ -396,7 +692,11 @@
           "emit": {
             "all": 0.25
           },
-          "glow": 1.4
+          "glow": 1.4,
+          "pbr": [
+            0.12,
+            0
+          ]
         },
         "checker": {
           "m": 2,
@@ -409,6 +709,10 @@
             -1.25,
             0.5,
             0.012
+          ],
+          "pbr": [
+            0.38,
+            0.5
           ]
         },
         "rivet": {
@@ -416,7 +720,21 @@
           "bump": 1.2,
           "rough": 0.5,
           "vary": 0.35,
-          "tint": "#a0c0c0"
+          "tint": "#a0c0c0",
+          "pbr": [
+            0.45,
+            0.5
+          ],
+          "blend": [
+            [
+              "k_wallb",
+              -0.55
+            ],
+            [
+              "k_wallc",
+              -0.4
+            ]
+          ]
         },
         "strip": {
           "m": 4,
@@ -431,7 +749,11 @@
             "val": 0.6
           },
           "glow": 0.5,
-          "vary": 0.25
+          "vary": 0.25,
+          "pbr": [
+            0.35,
+            0.3
+          ]
         },
         "plate": {
           "m": 4,
@@ -439,21 +761,33 @@
           "rough": 0.5,
           "vary": 0.3,
           "var": 3,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.45,
+            0.35
+          ]
         },
         "plate_1": {
           "m": 4,
           "bump": 1.2,
           "rough": 0.5,
           "vary": 0.3,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.45,
+            0.35
+          ]
         },
         "plate_2": {
           "m": 4,
           "bump": 1.2,
           "rough": 0.5,
           "vary": 0.3,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.45,
+            0.35
+          ]
         },
         "bay": {
           "m": 4,
@@ -503,7 +837,117 @@
           "bump": 0.8,
           "rough": 0.45,
           "vary": 0.3,
-          "tint": "#a8c8c4"
+          "tint": "#a8c8c4",
+          "pbr": [
+            0.42,
+            0
+          ]
+        },
+        "k_wallc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.6
+          ],
+          "tint": "#ffe1dc",
+          "gain": 0.506
+        },
+        "k_wallb": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.6
+          ],
+          "tint": "#fffaf3",
+          "gain": 0.709
+        },
+        "k_soffit": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.4
+          ],
+          "tint": "#fffbe3",
+          "gain": 1.617
+        },
+        "k_column": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.45,
+            -0.6
+          ],
+          "tint": "#fefff8",
+          "gain": 1.017
+        },
+        "k_fascia": {
+          "m": 1.2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.45,
+            -0.6
+          ],
+          "gain": 0.75
+        },
+        "k_rail": {
+          "m": 0.8,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            -0.7
+          ],
+          "gain": 0.75
+        },
+        "k_cove": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.85,
+            0
+          ],
+          "gain": 0.9
+        },
+        "k_coping": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0.75
+          ],
+          "tint": "#fff3ef",
+          "gain": 0.901
+        },
+        "k_tank": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.32,
+            0.85
+          ],
+          "tint": "#fefffd",
+          "gain": 0.703
+        },
+        "k_crane": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            -0.7
+          ],
+          "gain": 0.8
         }
       },
       "mats": {
@@ -516,7 +960,7 @@
         },
         "brick": {
           "side": "plate",
-          "top": "shared/concrete",
+          "top": "shared/k_walltop",
           "base": "bay",
           "baseH": 4
         },
@@ -542,24 +986,25 @@
           "top": "shared/boost"
         },
         "trim": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_coping",
+          "side": "k_coping"
         },
         "struct": {
           "top": "checker",
-          "side": "rivet"
+          "side": "rivet",
+          "under": "k_soffit"
         },
         "prop": {
-          "top": "shared/corrugated",
-          "side": "shared/corrugated"
+          "top": "k_crane",
+          "side": "k_crane"
         },
         "prop2": {
           "top": "crate",
           "side": "crate"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_crane",
+          "side": "k_crane"
         }
       },
       "foot": [
@@ -602,6 +1047,43 @@
           12,
           11
         ]
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_cove",
+        "coping": "k_coping",
+        "rib": "k_column",
+        "railing": "k_rail",
+        "ramp": {
+          "side": "k_wallb",
+          "under": "k_soffit"
+        },
+        "edge": "k_fascia",
+        "lip": "k_fascia",
+        "pier": "k_column",
+        "slab": {
+          "side": "k_fascia",
+          "under": "k_soffit"
+        },
+        "leg": "k_column",
+        "foot": "k_cove",
+        "beam": "k_column",
+        "fascia": "k_fascia",
+        "truss": "k_crane",
+        "column/struct": "k_column",
+        "column/trim": "k_cove",
+        "tank": "k_tank",
+        "deflector": "k_wallb"
       }
     },
     "tundra": {
@@ -650,13 +1132,21 @@
               "snow",
               0.6
             ]
+          ],
+          "pbr": [
+            0.6,
+            0
           ]
         },
         "ice": {
           "m": 6,
           "bump": 0.5,
           "rough": 0.05,
-          "vary": 0.3
+          "vary": 0.3,
+          "pbr": [
+            0.1,
+            0
+          ]
         },
         "grate": {
           "m": 2,
@@ -668,6 +1158,10 @@
             -1,
             0,
             0.03
+          ],
+          "pbr": [
+            0.45,
+            0.6
           ]
         },
         "ramp": {
@@ -682,7 +1176,11 @@
           "bump": 1.2,
           "rough": 0.6,
           "vary": 0.35,
-          "tint": "#8090a8"
+          "tint": "#8090a8",
+          "pbr": [
+            0.5,
+            0.3
+          ]
         },
         "panel": {
           "m": 4,
@@ -699,7 +1197,11 @@
           "glow": 0.9,
           "vary": 0.25,
           "var": 4,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.38,
+            0.3
+          ]
         },
         "panel_1": {
           "m": 4,
@@ -715,7 +1217,11 @@
           },
           "glow": 0.9,
           "vary": 0.25,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.38,
+            0.3
+          ]
         },
         "panel_2": {
           "m": 4,
@@ -731,7 +1237,11 @@
           },
           "glow": 0.9,
           "vary": 0.25,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.38,
+            0.3
+          ]
         },
         "panel_3": {
           "m": 4,
@@ -747,7 +1257,11 @@
           },
           "glow": 0.9,
           "vary": 0.25,
-          "module": true
+          "module": true,
+          "pbr": [
+            0.38,
+            0.3
+          ]
         },
         "barrier": {
           "m": 3,
@@ -761,7 +1275,11 @@
           "rough": 0.7,
           "bomb": "hex",
           "vary": 0.4,
-          "tint": "#c0cad8"
+          "tint": "#c0cad8",
+          "pbr": [
+            0.75,
+            0
+          ]
         },
         "boughs": {
           "m": 3,
@@ -773,7 +1291,11 @@
           "m": 4,
           "bump": 0.9,
           "rough": 0.25,
-          "vary": 0.25
+          "vary": 0.25,
+          "pbr": [
+            0.18,
+            0
+          ]
         },
         "domeskin": {
           "m": 4,
@@ -785,7 +1307,11 @@
           "m": 3,
           "bump": 0.9,
           "rough": 0.5,
-          "vary": 0.2
+          "vary": 0.2,
+          "pbr": [
+            0.45,
+            0.3
+          ]
         },
         "lamp": {
           "m": 0.5,
@@ -797,6 +1323,96 @@
           },
           "glow": 0.75,
           "bakeGlow": 0
+        },
+        "k_wallb": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.3
+          ],
+          "tint": "#dcf9ff",
+          "gain": 0.397
+        },
+        "k_basin": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.65,
+            0
+          ],
+          "gain": 0.42
+        },
+        "k_soffit": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.6
+          ],
+          "gain": 1.4
+        },
+        "k_rail": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.45,
+            0.6
+          ]
+        },
+        "k_rig": {
+          "m": 1.2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.6
+          ],
+          "gain": 0.5
+        },
+        "k_lagging": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0.75
+          ],
+          "tint": "#fffdf9",
+          "gain": 0.973
+        },
+        "k_bark": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.9,
+            0
+          ]
+        },
+        "k_steel": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.65
+          ],
+          "gain": 1.7
+        },
+        "k_cheek": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "gain": 0.42
         }
       },
       "mats": {
@@ -838,7 +1454,8 @@
         },
         "trim": {
           "top": "snow",
-          "side": "shared/concrete"
+          "side": "k_basin",
+          "under": "k_basin"
         },
         "struct": {
           "top": "snow",
@@ -853,8 +1470,8 @@
           "side": "panel"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_steel",
+          "side": "k_steel"
         },
         "canvas": {
           "top": "domeskin",
@@ -895,6 +1512,77 @@
           2,
           3
         ]
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": {
+          "side": "k_basin",
+          "under": "k_basin"
+        },
+        "coping": {
+          "side": "k_steel",
+          "under": "k_steel"
+        },
+        "rib": "k_steel",
+        "railing": "k_rail",
+        "ramp": {
+          "side": "k_cheek",
+          "under": "k_soffit"
+        },
+        "edge": {
+          "side": "k_steel",
+          "under": "k_steel"
+        },
+        "lip": {
+          "side": "k_steel",
+          "under": "k_steel"
+        },
+        "pier": "k_cheek",
+        "slab": {
+          "side": "k_steel",
+          "under": "k_soffit"
+        },
+        "block": {
+          "side": "k_wallb"
+        },
+        "leg": "k_steel",
+        "foot": {
+          "side": "k_basin"
+        },
+        "beam": "k_steel",
+        "fascia": {
+          "side": "k_steel",
+          "under": "k_steel"
+        },
+        "drill rig/rail": "k_rig",
+        "drill rig/deck": {
+          "side": "k_steel",
+          "under": "k_soffit"
+        },
+        "pipeline/rail": "k_lagging",
+        "weather mast/rail": "k_steel",
+        "weather mast/deck": {
+          "side": "k_steel",
+          "under": "k_soffit"
+        },
+        "fitting/rail": "shared/k_housing",
+        "station/rail": "k_steel",
+        "pine/rail": "k_bark",
+        "truss": "k_rail",
+        "drift": "snow",
+        "deflector": {
+          "side": "k_cheek"
+        }
       }
     },
     "atomic": {
@@ -943,6 +1631,10 @@
             4,
             0,
             0.02
+          ],
+          "pbr": [
+            0.55,
+            0
           ]
         },
         "coolant": {
@@ -954,7 +1646,11 @@
           },
           "glow": 0.15,
           "vary": 0.2,
-          "tint": "#4a8088"
+          "tint": "#4a8088",
+          "pbr": [
+            0.06,
+            0
+          ]
         },
         "grate": {
           "m": 2,
@@ -974,6 +1670,10 @@
             -1,
             0,
             0.03
+          ],
+          "pbr": [
+            0.42,
+            0.7
           ]
         },
         "yellow": {
@@ -981,7 +1681,11 @@
           "bump": 1.2,
           "rough": 0.5,
           "vary": 0.35,
-          "tint": "#c8b880"
+          "tint": "#c8b880",
+          "pbr": [
+            0.45,
+            0.2
+          ]
         },
         "wall": {
           "m": 5,
@@ -994,13 +1698,21 @@
           "m": 3,
           "bump": 1.2,
           "rough": 0.5,
-          "vary": 0.35
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.7
+          ]
         },
         "louvre": {
           "m": 4,
           "bump": 1.4,
           "rough": 0.6,
-          "vary": 0.3
+          "vary": 0.3,
+          "pbr": [
+            0.5,
+            0.4
+          ]
         },
         "machine": {
           "m": 3,
@@ -1015,14 +1727,28 @@
             "val": 0.5
           },
           "glow": 0.3,
-          "vary": 0.25
+          "vary": 0.25,
+          "pbr": [
+            0.4,
+            0.5
+          ]
         },
         "panel": {
           "m": 5,
           "bump": 1,
           "rough": 0.75,
           "vary": 0.45,
-          "tint": "#909890"
+          "tint": "#909890",
+          "blend": [
+            [
+              "k_wallb",
+              -0.55
+            ],
+            [
+              "k_wallc",
+              -0.4
+            ]
+          ]
         },
         "shell": {
           "m": 8,
@@ -1050,21 +1776,33 @@
           "bump": 1,
           "rough": 0.5,
           "vary": 0.3,
-          "tint": "#c8c8c4"
+          "tint": "#c8c8c4",
+          "pbr": [
+            0.35,
+            0.4
+          ]
         },
         "clad": {
           "m": 4,
           "bump": 1.2,
           "rough": 0.5,
           "vary": 0.3,
-          "tint": "#8c9488"
+          "tint": "#8c9488",
+          "pbr": [
+            0.45,
+            0.4
+          ]
         },
         "liner": {
           "m": 4,
           "bump": 1.4,
           "rough": 0.45,
           "vary": 0.35,
-          "tint": "#8a9092"
+          "tint": "#8a9092",
+          "pbr": [
+            0.35,
+            0.6
+          ]
         },
         "scrub": {
           "m": 6,
@@ -1072,6 +1810,113 @@
           "rough": 0.95,
           "bomb": "hex",
           "vary": 0.4
+        },
+        "k_wallc": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#f2fff0",
+          "gain": 0.32
+        },
+        "k_wallb": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#dcf1ff",
+          "gain": 0.37
+        },
+        "k_shaft": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "tint": "#dbdfff",
+          "gain": 1.74
+        },
+        "k_rim": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.7
+          ],
+          "tint": "#fffafc",
+          "gain": 0.791
+        },
+        "k_soffit": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f5f8ff",
+          "gain": 0.643
+        },
+        "k_rail": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.6
+          ],
+          "gain": 0.8
+        },
+        "k_cheek": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.82,
+            0
+          ],
+          "tint": "#eaf0ff",
+          "gain": 0.663
+        },
+        "k_lagging": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.75
+          ],
+          "tint": "#f4fbff",
+          "gain": 0.592
+        },
+        "k_roof": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.9,
+            0
+          ],
+          "bomb": "hex"
+        },
+        "k_plant": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.5
+          ],
+          "gain": 0.5
         }
       },
       "mats": {
@@ -1084,7 +1929,7 @@
         },
         "wall": {
           "side": "panel",
-          "top": "shared/concrete",
+          "top": "shared/k_walltop",
           "base": "shared/hazard",
           "baseH": 0.8
         },
@@ -1114,12 +1959,13 @@
           "top": "shared/boost"
         },
         "trim": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_rim",
+          "side": "k_rim"
         },
         "struct": {
           "top": "plate",
-          "side": "shared/concrete"
+          "side": "k_shaft",
+          "under": "k_soffit"
         },
         "prop": {
           "top": "plate",
@@ -1130,8 +1976,8 @@
           "top": "tank"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_rim",
+          "side": "k_rim"
         },
         "canvas": {
           "side": "shell",
@@ -1181,6 +2027,48 @@
         "steel": {
           "tint": "#b4b8bc"
         }
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_rim",
+        "coping": "k_rim",
+        "rib": "k_cheek",
+        "railing": "k_rail",
+        "ramp": {
+          "side": "k_cheek",
+          "under": "k_soffit"
+        },
+        "edge": "k_rim",
+        "lip": "k_rim",
+        "pier": "k_cheek",
+        "pump house/prop": "k_plant",
+        "pump house/deck": "k_roof",
+        "pump house/metal": "k_plant",
+        "pump house/trim": "k_rim",
+        "pump house/rail": "k_rail",
+        "tank/rail": "k_rail",
+        "tank/trim": "k_rim",
+        "cooling tower/rail": "k_rail",
+        "cooling tower/trim": "k_rim",
+        "pipe": {
+          "top": "k_lagging",
+          "side": "k_lagging",
+          "tint": true
+        },
+        "column/struct": "k_wallb",
+        "column/trim": "k_rim",
+        "truss": "k_rim",
+        "deflector": "k_cheek"
       }
     },
     "downtown": {
@@ -1224,6 +2112,10 @@
               "shared/patch",
               0.4
             ]
+          ],
+          "pbr": [
+            0.55,
+            0
           ]
         },
         "felt": {
@@ -1308,7 +2200,11 @@
           "rough": 0.75,
           "vary": 0.35,
           "tint": "#c8c4c8",
-          "gain": 1.25
+          "gain": 1.25,
+          "pbr": [
+            0.68,
+            0
+          ]
         },
         "roof": {
           "m": 6,
@@ -1324,7 +2220,11 @@
           "rough": 0.75,
           "vary": 0.3,
           "tint": "#b8b0a8",
-          "gain": 1.2
+          "gain": 1.2,
+          "pbr": [
+            0.65,
+            0
+          ]
         },
         "concrete": {
           "m": 4,
@@ -1335,8 +2235,8 @@
           "gain": 1.15
         },
         "retain": {
-          "m": 2.4,
-          "bump": 1.8,
+          "m": 4,
+          "bump": 1.4,
           "rough": 0.8,
           "vary": 0.4,
           "gain": 1.5
@@ -1347,7 +2247,107 @@
           "rough": 0.6,
           "vary": 0.35,
           "tint": "#c4c4d0",
-          "gain": 1.7
+          "gain": 1.7,
+          "pbr": [
+            0.45,
+            0
+          ]
+        },
+        "k_pier": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#e3fffe",
+          "gain": 2.683
+        },
+        "k_soffit": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#fcfdff",
+          "gain": 0.556
+        },
+        "k_fascia": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#fff9f0",
+          "gain": 1.066
+        },
+        "k_coping": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.3,
+            0
+          ],
+          "tint": "#bed1ff",
+          "gain": 2.691
+        },
+        "k_iron": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.4
+          ],
+          "gain": 0.9
+        },
+        "k_cheek": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f6f9ff",
+          "gain": 0.734
+        },
+        "k_rampface": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.65,
+            0
+          ],
+          "tint": "#f9fcff",
+          "gain": 0.743
+        },
+        "k_bed": {
+          "m": 1.6,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#fff5e2",
+          "gain": 1.201
+        },
+        "k_tin": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            -0.4
+          ]
         },
         "shops": {
           "m": 6.25,
@@ -1376,7 +2376,7 @@
           "baseH": 0.6
         },
         "ramp": {
-          "top": "concrete",
+          "top": "k_rampface",
           "side": "concrete"
         },
         "deck": {
@@ -1405,11 +2405,12 @@
         },
         "trim": {
           "top": "stone",
-          "side": "stone"
+          "side": "k_bed"
         },
         "struct": {
           "top": "concrete",
-          "side": "concrete"
+          "side": "k_cheek",
+          "under": "k_soffit"
         },
         "prop": {
           "top": "shared/corrugated",
@@ -1420,15 +2421,15 @@
           "side": "shared/rubber"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_tin",
+          "side": "k_tin"
         },
         "canvas": {
           "top": "shared/canvas",
           "side": "shared/canvas"
         }
       },
-      "ceil": "concrete",
+      "ceil": "k_soffit",
       "zones": [
         {
           "layer": "street",
@@ -1802,6 +2803,46 @@
           "tint": "#c0c0c8",
           "gain": 2.0
         }
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_bed",
+        "coping": "k_coping",
+        "cornice": "k_fascia",
+        "parapet": "k_coping",
+        "pilaster": "k_pier",
+        "railing": "k_iron",
+        "ramp": {
+          "side": "k_cheek",
+          "under": "k_soffit"
+        },
+        "edge": "k_bed",
+        "lip": "k_iron",
+        "pier": "k_pier",
+        "slab": {
+          "side": "k_cheek",
+          "under": "k_soffit"
+        },
+        "leg": "k_pier",
+        "foot": "k_bed",
+        "beam": "k_cheek",
+        "fascia": "k_fascia",
+        "lamp post": "k_iron",
+        "billboard tower/rail": "k_tin",
+        "deflector": {
+          "side": "k_bed",
+          "under": "k_bed"
+        }
       }
     },
     "plaza": {
@@ -1834,11 +2875,11 @@
           "ramp",
           "tactile",
           "drain",
-          "setts"
+          "-setts"
         ],
         "plaza_w1": [
-          "cladding",
-          "stained",
+          "-cladding",
+          "-stained",
           "cast",
           "hedge"
         ]
@@ -1856,6 +2897,10 @@
             1,
             0,
             0.012
+          ],
+          "pbr": [
+            0.5,
+            0
           ]
         },
         "travertine": {
@@ -1870,6 +2915,10 @@
             1,
             0,
             0.01
+          ],
+          "pbr": [
+            0.42,
+            0
           ]
         },
         "water": {
@@ -1879,7 +2928,11 @@
           "emit": {
             "all": 0.0
           },
-          "glow": 0.5
+          "glow": 0.5,
+          "pbr": [
+            0.04,
+            0
+          ]
         },
         "ramp": {
           "m": 3,
@@ -1918,6 +2971,10 @@
             1,
             0,
             0.012
+          ],
+          "pbr": [
+            0.45,
+            0
           ]
         },
         "asphalt": {
@@ -1927,7 +2984,11 @@
           "vary": 0.4,
           "tint": "#80848c",
           "gain": 6.5,
-          "bomb": "hex"
+          "bomb": "hex",
+          "pbr": [
+            0.62,
+            0
+          ]
         },
         "carpark": {
           "m": 5,
@@ -1941,6 +3002,10 @@
             6,
             0,
             0.012
+          ],
+          "pbr": [
+            0.32,
+            0
           ]
         },
         "tactile": {
@@ -1960,49 +3025,17 @@
           "gain": 1.6,
           "module": true
         },
-        "setts": {
-          "m": 1.2,
-          "bump": 1.6,
-          "rough": 0.6,
-          "vary": 0.35,
-          "tint": "#80848c",
-          "gain": 1.0,
-          "bomb": "u",
-          "module": true
-        },
-        "cladding": {
-          "m": 3,
-          "bump": 0.6,
-          "rough": 0.3,
-          "vary": 0.5,
-          "tint": "#8a8a90",
-          "pave": [
-            2.8,
-            1.4,
-            0.5,
-            0.01
-          ],
-          "blend": [
-            [
-              "stained",
-              -0.75
-            ]
-          ]
-        },
-        "stained": {
-          "m": 3,
-          "bump": 0.6,
-          "rough": 0.4,
-          "vary": 0.3,
-          "tint": "#8a8a90"
-        },
         "cast": {
           "m": 3,
           "bump": 0.5,
           "rough": 0.45,
           "vary": 0.4,
           "tint": "#8a8a90",
-          "bomb": "v"
+          "bomb": "v",
+          "pbr": [
+            0.4,
+            0
+          ]
         },
         "hedge": {
           "m": 1.6,
@@ -2010,6 +3043,102 @@
           "rough": 0.9,
           "vary": 0.4,
           "bomb": true
+        },
+        "k_wallb": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.8,
+          "pbr": [
+            0.32,
+            0
+          ],
+          "tint": "#eceeff",
+          "gain": 0.33
+        },
+        "k_fascia": {
+          "m": 1.2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f8fdff",
+          "gain": 0.262
+        },
+        "k_soffit": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "tint": "#fffbf3",
+          "gain": 0.293
+        },
+        "k_cedar": {
+          "m": 1.4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 0.8
+        },
+        "k_bronze": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.38,
+            0.8
+          ],
+          "gain": 1
+        },
+        "k_anod": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0.5
+          ],
+          "gain": 0.9
+        },
+        "k_stainless": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.3,
+            0.85
+          ],
+          "tint": "#fffffc",
+          "gain": 0.811
+        },
+        "k_column": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0
+          ],
+          "tint": "#e7efff",
+          "gain": 0.442
+        },
+        "k_cheek": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#fffefd",
+          "gain": 0.368
         }
       },
       "mats": {
@@ -2017,7 +3146,7 @@
           "top": "floor"
         },
         "wall": {
-          "side": "cladding",
+          "side": "k_wallb",
           "top": "travertine",
           "base": "band",
           "baseH": 1.4
@@ -2032,7 +3161,7 @@
         },
         "metal": {
           "top": "shared/concrete",
-          "side": "shared/concrete"
+          "side": "k_wallb"
         },
         "brick": {
           "side": "hedge",
@@ -2050,11 +3179,12 @@
         },
         "trim": {
           "top": "travertine",
-          "side": "shared/concrete"
+          "side": "k_column"
         },
         "struct": {
           "top": "travertine",
-          "side": "shared/concrete"
+          "side": "k_cheek",
+          "under": "lights"
         },
         "prop": {
           "top": "shared/corrugated",
@@ -2065,15 +3195,15 @@
           "side": "shared/rubber"
         },
         "rail": {
-          "top": "shared/steel",
-          "side": "shared/steel"
+          "top": "k_cedar",
+          "side": "k_cedar"
         },
         "canvas": {
           "top": "shared/canvas",
           "side": "shared/canvas"
         }
       },
-      "ceil": "lights",
+      "ceil": "k_soffit",
       "foot": [
         "#ffd23a",
         0,
@@ -2365,6 +3495,51 @@
           14,
           2
         ]
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "band",
+        "coping": "k_fascia",
+        "rib": "k_cheek",
+        "railing": "k_stainless",
+        "ramp": {
+          "side": "k_cheek",
+          "under": "k_soffit"
+        },
+        "edge": "k_fascia",
+        "lip": "k_stainless",
+        "pier": "k_cheek",
+        "slab": {
+          "side": "k_fascia",
+          "under": "lights"
+        },
+        "block": {
+          "side": "k_cheek"
+        },
+        "leg": "k_column",
+        "foot": "band",
+        "beam": "k_soffit",
+        "fascia": "k_fascia",
+        "cornice": "k_soffit",
+        "parapet": "k_soffit",
+        "pilaster": "k_cheek",
+        "column": "k_column",
+        "lamp post": "k_anod",
+        "armillary/rail": "k_bronze",
+        "armillary/trim": "band",
+        "seat planter/trim": "shared/k_planter",
+        "truss": "k_stainless",
+        "deflector": "k_cheek"
       }
     },
     "roadkill": {
@@ -2414,6 +3589,10 @@
               "shared/patch",
               0.5
             ]
+          ],
+          "pbr": [
+            0.66,
+            0
           ]
         },
         "deck": {
@@ -2428,6 +3607,10 @@
             6,
             0,
             0.03
+          ],
+          "pbr": [
+            0.55,
+            0
           ]
         },
         "panel": {
@@ -2447,6 +3630,10 @@
             [
               "panelb",
               0.5
+            ],
+            [
+              "k_wallc",
+              -0.4
             ]
           ]
         },
@@ -2508,15 +3695,23 @@
           "m": 2,
           "bump": 1.2,
           "rough": 0.6,
-          "gain": 1.5
+          "gain": 1.5,
+          "pbr": [
+            0.5,
+            0.45
+          ]
         },
         "roof": {
-          "m": 4,
+          "m": 7,
           "bump": 1,
           "rough": 0.85,
-          "bomb": "hex",
-          "vary": 0.4,
-          "gain": 1.4
+          "bomb": "v",
+          "vary": 0.5,
+          "gain": 1.7,
+          "pbr": [
+            0.85,
+            0
+          ]
         },
         "dock": {
           "m": 4,
@@ -2555,12 +3750,112 @@
           "glow": 0.3,
           "tint": "#a89ca0"
         },
-        "container": {
-          "m": 2.6,
-          "bump": 1.6,
-          "rough": 0.5,
-          "vary": 0.3,
-          "gain": 0.6
+        "k_wallc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#eaecff",
+          "gain": 0.731
+        },
+        "k_girder": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f2f9ff",
+          "gain": 0.514
+        },
+        "k_soffit": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f2faff",
+          "gain": 0.631
+        },
+        "k_pier": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#fffefa",
+          "gain": 0.54
+        },
+        "k_galv": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.6
+          ],
+          "tint": "#ffecde",
+          "gain": 0.788
+        },
+        "k_post": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.55,
+            -0.5
+          ],
+          "tint": "#fff1e6",
+          "gain": 0.388
+        },
+        "k_enamel": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0.1
+          ],
+          "tint": "#fefffe",
+          "gain": 0.619
+        },
+        "k_flash": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.4
+          ],
+          "gain": 0.4
+        },
+        "k_corbel": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.85,
+            0
+          ],
+          "gain": 0.42
+        },
+        "k_kerb": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.5
         }
       },
       "mats": {
@@ -2600,32 +3895,34 @@
           "top": "shared/boost"
         },
         "trim": {
-          "top": "roof",
+          "top": "panelb",
           "side": "panel"
         },
         "struct": {
           "top": "deck",
-          "side": "shared/concrete"
+          "side": "k_girder",
+          "under": "k_soffit"
         },
         "prop": {
-          "top": "shared/corrugated",
-          "side": "container"
+          "top": "shared/k_paint",
+          "side": "shared/k_paint"
         },
         "prop2": {
           "top": "shared/rubber",
           "side": "shared/rubber"
         },
         "rail": {
-          "top": "girder",
-          "side": "girder"
+          "top": "k_galv",
+          "side": "k_galv"
         },
         "canvas": {
-          "top": "shared/canvas",
-          "side": "shared/canvas"
+          "top": "shared/k_canvasw",
+          "side": "shared/k_canvasw"
         },
         "canopy": {
-          "top": "shared/canopy",
-          "side": "shared/canopy"
+          "top": "roof",
+          "side": "shared/k_paint",
+          "under": "k_enamel"
         }
       },
       "foot": [
@@ -2674,6 +3971,84 @@
           "tint": "#9a98a4",
           "gain": 5.0
         }
+      },
+      "zones": [
+        {
+          "layer": "roof",
+          "rect": [
+            -121,
+            -121,
+            121,
+            121
+          ],
+          "y": [
+            9.5,
+            13.5
+          ],
+          "mats": [
+            "trim"
+          ]
+        }
+      ],
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_kerb",
+        "coping": "k_flash",
+        "rib": "k_girder",
+        "railing": "k_galv",
+        "ramp": {
+          "side": "k_girder",
+          "under": "k_soffit"
+        },
+        "edge": "k_kerb",
+        "lip": "k_galv",
+        "pier": "k_pier",
+        "slab": {
+          "side": "k_girder",
+          "under": "k_soffit"
+        },
+        "block": {
+          "side": "k_girder"
+        },
+        "leg": "k_pier",
+        "foot": "k_kerb",
+        "beam": "k_girder",
+        "fascia": "k_girder",
+        "cornice": "k_corbel",
+        "parapet": "k_flash",
+        "pilaster": "k_corbel",
+        "column": "k_post",
+        "lamp post": "k_post",
+        "lamp fitting/rail": "shared/k_housing",
+        "billboard tower/rail": "k_post",
+        "scaffold/prop": {
+          "top": "shared/k_scaffold",
+          "side": "shared/k_paint",
+          "under": "shared/k_scaffold",
+          "tint": true
+        },
+        "crane/prop": "shared/k_craney",
+        "roof tank/prop": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "scaffold/rail": "k_galv",
+        "scaffold/deck": "shared/k_scaffold",
+        "crane/rail": "shared/k_craney",
+        "roof tank/rail": "k_galv",
+        "truss": "k_galv",
+        "deflector": "k_kerb"
       }
     },
     "dungeon": {
@@ -2711,7 +4086,11 @@
           "bomb": false,
           "vary": 0.45,
           "tint": "#9a9ea8",
-          "gain": 2.4
+          "gain": 2.4,
+          "pbr": [
+            0.55,
+            0
+          ]
         },
         "wall": {
           "m": 4,
@@ -2719,7 +4098,21 @@
           "rough": 0.8,
           "bomb": false,
           "vary": 0.45,
-          "gain": 1.8
+          "gain": 1.8,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "blend": [
+            [
+              "k_wallb",
+              -0.55
+            ],
+            [
+              "k_wallc",
+              -0.4
+            ]
+          ]
         },
         "glow": {
           "m": 3,
@@ -2743,7 +4136,11 @@
           "bump": 1,
           "rough": 0.35,
           "vary": 0.35,
-          "gain": 1.4
+          "gain": 1.4,
+          "pbr": [
+            0.25,
+            0
+          ]
         },
         "ceiling": {
           "m": 6,
@@ -2762,7 +4159,11 @@
           "m": 3,
           "bump": 1.2,
           "rough": 0.5,
-          "vary": 0.35
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            0.8
+          ]
         },
         "rock": {
           "m": 8,
@@ -2770,7 +4171,17 @@
           "rough": 0.75,
           "bomb": "hex",
           "vary": 0.4,
-          "gain": 1.8
+          "gain": 1.8,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "blend": [
+            [
+              "k_slime",
+              -0.6
+            ]
+          ]
         },
         "moss": {
           "m": 4,
@@ -2794,6 +4205,124 @@
           "rough": 0.9,
           "vary": 0.12,
           "gain": 1.5
+        },
+        "k_wallc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#e3fffb",
+          "gain": 1.318
+        },
+        "k_wallb": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#dafbff",
+          "gain": 1.532
+        },
+        "k_drum": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "tint": "#dffdff",
+          "gain": 0.598
+        },
+        "k_dressed": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.72,
+            0
+          ],
+          "tint": "#e6fff8",
+          "gain": 0.458
+        },
+        "k_oak": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "gain": 0.8
+        },
+        "k_oakc": {
+          "m": 4.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "bomb": "u",
+          "gain": 0.5
+        },
+        "k_carved": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#f2fff4",
+          "gain": 0.457
+        },
+        "k_basalt": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.25,
+            0
+          ],
+          "gain": 2
+        },
+        "k_wrought": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.5,
+            0.7
+          ],
+          "gain": 1.6
+        },
+        "k_rubble": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.85,
+            0
+          ],
+          "tint": "#d8f5ff",
+          "gain": 1.596
+        },
+        "k_slime": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.35,
+            0
+          ],
+          "tint": "#ddf1ff",
+          "gain": 1.376
         }
       },
       "mats": {
@@ -2846,12 +4375,12 @@
           "side": "banner"
         },
         "prop2": {
-          "top": "iron",
-          "side": "iron"
+          "top": "k_wrought",
+          "side": "k_wrought"
         },
         "rail": {
-          "top": "iron",
-          "side": "iron"
+          "top": "k_wrought",
+          "side": "k_wrought"
         }
       },
       "ceil": "ceiling",
@@ -2894,6 +4423,53 @@
           14,
           11
         ]
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "cove": "k_rubble",
+        "coping": "k_carved",
+        "rib": "k_dressed",
+        "railing": "k_wrought",
+        "ramp": {
+          "side": "k_rubble",
+          "under": "k_dressed"
+        },
+        "edge": "k_dressed",
+        "lip": "k_dressed",
+        "pier": "k_dressed",
+        "slab": {
+          "side": "k_dressed",
+          "under": "k_oakc"
+        },
+        "leg": "k_dressed",
+        "foot": "k_carved",
+        "beam": "k_oak",
+        "fascia": "k_carved",
+        "column/struct": "k_drum",
+        "column/trim": "k_carved",
+        "ruined column/struct": "k_drum",
+        "ruined column/trim": "k_rubble",
+        "fallen drum": "k_drum",
+        "arch/struct": "k_dressed",
+        "arch/trim": "k_carved",
+        "broken arch/struct": "k_dressed",
+        "broken arch/trim": "k_carved",
+        "statue": "k_basalt",
+        "jersey": "k_rubble",
+        "pillar": {
+          "side": "k_slime"
+        },
+        "deflector": "k_rubble"
       }
     },
     "hirise": {
@@ -2902,13 +4478,13 @@
           "floor",
           "ramp",
           "roof",
-          "block"
+          "-block"
         ],
         "hirise_b": [
           "concrete",
-          "soffit",
+          "-soffit",
           "galv",
-          "paint"
+          "-paint"
         ],
         "hirise_c": [
           "bay",
@@ -2941,6 +4517,10 @@
             7.5,
             0,
             0.012
+          ],
+          "pbr": [
+            0.3,
+            0
           ]
         },
         "ramp": {
@@ -2948,7 +4528,11 @@
           "bump": 1.4,
           "rough": 0.7,
           "vary": 0.3,
-          "gain": 1.4
+          "gain": 1.4,
+          "pbr": [
+            0.6,
+            0
+          ]
         },
         "roof": {
           "m": 5,
@@ -2962,13 +4546,11 @@
               "shared/patch",
               0.4
             ]
+          ],
+          "pbr": [
+            0.7,
+            0
           ]
-        },
-        "block": {
-          "m": 3,
-          "bump": 1.0,
-          "rough": 0.5,
-          "vary": 0.3
         },
         "concrete": {
           "m": 4,
@@ -2977,24 +4559,15 @@
           "vary": 0.35,
           "gain": 1.3
         },
-        "soffit": {
-          "m": 4,
-          "bump": 0.8,
-          "rough": 0.8,
-          "vary": 0.35,
-          "gain": 1.3
-        },
         "galv": {
           "m": 1.5,
           "bump": 0.6,
           "rough": 0.35,
-          "vary": 0.2
-        },
-        "paint": {
-          "m": 2,
-          "bump": 0.4,
-          "rough": 0.4,
-          "vary": 0.15
+          "vary": 0.2,
+          "pbr": [
+            0.35,
+            0.8
+          ]
         },
         "bay": {
           "m": 4,
@@ -3028,7 +4601,11 @@
           "emit": {
             "lum": 0.5
           },
-          "glow": 0.9
+          "glow": 0.9,
+          "pbr": [
+            0.2,
+            0
+          ]
         },
         "tube": {
           "m": 2,
@@ -3038,6 +4615,130 @@
             "all": 0.0
           },
           "glow": 2.2
+        },
+        "k_wallp": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "gain": 0.95,
+          "blend": [
+            [
+              "k_wallc",
+              -0.5
+            ]
+          ]
+        },
+        "k_wallc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "gain": 0.9
+        },
+        "k_slip": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.65,
+            0
+          ],
+          "gain": 0.85
+        },
+        "k_dado": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 1.0
+        },
+        "k_block": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 0.7
+        },
+        "k_parapet": {
+          "m": 0.95,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "gain": 0.85
+        },
+        "k_soffit": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 1.0
+        },
+        "k_column": {
+          "m": 2,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 0.8
+        },
+        "k_sprinkler": {
+          "m": 0.8,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.32,
+            -0.6
+          ],
+          "gain": 0.9
+        },
+        "k_rail": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.42,
+            -0.6
+          ],
+          "gain": 0.8
+        },
+        "k_fins": {
+          "m": 1.5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.4,
+            0.6
+          ]
+        },
+        "k_beam": {
+          "m": 1.3,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.45,
+            -0.6
+          ]
         }
       },
       "mats": {
@@ -3045,8 +4746,8 @@
           "top": "floor"
         },
         "wall": {
-          "side": "concrete",
-          "top": "concrete"
+          "side": "k_wallp",
+          "top": "k_slip"
         },
         "ramp": {
           "top": "ramp",
@@ -3077,11 +4778,12 @@
         },
         "struct": {
           "top": "concrete",
-          "side": "concrete"
+          "side": "k_slip"
         },
         "prop": {
-          "top": "paint",
-          "side": "paint"
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint"
         },
         "prop2": {
           "top": "shared/rubber",
@@ -3096,7 +4798,7 @@
           "top": "concrete"
         }
       },
-      "ceil": "soffit",
+      "ceil": "k_soffit",
       "foot": [
         "#2b78ff",
         0,
@@ -3128,6 +4830,69 @@
         "patch": {
           "gain": 2.4
         }
+      },
+      "skins": {
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "door": "shared/k_door",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "tint": true
+        },
+        "plinth/trim": "shared/k_pedestal",
+        "parapet": {
+          "side": "k_parapet",
+          "top": "k_slip"
+        },
+        "railing": "k_rail",
+        "ramp": {
+          "side": "k_slip"
+        },
+        "ramp barrier/wall": "k_slip",
+        "corkscrew/wall": "k_wallp",
+        "corkscrew/prop": {
+          "top": "k_dado",
+          "side": "k_dado",
+          "under": "k_dado",
+          "tint": true
+        },
+        "pipe": "k_sprinkler",
+        "column/prop": {
+          "top": "k_dado",
+          "side": "k_dado",
+          "under": "k_dado",
+          "tint": true
+        },
+        "stair core/prop": {
+          "top": "k_dado",
+          "side": "k_dado",
+          "under": "k_dado",
+          "tint": true
+        },
+        "corkscrew/struct": {
+          "side": "k_slip",
+          "under": "k_soffit"
+        },
+        "stair core/wall": "k_block",
+        "column/struct": "k_column",
+        "lift mast/metal": "k_beam",
+        "cradle/metal": {
+          "side": "k_beam",
+          "under": "k_beam"
+        },
+        "bridge/metal": {
+          "side": "k_beam",
+          "under": "k_beam"
+        },
+        "chiller/prop": {
+          "side": "k_fins"
+        },
+        "lamp post": "k_rail",
+        "hose": "k_sprinkler",
+        "tray": "shared/k_fibre"
       }
     }
   }

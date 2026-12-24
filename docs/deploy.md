@@ -37,7 +37,11 @@ too), or `pnpm build && pnpm serve` (PORT, default 8080: the page at `/`, the ga
   The files' mtimes must survive the copy into the image (`COPY` keeps them; `cp -r` without `-a` does not, and the
   server then ignores a variant older than its file).
 - A change to how the build encodes a public file (the light maps' WebP settings, the mip cut) needs `LIGHT_CODEC`
-  bumped in vite.config.ts, or browsers keep the old encoding under the same version.
+  bumped in vite.config.ts (`DIR_CODEC` for the light direction maps `<arena>.d.webp`), or browsers keep the old encoding
+  under the same version. Both light maps are lossless: lossy WebP puts a neighbour's light on every chart's edge.
+- The arena models' drawn meshes are `assets/<model>-<hash>.bin` (tools/lib/meshsplit.ts; `application/octet-stream`,
+  with `.br` / `.gz`), the arena and texture workers `assets/arenaWorker-<hash>.js` and `artWorker-<hash>.js`: a proxy with
+  a Content-Security-Policy must allow workers from the same origin.
 
 ## Redeploy (after a change)
 
@@ -60,6 +64,7 @@ reload for a new game build.
 - `node --experimental-transform-types tools/perf.ts all --url=<build> [--rules=chaos]` and the weak profile
   `--scale=0.5 --cartex=1024 --throttle=4` (numbers in docs/decisions.md "Release 1").
 - `node --experimental-transform-types tools/firstload.ts <url>/play [--attract=melee] [--battle=all]
+  [--card=all]
   [--profile=phone]`: what the title screen downloads and holds (requests, MB by type, anything fetched twice, long
   main-thread tasks, heap, GPU memory), the same again from the cache, and a cold load into a battle per arena;
   numbers in docs/handoff/perf-load.md;

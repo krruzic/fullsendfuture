@@ -1,0 +1,535 @@
+{
+ "stadium_k": {
+  "mood": "a hard-used demolition derby bowl: olive-yellow, clay dust, grey concrete, dark steel.",
+  "cells": [
+   [
+    "wallb",
+    "olive-yellow painted steel wall sheeting, the paint blistered, chalked and scraped to primer and brown rust in patches, rain streaks running straight down, clay dust (4 m across)"
+   ],
+   [
+    "coping",
+    "folded galvanised steel flashing, dull spangle, dents, white oxide, thin horizontal lap seam (2 m across)"
+   ],
+   [
+    "cove",
+    "cast concrete kerb face, pale grey, black tyre rubber smeared along it horizontally, chipped edges, clay dust (3 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a steel deck: grey-green painted trapezoidal steel decking with ribs running horizontally, rust along the ribs (3 m across)"
+   ],
+   [
+    "leg",
+    "board-marked cast concrete, vertical plank imprint with strong grain, tie holes, dirty water stains (3 m across)"
+   ],
+   [
+    "rail",
+    "olive green powder-coated steel, paint chipped to bright bare metal and orange rust all over, scratches (1 m across)"
+   ],
+   [
+    "fascia",
+    "black-red oxide painted steel channel plates in a horizontal row, bolt heads in pairs, vertical butt joints, scrapes to bare metal (2 m across)"
+   ],
+   [
+    "ring",
+    "dark gunmetal riveted steel plates, rows of rivets, brushed scratches, burnt blueing (2 m across)"
+   ],
+   [
+    "cheek",
+    "rough precast concrete blocks, large rectangular units with recessed joints, exposed gravel aggregate, tyre scuffs, clay splashes (4 m across)"
+   ]
+  ]
+ },
+ "melee_k": {
+  "mood": "an old aircraft hangar at night: teal and sea-green industrial paint, yellow safety paint, bare aluminium.",
+  "cells": [
+   [
+    "wallb",
+    "teal painted riveted steel wall plates, big faded patches, paint flaking to grey primer and rust round the rivets, oil runs straight down (4 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a steel mezzanine: dark teal corrugated steel decking crossed by painted steel joists every quarter of the cell, dust and rust (4 m across)"
+   ],
+   [
+    "column",
+    "dark teal painted built-up steel column face, vertical rows of rivets along both edges, chipped paint, grease (1.5 m across)"
+   ],
+   [
+    "fascia",
+    "yellow painted steel channel, horizontal, scraped and chipped to dark steel, bolt heads evenly spaced (2 m across)"
+   ],
+   [
+    "rail",
+    "safety yellow powder-coated steel worn to bare metal in many small patches, scratches, grime (1 m across)"
+   ],
+   [
+    "cove",
+    "black rubber bumper strip moulded with horizontal ridges, scuffed grey, paint transfer streaks (1.5 m across)"
+   ],
+   [
+    "coping",
+    "galvanised steel cable tray lid, dull grey, horizontal fold lines, screws, dust (2 m across)"
+   ],
+   [
+    "tank",
+    "brushed aluminium tank skin, vertical riveted seams, horizontal weld lines, fine circular polish marks, fuel stains (3 m across)"
+   ],
+   [
+    "crane",
+    "safety orange painted heavy steel plate, chipped edges, black grease streaks, welds (2 m across)"
+   ]
+  ]
+ },
+ "tundra_k": {
+  "mood": "an arctic station in polar night: cold blue-grey, frost, red-orange accents.",
+  "cells": [
+   [
+    "wallb",
+    "insulated steel wall panels in cold blue-grey, vertical ribs, frost creeping from every seam, ice runs straight down, rust specks (4 m across)"
+   ],
+   [
+    "basin",
+    "cast concrete quay wall, blue-grey, formwork lines and tie holes, frozen water stains, white salt and frost bloom (4 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a steel grating walkway: dark steel joists and cross bars with hoar frost on every edge (3 m across)"
+   ],
+   [
+    "rail",
+    "galvanised steel tube surface with hoar frost crystals and orange safety paint worn away (1 m across)"
+   ],
+   [
+    "rig",
+    "red-orange painted structural steel, chipped to rust, bolted plates, frost in the corners (2 m across)"
+   ],
+   [
+    "lagging",
+    "aluminium pipe lagging, thin crinkled metal sheet with vertical steel straps every quarter of the cell, dull, dented (2 m across)"
+   ],
+   [
+    "bark",
+    "pine tree bark, dark brown deep vertical plates with snow packed in the cracks (1.5 m across)"
+   ],
+   [
+    "steel",
+    "dark weathered structural steel, almost black blue, rust bloom and thin frost (2 m across)"
+   ],
+   [
+    "cheek",
+    "precast concrete panels, large rectangular units with deep joints, icicle runs, dirty snow line, exposed aggregate (4 m across)"
+   ]
+  ]
+ },
+ "atomic_k": {
+  "mood": "a decaying nuclear plant yard: olive-grey concrete, lead-grey steel, yellow safety paint, rust.",
+  "cells": [
+   [
+    "wallb",
+    "massive grey concrete wall with long rust-orange and white lime runs straight down, formwork joints, spalled patches showing aggregate (5 m across)"
+   ],
+   [
+    "shaft",
+    "curved reactor shaft concrete: dark olive-grey slipformed concrete with horizontal lift lines and rows of steel anchor plates, damp green stains (5 m across)"
+   ],
+   [
+    "rim",
+    "lead-grey painted steel armour plate, big hexagon bolts in rows, welded joints, scratches down to bare metal (2 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a heavy concrete slab: coffered square pans, water stains, white lime, rust spots (4 m across)"
+   ],
+   [
+    "rail",
+    "yellow painted steel, thick old paint cracked and chipped to black rust (1 m across)"
+   ],
+   [
+    "cheek",
+    "heavy precast concrete blocks with chamfered joints, pitted, moss in the joints, faint yellow paint remains (4 m across)"
+   ],
+   [
+    "lagging",
+    "insulated pipe jacket: dull aluminium sheet with vertical banding straps and rivets, brown leaks (2 m across)"
+   ],
+   [
+    "roof",
+    "ballasted flat roof: rounded grey-brown pebbles tightly packed, moss, seen from above (3 m across)"
+   ],
+   [
+    "plant",
+    "olive green painted steel machine housing: bolted access panels in a regular grid, louvre slots, chipped paint (3 m across)"
+   ]
+  ]
+ },
+ "downtown_k": {
+  "mood": "an old American downtown at dusk: brownstone, limestone, cast iron, soot, damp.",
+  "cells": [
+   [
+    "pier",
+    "brownstone ashlar pier blocks, sooty red-brown sandstone, tooled vertical chisel marks, deep joints (3 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a parking garage: white painted concrete waffle slab, square coffers, peeling paint, water stains (4 m across)"
+   ],
+   [
+    "fascia",
+    "limestone cornice course: horizontal moulded bands, carved egg-shaped repeat, soot in the hollows (2 m across)"
+   ],
+   [
+    "coping",
+    "glazed terracotta wall coping tiles in a row, brown-green glaze, crazed, chipped edges (2 m across)"
+   ],
+   [
+    "iron",
+    "black painted cast iron, thick layered paint with chips and orange rust, fine casting grain (1 m across)"
+   ],
+   [
+    "cheek",
+    "board-formed retaining wall concrete, horizontal plank lines, soot, dark water runs straight down (4 m across)"
+   ],
+   [
+    "rampface",
+    "scored street concrete: transverse grooves, oil drips, tyre polish, aggregate showing (4 m across)"
+   ],
+   [
+    "bed",
+    "rough split granite kerb blocks in a row, grey-pink, sparkling grain, mossy joints (2 m across)"
+   ],
+   [
+    "tin",
+    "dark green pressed-tin panels with a small square embossed pattern, chipped paint, rust (2 m across)"
+   ]
+  ]
+ },
+ "plaza_k": {
+  "mood": "a modern civic plaza at blue hour: honed granite, bronze, cedar, architectural concrete.",
+  "cells": [
+   [
+    "wallb",
+    "large honed grey granite cladding panels in stacked bond, 3 by 3, thin dark open joints, fine grain, faint rain streaks, slight tone change panel to panel (4 m across)"
+   ],
+   [
+    "fascia",
+    "bush-hammered pale limestone band, coarse dimpled texture with a smooth drafted margin along top and bottom (1.5 m across)"
+   ],
+   [
+    "soffit",
+    "smooth architectural concrete ceiling, square formwork panels with cone holes at the corners, slight clouding (4 m across)"
+   ],
+   [
+    "cedar",
+    "western red cedar beams, long horizontal grain, silvering, knots, oil finish (2 m across)"
+   ],
+   [
+    "bronze",
+    "patinated bronze sheet, brown with green verdigris in the hollows, brushed bright scratches (1.5 m across)"
+   ],
+   [
+    "anod",
+    "black anodised aluminium, fine vertical extrusion grooves, dust, small scratches (1 m across)"
+   ],
+   [
+    "stainless",
+    "brushed stainless steel, fine horizontal grain, finger smears, small weld discolouring (1 m across)"
+   ],
+   [
+    "column",
+    "polished terrazzo-like cast stone, warm grey with small dark and white chips (2 m across)"
+   ],
+   [
+    "cheek",
+    "ribbed fair-faced concrete, vertical fluted ribs broken by hand, crisp shadows of aggregate, water marks (3 m across)"
+   ]
+  ]
+ },
+ "roadkill_k": {
+  "mood": "a worn-out dockside freeway junction: warm grey concrete, rust, soot, faded paint.",
+  "cells": [
+   [
+    "girder",
+    "precast freeway girder concrete, warm grey, horizontal formwork lines, rust weeping from reinforcement, black soot and white lime runs straight down (4 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a freeway deck: concrete slab with steel plate joints, damp stains, soot, spalled patches with rebar grid (5 m across)"
+   ],
+   [
+    "pier",
+    "round concrete bridge pier surface: vertical formwork seams, scraped vehicle paint, cracks, tide marks (3 m across)"
+   ],
+   [
+    "galv",
+    "galvanised steel, weathered grey spangle with brown rust stains round bolts (1.5 m across)"
+   ],
+   [
+    "post",
+    "white-grey painted steel tube, paint peeling to rust, dirty lower patches spread evenly (1 m across)"
+   ],
+   [
+    "enamel",
+    "white enamelled steel ceiling panels in long horizontal strips, yellowed, screw rows, soot and fly specks (3 m across)"
+   ],
+   [
+    "flash",
+    "lead-grey metal parapet flashing, folded seams, tar repairs, dents (2 m across)"
+   ],
+   [
+    "corbel",
+    "corbelled red-brown brick cornice, courses stepping out, soot, white lime bloom (2 m across)"
+   ],
+   [
+    "kerb",
+    "concrete barrier face, black rubber streaks along it, faded yellow paint remains, chipped aggregate (3 m across)"
+   ]
+  ]
+ },
+ "dungeon_k": {
+  "mood": "a vast ancient crypt: dark slate, mossy limestone, black iron, damp.",
+  "cells": [
+   [
+    "wallb",
+    "ancient coursed ashlar wall, dark grey-brown blocks crumbling and eroded, deep joints with moss and white salt bloom, water runs straight down (4 m across)"
+   ],
+   [
+    "drum",
+    "column drum limestone, finely tooled vertical flutes worn smooth, cracks, soot (2 m across)"
+   ],
+   [
+    "dressed",
+    "smooth dressed pale limestone voussoir blocks, tight joints, chisel margins, candle soot (2 m across)"
+   ],
+   [
+    "oak",
+    "ancient dark oak beams, deep cracks along the horizontal grain, adze marks, iron nail heads (2 m across)"
+   ],
+   [
+    "carved",
+    "carved stone moulding band: repeating interlaced knot relief, worn, dirt in the hollows (1.5 m across)"
+   ],
+   [
+    "basalt",
+    "polished black-green basalt with fine white veins, dusty, chipped (2 m across)"
+   ],
+   [
+    "wrought",
+    "hammered black wrought iron, dense hammer marks, brown rust, dull sheen (1 m across)"
+   ],
+   [
+    "rubble",
+    "rough rubble masonry, irregular fitted fieldstones, dark mortar, moss (4 m across)"
+   ],
+   [
+    "slime",
+    "eroded wet rock-cut stone, vertical water channels, green algae and black slime (5 m across)"
+   ]
+  ]
+ },
+ "hirise_k": {
+  "mood": "a multi-storey car park at night: grey concrete, galvanised steel, chipped traffic paint.",
+  "cells": [
+   [
+    "slip",
+    "slipformed concrete wall, horizontal lift lines, fine drag marks, tie holes in rows, tyre and bumper scrapes low contrast (4 m across)"
+   ],
+   [
+    "block",
+    "painted concrete blockwork wall, running bond, white-grey masonry paint, scuffs, dirty joints (3 m across)"
+   ],
+   [
+    "parapet",
+    "precast concrete parapet panels with vertical ribs and smooth borders, exposed aggregate, rain streaks (4 m across)"
+   ],
+   [
+    "soffit",
+    "underside of a concrete slab: plywood sheet imprint in a regular grid, grease stains, white lime cracks, rust spots (4 m across)"
+   ],
+   [
+    "column",
+    "concrete column face with chamfer lines, white traffic paint chipped off in scales, car paint scrapes along it (2 m across)"
+   ],
+   [
+    "sprinkler",
+    "glossy red painted steel pipe, chipped, dust on it, screw marks (1 m across)"
+   ],
+   [
+    "rail",
+    "grey powder-coated steel barrier, chipped to bright galvanised metal, bumper scrapes (1 m across)"
+   ],
+   [
+    "fins",
+    "aluminium condenser fins, dense fine vertical fins in framed panels, bent and dusty (1.5 m across)"
+   ],
+   [
+    "beam",
+    "blue-grey painted heavy steel I-beam web, stiffener plates, bolt groups, chipped paint, rust edges (2 m across)"
+   ]
+  ]
+ },
+ "fix_k": {
+  "mood": "every cell is a flat technical scan: strictly orthographic, no perspective, no curvature shading, no gradient from edge to edge.",
+  "cells": [
+   [
+    "melee.soffit",
+    "flat plan view of steel floor decking seen from below: dark teal corrugated sheet with ribs running exactly vertically, crossed by two straight horizontal painted steel joists with rivets, rust and dust (3 m across)"
+   ],
+   [
+    "tundra.soffit",
+    "flat plan view of dark steel bar grating with hoar frost: a perfectly regular square grid of thin bars crossed by two straight horizontal steel joists (2 m across)"
+   ],
+   [
+    "roadkill.soffit",
+    "flat plan view of the underside of a concrete bridge deck: plywood formwork sheet joints in a regular grid, soot, damp tide marks, a few spots of rust (5 m across)"
+   ],
+   [
+    "roadkill.pier",
+    "flat scan of weathered bridge pier concrete: two thin vertical formwork seams, scraped faint paint, hairline cracks, tide marks, evenly lit (3 m across)"
+   ],
+   [
+    "melee.tank",
+    "flat scan of an aluminium aircraft fuel tank skin: vertical rows of flush rivets, horizontal lap joints, circular polish swirls, fuel stains, evenly lit, no reflections (3 m across)"
+   ],
+   [
+    "tundra.lagging",
+    "flat scan of dull aluminium pipe lagging sheet with narrow vertical steel straps at regular spacing, dents, frost, evenly lit, no reflections (2 m across)"
+   ],
+   [
+    "atomic.lagging",
+    "flat scan of dull grey aluminium insulation jacket: vertical banding straps, rivet rows, brown leak streaks, evenly lit, no reflections (2 m across)"
+   ],
+   [
+    "plaza.stainless",
+    "flat scan of brushed stainless steel: dense fine horizontal hairline grain, a few smears and scratches, perfectly even grey, no reflections (1 m across)"
+   ],
+   [
+    "hirise.sprinkler",
+    "flat scan of red painted steel: thick gloss enamel paint chipped to grey steel and brown rust in many small spots, scratches, dust, evenly lit (1 m across)"
+   ]
+  ]
+ },
+ "shared_k": {
+  "mood": "heavy industrial arena hardware of the near future, evenly lit flat scans.",
+  "cells": [
+   [
+    "housing",
+    "die-cast aluminium lamp housing: grey hammered enamel with cooling fins as fine horizontal ribs, screw heads, dust (0.6 m across)"
+   ],
+   [
+    "frame",
+    "graphite black armoured steel plate with a coarse raised lozenge tread, orange paint worn off the high points, bolt heads (1.2 m across)"
+   ],
+   [
+    "pedestal",
+    "machined steel turntable plate, fine concentric-free diagonal knurling, dark oil in the grooves, scratches (1 m across)"
+   ],
+   [
+    "door",
+    "grey painted steel service door panels: two recessed panels, rivets, kick marks along the bottom, louvre slots (2 m across)"
+   ],
+   [
+    "scaffold",
+    "grey weathered scaffold boards, five long horizontal planks, splits, galvanised end bands, cement splashes (2 m across)"
+   ],
+   [
+    "craney",
+    "crane yellow painted structural steel, chalky, chipped to dark rust, weld beads (1.5 m across)"
+   ],
+   [
+    "glassblock",
+    "wall of glass blocks, five by five, blue-green rippled glass, white grout joints (1.5 m across)"
+   ],
+   [
+    "planter",
+    "cast stone with fine exposed marble chips, green algae stains, tiny pits (1.5 m across)"
+   ],
+   [
+    "fibre",
+    "black corrugated plastic conduit and cable bundle laid side by side in exact horizontal rows with cable ties (0.8 m across)"
+   ]
+  ]
+ },
+ "walls_k": {
+  "mood": "nine different large perimeter walls, each a heavily weathered repaired state of its material, strictly flat evenly lit scans.",
+  "cells": [
+   [
+    "stadium.wallc",
+    "olive-yellow steel wall sheeting patched with overlapping riveted repair plates in slightly different yellows, long horizontal bumper scrapes, dried clay (4 m across)"
+   ],
+   [
+    "melee.wallc",
+    "teal steel wall plates with welded-on lighter teal repair patches, vertical stiffener ribs, weld beads, old bolt holes, grease (4 m across)"
+   ],
+   [
+    "tundra.wallc",
+    "cold blue-grey insulated wall panels half covered by rime ice and packed snow in the horizontal seams, dents, frost feathers (4 m across)"
+   ],
+   [
+    "atomic.wallc",
+    "grey concrete wall with rectangular cement repair patches in different greys, a horizontal construction joint, green algae and fine cracks (5 m across)"
+   ],
+   [
+    "downtown.wallc",
+    "sooty red-brown brick wall with bricked-up window outlines, repointed patches and a horizontal limestone string course (4 m across)"
+   ],
+   [
+    "plaza.wallc",
+    "large honed dark grey granite panels in stacked bond, wider horizontal bands of bush-hammered granite between them, dark joints (4 m across)"
+   ],
+   [
+    "roadkill.wallc",
+    "grey-brown precast concrete wall, rolled-over squares of slightly different grey masonry paint, soot, water stains, exposed aggregate at the bottom edge (4 m across)"
+   ],
+   [
+    "dungeon.wallc",
+    "ancient dark ashlar wall with roots, ferns of green moss and wet black streaks, some blocks replaced by thin flat slate courses (4 m across)"
+   ],
+   [
+    "hirise.wallc",
+    "board-marked concrete car park wall with a faded white painted lower dado, patched cable chases, scrapes, water runs (4 m across)"
+   ]
+  ]
+ },
+ "more_k": {
+  "mood": "flat evenly lit scans; paint cells are WHITE or pale neutral grey paint so they can be tinted.",
+  "cells": [
+   [
+    "shared.paint",
+    "thick white gloss paint on steel, many chips to grey steel and brown rust along scratches, scuffs, grime, drips (1.5 m across)"
+   ],
+   [
+    "hirise.dado",
+    "white masonry paint on rough concrete, heavily scraped along by cars in long horizontal scratches down to grey concrete, black rubber streaks, flaking (3 m across)"
+   ],
+   [
+    "hirise.wallp",
+    "rough board-formed concrete wall with deep horizontal plank relief, tie holes, dark vertical water runs, white lime (4 m across)"
+   ],
+   [
+    "tundra.basin",
+    "cold blue-grey cast concrete quay wall, horizontal formwork joints, tie holes, white salt and frost bloom, frozen drips, no brown at all (4 m across)"
+   ],
+   [
+    "tundra.cheek",
+    "cold blue-grey precast concrete panels in a 3 by 2 grid with deep joints, frost in the joints, icy runs, no brown at all (4 m across)"
+   ],
+   [
+    "shared.walltop",
+    "top of a wall: overlapping lead-grey bitumen-coated metal sheets, standing dust, puddle marks, bird droppings, screws (3 m across)"
+   ],
+   [
+    "plaza.wallc",
+    "large honed grey granite cladding panels in stacked bond, exactly 3 by 3, thin dark open joints, strongly rain-streaked and darker, lichen spots (4 m across)"
+   ],
+   [
+    "dungeon.oakc",
+    "underside of an ancient timber floor: wide dark oak boards of very different widths running horizontally, crossed by nothing, soot, cracks, few nails (4 m across)"
+   ],
+   [
+    "shared.canvasw",
+    "heavy woven tarpaulin fabric, off-white, visible weave, seams, dirt, faded folds (1.5 m across)"
+   ]
+  ]
+ }
+}

@@ -8,6 +8,7 @@ import type { ScreenName } from "./ui/screen.ts";
 import { ARENA_IDS } from "./ui/setup.ts";
 import { takeHandoff } from "./app/handoff.ts";
 import { CAR_IDS } from "./sim/cars.ts";
+import { prepareArt } from "./view/art.ts";
 
 const params = new URLSearchParams(location.search);
 
@@ -51,8 +52,12 @@ else {
   const cars = [0, 1, 2, 3].map(() => CAR_IDS[Math.floor(Math.random() * CAR_IDS.length)]).join(",");
   const game = new Game(new URLSearchParams({ players: "1", field: "4", arena, kills: "999", cars }));
   const fe = new FrontEnd(game);
-  void game.start(false).then(() => {
-    fe.boot((params.get("menu") as ScreenName | null) ?? "title");
-    booted();
-  });
+  // (the arena's geometry is built while the car bodies come in; its textures, which the title does not wait for,
+  // are asked for after them)
+  void game.prepareGeometry(game.params);
+  void prepareArt();
+  void game
+    .start(false)
+    .then(() => fe.boot((params.get("menu") as ScreenName | null) ?? "title"))
+    .then(booted);
 }

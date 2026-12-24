@@ -433,3 +433,34 @@
 | 2026-12-23T11:43 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | quality2-tundra: sledge mesh |
 | 2026-12-23T11:43 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | quality2-tundra: fueltank mesh |
 | 2026-12-23T11:43 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | quality2-tundra: snowcat mesh |
+| 2026-12-24T15:24 | google/nano-banana-3 | 4K | $0.1388 | tex3: surroundings materials sheet b |
+| 2026-12-24T15:25 | google/nano-banana-3 | 4K | $0.1391 | tex3: surroundings materials sheet c |
+| 2026-12-24T15:25 | google/nano-banana-3 | 4K | $0.1388 | tex3: surroundings materials sheet e |
+| 2026-12-24T15:25 | google/nano-banana-3 | 4K | $0.1383 | tex3: surroundings materials sheet a |
+| 2026-12-24T15:25 | google/nano-banana-3 | 4K | $0.1383 | tex3: surroundings materials sheet d |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1401 | tex4: atomic in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1404 | tex4: melee in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1406 | tex4: roadkill in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1410 | tex4: hirise in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1412 | tex4: tundra in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1404 | tex4: plaza in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1406 | tex4: downtown in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1410 | tex4: stadium in-play structure sheet (9 materials) |
+| 2026-12-24T17:37 | google/nano-banana-3 | 4K | $0.1398 | tex4: dungeon in-play structure sheet (9 materials) |
+| 2026-12-24T17:38 | google/nano-banana-3/edit | 4K | $0.1429 | tex4: melee height map of the structure sheet |
+| 2026-12-24T17:38 | google/nano-banana-3/edit | 4K | $0.1424 | tex4: downtown height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1415 | tex4: plaza height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1428 | tex4: stadium height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1422 | tex4: hirise height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1417 | tex4: dungeon height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1428 | tex4: atomic height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1427 | tex4: roadkill height map of the structure sheet |
+| 2026-12-24T17:39 | google/nano-banana-3/edit | 4K | $0.1432 | tex4: tundra height map of the structure sheet |
+| 2026-12-24T17:41 | google/nano-banana-3 | 4K | $0.1407 | tex4: shared structure sheet |
+| 2026-12-24T17:41 | google/nano-banana-3 | 4K | $0.1412 | tex4: fix structure sheet |
+| 2026-12-24T17:41 | google/nano-banana-3/edit | 4K | $0.1414 | tex4: fix height map |
+| 2026-12-24T17:41 | google/nano-banana-3/edit | 4K | $0.1426 | tex4: shared height map |
+| 2026-12-24T18:08 | google/nano-banana-3 | 4K | $0.1405 | tex4: third state of the nine perimeter walls |
+| 2026-12-24T18:09 | google/nano-banana-3/edit | 4K | $0.1433 | tex4: walls height map |
+| 2026-12-24T18:35 | google/nano-banana-3 | 4K | $0.1413 | tex4: leftovers sheet (paint, dado, cold concrete, wall tops) |
+| 2026-12-24T18:37 | google/nano-banana-3/edit | 4K | $0.1437 | tex4: leftovers height map |

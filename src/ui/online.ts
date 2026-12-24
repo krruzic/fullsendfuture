@@ -339,10 +339,21 @@ export class Online {
 
   // ── the battle ──
 
+  /** The battle the loading card is for. */
+  private comingSpec(): MatchSpec | null {
+    const net = this.net;
+    return net.isHost ? net.spec : (net.lobby?.match ?? net.spec);
+  }
+
+  matchParams(): URLSearchParams | null {
+    const spec = this.comingSpec();
+    return spec && new URLSearchParams(spec.params);
+  }
+
   /** The loading card builds the battle (instead of its own params). */
   buildMatch(): void {
     const net = this.net;
-    const spec = net.isHost ? net.spec : (net.lobby?.match ?? net.spec);
+    const spec = this.comingSpec();
     if (!spec) return;
     if (net.isGuest) net.prepareGuest(spec);
     else if (this.builtFor !== spec.id) net.build();

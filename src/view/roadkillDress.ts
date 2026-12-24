@@ -9,6 +9,8 @@
 //   signs    lettering from our fonts (env/kit.ts labels): PULSE on the canopy's fascia, the price sign on the
 //            pole board beside the station, the sponsor board on the catwalk
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
+import { loadImage } from "./images.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import type { Arena } from "../sim/arena.ts";
 import { FONTS, labels, type Air, type Label, type V3 } from "./env/kit.ts";
@@ -136,14 +138,16 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   drawAtlas(cv, "sans-serif");
   const atlas = new THREE.CanvasTexture(cv);
   atlas.anisotropy = 8;
-  new FontFace("RoadkillBS", `url(${bsUrl})`, { weight: "100 900" })
-    .load()
-    .then((f) => {
-      document.fonts.add(f);
-      drawAtlas(cv, "RoadkillBS");
-      atlas.needsUpdate = true;
-    })
-    .catch(() => undefined);
+  void dressing(
+    new FontFace("RoadkillBS", `url(${bsUrl})`, { weight: "100 900" })
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        drawAtlas(cv, "RoadkillBS");
+        atlas.needsUpdate = true;
+      })
+      .catch(() => undefined),
+  );
   const K = 1 / BASE;
   // (linear)
   const white = [1.0, 0.97, 0.88].map((v) => v * K),
@@ -467,14 +471,14 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     [-100, 76, 0],
   ])
     lid(x, z, 0.85, yaw, 0.5);
-  const stex = new THREE.TextureLoader().load("textures/roadkill_dress.webp");
-  stex.wrapS = THREE.RepeatWrapping;
-  stex.anisotropy = 8;
-  stex.colorSpace = THREE.NoColorSpace;
+  const stex = { value: null as THREE.Texture | null };
+  void loadImage("textures/roadkill_dress.webp", { flipY: true, aniso: 8, wrapS: THREE.RepeatWrapping, arena: true })
+    .then((t) => (stex.value = t))
+    .catch(() => undefined);
   const sm = new THREE.Mesh(
     stamps.geometry(),
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: stex }, ...fogU },
+      uniforms: { map: stex, ...fogU },
       vertexShader: vsh,
       fragmentShader: `uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD;
       void main(){ vec3 t = texture2D(map, vUv).rgb;

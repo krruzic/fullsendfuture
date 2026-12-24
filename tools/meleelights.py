@@ -25,7 +25,7 @@ for i, x in enumerate(range(-80, 81, 40)):
         if (i + j) % 2 == 0 and not (x == 0 and abs(z) == 50):
             continue
         for dz in (-6, 0, 6):
-            spots.append({"p": [x, 23.8, z + dz], "at": [x, 0, z + dz], "color": HIGHBAY, "power": 36000, "angle": 64, "r": 1.0})
+            spots.append({"p": [x, 23.8, z + dz], "at": [x, 0, z + dz], "color": HIGHBAY, "power": 62000, "angle": 54, "r": 1.0})
         rects.append({"p": [x, 23.9, z], "size": [2, 18], "color": HIGHBAY, "power": 5000})
 
 # blue inspection tubes under the gantry
@@ -92,7 +92,7 @@ box(X, X + 1, 33.6, ROOF, -13, 13)
 box(X, X + 1, 0, TOP, -15, 15)  # the sill behind the arena wall (the strip of floor there was floodlit white)
 
 block = {
-    "sky": ["#3a5078", 0.5],
+    "sky": ["#445a7c", 0.22],
     "moon": {"dir": [-0.5, 0.55, 0.88], "color": MOON, "strength": 26, "angle": 3},
     "emit": 1,
     "emitMats": {"5": ["#28d0ff", 2.2]},

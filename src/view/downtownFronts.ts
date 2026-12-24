@@ -11,15 +11,17 @@
 //            under them, LED pixels and a slow refresh band; the same lamp grid seen from behind is its steel back
 // Everything fades out in a dither within ~2.5 m of the camera (the chase camera passes under the awnings).
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
 import shopsJson from "../../data/shops.json" with { type: "json" };
 import adsJson from "../../data/ads.json" with { type: "json" };
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import type { Arena } from "../sim/arena.ts";
 import { Mat } from "../sim/arena.ts";
-import { drawnTris } from "./coplanar.ts";
-import { shopBays } from "./shopBays.ts";
+import { arenaGeo } from "./arenaPrep.ts";
 export { shopBays, type ShopBay } from "./shopBays.ts";
 import { SHOPS } from "./arenaTextures.ts";
+import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
+import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
 import { adsAtlas } from "./billboards.ts";
 import { shopAt, shopOffset } from "./shopPick.ts";
 
@@ -34,13 +36,14 @@ type Shop = {
 };
 /** The shops' sign fonts (assets/fonts), for the blade signs' lettering. */
 const FONT_URL: Record<string, string> = {
-  "Fredoka-Variable.ttf": new URL("../../assets/fonts/Fredoka-Variable.ttf", import.meta.url).href,
-  "Saira-Variable.ttf": new URL("../../assets/fonts/Saira-Variable.ttf", import.meta.url).href,
+  "Fredoka-Variable.ttf": new URL("../../assets/fonts/web/Fredoka-Variable.woff2", import.meta.url).href,
+  "Saira-Variable.ttf": new URL("../../assets/fonts/web/Saira-Variable.woff2", import.meta.url).href,
   "BigShouldersDisplay.woff2": new URL("../../assets/fonts/BigShouldersDisplay.woff2", import.meta.url).href,
   "Archivo.woff2": new URL("../../assets/fonts/Archivo.woff2", import.meta.url).href,
-  "BarlowSemiCondensed-Bold.ttf": new URL("../../assets/fonts/BarlowSemiCondensed-Bold.ttf", import.meta.url).href,
+  "BarlowSemiCondensed-Bold.ttf": new URL("../../assets/fonts/web/BarlowSemiCondensed-Bold.woff2", import.meta.url)
+    .href,
   "BarlowSemiCondensed-ExtraBoldItalic.ttf": new URL(
-    "../../assets/fonts/BarlowSemiCondensed-ExtraBoldItalic.ttf",
+    "../../assets/fonts/web/BarlowSemiCondensed-ExtraBoldItalic.woff2",
     import.meta.url,
   ).href,
 };
@@ -90,14 +93,16 @@ function bladeAtlas(): THREE.CanvasTexture {
     tex.needsUpdate = true;
   };
   paint();
-  void Promise.all(
-    SHOPLIST.map((s, i) =>
-      new FontFace(`Blade${i}`, `url(${FONT_URL[s.font[0]]})`, { weight: "100 900" })
-        .load()
-        .then((f) => document.fonts.add(f))
-        .catch(() => undefined),
-    ),
-  ).then(paint);
+  void dressing(
+    Promise.all(
+      SHOPLIST.map((s, i) =>
+        new FontFace(`Blade${i}`, `url(${FONT_URL[s.font[0]]})`, { weight: "100 900" })
+          .load()
+          .then((f) => document.fonts.add(f))
+          .catch(() => undefined),
+      ),
+    ).then(paint),
+  );
   return tex;
 }
 const SHOPLIST = shopsJson.shops as unknown as Shop[];
@@ -190,7 +195,7 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
     WARM: V3 = [0.95, 0.72, 0.46];
   const steel = lin("#2e3036"),
     steelLit = lin("#70747c");
-  for (const b of shopBays(arena)) {
+  for (const b of arenaGeo(arena.def).bays) {
     const s = SHOPLIST[b.shop];
     const P = (x: number, y: number, out: number): V3 => [
       b.o[0] + b.a[0] * x + b.n[0] * out,
@@ -413,17 +418,23 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
   const solidMesh = new THREE.Mesh(
     solid.geometry(),
     new THREE.ShaderMaterial({
-      uniforms: fogU,
+      uniforms: { ...fogU, ...envUniforms() },
       side: THREE.DoubleSide,
       vertexShader: VERT.replace("vUv = uv;", "vUv = vec2(0.0);").replace("vK = aK;", "vK = vec2(0.0);"),
       fragmentShader: /* glsl */ `${FOG}
+        ${N2_GLSL}
+        ${ENV_GLSL}
         varying vec3 vCol; varying float vD; varying vec3 vP;
         void main() {
           nearFade(vD);
+          // cloth on what leans (awnings), worn painted steel on the frames and boxes
+          vec3 fn = abs(cross(dFdx(vP), dFdy(vP)));
+          vec2 q = fn.y > max(fn.x, fn.z) ? vP.xz : fn.x > fn.z ? vP.zy : vP.xy;
+          vec3 grain = envTex(${envL("steel")}.0, q);
           // seen from underneath (canvas, canopy soffits): the shop's light comes up through / onto it
           vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
           if (dot(n, cameraPosition - vP) < 0.0) n = -n;
-          vec3 c = vCol;
+          vec3 c = max(vCol.r, max(vCol.g, vCol.b)) < 1.5 ? vCol * mix(vec3(1.0), grain, 0.75) : vCol;
           if (n.y < -0.12 && max(c.r, max(c.g, c.b)) < 1.5) c = c * vec3(1.9, 1.6, 1.3) + vec3(0.035, 0.028, 0.02);
           gl_FragColor = vec4(fogged(c, vD), 1.0);
         }`,
@@ -573,14 +584,16 @@ function makeScreen(fogU: { fogCol: { value: THREE.Color }; fogDensity: { value:
     tickTex.wrapS = THREE.RepeatWrapping;
     tickTex.colorSpace = THREE.SRGBColorSpace;
     tickTex.anisotropy = 4;
-    new FontFace("DowntownBS", `url(${bsUrl})`, { weight: "100 900" })
-      .load()
-      .then((f) => {
-        document.fonts.add(f);
-        paint("DowntownBS");
-        tickTex!.needsUpdate = true;
-      })
-      .catch(() => undefined);
+    void dressing(
+      new FontFace("DowntownBS", `url(${bsUrl})`, { weight: "100 900" })
+        .load()
+        .then((f) => {
+          document.fonts.add(f);
+          paint("DowntownBS");
+          tickTex!.needsUpdate = true;
+        })
+        .catch(() => undefined),
+    );
   }
   const u = {
     ...fogU,

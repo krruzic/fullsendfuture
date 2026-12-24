@@ -20,7 +20,8 @@ import {
   type V3,
 } from "./kit.ts";
 import { traffic, type Stream } from "./traffic.ts";
-import { placeBoards } from "../billboards.ts";
+import { arenaGeo } from "../arenaPrep.ts";
+import { as } from "./envTex.ts";
 
 /** sRGB hex to linear (kit.ts `lin` linearises twice: every colour here went dark and red through it). */
 const hex = (c: string): V3 => {
@@ -38,16 +39,15 @@ type P2 = [number, number];
 export function roadkill(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = hex("#35304c");
-  c.air.density *= 0.6;
+  c.air.density *= 0.42;
   const R = rng(7);
   const sunDir: V3 = [0.8, 0.36, -0.5];
   const sodium = hex("#ffb46e");
   const lamps: Lamp[] = [];
   const lights: Spark[] = [];
-  const conc = hex("#8c8882"),
-    road = hex("#36363c"),
-    dark = hex("#242022"),
-    steel = hex("#50525a");
+  const conc = as("concrete", hex("#8c8882")),
+    road = as("asphalt", hex("#36363c")),
+    steel = as("steel", hex("#50525a"));
 
   // freeways: centre polylines (x, z) at a height; 4 lanes each way
   interface Fwy {
@@ -114,8 +114,8 @@ export function roadkill(c: EnvCtx): Surround {
   ];
   for (const [x, , z] of flares) lamps.push({ p: [x, 74, z], col: mul(hex("#ff9a3c"), 9), r: 18 });
   const b = new Builder({
-    sky: mul(hex("#6478cc"), 0.7),
-    ground: mul(hex("#6a5a60"), 0.3),
+    sky: mul(hex("#7484c8"), 1.25),
+    ground: mul(hex("#7a6a6a"), 0.7),
     key: { dir: sunDir, col: mul(hex("#ffc88c"), 1.9) },
     lamps,
     fill: mul(hex("#6478cc"), 0.02),
@@ -130,7 +130,12 @@ export function roadkill(c: EnvCtx): Surround {
     () => 0,
     (x, z) => {
       const st = Math.abs(((x + 1000) % 160) - 80) < 9 || Math.abs(((z + 1000) % 160) - 80) < 9;
-      return st ? road : mul(hex("#5c5856"), 0.75 + 0.45 * Math.abs(Math.sin(x * 0.03) * Math.sin(z * 0.025)));
+      return st
+        ? road
+        : mul(
+            as(Math.sin(x * 0.021 + 2) * Math.sin(z * 0.017) > 0.1 ? "gravel" : "terrace", hex("#5c5856")),
+            0.75 + 0.45 * Math.abs(Math.sin(x * 0.03) * Math.sin(z * 0.025)),
+          );
     },
     (x, z) => Math.max(Math.abs(x), Math.abs(z)) > H + 4,
   );
@@ -162,7 +167,9 @@ export function roadkill(c: EnvCtx): Surround {
   }
   // container yards and trailer parks in the lots between the service road and the freeways (the orbit looked down
   // on bare ground): stacks one to three high in rows, a few lamp masts over them
-  const BOX = ["#8a6a30", "#80492c", "#6c7078", "#34496a", "#642a26", "#3e5646", "#96938a"].map(hex);
+  const BOX = ["#8a6a30", "#80492c", "#6c7078", "#34496a", "#642a26", "#3e5646", "#96938a"].map((h) =>
+    as("clad", hex(h)),
+  );
   const yard = (cx: number, cz: number, alongX: boolean, rows: number, n: number) => {
     for (let i = 0; i < rows; i++)
       for (let k = 0; k < n; k++) {
@@ -188,7 +195,7 @@ export function roadkill(c: EnvCtx): Surround {
   }
   // the pole billboards' backs (src/view/billboards.ts draws a plain box): walers and stiffeners, a service catwalk
   // with a rail and a ladder, braces to the poles, lamp arms over the face
-  for (const bd of placeBoards(c.def).filter((q) => q.tag === "pole")) {
+  for (const bd of arenaGeo(c.def).boards.filter((q) => q.tag === "pole")) {
     const a = (bd.yaw * Math.PI) / 180;
     const n: V3 = [Math.sin(a), 0, Math.cos(a)],
       r: V3 = [Math.cos(a), 0, -Math.sin(a)];
@@ -199,7 +206,7 @@ export function roadkill(c: EnvCtx): Surround {
       bd.p[2] + r[2] * s - n[2] * back,
     ];
     const hw = bd.w / 2 + 0.2;
-    const galv = hex("#8c9098"),
+    const galv = as("galv", hex("#8c9098")),
       rust = hex("#6a5a50");
     for (const y of [0.35, bd.h / 2, bd.h - 0.35]) b.bar(P(-hw, y, d + 0.1), P(hw, y, d + 0.1), 0.22, galv);
     for (let q = -hw + 0.6; q <= hw - 0.5; q += (2 * hw - 1.2) / 8)
@@ -358,7 +365,7 @@ export function roadkill(c: EnvCtx): Surround {
   lights.push(...cars.lights);
   root.add(cars.mesh);
   // the refinery east: columns, tanks, racks, flare stacks; lit by sodium floods
-  const tank = hex("#a8a298");
+  const tank = as("tank", hex("#a8a298"));
   for (let i = 0; i < 10; i++) {
     const x = RX + 30 + (i % 5) * 38,
       z = -260 + Math.floor(i / 5) * 46;
@@ -389,7 +396,7 @@ export function roadkill(c: EnvCtx): Surround {
         [r * 0.6, h + 2],
       ],
       10,
-      hex("#78767a"),
+      as("tank", hex("#78767a")),
     );
     for (let y = 8; y < h; y += 9) {
       b.lathe(

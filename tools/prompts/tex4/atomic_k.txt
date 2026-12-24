@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a decaying nuclear plant yard: olive-grey concrete, lead-grey steel, yellow safety paint, rust.
+
+Top left cell: massive grey concrete wall with long rust-orange and white lime runs straight down, formwork joints, spalled patches showing aggregate (5 m across).
+Top centre cell: curved reactor shaft concrete: dark olive-grey slipformed concrete with horizontal lift lines and rows of steel anchor plates, damp green stains (5 m across).
+Top right cell: lead-grey painted steel armour plate, big hexagon bolts in rows, welded joints, scratches down to bare metal (2 m across).
+Middle left cell: underside of a heavy concrete slab: coffered square pans, water stains, white lime, rust spots (4 m across).
+Centre cell: yellow painted steel, thick old paint cracked and chipped to black rust (1 m across).
+Middle right cell: heavy precast concrete blocks with chamfered joints, pitted, moss in the joints, faint yellow paint remains (4 m across).
+Bottom left cell: insulated pipe jacket: dull aluminium sheet with vertical banding straps and rivets, brown leaks (2 m across).
+Bottom centre cell: ballasted flat roof: rounded grey-brown pebbles tightly packed, moss, seen from above (3 m across).
+Bottom right cell: olive green painted steel machine housing: bolted access panels in a regular grid, louvre slots, chipped paint (3 m across).

@@ -6,7 +6,6 @@
 import type { FrontEnd } from "../frontend.ts";
 import type { GameEvent, World } from "../../sim/world.ts";
 import { carDef } from "../../sim/cars.ts";
-import { carsLoaded } from "../../view/carModels.ts";
 import { navFor } from "../../sim/nav.ts";
 import { PCOL, planEl, sponsorItems, weaponImg } from "../broadcast.ts";
 import { fitText, h } from "../dom.ts";
@@ -171,30 +170,52 @@ export class LoadingScreen implements Screen {
     this.t = 0;
     this.ready = false;
     this.started = false;
+    this.visit++;
     this.seed = Math.floor(Math.random() * 1e6);
+  }
+
+  /** Which visit to the card a build belongs to. */
+  private visit = 0;
+
+  /** The battle, behind the card: the arena off the main thread, then the scene in slices. */
+  private async build(): Promise<void> {
+    const fe = this.fe,
+      g = fe.game;
+    const visit = this.visit;
+    const wanted = () => visit === this.visit && fe.current === "loading";
+    g.autopilot = null;
+    g.camera = null;
+    fe.attractOn = "";
+    const m = fe.screens.match as MatchScreen;
+    m.players = this.players;
+    m.reset();
+    g.mode = "idle";
+    const online = fe.online.active;
+    const params = online
+      ? fe.online.matchParams()
+      : matchParams(this.players, fe.save.rules, fe.save.cheats, this.seed);
+    // (the menus' stage held its own copies of the cars all through the battle)
+    fe.cars3d.rest();
+    if (params) await g.prepare(params);
+    if (!wanted()) return;
+    if (online) fe.online.buildMatch();
+    else if (!(await g.configureInSteps(params!, wanted))) return;
+    g.hud.accent = fe.arenaAccent();
+    g.mode = "idle";
+    // the CPU drivers' nav grid now, not on the battle's first frame
+    if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
+    const timeout = new Promise<void>((res) => setTimeout(res, 8000));
+    await Promise.race([g.arenaLoaded, timeout]);
+    if (wanted()) this.ready = true;
   }
 
   update(dt: number): void {
     const fe = this.fe;
     this.t += dt;
     // build on the second frame, once the card is on screen
-    if (!this.started && this.t > 0.05 && carsLoaded()) {
+    if (!this.started && this.t > 0.05) {
       this.started = true;
-      const g = fe.game;
-      g.autopilot = null;
-      g.camera = null;
-      fe.attractOn = "";
-      const m = fe.screens.match as MatchScreen;
-      m.players = this.players;
-      m.reset();
-      if (fe.online.active) fe.online.buildMatch();
-      else g.configure(matchParams(this.players, fe.save.rules, fe.save.cheats, this.seed));
-      g.hud.accent = fe.arenaAccent();
-      g.mode = "idle";
-      // the CPU drivers' nav grid (0.1-0.6 s) now, not on the battle's first frame
-      if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
-      const timeout = new Promise<void>((res) => setTimeout(res, 8000));
-      void Promise.race([g.arenaLoaded, timeout]).then(() => (this.ready = true));
+      void this.build();
     }
     if (this.ready && this.t > 1.6 && fe.online.mayStart()) {
       this.ready = false;

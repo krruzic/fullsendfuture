@@ -22,6 +22,7 @@ import {
   type Spark,
   type V3,
 } from "./kit.ts";
+import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 
 export const RoadKind = { Main: 0, Avenue: 1, Alley: 2, Drive: 3 } as const;
 export interface Road {
@@ -186,6 +187,30 @@ vec3 stLight(vec3 w) {
   return L;
 }`;
 
+/** Lamps in a damp road: the street lamps mirrored at world point w (r = the reflected view ray): a streak toward the
+ * eye under each, wider the farther the mirrored ray has gone. */
+const GLINT_GLSL = /* glsl */ `
+vec3 stGlint(vec3 w, vec3 r, float rough) {
+  if (r.y < 0.02) return vec3(0.0);
+  float t = stH / r.y;
+  vec2 q = w.xz + r.xz * t;
+  float s2 = pow(0.6 + rough * t, 2.0);
+  vec3 L = vec3(0.0);
+  for (int i = 0; i < NR; i++) {
+    if (i >= stN) break;
+    vec4 A = stA[i], B = stB[i];
+    if (B.z <= 0.0) continue;
+    bool ax = B.x < 0.5;
+    float u = ax ? q.x : q.y, v = (ax ? q.y : q.x) - A.x;
+    if (abs(v) > A.w + 12.0 || u < A.y - 12.0 || u > A.z + 12.0) continue;
+    float du = u - (floor((u - B.w) / B.z + 0.5) * B.z + B.w), e = A.w - 1.2;
+    vec2 dv = vec2(v - e, v + e);
+    vec2 f = exp(-(du * du + dv * dv) / s2);
+    L += stLamp * (f.x + f.y);
+  }
+  return L * min(1.0, 2.5 / s2 + 0.12);
+}`;
+
 /** The ground: quads over `rects` ([x0, z0, x1, z1], outside the play space) at the plan's height. One draw. */
 export function streetGround(
   plan: StreetPlan,
@@ -229,7 +254,7 @@ export function streetGround(
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(air), ...streetUniforms(plan) },
+      uniforms: { ...airUniforms(air), ...streetUniforms(plan), ...envUniforms() },
       vertexShader: /* glsl */ `
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -240,12 +265,16 @@ export function streetGround(
           return mix(c, mix(fogCol, hazeCol, smoothstep(120.0, 600.0, d)), f);
         }
         ${HASH_GLSL}
+        ${ENV_GLSL}
         ${STREET_GLSL}
+        ${GLINT_GLSL}
         varying vec3 vW;
         // how much of [a, b] a pixel of width w centred on x covers
         float band(float x, float a, float b, float w) { return clamp((min(b, x + 0.5 * w) - max(a, x - 0.5 * w)) / w, 0.0, 1.0); }
         void main() {
           vec2 p = vW.xz;
+          // (the materials' grain, sampled before the branches)
+          vec3 gRoad = envTex(${envL("asphalt")}.0, p), gPave = envTex(${envL("terrace")}.0, p), gLawn = envTex(${envL("grass")}.0, p);
           float aa = max(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y)))) + 1e-4;
           float d1 = 1e9, d2 = 1e9; vec2 q1 = vec2(0.0), q2 = vec2(0.0); vec4 A1 = vec4(0.0), B1 = vec4(0.0), A2 = vec4(0.0), B2 = vec4(0.0);
           for (int i = 0; i < NR; i++) {
@@ -269,8 +298,8 @@ export function streetGround(
           if (dr < 0.0) {
             // ---- asphalt: mottled, patched, sealed cracks, polished wheel tracks, manholes
             float tone = 0.8 + 0.3 * n0 + 0.2 * (n1 - 0.5) + 0.12 * (n3 - 0.5) + 0.1 * (n4 - 0.5) * (1.0 - smoothstep(0.02, 0.2, aa));
-            alb = vec3(0.066, 0.068, 0.075) * tone;
-            if (kind == 2) alb = vec3(0.085, 0.087, 0.092) * tone;
+            alb = vec3(0.066, 0.068, 0.075) * tone * gRoad;
+            if (kind == 2) alb = vec3(0.085, 0.087, 0.092) * tone * gRoad;
             vec2 pc = floor(p / vec2(9.0, 13.0)); float ph = h21(pc + 3.0);
             vec2 pf = fract(p / vec2(9.0, 13.0));
             float ptc = step(0.78, ph) * band(pf.x, 0.15, 0.2 + 0.6 * h21(pc + 9.0), aa / 9.0) * band(pf.y, 0.1, 0.25 + 0.6 * h21(pc + 5.0), aa / 13.0);
@@ -305,7 +334,7 @@ export function streetGround(
                 // median: kerb and lawn, nosed off before a junction
                 float mEnd = smoothstep(7.0, 9.0, far);
                 float med = band(av, -1.0, 2.0, aa) * mEnd;
-                vec3 lawn = vec3(0.022, 0.04, 0.02) * (0.7 + 0.6 * n1);
+                vec3 lawn = vec3(0.022, 0.04, 0.02) * (0.7 + 0.6 * n1) * gLawn;
                 vec3 mk = vec3(0.3, 0.3, 0.29);
                 alb = mix(alb, mix(lawn, mk, band(av, 1.7, 2.0, aa)), med);
                 paint = band(av, 2.25, 2.37, aa) * lanes; pcol = yellow;
@@ -338,7 +367,7 @@ export function streetGround(
             float fade = 1.0 - smoothstep(0.15, 0.5, jw);
             vec3 pav = (dr < pw ? vec3(0.19, 0.19, 0.19) : vec3(0.12, 0.12, 0.125)) * (0.82 + 0.3 * mix(0.5, h21(si), fade)) * (0.85 + 0.3 * n0);
             pav *= 1.0 - 0.4 * joint;
-            pav *= 0.9 + 0.2 * n1;
+            pav *= (0.9 + 0.2 * n1) * gPave;
             // gum, stains
             pav *= 1.0 - 0.25 * smoothstep(0.7, 0.9, n2(p * 0.8 + 70.0));
             alb = mix(vec3(0.33, 0.33, 0.32) * (0.85 + 0.3 * n3), pav, band(dr, 0.32, 99.0, aa));
@@ -360,7 +389,15 @@ export function streetGround(
             L *= 0.55 + 0.45 * smoothstep(0.0, 1.2, dOut);
           }
           vec3 c = alb * L;
-          gl_FragColor = vec4(air(c, length(vW - cameraPosition)), 1.0);
+          // damp: the lamps stand in the asphalt and the sky lies on it at a slant, in patches (dry on the crowns)
+          float dist = length(vW - cameraPosition);
+          float wet = dr < 0.0 ? 0.35 + 0.65 * smoothstep(0.35, 0.65, n0 * 0.6 + n1 * 0.4) : 0.3;
+          float gl = wet * envGloss(${envL("asphalt")}.0, dr < 0.0 ? gRoad : gPave, dist * 0.6);
+          vec3 vd = (vW - cameraPosition) / dist;
+          vec3 rd = reflect(vd, normalize(vec3((gRoad.r - 1.0) * 0.05, 1.0, (gRoad.b - 1.0) * 0.05)));
+          float fr = 0.05 + 0.95 * pow(1.0 - max(-vd.y, 0.0), 4.0);
+          c += gl * (stGlint(vec3(p.x, stY, p.y), rd, 0.1) * (0.12 + fr) * 1.6 + hazeCol * fr * 0.9);
+          gl_FragColor = vec4(air(c, dist), 1.0);
         }`,
     }),
   );
@@ -369,7 +406,7 @@ export function streetGround(
 
 // ------------------------------------------------------------------------------------------------ furniture
 
-const POLE = lin("#30343a");
+const POLE = as("galv", lin("#30343a"));
 /** Street lamps as objects: a tapered post at the kerb, an arm over the lane, the luminaire (lit underneath) and its
  * glow sprite. `within`: only the lamps this close to the origin get a post (the rest only light the ground). */
 export function lampPosts(b: Builder, plan: StreetPlan, lights: Spark[], within: number): void {
@@ -412,7 +449,7 @@ export function lampPosts(b: Builder, plan: StreetPlan, lights: Spark[], within:
 /** A tree: trunk, two or three leaf masses with their own tones (lit from below by the lamps through the bake). */
 export function tree(b: Builder, x: number, y: number, z: number, R: () => number, s = 1, lod = 0): void {
   const h = (3.4 + R() * 2.0) * s;
-  b.bar([x, y, z], [x, y + h, z], 0.14 * s, lin("#2e261f"), true);
+  b.bar([x, y, z], [x, y + h, z], 0.14 * s, as("timber", lin("#2e261f")), true);
   // the pit's grate
   if (!lod) b.box(x, y, z, 1.3, 0.04, 1.3, 0, lin("#3a3a3c"), { faces: "Y" });
   const leaf = mul(lin(["#3a6240", "#44703c", "#305a42", "#4c6e36"][Math.floor(R() * 4)]), 0.8 + R() * 0.4);
@@ -454,7 +491,7 @@ export function busStop(b: Builder, x: number, y: number, z: number, yaw: number
   const [ax, az] = at(2.15, 0);
   b.box(ax, y + 0.4, az, 0.12, 1.9, 1.3, yaw, mul(lin("#ffe8c0"), 1.5), { emit: true });
   const [bx, bz] = at(-0.4, -0.3);
-  b.box(bx, y + 0.45, bz, 2.6, 0.08, 0.4, yaw, lin("#6a5a48"));
+  b.box(bx, y + 0.45, bz, 2.6, 0.08, 0.4, yaw, as("timber", lin("#6a5a48")));
   // the light under the roof
   b.box(x, y + 2.44, z, 3.6, 0.05, 0.12, yaw, mul(lin("#e8f0ff"), 2), { emit: true, faces: "xXzZ" });
   lights.push({ p0: [x, y + 2.3, z], col: mul(lin("#e8f0ff"), 0.9), size: 0.7 });
@@ -464,7 +501,7 @@ export function busStop(b: Builder, x: number, y: number, z: number, yaw: number
 export function bits(b: Builder, x: number, y: number, z: number, yaw: number, kind: number): void {
   if (kind === 0) b.box(x, y, z, 0.55, 0.95, 0.55, yaw, lin("#2a3a30"));
   else if (kind === 1) {
-    b.box(x, y + 0.4, z, 1.8, 0.08, 0.5, yaw, lin("#6a5a48"));
+    b.box(x, y + 0.4, z, 1.8, 0.08, 0.5, yaw, as("timber", lin("#6a5a48")));
     b.box(x, y, z, 1.6, 0.4, 0.1, yaw, lin("#2a2a2e"));
   } else if (kind === 2) {
     b.box(x, y, z, 1.4, 0.55, 1.4, yaw, lin("#6a6a6c"));

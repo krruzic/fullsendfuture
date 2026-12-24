@@ -8,6 +8,10 @@
 //   signs      lit boxes hung from the ceilings (above car height): EXIT at the stair cores, LIFT, UP / DOWN at the
 //              ramps and the corkscrew, the level's number
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
+import { HASH_GLSL } from "./env/kit.ts";
+import { envMat } from "./env/envTex.ts";
+import { loadImage } from "./images.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import type { Arena } from "../sim/arena.ts";
 import {
@@ -187,14 +191,16 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
   const atlas = new THREE.CanvasTexture(cv);
   atlas.anisotropy = 8;
   atlas.generateMipmaps = true;
-  new FontFace("HiriseBS", `url(${bsUrl})`, { weight: "100 900" })
-    .load()
-    .then((f) => {
-      document.fonts.add(f);
-      drawAtlas(cv, "HiriseBS");
-      atlas.needsUpdate = true;
-    })
-    .catch(() => undefined);
+  void dressing(
+    new FontFace("HiriseBS", `url(${bsUrl})`, { weight: "100 900" })
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        drawAtlas(cv, "HiriseBS");
+        atlas.needsUpdate = true;
+      })
+      .catch(() => undefined),
+  );
 
   // ── paint ──
   const white = lin("#e6e6de"),
@@ -645,7 +651,10 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
   root.add(signMesh);
   if (boxes.length) {
     const merged = mergeBoxes(boxes);
-    const m = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.013, 0.016) }));
+    const m = new THREE.Mesh(
+      merged,
+      envMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.016, 0.017, 0.021) }), "steel", HASH_GLSL),
+    );
     m.matrixAutoUpdate = false;
     root.add(m);
   }
@@ -683,12 +692,9 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
         "totalEmissiveRadiance = diffuseColor.rgb * glowK * uGlow; diffuseColor.rgb *= 0.55;",
       );
   };
-  new THREE.TextureLoader()
-    .loadAsync("models/arena/hirise.webp")
+  // (the arena's own model atlas: one copy)
+  loadImage("models/arena/hirise.webp", { srgb: true, aniso: 4, arena: true })
     .then((tx) => {
-      tx.colorSpace = THREE.SRGBColorSpace;
-      tx.flipY = false;
-      tx.anisotropy = 4;
       cageMat.map = tx;
       cageMat.needsUpdate = true;
     })
@@ -698,11 +704,8 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
   // the deck: its own plate (NB3 chequer plate, LIFT and the load limit stencilled on by tools/hirise_liftdeck.py),
   // lit in real time by the cage's lamps as it moves
   const plateMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(0.62, 0.62, 0.62) });
-  new THREE.TextureLoader()
-    .loadAsync("models/arena/hirise_liftdeck.webp")
+  loadImage("models/arena/hirise_liftdeck.webp", { srgb: true, flipY: true, aniso: 8, arena: true })
     .then((tx) => {
-      tx.colorSpace = THREE.SRGBColorSpace;
-      tx.anisotropy = 8;
       plateMat.map = tx;
       plateMat.needsUpdate = true;
     })
@@ -771,6 +774,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
     return pivot;
   });
   let gate = 1;
+  let last = 0;
   lift.position.set(cx, LIFT.rest, cz);
   root.add(lift);
   // the call boards on the mast, facing north and south at every level: 4 dots, an arrow up, an arrow down
@@ -817,7 +821,10 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
     m.matrixAutoUpdate = false;
     root.add(m);
   };
-  addM(plates, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.01, 0.011, 0.014) }));
+  addM(
+    plates,
+    envMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.014, 0.015, 0.018) }), "steel", HASH_GLSL),
+  );
   dotGeos.forEach((g, k) => addM(g, dotMats[k]));
   upMat.side = downMat.side = THREE.DoubleSide;
   addM(upGeos, upMat);
@@ -859,7 +866,9 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       showLevel(near + 1);
       // the gate bars: down across the open sides while it moves (and just before), up while it waits
       const want = moving || leaving ? 0 : 1;
-      gate += Math.max(-0.08, Math.min(0.08, want - gate));
+      const step = 4.8 * Math.max(0, Math.min(0.1, w.time - last));
+      last = w.time;
+      gate += Math.max(-step, Math.min(step, want - gate));
       for (const g of gates) g.rotation.z = gate * 1.35;
       stripMat.color.setRGB(moving ? 2.2 : 1.6, moving ? 1.5 : 1.8, moving ? 0.6 : 2.1);
       lamp.color.setRGB(moving || leaving ? 1.0 : 0.87, moving || leaving ? 0.8 : 0.92, moving || leaving ? 0.5 : 1.0);

@@ -1,6 +1,7 @@
 // Tests for the performance pass's caches and shortcuts (docs/handoff/perf-cpu.md): what they return must be what the
 // slow path returned, also right after the things they were built from change.
 import { carTuning } from "../src/sim/cars.ts";
+import { navFor } from "../src/sim/nav.ts";
 import { parseParts } from "../src/sim/parts.ts";
 import { presetRules } from "../src/sim/rules.ts";
 import { defaultTuning, leaves, sameLeaves, type Tuning } from "../src/sim/tuning.ts";
@@ -25,6 +26,26 @@ export function perfTests(test: Test, ok: Ok, eq: Eq): void {
       rules: rules ? presetRules(rules) : undefined,
     });
   const cmds = [IDLE, IDLE];
+
+  test("perf: a nav field is the shortest path cost from every node", () => {
+    const w = world(defaultTuning());
+    const nav = navFor(w.arena.world, TEST_ARENA.size);
+    // (the reverse edges with their costs, as the field is built from)
+    const { rStart, rFrom, rCost } = nav as unknown as Record<string, Int32Array | Float32Array>;
+    let reached = 0;
+    for (const goal of [0, Math.floor(nav.count / 3), nav.count - 1]) {
+      const f = nav.field(goal);
+      const best = new Float32Array(nav.count).fill(Infinity);
+      best[goal] = 0;
+      for (let b = 0; b < nav.count; b++)
+        for (let k = rStart[b]; k < rStart[b + 1]; k++) best[rFrom[k]] = Math.min(best[rFrom[k]], f[b] + rCost[k]);
+      let off = 0;
+      for (let i = 0; i < nav.count; i++) if (!Object.is(best[i], f[i])) off++;
+      eq(off, 0, `goal ${goal}: every node is its best neighbour plus the edge`);
+      reached = Math.max(reached, f.filter(isFinite).length);
+    }
+    ok(reached > nav.count / 2, "most of the arena has a way to one of them");
+  });
 
   test("perf: leaves / sameLeaves see any changed, added or removed value", () => {
     const o = { a: 1, b: { c: [1, 2, { d: "x" }], e: false }, f: NaN };

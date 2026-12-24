@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: an arctic station in polar night: cold blue-grey, frost, red-orange accents.
+
+Top left cell: insulated steel wall panels in cold blue-grey, vertical ribs, frost creeping from every seam, ice runs straight down, rust specks (4 m across).
+Top centre cell: cast concrete quay wall, blue-grey, formwork lines and tie holes, frozen water stains, white salt and frost bloom (4 m across).
+Top right cell: underside of a steel grating walkway: dark steel joists and cross bars with hoar frost on every edge (3 m across).
+Middle left cell: galvanised steel tube surface with hoar frost crystals and orange safety paint worn away (1 m across).
+Centre cell: red-orange painted structural steel, chipped to rust, bolted plates, frost in the corners (2 m across).
+Middle right cell: aluminium pipe lagging, thin crinkled metal sheet with vertical steel straps every quarter of the cell, dull, dented (2 m across).
+Bottom left cell: pine tree bark, dark brown deep vertical plates with snow packed in the cracks (1.5 m across).
+Bottom centre cell: dark weathered structural steel, almost black blue, rust bloom and thin frost (2 m across).
+Bottom right cell: precast concrete panels, large rectangular units with deep joints, icicle runs, dirty snow line, exposed aggregate (4 m across).

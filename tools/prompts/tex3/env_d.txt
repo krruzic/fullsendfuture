@@ -1,0 +1,6 @@
+A square texture sheet split into exactly four equal square quadrants (2 x 2) by thin pure black gutters. Each quadrant is ONE homogeneous surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its quadrant edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan: flat even shadowless light, no vignette, no highlights, no directional light, even brightness from edge to edge, mid-tone and nearly neutral in colour, with rich fine surface detail (grain, pores, scratches, stains) and only small scattered wear: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, people or objects.
+
+Top left quadrant: craggy mountain cliff rock face, grey granite, fractured ledges, cracks and strata, dense detail at all scales (25 m across).
+Top right quadrant: dense dark spruce conifer branches seen face on, overlapping drooping needle boughs filling the whole frame, no gaps, no sky (3 m across).
+Bottom left quadrant: dense broadleaf tree canopy seen face on, overlapping small green leaves filling the whole frame, no gaps, no sky (3 m across).
+Bottom right quadrant: mown rough grass seen from directly above, mid green, short blades with small dry patches and clover (4 m across).

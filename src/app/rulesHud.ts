@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { ruleSummary } from "../sim/rules.ts";
 import type { GameEvent, World } from "../sim/world.ts";
+import type { HudCtx } from "./hudGl.ts";
 import { SLAB, blit, capH, labelW, type SpriteCache } from "./hudKit.ts";
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -167,7 +168,7 @@ export class RulesHud {
 
   /** A circle on the ground, projected (segments behind the camera skipped). */
   private ring(
-    g: CanvasRenderingContext2D,
+    g: HudCtx,
     cam: THREE.PerspectiveCamera,
     r: Rect,
     cx: number,
@@ -197,7 +198,7 @@ export class RulesHud {
   }
 
   /** A small slab with coloured text over a point (cached). */
-  chip(g: CanvasRenderingContext2D, kit: SpriteCache, text: string, color: string, x: number, y: number, k: number) {
+  chip(g: HudCtx, kit: SpriteCache, text: string, color: string, x: number, y: number, k: number) {
     const px = Math.round(k * 2.6);
     const h = Math.ceil(k * 4.4);
     const key = `rc|${text}|${color}|${px}`;
@@ -215,7 +216,7 @@ export class RulesHud {
   }
 
   drawWorld(
-    g: CanvasRenderingContext2D,
+    g: HudCtx,
     kit: SpriteCache,
     world: World,
     me: number,

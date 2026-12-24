@@ -30,6 +30,7 @@ import {
   type Spark,
   type V3,
 } from "./kit.ts";
+import { as } from "./envTex.ts";
 import {
   bakeLamps,
   bits,
@@ -549,7 +550,7 @@ export function hirise(c: EnvCtx): Surround {
   for (let y = -FH; y > STREET + SHOP_H; y -= FH)
     b.box(0, y - 0.9, 0, W + 0.5, 2.0, D + 0.5, 0, conc, { faces: "xXzZ", fac: [Surf.Precast, 5 + y] });
   // a screen of vertical fins over the lower decks (the play decks stay open), a band with a blue line at its top
-  const fin = lin("#9a9ea8");
+  const fin = as("steel", lin("#9a9ea8"));
   if (!lite) {
     for (let x = -HX + 1.65; x < HX; x += 3.3)
       for (const sg of [-1, 1])
@@ -669,7 +670,7 @@ export function hirise(c: EnvCtx): Surround {
       fac: [Surf.Skylight, 4],
     });
     b.box((x0 + x1) / 2, cy, 0, x1 - x0, 0.55, 23, 0, lin("#3a3e48"), { faces: "xXzZ", fac: [Surf.Precast, 2] });
-    flat(x0, -11.5, x1, 11.5, cy + 0.55, lin("#4a4c54"), [Surf.Roof, 7]);
+    flat(x0, -11.5, x1, 11.5, cy + 0.55, lin("#9a9ca4"), [Surf.Roof, 7]);
     parapet(x0, -11.5, x1, 11.5, cy + 0.55, 0.3, lin("#5a5e68"), 0.25);
     b.box(x0 - 0.06, cy + 0.14, 0, 0.12, 0.2, 23, 0, mul(lin("#2b78ff"), 3), { emit: true, faces: "xzZ" });
     // the soffit's light strips
@@ -750,9 +751,11 @@ export function hirise(c: EnvCtx): Surround {
   for (let x = -tw / 2 + 4; x < tw / 2; x += 9) bits(b, T.x + x, t0, T.z - td / 2 - 1.6, 0, 2);
   b.box(T.x, t0, T.z, tw, tH, td, 0, lin("#566472"), { fac: [Win.OfficeHi, 21], faces: "xXzZ", sub: 30 });
   for (let x = -tw / 2; x <= tw / 2 + 0.01; x += HI.officeBay * 4)
-    for (const sg of [-1, 1]) b.box(T.x + x, t0, T.z + sg * (td / 2 + 0.3), 0.22, tH, 0.6, 0, lin("#8a909a"));
+    for (const sg of [-1, 1])
+      b.box(T.x + x, t0, T.z + sg * (td / 2 + 0.3), 0.22, tH, 0.6, 0, as("steel", lin("#8a909a")));
   for (let z = -td / 2; z <= td / 2 + 0.01; z += HI.officeBay * 4)
-    for (const sg of [-1, 1]) b.box(T.x + sg * (tw / 2 + 0.3), t0, T.z + z, 0.6, tH, 0.22, 0, lin("#8a909a"));
+    for (const sg of [-1, 1])
+      b.box(T.x + sg * (tw / 2 + 0.3), t0, T.z + z, 0.6, tH, 0.22, 0, as("steel", lin("#8a909a")));
   b.box(
     T.x,
     t0 + Math.floor(tH / HI.officeStorey / 1.6) * HI.officeStorey,

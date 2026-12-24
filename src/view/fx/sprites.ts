@@ -9,6 +9,7 @@
 // Immediate systems are rewritten every frame (live projectiles).
 import * as THREE from "three";
 import { ATLAS_GLSL, fxAtlas } from "./atlas.ts";
+import { rnd } from "../rand.ts";
 
 export const enum Mode {
   Billboard = 0,
@@ -268,6 +269,8 @@ export class Sprites {
   private dirtyFrom = -1;
   private dirtyN = 0;
   private used = 0;
+  /** When the last sprite written is gone (the fx clock): nothing is drawn after that. */
+  private until = 0;
   private immediate: boolean;
 
   constructor(o: SpriteOpts) {
@@ -373,6 +376,7 @@ export class Sprites {
     d[o + 5] = vy;
     d[o + 6] = vz;
     d[o + 7] = life;
+    if (born + life > this.until) this.until = born + life;
     d[o + 8] = s0;
     d[o + 9] = s1;
     d[o + 10] = sp.gravity;
@@ -391,7 +395,7 @@ export class Sprites {
     d[o + 20] = tile;
     d[o + 21] = sp.shutter;
     d[o + 22] = rot;
-    d[o + 23] = sp.spin * (Math.random() * 2 - 1);
+    d[o + 23] = sp.spin * (rnd() * 2 - 1);
     d[o + 24] = floor;
     d[o + 25] = sp.fadeIn;
     d[o + 26] = sp.mode;
@@ -430,7 +434,7 @@ export class Sprites {
       tB.crossVectors(dirV, tA);
     }
     const now = shared.uTime.value;
-    const r = Math.random;
+    const r = rnd;
     for (let k = 0; k < count; k++) {
       let ux: number, uy: number, uz: number;
       if (sp.flat) {
@@ -494,10 +498,10 @@ export class Sprites {
     size: number,
     tint: THREE.Color | null = null,
     alpha = 1,
-    rot = Math.random() * Math.PI * 2,
+    rot = rnd() * Math.PI * 2,
   ): void {
-    const g = sp.grow[0] + Math.random() * (sp.grow[1] - sp.grow[0]);
-    const life = sp.life[0] + Math.random() * (sp.life[1] - sp.life[0]);
+    const g = sp.grow[0] + rnd() * (sp.grow[1] - sp.grow[0]);
+    const life = sp.life[0] + rnd() * (sp.life[1] - sp.life[0]);
     this.put(x, y, z, nx, ny, nz, life, size, size * g, sp, sp.tile, rot, -1e5, shared.uTime.value, alpha, tint);
   }
 
@@ -516,7 +520,8 @@ export class Sprites {
       return;
     }
     this.geo.instanceCount = this.used;
-    this.mesh.visible = this.used > 0;
+    // (the fx clock can stand still or start over with a new match, never run back within one)
+    this.mesh.visible = this.used > 0 && shared.uTime.value < this.until;
     if (this.dirtyN === 0) return;
     attr.clearUpdateRanges();
     if (this.dirtyN >= this.cap) attr.addUpdateRange(0, this.cap * STRIDE);

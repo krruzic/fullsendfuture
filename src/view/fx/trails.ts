@@ -99,6 +99,8 @@ export class Trails {
   private dirtyFrom = -1;
   private dirtyN = 0;
   private used = 0;
+  /** When the last segment written is gone (the fx clock): nothing is drawn after that. */
+  private until = 0;
 
   constructor(
     readonly cap: number,
@@ -220,6 +222,7 @@ export class Trails {
     D[o + 8] = w0;
     D[o + 9] = w1;
     D[o + 10] = life;
+    if (now + life > this.until) this.until = now + life;
     D[o + 11] = grow;
     D[o + 12] = c.r;
     D[o + 13] = c.g;
@@ -244,7 +247,7 @@ export class Trails {
 
   flush(): void {
     this.geo.instanceCount = this.used;
-    this.mesh.visible = this.used > 0;
+    this.mesh.visible = this.used > 0 && fxTime() < this.until;
     if (this.dirtyN === 0) return;
     const attr = this.buf;
     attr.clearUpdateRanges();

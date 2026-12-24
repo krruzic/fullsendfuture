@@ -1,6 +1,10 @@
 """Lightmap PNG -> lossless WebP (exact: RGB kept under zero alpha, so bilinear taps at chart edges match the PNG).
 An output named *.m.webp is the MOBILE preset's map at half size: each 2x2 block's decoded light (rgb x m) averaged
 over its baked texels only (unbaked ones are zero and would darken chart edges), re-encoded as RGBM.
+A direction map (*.d.png: rgb = direction, a = AO; --dir before the pair's input marks it) is lossless too: its charts lie
+a texel or two apart and turn sharply from one to the next, so lossy WebP (half-size colour) or a half-size copy gives
+faces their neighbour's light (off by up to 200 of 255). The MOBILE copy keeps the size and has its values in steps of 8:
+half the bytes, no more than 4 of 255 off anywhere.
 Usage: python3 tools/lightwebp.py <in.png> <out.webp> [<in.png> <out.webp> ...] (vite.config.ts runs it on build)."""
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -25,6 +29,12 @@ def half(im):
 
 
 def conv(pair):
+    if pair[0].startswith("--dir="):
+        im = Image.open(pair[0][6:]).convert("RGBA")
+        if pair[1].endswith(".m.webp"):
+            im = im.point([min(255, (v + 4) // 8 * 8) for v in range(256)] * 4)
+        im.save(pair[1], "WEBP", lossless=True, quality=100, method=6, exact=True)
+        return
     im = Image.open(pair[0])
     if pair[1].endswith(".m.webp"):
         im = half(im)

@@ -6,8 +6,9 @@
 // blue-lit taxiways, the terminal with lit glazing and jet bridges, the tower with its lit cab and rotating beacon,
 // flood masts with light cones, more hangars, the airport's lights, a far ridge, a moonlit sky.
 import * as THREE from "three";
+import { loadImage } from "../images.ts";
 import { JET } from "../../sim/arenas/models/jet.ts";
-import type { MeshModel } from "../../sim/arena.ts";
+import { meshArrays, type MeshModel } from "../../sim/arena.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import {
   airUniforms,
@@ -28,7 +29,9 @@ import {
   type Lamp,
   type Spark,
   type V3,
+  Steel,
 } from "./kit.ts";
+import { as } from "./envTex.ts";
 import { buildHangar, hangarBake, HG } from "./hangar.ts";
 
 const RWY = -340;
@@ -83,9 +86,9 @@ export function melee(c: EnvCtx): Surround {
   const sodium = lin("#ffd9a6");
   for (const [p] of packs) lamps.push({ p, col: mul(sodium, 3.2), r: 8, down: true });
   const outside: Bake = {
-    sky: mul(lin("#405868"), 0.9),
-    ground: mul(lin("#203038"), 0.5),
-    key: { dir: moonDir, col: mul(lin("#a8c0e0"), 0.6) },
+    sky: mul(lin("#8aa2b4"), 0.85),
+    ground: mul(lin("#6a7a80"), 0.5),
+    key: { dir: moonDir, col: mul(lin("#c4d6ec"), 0.8) },
     lamps,
     fill: mul(lin("#70a0a8"), 0.02),
   };
@@ -105,28 +108,14 @@ export function melee(c: EnvCtx): Surround {
   }
 
   // ---- the airfield ground: fine cells on the apron (markings), coarse beyond
-  const apron = lin("#a4a8a6"),
-    grass = lin("#1c2a20"),
-    tarmac = lin("#2c2e30"),
-    paintY = lin("#d8b020"),
-    paintW = lin("#d8d8d0"),
-    paintR = lin("#b02a20");
+  const apron = as("apron", lin("#a4a8a6")),
+    grass = as("grass", lin("#33452e")),
+    tarmac = as("asphalt", lin("#3c3e40")),
+    paintY = as("asphalt", mul(lin("#e8b828"), 1.8)),
+    paintW = as("asphalt", lin("#d8d8d0")),
+    paintR = as("asphalt", lin("#b02a20"));
   const onApron = (x: number, z: number) => Math.abs(x) < 300 && Math.abs(z) < 220;
   const inShell = (x: number, z: number) => Math.abs(x) < HG.X + 1 && Math.abs(z) < HG.Z + 1;
-  const paint = (x: number, z: number): V3 | null => {
-    // lead-in lines from the door and to each stand, stand boxes, a red hold bar, the apron edge line
-    if (x > HG.X && Math.abs(z) < 0.35) return paintY;
-    for (const [px, pz] of PARKED.slice(0, 3)) {
-      if (Math.abs(z - pz) < 0.3 && x > HG.X + 8 && x < px + 30) return paintY;
-      const dx = x - px,
-        dz = z - pz;
-      if (Math.abs(Math.abs(dx) - 24) < 0.25 && Math.abs(dz) < 22) return paintW;
-      if (Math.abs(Math.abs(dz) - 22) < 0.25 && Math.abs(dx) < 24) return paintW;
-    }
-    if (Math.abs(x - 268) < 0.6 && Math.abs(z) < 200) return paintR;
-    if (Math.abs(Math.abs(z) - 215) < 0.3 && Math.abs(x) < 295) return paintY;
-    return null;
-  };
   b.terrain(
     -304,
     -224,
@@ -134,9 +123,23 @@ export function melee(c: EnvCtx): Surround {
     224,
     c.lite ? 8 : 4,
     () => 0,
-    (x, z) => paint(x, z) ?? mul(apron, 0.85 + 0.25 * Math.abs(Math.sin(x * 0.11) * Math.sin(z * 0.09))),
+    (x, z) => mul(apron, 0.85 + 0.25 * Math.abs(Math.sin(x * 0.11) * Math.sin(z * 0.09))),
     (x, z) => !inShell(x, z),
   );
+  // the markings, painted on it as lines of their own width (they were whole cells of the ground: orange smears):
+  // lead-in lines from the door and to each stand, stand boxes, a red hold bar, the apron's edge line
+  const stripe = (x0: number, z0: number, x1: number, z1: number, col: V3) =>
+    b.quad([x0, 0.03, z0], [x1, 0.03, z0], [x1, 0.03, z1], [x0, 0.03, z1], col, [0, 1, 0], { sub: 8 });
+  stripe(HG.X + 1.5, -0.45, 268, 0.45, paintY);
+  for (const [px, pz] of PARKED.slice(0, 3)) {
+    stripe(HG.X + 8, pz - 0.4, px + 30, pz + 0.4, paintY);
+    for (const s of [-1, 1]) {
+      stripe(px + s * 24 - 0.2, pz - 22, px + s * 24 + 0.2, pz + 22, paintW);
+      stripe(px - 24, pz + s * 22 - 0.2, px + 24, pz + s * 22 + 0.2, paintW);
+    }
+  }
+  stripe(267.4, -200, 268.6, 200, paintR);
+  for (const s of [-1, 1]) stripe(-295, s * 215 - 0.3, 295, s * 215 + 0.3, paintY);
   b.terrain(
     -760,
     -760,
@@ -171,6 +174,18 @@ export function melee(c: EnvCtx): Surround {
     });
   // the control tower north-east: shaft, lit cab with mullions, roof, beacon
   const T = { x: 330, z: 250 };
+  // (floods round its foot, a wash under the cab: it stood black against the hills)
+  for (const [dx, dz] of [
+    [-22, -14],
+    [16, -22],
+    [-14, 22],
+  ])
+    lamps.push({ p: [T.x + dx, 3, T.z + dz], col: mul(flood, 9), r: 20 });
+  for (const [dx, dz] of [
+    [-16, -10],
+    [10, -16],
+  ])
+    lamps.push({ p: [T.x + dx, 50, T.z + dz], col: mul(flood, 3), r: 10 });
   b.lathe(
     T.x,
     T.z,
@@ -216,7 +231,7 @@ export function melee(c: EnvCtx): Surround {
   lights.push({ p0: [T.x, 70, T.z], col: [0.3, 3, 0.6], size: 1.8, blink: 0.6, duty: 0.25 });
   lights.push({ p0: [T.x, 70, T.z], col: [3, 3, 3], size: 1.8, blink: 0.6, duty: 0.25, phase: 0.5 });
   // the terminal north: a long glazed hall, a roof lip, jet bridges reaching to the stands
-  b.box(140, 0, 300, 260, 16, 40, 0, lin("#7a8088"), { fac: [Win.Glass, 81], top: lin("#3a3e42") });
+  b.box(140, 0, 300, 260, 16, 40, 0, lin("#a8b0b8"), { fac: [Win.Glass, 81], top: lin("#8a9298") });
   b.box(140, 16, 300, 266, 1.2, 46, 0, lin("#9aa0a6"));
   b.box(140, 0, 278, 260, 4.5, 2, 0, lin("#5a6068"), { fac: [Win.Shops, 82], faces: "z" });
   for (const x of [40, 110, 180, 250]) {
@@ -231,9 +246,30 @@ export function melee(c: EnvCtx): Surround {
   ] as const) {
     const facing = z < -200 ? "Z" : "X";
     b.box(x, 0, z, facing === "Z" ? w : 60, 26, facing === "Z" ? 50 : w, 0, lin("#6a7476"), { top: lin("#3a4244") });
-    if (facing === "X")
-      b.box(x + 30.1, 0, z, 0.2, 20, w * 0.8, 0, mul(lin("#c8e8ff"), 0.8), { emit: true, faces: "X" });
-    else b.box(x, 0, z + 25.1, w * 0.8, 20, 0.2, 0, mul(lin("#c8e8ff"), 0.8), { emit: true, faces: "Z" });
+    // the doors: ribbed leaves, one slid open on the lit bay, a strip of wired glass over them
+    const bay = mul(lin("#c8e8ff"), 0.8);
+    const leaves = 5;
+    for (let k = 0; k < leaves; k++) {
+      const lw = (w * 0.8) / leaves,
+        o = (k - (leaves - 1) / 2) * lw;
+      const open = k === 1;
+      const col = open ? bay : lin("#aab4b8");
+      const h = open ? 15 : 16.5;
+      if (facing === "X")
+        b.box(x + 30.1 + (k % 2) * 0.5, 0, z + o, 0.3, h, lw - 0.3, 0, col, {
+          emit: open,
+          faces: "X",
+          ...(open ? {} : { fac: [Steel.Door, 70 + k] as [number, number] }),
+        });
+      else
+        b.box(x + o, 0, z + 25.1 + (k % 2) * 0.5, lw - 0.3, h, 0.3, 0, col, {
+          emit: open,
+          faces: "Z",
+          ...(open ? {} : { fac: [Steel.Door, 70 + k] as [number, number] }),
+        });
+      if (facing === "X") b.box(x + 30.1, 17.4, z + o, 0.2, 2, lw - 0.8, 0, mul(bay, 0.7), { emit: true, faces: "X" });
+      else b.box(x + o, 17.4, z + 25.1, lw - 0.8, 2, 0.2, 0, mul(bay, 0.7), { emit: true, faces: "Z" });
+    }
   }
   // service vehicles round the stands: tugs, a fuel bowser, a stairs truck, baggage carts, amber beacons
   const vehicle = (x: number, z: number, yaw: number, kind: "tug" | "fuel" | "stairs" | "carts") => {
@@ -314,6 +350,7 @@ export function melee(c: EnvCtx): Surround {
   });
   root.add(jets);
   const taxi = new THREE.Group();
+  taxi.userData.moves = true;
   const tj = jetMesh(JET, c.air, 1, b);
   tj.setMatrixAt(0, new THREE.Matrix4().makeScale(1.2, 1.2, 1.2));
   taxi.add(tj);
@@ -336,7 +373,16 @@ export function melee(c: EnvCtx): Surround {
     rings(
       [
         { r: 760, y0: 0, h: 60, style: "city", seed: 41, col: lin("#0a1014"), haze: 0.3, acc: lin("#ffc080") },
-        { r: 880, y0: -10, h: 160, style: "ridge", seed: 43, col: lin("#121c22"), haze: 0.55, acc: lin("#2a3a48") },
+        {
+          r: 880,
+          y0: -10,
+          h: 160,
+          style: "ridge",
+          seed: 43,
+          col: [0.075, 0.1, 0.125],
+          haze: 0.25,
+          acc: [0.16, 0.2, 0.25],
+        },
       ],
       c.air,
       c.time,
@@ -398,55 +444,30 @@ function horizonGlow(th: { skyTop: string }): THREE.Mesh {
 /** Decoded jet geometry (shared by every instance), its texture, and an instanced mesh lit like the surroundings: a
  * hemisphere (inside the hangar's fill / the apron's floods by height) and the model's albedo. */
 let jetGeo: THREE.BufferGeometry | null = null;
-let jetTex: THREE.Texture | null = null;
+const jetTex = { value: null as THREE.Texture | null };
 function jetMesh(m: MeshModel, a: Air, n: number, b: Builder): THREE.InstancedMesh {
   if (!jetGeo) {
-    const dec = (s: string) => {
-      const bin = typeof atob === "function" ? atob(s) : Buffer.from(s, "base64").toString("binary");
-      const u8 = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      return u8.buffer;
-    };
-    const pos = new Int16Array(dec(m.pos)),
-      nrm = new Int8Array(dec(m.nrm)),
-      uv = new Uint16Array(dec(m.uv)),
-      idx = new Uint16Array(dec(m.idx));
+    const { pos, nrm, uv, idx } = meshArrays(m);
     const g = new THREE.BufferGeometry();
-    g.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(
-        Float32Array.from(pos, (v) => v / 1000),
-        3,
-      ),
-    );
-    g.setAttribute(
-      "normal",
-      new THREE.Float32BufferAttribute(
-        Float32Array.from(nrm, (v) => v / 127),
-        3,
-      ),
-    );
-    g.setAttribute(
-      "uv",
-      new THREE.Float32BufferAttribute(
-        Float32Array.from(uv, (v) => v / 65535),
-        2,
-      ),
-    );
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     jetGeo = g;
-    if (typeof document !== "undefined") {
-      jetTex = new THREE.TextureLoader().load(`models/arena/${m.tex}.webp`);
-      jetTex.colorSpace = THREE.SRGBColorSpace;
-      jetTex.anisotropy = 4;
-    }
   }
+  jetTex.value = null;
+  // (a second copy of the parked jet's atlas, the other way up: one copy with the uvs turned over rounds differently
+  // and is not the same picture to the last pixel)
+  if (typeof document !== "undefined")
+    void loadImage(`models/arena/${m.tex}.webp`, { srgb: true, flipY: true, aniso: 4, arena: true })
+      .then((t) => (jetTex.value = t))
+      .catch(() => undefined);
   const sky = b.light([0, 10, 0], [0, 1, 0]);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       ...airUniforms(a),
-      map: { value: jetTex },
+      map: jetTex,
       sky: { value: new THREE.Vector3(...sky) },
       flood: { value: new THREE.Vector3(...mul(lin("#d8e8ff"), 0.9)) },
     },

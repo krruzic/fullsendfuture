@@ -7,9 +7,9 @@
 // pooled round it. Neutral tone mapping (Khronos PBR Neutral) keeps the paint's hue and saturation.
 import * as THREE from "three";
 import { defaultTuning, type Tuning } from "../sim/tuning.ts";
-import { studioEnv } from "../view/carPaint.ts";
+import { dropStudio, studioEnv } from "../view/carPaint.ts";
 import { displayCar } from "./turntable.ts";
-import { carEpoch, carsLoaded, loadCarModels } from "../view/carModels.ts";
+import { carEpoch, carsLoaded, loadCarModels, restCarTextures } from "../view/carModels.ts";
 import type { PlayerSetup } from "./setup.ts";
 
 function disposeCar(o: THREE.Object3D): void {
@@ -108,6 +108,23 @@ export class CarStage {
     if (this.T.wheels.tyreScale === scale) return;
     this.T.wheels.tyreScale = scale;
     for (const s of this.stands.values()) s.carKey = "";
+  }
+
+  /** Off for a battle: no cars, no studio, no car textures on this context, the smallest canvas. The next draw()
+   * sets it all up again. */
+  rest(): void {
+    for (const s of this.stands.values()) {
+      if (s.car) {
+        s.spin.remove(s.car);
+        disposeCar(s.car);
+      }
+      s.car = null;
+      s.carKey = s.accent = "";
+    }
+    restCarTextures();
+    dropStudio(this.gl);
+    this.size = { w: 0, h: 0 };
+    this.gl.setSize(2, 2, false);
   }
 
   private fit(w: number, h: number): void {

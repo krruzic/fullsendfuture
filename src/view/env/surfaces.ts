@@ -90,6 +90,8 @@ vec3 surf(int k, vec3 c, vec4 fac, vec3 W, float time) {
   float tB = depth / d.z;
   float t = min(tB, min(tC, tF));
   vec3 hp = p + d * t;
+  // (here, not in the branches below: their edges run through 2x2 quads)
+  vec3 fwp = fwidth(hp);
   float hs = sd * 13.0 + storey * 7.0;
   vec3 tube = vec3(0.86, 0.93, 1.0);
   // light on the floor and soffit: pools under the tube rows (every 8 m in, tubes 2.6 m long every 6.5 m along)
@@ -99,18 +101,18 @@ vec3 surf(int k, vec3 c, vec4 fac, vec3 W, float time) {
   float fall = exp(-hp.z * 0.035);
   vec3 col;
   if (t == tC) {
-    float fit = (1.0 - smoothstep(0.06, 0.1 + fwidth(hp.z), rowZ)) * step(alongX, 1.3);
-    float beam = sBand(fract(hp.x / 8.25), 0.0, 0.06, fwidth(hp.x) / 8.25);
+    float fit = (1.0 - smoothstep(0.06, 0.1 + fwp.z, rowZ)) * step(alongX, 1.3);
+    float beam = sBand(fract(hp.x / 8.25), 0.0, 0.06, fwp.x / 8.25);
     col = vec3(0.2, 0.21, 0.23) * (0.35 + 0.8 * pool) * (1.0 - 0.45 * beam) * fall + tube * 3.2 * fit * fall;
   } else if (t == tF) {
     // floor: bay lines along both edges of each aisle, a level colour stripe, oil
-    float bay = sBand(fract(hp.x / 2.75), 0.0, 0.04, fwidth(hp.x) / 2.75) * step(hp.z, 5.4);
+    float bay = sBand(fract(hp.x / 2.75), 0.0, 0.04, fwp.x / 2.75) * step(hp.z, 5.4);
     float n = n2(hp.xz * 0.4 + hs);
     col = vec3(0.3, 0.31, 0.33) * (0.75 + 0.35 * n) * (0.25 + 0.95 * pool) * fall;
     col = mix(col, vec3(0.8, 0.8, 0.74) * (0.3 + 0.9 * pool) * fall, bay * 0.7);
   } else {
     // the far side: the opposite openings onto the night, columns against them
-    float colm = sBand(fract(hp.x / 8.25), 0.0, 0.08, fwidth(hp.x) / 8.25);
+    float colm = sBand(fract(hp.x / 8.25), 0.0, 0.08, fwp.x / 8.25);
     col = mix(hazeCol * 0.35, vec3(0.09, 0.095, 0.1), max(colm, step(hp.y, 1.1))) * 0.8;
   }
   // parked cars nose-out along the edge: a slab 2.2 m in, bodies and darker glass, in every other bay or so

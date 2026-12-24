@@ -59,6 +59,7 @@ const cams: Cam[] = [
   { name: "i-down-east", p: [64.6, 27.2, 30], at: [96, -40, 14], fov: 72 },
   { name: "j-helix", p: [-27, 3, -25], at: [-47, 5, -25], fov: 80 },
   { name: "j2-helix-in", p: [-58, 7.6, -17], at: [-36, 9.5, -31], fov: 80 },
+  { name: "j3-helix-mouth", p: [-41, 9.8, -25], at: [-24, 9.0, -25], fov: 80 },
   { name: "j3-liftdeck", p: [-1, 9, -9], at: [-1, 0.5, 0.5], fov: 62 },
   { name: "i2-down-west", p: [-65.4, 26.8, 30], at: [-104, -40, 22], fov: 78 },
   { name: "i3-mid", p: [20, 27.5, 30], at: [-160, 20, 200], fov: 55 },

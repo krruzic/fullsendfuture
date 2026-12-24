@@ -6,10 +6,13 @@
 // Usage: node --experimental-transform-types tools/firstload.ts [url] (default http://127.0.0.1:5231/)
 //   [--attract=<arena>]            the title's arena (random otherwise: sizes differ by arena)
 //   [--battle=<arena>|all]         also time a cold battle load (4 players, CPU drivers) per arena
+//   [--card=<arena>|all]           time the way from the menus: the title's battle running (another arena), then the
+//                                  loading card for this arena until its battle shows; the longest main-thread task
+//                                  and the longest time the card stood still meanwhile; the heap and GPU after
 //   [--quality=mobile|low|medium|high]   the preset for the battle loads (default high; phone profile: mobile)
 //   [--profile=phone]              a mid phone: 844x390 at 3x, touch, 9 Mbit/s down / 60 ms, CPU x4
 //   [--net=<mbit>] [--rtt=<ms>] [--throttle=<n>]   or pick the throttles by hand
-//   [--only=battle] [--top=8] [--json=<file>] [--exclusive]   (--exclusive: wait for the whole machine, for the timings)
+//   [--only=battle|card] [--top=8] [--json=<file>] [--exclusive]   (--exclusive: wait for the whole machine, for the timings)
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,6 +33,8 @@ const only = opt("only");
 const quality = opt("quality", phone ? "mobile" : "high");
 const battle = opt("battle");
 const arenas = battle === "all" ? Object.keys(BATTLE_ARENAS).filter((a) => a !== "test") : battle ? [battle] : [];
+const card = opt("card");
+const cards = card === "all" ? Object.keys(BATTLE_ARENAS).filter((a) => a !== "test") : card ? [card] : [];
 const mb = (b: number) => (b / 1e6).toFixed(2);
 
 interface Load {
@@ -57,7 +62,7 @@ interface Load {
 
 type Probe = {
   long: { t: number; ms: number }[];
-  gpu(top: number): { texMB: number; rbMB: number; textures: number; top: string[] };
+  gpu(top: number): { texMB: number; rbMB: number; bufMB?: number; textures: number; top: string[] };
   buffers(): number;
 };
 
@@ -168,6 +173,96 @@ async function load(page: Page, what: string, to: string, kind: "title" | "battl
   };
 }
 
+type Fe = {
+  current: string;
+  save: { players: unknown[]; rules: { arena: string; bots: number }; settings: { quality: string } };
+  game: { setQuality(q: string): void; arenaLoaded: Promise<void> };
+  go(name: string, arg?: unknown): void;
+};
+
+/** Title up, then the loading card for each arena in turn, in one page (as an evening of battles goes). */
+async function throughCard(browser: Browser, list: string[]): Promise<void> {
+  const ctx = await context(browser);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("  page error:", String(e)));
+  const cdp = await ctx.newCDPSession(page);
+  await page.goto(`${url}?attract=${list[0] === "melee" ? "atomic" : "melee"}${phone ? "&touch" : ""}`);
+  await page.waitForFunction(() => !document.querySelector("#boot"), null, { timeout: 300000 });
+  await page.evaluate((q) => {
+    const fe = (window as unknown as { fe: Fe }).fe;
+    fe.save.settings.quality = q;
+    fe.game.setQuality(q);
+    fe.go("setup");
+  }, quality);
+  // (the menus' own downloads done: every car body, the posters)
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
+  await cdp.send("Network.enable");
+  if (net > 0)
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: rtt,
+      downloadThroughput: (net * 1e6) / 8,
+      uploadThroughput: (net * 1e6) / 8 / 4,
+    });
+  let bytes = 0;
+  cdp.on("Network.loadingFinished", (e) => (bytes += e.encodedDataLength));
+  for (const arena of list) {
+    bytes = 0;
+    if (throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+    const m = await page.evaluate(async (arena) => {
+      const W = window as unknown as { fe: Fe; __probe: Probe };
+      const fe = W.fe;
+      fe.save.rules.arena = arena;
+      fe.save.rules.bots = 3;
+      const from = performance.now();
+      const n = W.__probe.long.length;
+      let gap = 0,
+        last = from;
+      fe.go("loading", fe.save.players.slice(0, 1));
+      while (fe.current === "loading") {
+        await new Promise((r) => requestAnimationFrame(r));
+        const t = performance.now();
+        gap = Math.max(gap, t - last);
+        last = t;
+      }
+      const ready = last - from;
+      // the battle's own first frames
+      let first = 0;
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const t = performance.now();
+        first = Math.max(first, t - last);
+        last = t;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      const long = W.__probe.long.slice(n);
+      return {
+        ready,
+        gap,
+        first,
+        longest: Math.max(0, ...long.map((l) => l.ms)),
+        sum: long.reduce((a, l) => a + l.ms, 0),
+      };
+    }, arena);
+    if (throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await page.evaluate(() => (window as unknown as { fe: Fe }).fe.game.arenaLoaded);
+    await page.waitForTimeout(1500);
+    await cdp.send("HeapProfiler.collectGarbage");
+    const g = await page.evaluate(() => {
+      const P = (window as unknown as { __probe: Probe }).__probe;
+      const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      return { gpu: P.gpu(0), heap: mem ? mem.usedJSHeapSize / 1e6 : -1 };
+    });
+    console.log(
+      `card ${arena} (${quality}): battle after ${(m.ready / 1000).toFixed(2)} s, ${mb(bytes)} MB; longest task ${m.longest} ms, long tasks ${m.sum} ms, card still for ${Math.round(m.gap)} ms at most, first frames ${Math.round(m.first)} ms; heap ${Math.round(g.heap)} MB, GPU textures ${g.gpu.texMB} MB, buffers ${g.gpu.bufMB ?? "?"} MB`,
+    );
+    await page.evaluate(() => (window as unknown as { fe: Fe }).fe.go("setup"));
+    await page.waitForTimeout(500);
+  }
+  await ctx.close();
+}
+
 function print(l: Load): void {
   console.log(
     `${l.what}: ready ${l.ready.toFixed(1)} s (network idle ${l.idle.toFixed(1)} s), ${l.requests} requests, ${mb(l.bytes)} MB on the wire`,
@@ -198,7 +293,7 @@ try {
   const q = new URLSearchParams();
   if (opt("attract")) q.set("attract", opt("attract"));
   const title = url + (q.size ? `?${q}` : "");
-  if (only !== "battle") {
+  if (!only) {
     const ctx = await context(browser, true);
     const page = ctx.pages()[0] ?? (await ctx.newPage());
     out.push(await load(page, `title${opt("attract") ? ` (${opt("attract")})` : ""}`, title, "title"));
@@ -207,7 +302,8 @@ try {
     print(out.at(-1)!);
     await ctx.close();
   }
-  for (const arena of arenas) {
+  if (cards.length && only !== "battle") await throughCard(browser, cards);
+  for (const arena of only === "card" ? [] : arenas) {
     const c = await context(browser);
     const p = await c.newPage();
     const to = `${url}?players=4&watch&arena=${arena}&quality=${quality}&lazycars${phone ? "&touch" : ""}`;

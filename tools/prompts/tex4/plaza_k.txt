@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a modern civic plaza at blue hour: honed granite, bronze, cedar, architectural concrete.
+
+Top left cell: large honed grey granite cladding panels in stacked bond, 3 by 3, thin dark open joints, fine grain, faint rain streaks, slight tone change panel to panel (4 m across).
+Top centre cell: bush-hammered pale limestone band, coarse dimpled texture with a smooth drafted margin along top and bottom (1.5 m across).
+Top right cell: smooth architectural concrete ceiling, square formwork panels with cone holes at the corners, slight clouding (4 m across).
+Middle left cell: western red cedar beams, long horizontal grain, silvering, knots, oil finish (2 m across).
+Centre cell: patinated bronze sheet, brown with green verdigris in the hollows, brushed bright scratches (1.5 m across).
+Middle right cell: black anodised aluminium, fine vertical extrusion grooves, dust, small scratches (1 m across).
+Bottom left cell: brushed stainless steel, fine horizontal grain, finger smears, small weld discolouring (1 m across).
+Bottom centre cell: polished terrazzo-like cast stone, warm grey with small dark and white chips (2 m across).
+Bottom right cell: ribbed fair-faced concrete, vertical fluted ribs broken by hand, crisp shadows of aggregate, water marks (3 m across).

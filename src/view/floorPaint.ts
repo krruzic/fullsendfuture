@@ -3,6 +3,7 @@
 // stains (alpha with a dark colour: soaked in, not worn). Drawn once on a canvas from our fonts; lit, fogged and
 // graded like the floor it sits in. Arenas register their painter here.
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
 import { envFonts } from "./env/kit.ts";
 import { meleePaint } from "./meleePaint.ts";
 
@@ -54,6 +55,6 @@ export function floorPaint(name: string): FloorPaint | null {
   };
   paint();
   // (lettering needs the fonts: painted again when they are in)
-  void envFonts().then(paint);
+  void dressing(envFonts().then(paint));
   return { tex, rect: p.rect, ref: p.ref, strips: p.strips, boxes: p.boxes };
 }

@@ -2,9 +2,9 @@
 // `.s-<style>`: Saira ExtraBold for rows and titles, Barlow Semi Condensed for notes and the big italic names, all
 // with a thin dark outline like Rush's type). Real text, so it is sharp at any size. `w` wraps at that width
 // (layout units), `a` aligns.
-import sairaUrl from "../../assets/fonts/Saira-Variable.ttf?url";
-import barlowUrl from "../../assets/fonts/BarlowSemiCondensed-Bold.ttf?url";
-import barlowItUrl from "../../assets/fonts/BarlowSemiCondensed-ExtraBoldItalic.ttf?url";
+import sairaUrl from "../../assets/fonts/web/Saira-Variable.woff2?url";
+import barlowUrl from "../../assets/fonts/web/BarlowSemiCondensed-Bold.woff2?url";
+import barlowItUrl from "../../assets/fonts/web/BarlowSemiCondensed-ExtraBoldItalic.woff2?url";
 
 let fontsReady: Promise<unknown> | null = null;
 export function loadFonts(): Promise<unknown> {

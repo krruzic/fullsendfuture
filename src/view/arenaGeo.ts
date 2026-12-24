@@ -1,0 +1,506 @@
+// Everything the view derives from an arena's triangles, as plain typed arrays: the arena mesh's vertex attributes
+// (src/view/arenaView.ts draws them), the light map's charts and what lightAt() needs of them, the faces the floor
+// decals and the Stadium's ground paint read, shop bays, billboard spots, Tundra's roof heights. A pure function of
+// the arena's definition (no three.js, no DOM, no randomness): it runs in a worker while the textures load
+// (arenaWorker.ts; arenaPrep.ts asks for it and keeps the result), or on the main thread where there is no worker, or
+// in node. Hundreds of milliseconds of work (seconds on a phone): nothing here belongs on the frame loop's thread.
+import { buildTree, type Tree } from "./cullTree.ts";
+import { buildOccluders, type Occluder } from "./occluders.ts";
+import {
+  buildArena,
+  giveDrawn,
+  Mat,
+  meshArrays,
+  type Arena,
+  type ArenaDef,
+  type MeshArrays,
+  type MeshModel,
+} from "../sim/arena.ts";
+import { NavGrid, type NavData } from "../sim/nav.ts";
+import { layoutOf, placeBoards, type Board } from "./boardSpots.ts";
+import { drawnAlias, drawnTris } from "./coplanar.ts";
+import { arenaHash, layoutLightmap, THIN_CHARTS } from "./lightmapUV.ts";
+import { shopBays, sideSpans, type ShopBay } from "./shopBays.ts";
+import { shopOffset } from "./shopPick.ts";
+import { skinOf } from "./matNames.ts";
+import type { Tri } from "../sim/arena.ts";
+import hints from "../../data/lightmaps.json" with { type: "json" };
+import shops from "../../data/shops.json" with { type: "json" };
+
+type RGB = [number, number, number];
+
+/** What the build takes: plain data (it is posted to the worker). */
+export interface ArenaGeoInput {
+  def: ArenaDef;
+  /** Linear albedo per Mat, and per Tri.tint. */
+  albedo: Record<number, RGB>;
+  tints: Record<string, RGB>;
+  /** The arena's skins by name, and whether each keeps the piece's tint (src/view/matNames.ts skinOf). */
+  skins: { name: string; tint: boolean }[];
+  /** Boards of the dressing, to be checked against the layout with the arena's own. */
+  boards: { ribbon: Board[]; around: Board[] };
+  /** Models the view draws itself: unpacked with the rest. */
+  models: MeshModel[];
+  /** The release build's model files the build will read (src/sim/arena.ts MeshModel.drawn). */
+  files: { url: string; bytes: ArrayBuffer }[];
+}
+
+/** Faces picked out of the drawn ones, in their order: material and corners (a, b, c: 9 numbers each). */
+export interface Faces {
+  mat: Uint8Array;
+  xyz: Float64Array;
+}
+
+export interface ArenaGeo {
+  /** For src/view/cull.ts: the clusters over the vertex arrays, the big faces. */
+  cull: { tree: Tree; occluders: Occluder[] };
+  name: string;
+  /** Vertex attributes, three vertices a face: name -> values and item size. */
+  attrs: Record<string, { array: Float32Array; size: number }>;
+  /** Vertices. */
+  count: number;
+  /** Bounding sphere (centre, radius) and box (least and greatest corner). */
+  sphere: [number, number, number, number];
+  box: [number, number, number, number, number, number];
+  /** arenaHash of the drawn faces (the bake must have been made for it) and the light map's chart layout. */
+  hash: string;
+  layout: { size: number; density: number; mode: number };
+  /** lightAt's faces: the collision ones (index = the collision world's), then what shows the hidden ones of them. */
+  probe: {
+    hidden: Uint8Array;
+    xyz: Float64Array;
+    /** Light map uv per corner. */
+    uv: Float32Array;
+    /** Hidden face i shows through faces alias[start[i] .. start[i + 1]] (their own hidden ones followed once). */
+    start: Int32Array;
+    alias: Int32Array;
+  };
+  /** Level drawn tops, and every drawn ramp and boost face (floorDecals.ts). */
+  floor: Faces;
+  /** The Stadium: drawn faces that reach the ground (stadiumGround.ts). */
+  foot: Faces | null;
+  bays: ShopBay[];
+  boards: Board[];
+  /** Tundra: the top surface's height per cell (env/snow.ts). */
+  roof: { h: Float32Array; half: number; n: number } | null;
+  /** The generated models' atlases the drawn faces use: the arena's own, the shared props'. */
+  model: string | undefined;
+  props: boolean;
+  meshes: MeshArrays[];
+  /** The CPU drivers' nav grid of its collision world (src/sim/nav.ts giveNav). */
+  nav: NavData;
+}
+
+const KNOWN = hints as Record<string, { hash: string; density: number; mode: number } | undefined>;
+
+export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
+  const { def } = q;
+  for (const f of q.files) giveDrawn(f.url, f.bytes);
+  const arena = buildArena(def);
+  const tris = drawnTris(arena);
+  const hash = arenaHash(tris);
+  // (the search for the density is skipped when the bake left its answer for this geometry: the same uvs)
+  const k = KNOWN[def.name];
+  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(def.name), k && k.hash === hash ? k : undefined);
+  const mesh = attributes(tris, q);
+  const spans = sideSpans(arena);
+  const bays = shopBays(arena, spans);
+  const canv = awningSpans(tris, spans);
+  const shop = new Float32Array(tris.length * 3);
+  for (let i = 0; i < shop.length; i++)
+    if (spans[i * 2 + 1] > spans[i * 2]) shop[i] = shopOffset(spans[i * 2], spans[i * 2 + 1], shops.shops.length);
+  return {
+    name: def.name,
+    attrs: {
+      position: { array: mesh.pos, size: 3 },
+      normal: { array: mesh.nor, size: 3 },
+      color: { array: mesh.col, size: 3 },
+      aMat: { array: mesh.mat, size: 1 },
+      aEdge: { array: mesh.edge, size: 3 },
+      aDir: { array: mesh.dir, size: 2 },
+      aLm: { array: lay.uv, size: 2 },
+      aTuv: { array: mesh.tuv, size: 3 },
+      aTint: { array: mesh.tint, size: 3 },
+      aBnd: { array: boundaryDistances(tris), size: 3 },
+      aCanv: { array: canv, size: 2 },
+      aSpan: { array: spans, size: 2 },
+      aShop: { array: shop, size: 1 },
+    },
+    count: tris.length * 3,
+    cull: { tree: buildTree(mesh.pos, tris.length, null), occluders: buildOccluders(tris) },
+    ...bounds(mesh.pos),
+    hash,
+    layout: { size: lay.size, density: lay.density, mode: lay.mode },
+    probe: probeFaces(arena, tris, lay.uv),
+    floor: faces(tris, (t) => {
+      if (t.hidden || t.tex) return false;
+      if (t.mat === Mat.Ramp || t.mat === Mat.Boost) return true;
+      const ny = (t.b.z - t.a.z) * (t.c.x - t.a.x) - (t.b.x - t.a.x) * (t.c.z - t.a.z);
+      return ny > 0 && Math.abs(t.a.y - t.b.y) < 0.01 && Math.abs(t.a.y - t.c.y) < 0.01;
+    }),
+    foot:
+      def.name !== "stadium"
+        ? null
+        : faces(tris, (t) => {
+            const lo = Math.min(t.a.y, t.b.y, t.c.y),
+              hi = Math.max(t.a.y, t.b.y, t.c.y);
+            return !t.hidden && !(lo > 0.35 || hi < 0.06 || t.mat === Mat.Boost);
+          }),
+    bays,
+    boards: placeBoards(def, q.boards, layoutOf(arena)),
+    roof: def.name === "tundra" ? roofHeights(def, arena.tris) : null,
+    model: tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props")?.tex?.name,
+    props: tris.some((t) => t.tex?.name === "props" && !t.hidden),
+    meshes: q.models.map(meshArrays),
+    nav: new NavGrid(arena.world, def.size).data(),
+  };
+}
+
+/** The buffers to hand over instead of copying (every array above, once). */
+export function buffersOf(g: ArenaGeo): ArrayBuffer[] {
+  const out = new Set<ArrayBuffer>();
+  const walk = (v: unknown): void => {
+    if (ArrayBuffer.isView(v)) out.add(v.buffer as ArrayBuffer);
+    else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
+  };
+  walk([g.cull, g.attrs, g.probe, g.floor, g.foot, g.roof, g.meshes, g.nav]);
+  return [...out];
+}
+
+function faces(tris: Tri[], use: (t: Tri) => boolean): Faces {
+  const list = tris.filter(use);
+  const mat = new Uint8Array(list.length),
+    xyz = new Float64Array(list.length * 9);
+  list.forEach((t, i) => {
+    mat[i] = t.mat;
+    corners(t, xyz, i * 9);
+  });
+  return { mat, xyz };
+}
+
+function corners(t: Tri, out: Float64Array | Float32Array, o: number): void {
+  out[o] = t.a.x;
+  out[o + 1] = t.a.y;
+  out[o + 2] = t.a.z;
+  out[o + 3] = t.b.x;
+  out[o + 4] = t.b.y;
+  out[o + 5] = t.b.z;
+  out[o + 6] = t.c.x;
+  out[o + 7] = t.c.y;
+  out[o + 8] = t.c.z;
+}
+
+function probeFaces(arena: Arena, tris: Tri[], uv: Float32Array): ArenaGeo["probe"] {
+  const n = arena.nCol;
+  const via = drawnAlias(arena);
+  const ids: number[] = Array.from({ length: n }, (_, i) => i);
+  const slot = new Map<number, number>();
+  const at = (j: number) => {
+    if (j < n) return j;
+    let s = slot.get(j);
+    if (s === undefined) (slot.set(j, (s = ids.length)), ids.push(j));
+    return s;
+  };
+  const start = new Int32Array(n + 1);
+  const alias: number[] = [];
+  for (let i = 0; i < n; i++) {
+    // (a cover that was itself moved shows through its copy)
+    if (tris[i].hidden)
+      for (const j of via.get(i) ?? []) for (const m of tris[j].hidden ? (via.get(j) ?? []) : [j]) alias.push(at(m));
+    start[i + 1] = alias.length;
+  }
+  const hidden = new Uint8Array(ids.length),
+    xyz = new Float64Array(ids.length * 9),
+    puv = new Float32Array(ids.length * 6);
+  ids.forEach((j, i) => {
+    hidden[i] = tris[j].hidden ? 1 : 0;
+    corners(tris[j], xyz, i * 9);
+    puv.set(uv.subarray(j * 6, j * 6 + 6), i * 6);
+  });
+  return { hidden, xyz, uv: puv, start, alias: Int32Array.from(alias) };
+}
+
+function attributes(tris: Tri[], q: ArenaGeoInput) {
+  const n = tris.length;
+  const pos = new Float32Array(n * 9),
+    nor = new Float32Array(n * 9),
+    col = new Float32Array(n * 9),
+    mat = new Float32Array(n * 3),
+    edge = new Float32Array(n * 9),
+    dir = new Float32Array(n * 6),
+    tuv = new Float32Array(n * 9),
+    tint = new Float32Array(n * 9).fill(1);
+  const skins = new Map(q.skins.map((s, i) => [s.name, i]));
+  tris.forEach((t, i) => {
+    if (t.hidden) return;
+    const { a, b, c: d } = t;
+    // the face's normal
+    const ax = b.x - a.x,
+      ay = b.y - a.y,
+      az = b.z - a.z,
+      bx = d.x - a.x,
+      by = d.y - a.y,
+      bz = d.z - a.z;
+    const cx = ay * bz - az * by,
+      cy = az * bx - ax * bz,
+      cz = ax * by - ay * bx;
+    const il = 1 / (Math.sqrt(cx * cx + cy * cy + cz * cz) || 1);
+    const face = { x: cx * il, y: cy * il, z: cz * il };
+    // wall feet below the ground (perimeter boxes start at -1) count from the ground; curved / bevelled pieces
+    // count from the whole piece's foot
+    const lo = t.span ? t.span[0] : Math.min(a.y, b.y, d.y),
+      hi = t.span ? t.span[1] : Math.max(a.y, b.y, d.y);
+    const minY = Math.max(lo, Math.min(0, hi)),
+      maxY = hi;
+    const c = q.albedo[t.mat] ?? q.albedo[Mat.Wall];
+    const sx = t.dir ? t.dir[0] : -face.x,
+      sz = t.dir ? t.dir[1] : -face.z;
+    let boostMid: number | null = null;
+    if (t.mat === Mat.Boost && t.dir && face.y > 0.5) {
+      const dl = Math.hypot(sx, sz) || 1;
+      const cross = [a, b, d].map((p) => (p.x * sz - p.z * sx) / dl);
+      boostMid = (Math.min(...cross) + Math.max(...cross)) / 2;
+    }
+    // (a skin is a whole material: the tint that told a generic layer what it was is dropped)
+    const sk = t.tex ? -1 : skinOf(skins, t.part, t.mat);
+    const tc = t.tint && (sk < 0 || q.skins[sk].tint) ? q.tints[t.tint] : null;
+    corners(t, pos, i * 9);
+    for (let k = 0; k < 3; k++) {
+      const p = k === 0 ? a : k === 1 ? b : d;
+      const o = i * 9 + k * 3;
+      const sn = t.ns?.[k] ?? face;
+      nor[o] = sn.x;
+      nor[o + 1] = sn.y;
+      nor[o + 2] = sn.z;
+      col.set(c, o);
+      // (the skin rides in the fraction: material + (skin + 1) / 128)
+      mat[i * 3 + k] = t.mat + (sk + 1) / 128;
+      edge[o] = p.y - minY;
+      edge[o + 1] = maxY - p.y;
+      edge[o + 2] = p.y - lo;
+      dir[i * 6 + k * 2] = sx;
+      dir[i * 6 + k * 2 + 1] = sz;
+      if (tc) tint.set(tc, o);
+      // (z: 2 = the arena's own model atlas, 3 = the shared props', + mark / 16)
+      if (t.tex) {
+        tuv[o] = t.tex.uv[k * 2];
+        tuv[o + 1] = t.tex.uv[k * 2 + 1];
+        tuv[o + 2] = t.tex.name === "props" ? 3 + (t.tex.mark ?? 0) / 16 : 2;
+      } else if (t.lm) {
+        tuv[o] = t.lm.uv[k * 2];
+        tuv[o + 1] = t.lm.uv[k * 2 + 1];
+        tuv[o + 2] = 1;
+      } else if (boostMid !== null) {
+        // (z 0.25: a boost strip's top; x = its centre line across the push, so the chevrons sit centred on the
+        // strip wherever it stands in the world)
+        tuv[o] = boostMid;
+        tuv[o + 2] = 0.25;
+      }
+    }
+  });
+  return { pos, nor, col, mat, edge, dir, tuv, tint };
+}
+
+/** The mesh's bounding box and sphere as three.js computes them (the sphere: the box's centre, the farthest vertex). */
+function bounds(p: Float32Array): Pick<ArenaGeo, "sphere" | "box"> {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i++) {
+    const k = i % 3;
+    if (p[i] < lo[k]) lo[k] = p[i];
+    if (p[i] > hi[k]) hi[k] = p[i];
+  }
+  const c = [0, 1, 2].map((k) => (lo[k] + hi[k]) * 0.5);
+  let r = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const dx = c[0] - p[i],
+      dy = c[1] - p[i + 1],
+      dz = c[2] - p[i + 2];
+    r = Math.max(r, dx * dx + dy * dy + dz * dz);
+  }
+  return { sphere: [c[0], c[1], c[2], Math.sqrt(r)], box: [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]] };
+}
+
+const CELL = 2;
+/** The arena's top surface height per cell (highest up-facing drawn face over it): what keeps
+ * Tundra's snow (src/view/env/snow.ts) out from under a roof. */
+export function roofHeights(def: ArenaDef, tris: Tri[]): { h: Float32Array; half: number; n: number } {
+  const half = def.size / 2 + 8;
+  const n = Math.ceil((half * 2) / CELL);
+  const h = new Float32Array(n * n).fill(-50);
+  for (const t of tris) {
+    if (t.hidden) continue;
+    const ux = t.b.x - t.a.x,
+      uy = t.b.y - t.a.y,
+      uz = t.b.z - t.a.z,
+      vx = t.c.x - t.a.x,
+      vy = t.c.y - t.a.y,
+      vz = t.c.z - t.a.z;
+    const ny = uz * vx - ux * vz,
+      l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx);
+    if (l < 1e-6 || ny / l < 0.3) continue;
+    // rasterise: each cell centre inside the triangle (in xz) takes the triangle's height there
+    const i0 = Math.max(0, Math.floor((Math.min(t.a.x, t.b.x, t.c.x) + half) / CELL)),
+      i1 = Math.min(n - 1, Math.floor((Math.max(t.a.x, t.b.x, t.c.x) + half) / CELL)),
+      j0 = Math.max(0, Math.floor((Math.min(t.a.z, t.b.z, t.c.z) + half) / CELL)),
+      j1 = Math.min(n - 1, Math.floor((Math.max(t.a.z, t.b.z, t.c.z) + half) / CELL));
+    const det = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z);
+    if (Math.abs(det) < 1e-9) continue;
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        // the cell's centre and corners: the triangle covers the cell if any of them is inside
+        let best = -Infinity;
+        for (const [ox, oz] of [
+          [0.5, 0.5],
+          [0.05, 0.05],
+          [0.95, 0.05],
+          [0.05, 0.95],
+          [0.95, 0.95],
+        ]) {
+          const x = (i + ox) * CELL - half,
+            z = (j + oz) * CELL - half;
+          const u = ((x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (z - t.a.z)) / det,
+            v = ((t.b.x - t.a.x) * (z - t.a.z) - (x - t.a.x) * (t.b.z - t.a.z)) / det;
+          if (u < -1e-4 || v < -1e-4 || u + v > 1 + 1e-4) continue;
+          best = Math.max(best, t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y));
+        }
+        if (best > h[j * n + i]) h[j * n + i] = best;
+      }
+  }
+  return { h, half, n };
+}
+
+/** Awnings (Mat.Canvas): per piece (triangles joined by shared corners) the wall's tangent (from the outward lean of
+ * its top) and the wall's span (the awning stops 1 m short of each end), into aSpan / aCanv. */
+function awningSpans(tris: Tri[], span: Float32Array): Float32Array {
+  const out = new Float32Array(tris.length * 6);
+  const idx = tris.flatMap((t, i) => (t.mat === Mat.Canvas && !t.hidden ? [i] : []));
+  const parent = new Map(idx.map((i) => [i, i]));
+  const find = (i: number): number => (parent.get(i) === i ? i : (parent.set(i, find(parent.get(i)!)), parent.get(i)!));
+  const key = (p: { x: number; y: number; z: number }) =>
+    `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`;
+  const seen = new Map<string, number>();
+  for (const i of idx)
+    for (const p of [tris[i].a, tris[i].b, tris[i].c]) {
+      const k = key(p);
+      const j = seen.get(k);
+      if (j === undefined) seen.set(k, i);
+      else parent.set(find(i), find(j));
+    }
+  const groups = new Map<number, number[]>();
+  for (const i of idx) {
+    const r = find(i);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(i);
+  }
+  for (const g of groups.values()) {
+    let ox = 0,
+      oz = 0;
+    for (const i of g) {
+      const t = tris[i];
+      const ux = t.b.x - t.a.x,
+        uy = t.b.y - t.a.y,
+        uz = t.b.z - t.a.z,
+        vx = t.c.x - t.a.x,
+        vy = t.c.y - t.a.y,
+        vz = t.c.z - t.a.z;
+      const nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx;
+      // area-weighted, upward faces only: the top's lean points away from the wall
+      if (ny > 0.5 * Math.hypot(nx, ny, nz)) {
+        ox += nx;
+        oz += nz;
+      }
+    }
+    const l = Math.hypot(ox, oz);
+    if (l < 1e-6) continue;
+    const tx = -oz / l,
+      tz = ox / l;
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const i of g)
+      for (const p of [tris[i].a, tris[i].b, tris[i].c]) {
+        const u = p.x * tx + p.z * tz;
+        lo = Math.min(lo, u);
+        hi = Math.max(hi, u);
+      }
+    for (const i of g)
+      for (let k = 0; k < 3; k++) {
+        span.set([lo - 1, hi + 1], i * 6 + k * 2);
+        out.set([tx, tz], i * 6 + k * 2);
+      }
+  }
+  return out;
+}
+
+const crossOf = (t: Tri): RGB => {
+  const ax = t.b.x - t.a.x,
+    ay = t.b.y - t.a.y,
+    az = t.b.z - t.a.z,
+    bx = t.c.x - t.a.x,
+    by = t.c.y - t.a.y,
+    bz = t.c.z - t.a.z;
+  return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+};
+const length = (v: RGB) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+
+/** Per-vertex distances to the face's outer edges (edges no coplanar neighbour shares). */
+function boundaryDistances(tris: Tri[]): Float32Array {
+  const out = new Float32Array(tris.length * 9);
+  // corners and normals rounded to the centimetre / percent get a number each; an edge is (normal, corner, corner)
+  // (the same grouping as keying on the rounded values' text, without building ~25 strings a triangle)
+  const ids = new Map<number, number>();
+  const id = (x: number, y: number, z: number) => {
+    // (17 bits a coordinate in cm: one exact integer)
+    if (Math.abs(x) > 650 || Math.abs(y) > 650 || Math.abs(z) > 650) throw new Error("arena too big for the edge keys");
+    const k =
+      ((Math.round(x * 100) + 65536) * 131072 + Math.round(y * 100) + 65536) * 131072 + Math.round(z * 100) + 65536;
+    let v = ids.get(k);
+    if (v === undefined) ids.set(k, (v = ids.size));
+    return v;
+  };
+  const nids = new Map<number, Map<number, number>>();
+  const edge: number[] = new Array(tris.length * 3);
+  const count: number[] = [];
+  for (let i = 0; i < tris.length; i++) {
+    const t = tris[i];
+    const n = crossOf(t),
+      il = 1 / (length(n) || 1);
+    const nk =
+      ((Math.round(n[0] * il * 100) + 128) * 256 + Math.round(n[1] * il * 100) + 128) * 256 +
+      Math.round(n[2] * il * 100) +
+      128;
+    let byPair = nids.get(nk);
+    if (!byPair) nids.set(nk, (byPair = new Map()));
+    const v = [id(t.a.x, t.a.y, t.a.z), id(t.b.x, t.b.y, t.b.z), id(t.c.x, t.c.y, t.c.z)];
+    for (let e = 0; e < 3; e++) {
+      const p = v[(e + 1) % 3],
+        q = v[(e + 2) % 3];
+      // (corners < 2^26: exact in a double)
+      const k = Math.min(p, q) * 67108864 + Math.max(p, q);
+      let ei = byPair.get(k);
+      if (ei === undefined) (byPair.set(k, (ei = count.length)), count.push(0));
+      edge[i * 3 + e] = ei;
+      count[ei]++;
+    }
+  }
+  for (let i = 0; i < tris.length; i++) {
+    const t = tris[i];
+    if (t.ns) {
+      out.fill(1000, i * 9, i * 9 + 9);
+      continue;
+    }
+    const P = [t.a, t.b, t.c];
+    const area2 = length(crossOf(t));
+    for (let e = 0; e < 3; e++) {
+      // edge e is opposite vertex e
+      const outer = count[edge[i * 3 + e]] === 1;
+      const p = P[(e + 1) % 3],
+        q = P[(e + 2) % 3];
+      const alt = area2 / Math.max(1e-6, length([p.x - q.x, p.y - q.y, p.z - q.z]));
+      for (let k = 0; k < 3; k++) out[i * 9 + k * 3 + e] = outer ? (k === e ? alt : 0) : 1000;
+    }
+  }
+  return out;
+}

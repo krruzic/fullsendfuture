@@ -2,11 +2,13 @@
 // plus the shared ones, and the per-material table the arena shader reads (which layer on tops, sides, a bottom
 // band, ceilings; metres per repeat; emissive strength). Arrays come from tools/textures.py.
 import * as THREE from "three";
+import { upload } from "./images.ts";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import cfg from "../../data/textures.json" with { type: "json" };
 import shops from "../../data/shops.json" with { type: "json" };
-import { MATS, matOf } from "./matNames.ts";
+import { MATS, matOf, type Skin } from "./matNames.ts";
 import { TEX, keep } from "./assets.ts";
+import { ENV } from "./env/envTex.ts";
 
 /** var: a facade, cells fitted to each wall face, picking one of `var` consecutive layers per cell (the first is the
  * plain wall used where a storey doesn't fit); atlas: cells from the shopfront atlas (m wide, h tall). */
@@ -14,6 +16,10 @@ type Layer = {
   m: number;
   h?: number;
   glow?: number;
+  /** What the normal map's roughness was built around (tools/textures.py), and the surface as the shader draws it:
+   * [roughness, metalness] (default: `rough`, metal by the layer's name). */
+  rough?: number;
+  pbr?: [number, number];
   tint?: string;
   gain?: number;
   vary?: number;
@@ -33,6 +39,8 @@ type Layer = {
 type MatMap = {
   top?: string;
   side?: string;
+  /** Undersides (default: the arena's `ceil`, else the side's). */
+  under?: string;
   base?: string;
   baseH?: number;
   zone?: { r: number; layer: string; c?: [number, number] };
@@ -40,6 +48,8 @@ type MatMap = {
 type ArenaCfg = {
   layers: Record<string, Layer>;
   mats: Record<string, MatMap>;
+  /** Materials of parts and set pieces, by the prim's skin or tag (src/view/matNames.ts skinOf), over `mats`. */
+  skins?: Record<string, Skin>;
   ceil?: string;
   /** Brightness of generated models' own albedo (default 0.4: studio renders are lighter than the layers). */
   modelGain?: number;
@@ -103,21 +113,38 @@ type ArenaCfg = {
 export type Wet = { k: number; dry: number; rough: number; x: number; occ?: number[][] };
 export type Screen = { p: [number, number, number]; k: number; minY: number; hold: number; colors: string[] };
 
+/** A layer's roughness and metalness when textures.json gives none (`pbr`), from what it is called. */
+function surfaceOf(name: string, rough: number): [number, number] {
+  if (/steel|metal|plate|tread|grat|chequer|checker/i.test(name)) return [Math.min(rough, 0.42), 0.75];
+  if (/glass|window/i.test(name)) return [0.08, 0];
+  return [rough, 0];
+}
+
 /** Shared layers are numbered from here in the shader. */
 export const SHARED = 100;
-const SHARED_SLOT = 16;
+const SHARED_SLOT = 28;
+/** Layer slots in the shader: the arena's (up to 28), then the shared ones; skins an arena may have. */
+export const SLOTS = 56;
+export const SHARED_AT = SHARED_SLOT;
+export const SKINS = 60;
 
 export interface TexTable {
   /** Per Mat: top, side, base layer (-1 none). */
   layer: number[];
+  /** Per Mat: the undersides' layer (-1: ceil / side). Per skin: top, side, under (-1: the material's). */
+  under: number[];
+  skin: number[];
   baseH: number[];
-  /** Per layer slot (arena 0..15, shared 16..): metres per repeat and emissive strength. */
+  /** Per layer slot (arena 0..27, shared 28..): metres per repeat and emissive strength. */
   scale: number[];
   glow: number[];
   /** Per layer slot: albedo tint (linear rgb), macro variation strength, anti-tiling (rotated second sample). */
   tint: THREE.Vector3[];
   vary: number[];
   bomb: number[];
+  /** Per layer slot: the surface's response to light: roughness, metalness, how much the texture varies the
+   * roughness, the roughness the texture was built around. */
+  pbr: THREE.Vector4[];
   /** Per layer slot: blend layers and amounts. */
   blend: THREE.Vector4[];
   zoneR: THREE.Vector4[];
@@ -173,6 +200,14 @@ export function texName(name: string): string {
   return name === "test" ? "stadium" : name;
 }
 
+/** The arena's skins in order, for the geometry build (arenaGeo.ts). */
+export function skinList(name: string): { name: string; tint: boolean }[] {
+  return Object.entries(ARENAS[texName(name)]?.skins ?? {}).map(([n, s]) => ({
+    name: n,
+    tint: typeof s !== "string" && !!s.tint,
+  }));
+}
+
 export function hasTextures(name: string): boolean {
   return name in ARENAS;
 }
@@ -180,29 +215,43 @@ export function hasTextures(name: string): boolean {
 export function texTable(name: string): TexTable {
   const a = ARENAS[name];
   const names = Object.keys(a.layers);
-  // (slots 0..15 are the arena's, the shared layers follow: a 17th layer would land on a shared slot)
+  // (slots 0..27 are the arena's, the shared layers follow: a 29th layer would land on a shared slot)
   if (names.length > SHARED_SLOT) throw new Error(`${name}: ${names.length} texture layers, ${SHARED_SLOT} at most`);
+  if (names.slice(0, -1).some((n) => a.layers[n].atlas)) throw new Error(`${name}: an atlas layer must come last`);
   const idx = (s?: string) =>
     !s ? -1 : s.startsWith("shared/") ? SHARED + SHARED_LAYERS.indexOf(s.slice(7)) : names.indexOf(s);
   const layer: number[] = [];
   const baseH: number[] = [];
+  const under = MATS.map((m) => idx(matOf(a.mats, m).under));
+  const skin = new Array(SKINS * 3).fill(-1);
+  Object.entries(a.skins ?? {}).forEach(([n, s], i) => {
+    if (i >= SKINS) throw new Error(`${name}: more than ${SKINS} skins`);
+    const f = typeof s === "string" ? { top: s, side: s, under: s } : s;
+    [f.top, f.side, f.under ?? f.side].forEach((l, k) => {
+      if (l && idx(l) < 0) throw new Error(`${name}: skin ${n}: layer ${l}?`);
+      skin[i * 3 + k] = idx(l);
+    });
+  });
   for (const m of MATS) {
     const mm = matOf(a.mats, m);
     const top = idx(mm.top ?? mm.side) >= 0 ? idx(mm.top ?? mm.side) : 0;
     layer.push(top, mm.side ? idx(mm.side) : top, idx(mm.base));
     baseH.push(mm.baseH ?? 0);
   }
-  const scale = new Array(28).fill(4);
-  const glow = new Array(28).fill(0);
-  const tint = Array.from({ length: 28 }, () => new THREE.Vector3(1, 1, 1));
-  const vary = new Array(28).fill(0.3);
-  const bomb = new Array(28).fill(0);
-  const pave = Array.from({ length: 28 }, () => new THREE.Vector4(1, 1, 0, 0.02));
-  const blend = Array.from({ length: 28 }, () => new THREE.Vector4(-1, 0, -1, 0));
-  const vari = new Array(28).fill(0);
+  const scale = new Array(SLOTS).fill(4);
+  const glow = new Array(SLOTS).fill(0);
+  const tint = Array.from({ length: SLOTS }, () => new THREE.Vector3(1, 1, 1));
+  const vary = new Array(SLOTS).fill(0.3);
+  const bomb = new Array(SLOTS).fill(0);
+  const pave = Array.from({ length: SLOTS }, () => new THREE.Vector4(1, 1, 0, 0.02));
+  const blend = Array.from({ length: SLOTS }, () => new THREE.Vector4(-1, 0, -1, 0));
+  const vari = new Array(SLOTS).fill(0);
   const atlas = new THREE.Vector4(0, 0, 0, 0);
-  const fill = (i: number, l: Layer) => {
+  const pbr = Array.from({ length: SLOTS }, () => new THREE.Vector4(0.8, 0, 2, 0.8));
+  const fill = (i: number, l: Layer, n: string) => {
     scale[i] = l.m;
+    const [r, m] = l.pbr ?? surfaceOf(n, l.rough ?? 0.6);
+    pbr[i].set(r, m, 2, l.rough ?? 0.6);
     glow[i] = l.glow ?? 0;
     if (l.tint) {
       const c = new THREE.Color(l.tint).convertSRGBToLinear();
@@ -218,9 +267,9 @@ export function texTable(name: string): TexTable {
     vari[i] = l.atlas ? -1 : (l.var ?? 0);
     if (l.atlas) atlas.set(l.m, l.h ?? l.m, Math.ceil(Math.sqrt(shops.shops.length)), shops.shops.length);
   };
-  names.forEach((n, i) => fill(i, a.layers[n]));
+  names.forEach((n, i) => fill(i, a.layers[n], n));
   SHARED_LAYERS.forEach((n, i) =>
-    fill(SHARED_SLOT + i, { ...(cfg.shared.layers as Record<string, Layer>)[n], ...a.shared?.[n] }),
+    fill(SHARED_SLOT + i, { ...(cfg.shared.layers as unknown as Record<string, Layer>)[n], ...a.shared?.[n] }, n),
   );
   const band = (l?: string, size?: number, mats?: string[]) =>
     new THREE.Vector3(
@@ -243,6 +292,7 @@ export function texTable(name: string): TexTable {
     return new THREE.Vector4(idx(zn.layer), zn.y?.[0] ?? -0.5, zn.y?.[1] ?? 0.5, mask);
   });
   return {
+    pbr,
     blend,
     zoneR,
     zoneP,
@@ -251,6 +301,8 @@ export function texTable(name: string): TexTable {
     wet: a.wet,
     screen: a.screen,
     layer,
+    under,
+    skin,
     baseH,
     scale,
     glow,
@@ -338,8 +390,10 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
           im.width = c.mipmaps[0].width;
           im.height = c.mipmaps[0].height;
         }
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = 4;
+        // (the ads are an atlas: its cells do not wrap)
+        t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+        // (the shopfronts are read at a slant from the street)
+        t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 8 : 4;
         t.minFilter = THREE.LinearMipmapLinearFilter;
         t.magFilter = THREE.LinearFilter;
         t.needsUpdate = true;
@@ -347,7 +401,7 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
           for (const m of c.mipmaps) (m as { data: unknown }).data = null;
           t.onUpdate = null as unknown as () => void;
         };
-        return keep(t);
+        return upload(keep(t));
       });
     e = { file, tex };
     cache.set(key, e);
@@ -401,14 +455,17 @@ export function loadShops(gl: THREE.WebGLRenderer, rooms = false): Promise<THREE
   SHOPS.tex.value = ROOMS.tex.value = null;
   SHOPS.on.value = 0;
   ROOMS.on.value = 0;
-  if (rooms)
-    void load(gl, "shoprooms.ktx2").then((t) => {
-      t.anisotropy = 8;
-      ROOMS.tex.value = t;
-      ROOMS.on.value = 1;
-    });
-  return load(gl, "shops.ktx2").then((t) => {
-    t.anisotropy = 8;
+  const inside = !rooms
+    ? null
+    : load(gl, "shoprooms.ktx2").then(
+        (t) => {
+          ROOMS.tex.value = t;
+          ROOMS.on.value = 1;
+        },
+        () => undefined,
+      );
+  // (both: once the arena is loaded, its shader is compiled for what there is)
+  return Promise.all([load(gl, "shops.ktx2"), inside]).then(([t]) => {
     SHOPS.tex.value = t;
     SHOPS.on.value = 1;
     return t;
@@ -431,14 +488,21 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
     SHOPS.tex.value = ROOMS.tex.value = null;
     SHOPS.on.value = ROOMS.on.value = 0;
   }
+  // (the surroundings' shared materials: everywhere but in the vault, which has no outside)
+  const outside = name !== "dungeon";
+  if (outside) mine.add("env_alb.ktx2");
+  else ENV.on.value = 0;
   dropKtx((file, key) => !mine.has(file) || key.endsWith(":m") !== TEX.lite);
   loadedArrays.clear();
-  const [alb, nrm, sAlb, sNrm] = await Promise.all([
+  const [alb, nrm, sAlb, sNrm, env] = await Promise.all([
     load(gl, `${name}_alb.ktx2`),
     load(gl, `${name}_nrm.ktx2`),
     load(gl, "shared_alb.ktx2"),
     load(gl, "shared_nrm.ktx2"),
+    outside ? load(gl, "env_alb.ktx2") : null,
   ]);
+  ENV.tex.value = env;
+  ENV.on.value = env ? 1 : 0;
   const a = { alb, nrm, sAlb, sNrm };
   for (const f of waiting.get(name) ?? []) f(a);
   waiting.delete(name);

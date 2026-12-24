@@ -1,64 +1,82 @@
-// MOBILE preset stills, two builds side by side (docs/handoff/perf-load.md): a phone viewport (844x390 at 3x, which
-// the preset renders at 1.5x), one view against three CPU cars, the battle stepped to the same moments on both, the
-// (each build runs live until its arena is loaded, so the two frames are near, not the same, moments)
-// frames written as <arena>-<n>.jpg = build A over build B, plus a 3x crop of the middle of each.
-// Usage: node --experimental-transform-types tools/mobilestills.ts <urlA> <urlB> [arena ...] [--out=runs/mobilestills]
+// What the MOBILE preset's smaller textures cost in the picture: the same frame of the same battle on a phone's screen
+// (844 x 390 at 3x, drawn at 1.5x), once with the desktop's textures (&fulltex) and once with the preset's own, on the
+// frozen page of tools/lib/still.ts: one seed, a virtual clock, both worlds stepped to the same tick (checked: their
+// whole state must be equal, or the pair is refused). One view against three CPU cars, after 3 s and after 9 s.
+// Needs a served build: the preset's files are made by the build.
+//   node --experimental-transform-types tools/mobilestills.ts <url> [arena ...] [--b=<url of another build>]
+//        [--out=runs/mobilestills]
+// Written per moment: <arena>-<n>.jpg (full textures over the preset's, as the phone shows them) and <arena>-<n>-zoom.jpg
+// (the middle of both at 3x), and the mean and 99th percentile difference (of 255).
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { launchBrowser } from "./lib/capture.ts";
+import { advance, openStill, pump } from "./lib/still.ts";
 import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 
 const argv = process.argv.slice(2);
-const words = argv.filter((a) => !a.startsWith("--"));
-const [urlA, urlB] = words;
-const arenas = words.length > 2 ? words.slice(2) : Object.keys(BATTLE_ARENAS).filter((a) => a !== "test");
-const out = argv.find((a) => a.startsWith("--out="))?.slice(6) ?? "runs/mobilestills";
+const opt = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const [url, ...words] = argv.filter((a) => !a.startsWith("--"));
+if (!url) throw new Error("usage: mobilestills.ts <url of a served build> [arena ...]");
+const arenas = words.length ? words : Object.keys(BATTLE_ARENAS).filter((a) => a !== "test");
+const out = opt("out", "runs/mobilestills");
+const other = opt("b", "");
+const MOMENTS = [3, 6];
+const device = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true };
 mkdirSync(out, { recursive: true });
+
+const SHEET = `import sys
+from PIL import Image
+import numpy as np
+base, name = sys.argv[1:3]
+a, b = (Image.open(f"{base}-{t}.png").convert("RGB") for t in "ab")
+w, h = a.size
+s = Image.new("RGB", (w, h * 2 + 8), (255, 0, 255)); s.paste(a, (0, 0)); s.paste(b, (0, h + 8)); s.save(base + ".jpg", quality=92)
+cw, ch = w // 3, h // 3
+c = ((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2)
+z = Image.new("RGB", (cw * 3, ch * 6 + 8), (255, 0, 255))
+for i, im in enumerate((a, b)): z.paste(im.crop(c).resize((cw * 3, ch * 3), Image.NEAREST), (0, i * (ch * 3 + 8)))
+z.save(base + "-zoom.jpg", quality=92)
+d = np.abs(np.asarray(a).astype(int) - np.asarray(b).astype(int))
+print(f"{name}: mean difference {d.mean():.2f}, 99th percentile {np.percentile(d, 99):.0f}")`;
+
 const browser = await launchBrowser();
 try {
   for (const arena of arenas) {
-    for (const [tag, url] of [
-      ["a", urlA],
-      ["b", urlB],
+    const states: string[][] = [];
+    for (const [tag, base, query] of [
+      ["a", url, "bots=3&touch&fulltex"],
+      ["b", other || url, "bots=3&touch"],
     ]) {
-      const ctx = await browser.newContext({
-        viewport: { width: 844, height: 390 },
-        deviceScaleFactor: 3,
-        hasTouch: true,
-        isMobile: true,
+      const { page, errors } = await openStill(browser, base.replace(/\/+$/, ""), arena, {
+        players: "1",
+        quality: "mobile",
+        query,
+        device,
       });
-      await ctx.addInitScript(
-        "navigator.getGamepads = () => []; let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);",
-      );
-      const page = await ctx.newPage();
-      await page.goto(`${url}?players=1&bots=3&watch&arena=${arena}&seed=7&quality=mobile&touch`);
-      await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
-        timeout: 120000,
-      });
-      await page.evaluate(() => (window as unknown as { rb: { arenaLoaded: Promise<void> } }).rb.arenaLoaded);
-      for (const [n, secs] of [3, 6].entries()) {
-        await page.evaluate(async (s) => {
-          const rb = (window as unknown as { rb: { advance(s: number): void; hud: { canvas: HTMLElement } } }).rb;
-          rb.advance(s);
-          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        }, secs);
+      const seen: string[] = [];
+      for (const [n, secs] of MOMENTS.entries()) {
+        await advance(page, secs, 11 + n);
+        await pump(page, 8);
+        seen.push(
+          await page.evaluate(() => {
+            const w = (
+              window as unknown as {
+                rb: { world: { tick: number; cars: { body: { pos: object; vel: object }; hp?: number }[] } };
+              }
+            ).rb.world;
+            return JSON.stringify([w.tick, w.cars.map((c) => [c.body.pos, c.body.vel, c.hp])]);
+          }),
+        );
         await page.screenshot({ path: `${out}/${arena}-${n}-${tag}.png` });
       }
-      await ctx.close();
+      if (errors.length) throw new Error(`${arena} ${tag}: ${errors[0]}`);
+      states.push(seen);
+      await page.close();
     }
-    for (const n of [0, 1])
-      execFileSync(
-        "python3",
-        [
-          "-c",
-          `from PIL import Image
-a=Image.open("${out}/${arena}-${n}-a.png").convert("RGB"); b=Image.open("${out}/${arena}-${n}-b.png").convert("RGB")
-w,h=a.size; s=Image.new("RGB",(w,h*2+8),(255,0,255)); s.paste(a,(0,0)); s.paste(b,(0,h+8)); s.save("${out}/${arena}-${n}.jpg",quality=92)
-c=(w//2-211,h//2-98,w//2+211,h//2+98); z=Image.new("RGB",(422*3,196*6+8),(255,0,255)); z.paste(a.crop(c).resize((422*3,196*3),Image.NEAREST),(0,0)); z.paste(b.crop(c).resize((422*3,196*3),Image.NEAREST),(0,196*3+8)); z.save("${out}/${arena}-${n}-zoom.jpg",quality=92)
-import numpy as np; d=np.abs(np.asarray(a).astype(int)-np.asarray(b).astype(int)); print("${arena} ${n}: mean diff %.2f, p99 %d" % (d.mean(), np.percentile(d,99)))`,
-        ],
-        { stdio: "inherit" },
-      );
+    for (const n of MOMENTS.keys()) {
+      if (states[0][n] !== states[1][n]) throw new Error(`${arena} ${n}: the two battles are not at the same moment`);
+      execFileSync("python3", ["-c", SHEET, `${out}/${arena}-${n}`, `${arena} ${n}`], { stdio: "inherit" });
+    }
   }
 } finally {
   await browser.close();

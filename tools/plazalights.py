@@ -45,7 +45,7 @@ for x in (68, 76.5, 85, 93.5, 102):
 for z in (-98, -85, -72):
     spot([64.3, 9, z], [46, 0, z], "#ffd6a4", 9000, 130, 1.5)
 for x in (67, 76, 85, 94, 103.5):
-    spot([x, 0.25, -51.3], [x, 7.4, -52.6], WARM, 650, 60, 0.15)
+    spot([x, 0.25, -51.3], [x, 7.4, -52.6], WARM, 1000, 55, 0.15)
 
 # the deck: a recessed strip under the coping all the way round (broken at the ramps and the tunnel mouths)
 DECK_STRIPS = (
@@ -114,9 +114,9 @@ for k in range(14):
     for q in (-3.5, 3.5):
         x = -91 + 14 * k + q
         if x > -62:
-            spot([x, 0.2, 100.9], [x, 9, 105], WARM, 7500, 95, 0.2)
+            spot([x, 0.2, 100.9], [x, 9, 105], WARM, 10500, 80, 0.2)
         if x < 64:
-            spot([x, 0.2, -100.9], [x, 9, -105], WARM, 7500, 95, 0.2)
+            spot([x, 0.2, -100.9], [x, 9, -105], WARM, 10500, 80, 0.2)
 
 # the planters along those walls stand in front of the uplights: three small ones in the paving before each wash its face
 for x in (-30, 0, 30):
@@ -147,21 +147,21 @@ lamp([-103.2, 6, -60], WHITE, 8000, 0.4)
 # floodlights on the wall coping (the masts of src/view/env/plaza.ts), turned in and down
 for x in (-60, -20, 20, 60):
     for s in (-1, 1):
-        spot([x, 19.3, s * 105.2], [x, 0, s * 82], WHITE, 46000, 56)
+        spot([x, 19.3, s * 105.2], [x, 0, s * 82], WHITE, 74000, 48)
 for z in (-24, 0, 24, 60, 80):
-    spot([105.2, 19.3, z], [86, 0, z], WHITE, 30000, 56)
-spot([78, 19.3, 105.2], [78, 0, 86], WHITE, 30000, 56)
-spot([-105.2, 19.3, -80], [-86, 0, -80], WHITE, 38000, 60)
-spot([-78, 19.3, -105.2], [-78, 0, -86], WHITE, 38000, 60)
+    spot([105.2, 19.3, z], [86, 0, z], WHITE, 50000, 48)
+spot([78, 19.3, 105.2], [78, 0, 86], WHITE, 50000, 48)
+spot([-105.2, 19.3, -80], [-86, 0, -80], WHITE, 60000, 52)
+spot([-78, 19.3, -105.2], [-78, 0, -86], WHITE, 60000, 52)
 # (the two corners that were under the readability target)
-spot([-105.2, 19.3, -97], [-88, 0, -95], WHITE, 30000, 60)
-spot([-96, 19.3, -105.2], [-94, 0, -88], WHITE, 30000, 60)
-spot([105.2, 19.3, 96], [88, 0, 93], WHITE, 30000, 60)
+spot([-105.2, 19.3, -97], [-88, 0, -95], WHITE, 46000, 52)
+spot([-96, 19.3, -105.2], [-94, 0, -88], WHITE, 46000, 52)
+spot([105.2, 19.3, 96], [88, 0, 93], WHITE, 46000, 52)
 
 plaza = {
     # blue hour: the sky is the key (a deep even blue from above), the last light a soft wash from the west
-    "sky": ["#4668b0", 3.0],
-    "moon": {"dir": [-0.9, 0.34, 0.28], "color": "#a8c8f0", "strength": 1.0, "angle": 16},
+    "sky": ["#5a78a8", 1.9],
+    "moon": {"dir": [-0.9, 0.34, 0.28], "color": "#a8c8f0", "strength": 2.2, "angle": 8},
     "emit": 1.2,
     "foot": {"color": "#ffd23a", "strength": 0, "h": 0.3, "mats": [1]},
     "lamps": lamps,

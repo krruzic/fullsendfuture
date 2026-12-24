@@ -38,14 +38,14 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
   const mainY = CEIL - 1.6,
     crossY = CEIL - 1;
   for (const x of MAIN) {
-    prims.push({ t: "box", p: [x, CEIL - 0.55, 0], s: [1.8, 2.1, HZ * 2], mat: Mat.Struct, deco: true });
+    prims.push({ t: "box", p: [x, CEIL - 0.55, 0], s: [1.8, 2.1, HZ * 2], mat: Mat.Struct, deco: true, skin: "beam" });
     for (const sz of [-1, 1]) {
       prims.push({ t: "box", p: [x, mainY - 0.5, sz * (HZ - 0.6)], s: [1.4, 1, 1.2], mat: Mat.Trim, deco: true });
       prims.push({ t: "box", p: [x, mainY - 1.4, sz * (HZ - 0.35)], s: [1.1, 0.8, 0.7], mat: Mat.Trim, deco: true });
     }
   }
   for (const z of CROSS) {
-    prims.push({ t: "box", p: [0, CEIL - 0.25, z], s: [HX * 2, 1.5, 1.2], mat: Mat.Struct, deco: true });
+    prims.push({ t: "box", p: [0, CEIL - 0.25, z], s: [HX * 2, 1.5, 1.2], mat: Mat.Struct, deco: true, skin: "beam" });
     for (const sx of [-1, 1])
       prims.push({ t: "box", p: [sx * (HX - 0.45), crossY - 0.4, z], s: [0.9, 0.8, 1], mat: Mat.Trim, deco: true });
   }

@@ -1,0 +1,1547 @@
+{
+ "note": "What tools/kit_tex.py cuts and assigns. layers: m metres a repeat, pbr [roughness, metalness; negative = only where the paint is gone], like = the layer whose brightness it takes over (w: how far), fit = whole | x | y (what not to wrap). skins: part or set piece (prim skin / tag, or name/mat) -> layer, or faces {top, side, under, tint}.",
+ "shared": {
+  "layers": {
+   "paint": {
+    "m": 1.5,
+    "pbr": [
+     0.42,
+     -0.5
+    ],
+    "gain": 0.9
+   },
+   "walltop": {
+    "m": 3,
+    "pbr": [
+     0.55,
+     0.2
+    ],
+    "gain": 0.9
+   },
+   "canvasw": {
+    "m": 1.5,
+    "pbr": [
+     0.9,
+     0
+    ]
+   },
+   "housing": {
+    "m": 0.6,
+    "pbr": [
+     0.5,
+     0.4
+    ],
+    "fit": "whole"
+   },
+   "frame": {
+    "m": 1.2,
+    "pbr": [
+     0.5,
+     0.6
+    ],
+    "sat": 0.3
+   },
+   "pedestal": {
+    "m": 1.6,
+    "pbr": [
+     0.36,
+     0.8
+    ],
+    "fit": "whole"
+   },
+   "door": {
+    "m": 2,
+    "pbr": [
+     0.5,
+     0.2
+    ],
+    "fit": "whole"
+   },
+   "scaffold": {
+    "m": 2,
+    "pbr": [
+     0.85,
+     0
+    ]
+   },
+   "craney": {
+    "m": 1.2,
+    "pbr": [
+     0.5,
+     -0.5
+    ],
+    "fit": "whole"
+   },
+   "planter": {
+    "m": 1.5,
+    "pbr": [
+     0.8,
+     0
+    ]
+   },
+   "fibre": {
+    "m": 0.8,
+    "pbr": [
+     0.6,
+     0
+    ]
+   }
+  }
+ },
+ "stadium": {
+  "layers": {
+   "wallc": {
+    "m": 4,
+    "pbr": [
+     0.55,
+     -0.5
+    ],
+    "like": "wall",
+    "w": 0.9
+   },
+   "wallb": {
+    "m": 4,
+    "pbr": [
+     0.55,
+     -0.5
+    ],
+    "like": "wall",
+    "w": 1
+   },
+   "coping": {
+    "m": 2,
+    "pbr": [
+     0.42,
+     0.7
+    ],
+    "like": "shared/steel"
+   },
+   "cove": {
+    "m": 3,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "soffit": {
+    "m": 3,
+    "pbr": [
+     0.5,
+     0.3
+    ],
+    "like": "shared/concrete"
+   },
+   "leg": {
+    "m": 3,
+    "pbr": [
+     0.78,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "rail": {
+    "m": 1,
+    "pbr": [
+     0.45,
+     -0.7
+    ]
+   },
+   "fascia": {
+    "m": 1.2,
+    "pbr": [
+     0.5,
+     -0.6
+    ],
+    "gain": 0.4
+   },
+   "ring": {
+    "m": 2,
+    "pbr": [
+     0.36,
+     0.75
+    ],
+    "like": "steel"
+   },
+   "cheek": {
+    "m": 4,
+    "pbr": [
+     0.82,
+     0
+    ],
+    "like": "shared/concrete"
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "cove",
+   "coping": "coping",
+   "rib": "leg",
+   "railing": "rail",
+   "ramp": {
+    "side": "cheek",
+    "under": "cheek"
+   },
+   "edge": "fascia",
+   "lip": "fascia",
+   "pier": "leg",
+   "slab": {
+    "side": "fascia",
+    "under": "soffit"
+   },
+   "leg": "leg",
+   "foot": "cove",
+   "beam": "fascia",
+   "block": {
+    "side": "cheek"
+   },
+   "fascia": "fascia",
+   "truss": "coping",
+   "deflector": "cheek",
+   "jersey": "cove"
+  },
+  "mats": {
+   "prop": {
+    "top": "ring",
+    "side": "ring"
+   },
+   "struct": {
+    "top": "leg",
+    "side": "leg",
+    "under": "soffit"
+   },
+   "rail": {
+    "top": "rail",
+    "side": "rail"
+   },
+   "trim": {
+    "under": "soffit",
+    "side": "cove",
+    "top": "cove"
+   }
+  },
+  "blend": {
+   "wall": [
+    [
+     "wallb",
+     -0.55
+    ],
+    [
+     "wallc",
+     -0.4
+    ]
+   ]
+  }
+ },
+ "melee": {
+  "layers": {
+   "wallc": {
+    "m": 4,
+    "pbr": [
+     0.5,
+     -0.6
+    ],
+    "like": "rivet",
+    "w": 0.9
+   },
+   "wallb": {
+    "m": 4,
+    "pbr": [
+     0.5,
+     -0.6
+    ],
+    "like": "rivet",
+    "w": 0.8
+   },
+   "soffit": {
+    "m": 3,
+    "pbr": [
+     0.5,
+     -0.4
+    ],
+    "like": "rivet"
+   },
+   "column": {
+    "m": 1,
+    "pbr": [
+     0.45,
+     -0.6
+    ],
+    "like": "rivet",
+    "fit": "x"
+   },
+   "fascia": {
+    "m": 1.2,
+    "pbr": [
+     0.45,
+     -0.6
+    ],
+    "gain": 0.75,
+    "fit": "whole"
+   },
+   "rail": {
+    "m": 0.8,
+    "pbr": [
+     0.42,
+     -0.7
+    ],
+    "gain": 0.75
+   },
+   "cove": {
+    "m": 1.5,
+    "pbr": [
+     0.85,
+     0
+    ],
+    "gain": 0.9
+   },
+   "coping": {
+    "m": 2,
+    "pbr": [
+     0.4,
+     0.75
+    ],
+    "like": "shared/steel"
+   },
+   "tank": {
+    "m": 3,
+    "pbr": [
+     0.32,
+     0.85
+    ],
+    "like": "shared/steel"
+   },
+   "crane": {
+    "m": 2,
+    "pbr": [
+     0.42,
+     -0.7
+    ],
+    "gain": 0.8
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "cove",
+   "coping": "coping",
+   "rib": "column",
+   "railing": "rail",
+   "ramp": {
+    "side": "wallb",
+    "under": "soffit"
+   },
+   "edge": "fascia",
+   "lip": "fascia",
+   "pier": "column",
+   "slab": {
+    "side": "fascia",
+    "under": "soffit"
+   },
+   "leg": "column",
+   "foot": "cove",
+   "beam": "column",
+   "fascia": "fascia",
+   "truss": "crane",
+   "column/struct": "column",
+   "column/trim": "cove",
+   "tank": "tank",
+   "deflector": "wallb"
+  },
+  "mats": {
+   "rail": {
+    "top": "crane",
+    "side": "crane"
+   },
+   "prop": {
+    "top": "crane",
+    "side": "crane"
+   },
+   "struct": {
+    "under": "soffit"
+   },
+   "brick": {
+    "top": "shared/k_walltop"
+   },
+   "trim": {
+    "top": "coping",
+    "side": "coping"
+   }
+  },
+  "blend": {
+   "rivet": [
+    [
+     "wallb",
+     -0.55
+    ],
+    [
+     "wallc",
+     -0.4
+    ]
+   ]
+  }
+ },
+ "tundra": {
+  "layers": {
+   "wallb": {
+    "m": 4,
+    "pbr": [
+     0.5,
+     0.3
+    ],
+    "like": "panel"
+   },
+   "basin": {
+    "m": 4,
+    "pbr": [
+     0.65,
+     0
+    ],
+    "gain": 0.42
+   },
+   "soffit": {
+    "m": 2,
+    "pbr": [
+     0.5,
+     0.6
+    ],
+    "gain": 1.4
+   },
+   "rail": {
+    "m": 1,
+    "pbr": [
+     0.45,
+     0.6
+    ]
+   },
+   "rig": {
+    "m": 1.2,
+    "pbr": [
+     0.5,
+     -0.6
+    ],
+    "fit": "whole",
+    "gain": 0.5
+   },
+   "lagging": {
+    "m": 2,
+    "pbr": [
+     0.4,
+     0.75
+    ],
+    "like": "shared/steel"
+   },
+   "bark": {
+    "m": 1.5,
+    "pbr": [
+     0.9,
+     0
+    ]
+   },
+   "steel": {
+    "m": 2,
+    "pbr": [
+     0.5,
+     0.65
+    ],
+    "gain": 1.7
+   },
+   "cheek": {
+    "m": 4,
+    "pbr": [
+     0.7,
+     0
+    ],
+    "gain": 0.42
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": {
+    "side": "basin",
+    "under": "basin"
+   },
+   "coping": {
+    "side": "steel",
+    "under": "steel"
+   },
+   "rib": "steel",
+   "railing": "rail",
+   "ramp": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "edge": {
+    "side": "steel",
+    "under": "steel"
+   },
+   "lip": {
+    "side": "steel",
+    "under": "steel"
+   },
+   "pier": "cheek",
+   "slab": {
+    "side": "steel",
+    "under": "soffit"
+   },
+   "block": {
+    "side": "wallb"
+   },
+   "leg": "steel",
+   "foot": {
+    "side": "basin"
+   },
+   "beam": "steel",
+   "fascia": {
+    "side": "steel",
+    "under": "steel"
+   },
+   "drill rig/rail": "rig",
+   "drill rig/deck": {
+    "side": "steel",
+    "under": "soffit"
+   },
+   "pipeline/rail": "lagging",
+   "weather mast/rail": "steel",
+   "weather mast/deck": {
+    "side": "steel",
+    "under": "soffit"
+   },
+   "fitting/rail": "shared/k_housing",
+   "station/rail": "steel",
+   "pine/rail": "bark",
+   "truss": "rail",
+   "drift": "snow",
+   "deflector": {
+    "side": "cheek"
+   }
+  },
+  "mats": {
+   "rail": {
+    "top": "steel",
+    "side": "steel"
+   },
+   "trim": {
+    "side": "basin",
+    "under": "basin"
+   }
+  }
+ },
+ "atomic": {
+  "layers": {
+   "wallc": {
+    "m": 5,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "panel",
+    "w": 0.9
+   },
+   "wallb": {
+    "m": 5,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "panel",
+    "w": 1
+   },
+   "shaft": {
+    "m": 5,
+    "pbr": [
+     0.7,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "rim": {
+    "m": 2,
+    "pbr": [
+     0.42,
+     0.7
+    ],
+    "like": "shared/steel"
+   },
+   "soffit": {
+    "m": 4,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "rail": {
+    "m": 1,
+    "pbr": [
+     0.5,
+     -0.6
+    ],
+    "gain": 0.8
+   },
+   "cheek": {
+    "m": 4,
+    "pbr": [
+     0.82,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "lagging": {
+    "m": 2,
+    "pbr": [
+     0.42,
+     0.75
+    ],
+    "like": "shared/steel"
+   },
+   "roof": {
+    "m": 3,
+    "pbr": [
+     0.9,
+     0
+    ],
+    "bomb": "hex"
+   },
+   "plant": {
+    "m": 3,
+    "pbr": [
+     0.5,
+     -0.5
+    ],
+    "gain": 0.5
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "rim",
+   "coping": "rim",
+   "rib": "cheek",
+   "railing": "rail",
+   "ramp": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "edge": "rim",
+   "lip": "rim",
+   "pier": "cheek",
+   "pump house/prop": "plant",
+   "pump house/deck": "roof",
+   "pump house/metal": "plant",
+   "pump house/trim": "rim",
+   "pump house/rail": "rail",
+   "tank/rail": "rail",
+   "tank/trim": "rim",
+   "cooling tower/rail": "rail",
+   "cooling tower/trim": "rim",
+   "pipe": {
+    "top": "lagging",
+    "side": "lagging",
+    "tint": true
+   },
+   "column/struct": "wallb",
+   "column/trim": "rim",
+   "truss": "rim",
+   "deflector": "cheek"
+  },
+  "mats": {
+   "struct": {
+    "side": "shaft",
+    "under": "soffit"
+   },
+   "trim": {
+    "top": "rim",
+    "side": "rim"
+   },
+   "rail": {
+    "top": "rim",
+    "side": "rim"
+   },
+   "wall": {
+    "top": "shared/k_walltop"
+   }
+  },
+  "blend": {
+   "panel": [
+    [
+     "wallb",
+     -0.55
+    ],
+    [
+     "wallc",
+     -0.4
+    ]
+   ]
+  }
+ },
+ "downtown": {
+  "layers": {
+   "pier": {
+    "m": 2,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "stone"
+   },
+   "soffit": {
+    "m": 4,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "concrete"
+   },
+   "fascia": {
+    "m": 1,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "stone",
+    "fit": "y"
+   },
+   "coping": {
+    "m": 1.5,
+    "pbr": [
+     0.3,
+     0
+    ],
+    "like": "roof"
+   },
+   "iron": {
+    "m": 1,
+    "pbr": [
+     0.5,
+     -0.4
+    ],
+    "gain": 0.9
+   },
+   "cheek": {
+    "m": 4,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "concrete"
+   },
+   "rampface": {
+    "m": 4,
+    "pbr": [
+     0.65,
+     0
+    ],
+    "like": "concrete"
+   },
+   "bed": {
+    "m": 1.6,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "stone"
+   },
+   "tin": {
+    "m": 1.5,
+    "pbr": [
+     0.5,
+     -0.4
+    ]
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "bed",
+   "coping": "coping",
+   "cornice": "fascia",
+   "parapet": "coping",
+   "pilaster": "pier",
+   "railing": "iron",
+   "ramp": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "edge": "bed",
+   "lip": "iron",
+   "pier": "pier",
+   "slab": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "leg": "pier",
+   "foot": "bed",
+   "beam": "cheek",
+   "fascia": "fascia",
+   "lamp post": "iron",
+   "billboard tower/rail": "tin",
+   "deflector": {
+    "side": "bed",
+    "under": "bed"
+   }
+  },
+  "mats": {
+   "ramp": {
+    "top": "rampface"
+   },
+   "rail": {
+    "top": "tin",
+    "side": "tin"
+   },
+   "struct": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "trim": {
+    "side": "bed"
+   }
+  },
+  "set": {
+   "ceil": "k_soffit"
+  }
+ },
+ "plaza": {
+  "layers": {
+   "wallb": {
+    "m": 4,
+    "pbr": [
+     0.32,
+     0
+    ],
+    "like": "cladding",
+    "w": 0.9,
+    "vary": 0.8,
+    "lift": 0.85
+   },
+   "fascia": {
+    "m": 1.2,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete",
+    "fit": "y"
+   },
+   "soffit": {
+    "m": 4,
+    "pbr": [
+     0.6,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "cedar": {
+    "m": 1.4,
+    "pbr": [
+     0.6,
+     0
+    ],
+    "gain": 0.8
+   },
+   "bronze": {
+    "m": 1.5,
+    "pbr": [
+     0.38,
+     0.8
+    ],
+    "gain": 1
+   },
+   "anod": {
+    "m": 1,
+    "pbr": [
+     0.4,
+     0.5
+    ],
+    "gain": 0.9
+   },
+   "stainless": {
+    "m": 1,
+    "pbr": [
+     0.3,
+     0.85
+    ],
+    "like": "shared/steel"
+   },
+   "column": {
+    "m": 2,
+    "pbr": [
+     0.4,
+     0
+    ],
+    "like": "cast"
+   },
+   "cheek": {
+    "m": 3,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "shared/concrete"
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "band",
+   "coping": "fascia",
+   "rib": "cheek",
+   "railing": "stainless",
+   "ramp": {
+    "side": "cheek",
+    "under": "soffit"
+   },
+   "edge": "fascia",
+   "lip": "stainless",
+   "pier": "cheek",
+   "slab": {
+    "side": "fascia",
+    "under": "lights"
+   },
+   "block": {
+    "side": "cheek"
+   },
+   "leg": "column",
+   "foot": "band",
+   "beam": "soffit",
+   "fascia": "fascia",
+   "cornice": "soffit",
+   "parapet": "soffit",
+   "pilaster": "cheek",
+   "column": "column",
+   "lamp post": "anod",
+   "armillary/rail": "bronze",
+   "armillary/trim": "band",
+   "seat planter/trim": "shared/k_planter",
+   "truss": "stainless",
+   "deflector": "cheek"
+  },
+  "mats": {
+   "wall": {
+    "side": "wallb"
+   },
+   "rail": {
+    "top": "cedar",
+    "side": "cedar"
+   },
+   "struct": {
+    "side": "cheek",
+    "under": "lights"
+   },
+   "metal": {
+    "side": "wallb"
+   },
+   "trim": {
+    "side": "column"
+   }
+  },
+  "set": {
+   "ceil": "k_soffit"
+  }
+ },
+ "roadkill": {
+  "layers": {
+   "wallc": {
+    "m": 4,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "panel",
+    "w": 1,
+    "lift": 0.75
+   },
+   "girder": {
+    "m": 4,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete",
+    "w": 0.8
+   },
+   "soffit": {
+    "m": 5,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "pier": {
+    "m": 3,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "shared/concrete"
+   },
+   "galv": {
+    "m": 1.5,
+    "pbr": [
+     0.42,
+     0.6
+    ],
+    "like": "girder"
+   },
+   "post": {
+    "m": 1,
+    "pbr": [
+     0.55,
+     -0.5
+    ],
+    "like": "girder",
+    "lift": 0.75
+   },
+   "enamel": {
+    "m": 3,
+    "pbr": [
+     0.4,
+     0.1
+    ],
+    "like": "shared/canopy",
+    "lift": 0.8
+   },
+   "flash": {
+    "m": 2,
+    "pbr": [
+     0.5,
+     0.4
+    ],
+    "gain": 0.4
+   },
+   "corbel": {
+    "m": 1,
+    "pbr": [
+     0.85,
+     0
+    ],
+    "gain": 0.42
+   },
+   "kerb": {
+    "m": 2,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "gain": 0.5
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "kerb",
+   "coping": "flash",
+   "rib": "k_girder",
+   "railing": "galv",
+   "ramp": {
+    "side": "k_girder",
+    "under": "soffit"
+   },
+   "edge": "kerb",
+   "lip": "galv",
+   "pier": "pier",
+   "slab": {
+    "side": "k_girder",
+    "under": "soffit"
+   },
+   "block": {
+    "side": "k_girder"
+   },
+   "leg": "pier",
+   "foot": "kerb",
+   "beam": "k_girder",
+   "fascia": "k_girder",
+   "cornice": "corbel",
+   "parapet": "flash",
+   "pilaster": "corbel",
+   "column": "post",
+   "lamp post": "post",
+   "lamp fitting/rail": "shared/k_housing",
+   "billboard tower/rail": "post",
+   "scaffold/prop": {
+    "top": "shared/k_scaffold",
+    "side": "shared/k_paint",
+    "under": "shared/k_scaffold",
+    "tint": true
+   },
+   "crane/prop": "shared/k_craney",
+   "roof tank/prop": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "scaffold/rail": "galv",
+   "scaffold/deck": "shared/k_scaffold",
+   "crane/rail": "shared/k_craney",
+   "roof tank/rail": "galv",
+   "truss": "galv",
+   "deflector": "kerb"
+  },
+  "blend": {
+   "panel": [
+    [
+     "panelb",
+     0.5
+    ],
+    [
+     "wallc",
+     -0.4
+    ]
+   ]
+  },
+  "mats": {
+   "struct": {
+    "side": "k_girder",
+    "under": "soffit"
+   },
+   "rail": {
+    "top": "galv",
+    "side": "galv"
+   },
+   "canopy": {
+    "side": "shared/k_paint",
+    "under": "enamel"
+   },
+   "prop": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint"
+   },
+   "canvas": {
+    "top": "shared/k_canvasw",
+    "side": "shared/k_canvasw"
+   }
+  }
+ },
+ "dungeon": {
+  "layers": {
+   "wallc": {
+    "m": 4,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "wall",
+    "w": 0.9
+   },
+   "wallb": {
+    "m": 4,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "wall",
+    "w": 1
+   },
+   "drum": {
+    "m": 2,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "like": "wall"
+   },
+   "dressed": {
+    "m": 2,
+    "pbr": [
+     0.72,
+     0
+    ],
+    "like": "wall"
+   },
+   "oak": {
+    "m": 2,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "gain": 0.8
+   },
+   "oakc": {
+    "m": 4.5,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "gain": 0.5,
+    "bomb": "u"
+   },
+   "carved": {
+    "m": 1,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "like": "frieze",
+    "fit": "y"
+   },
+   "basalt": {
+    "m": 2,
+    "pbr": [
+     0.25,
+     0
+    ],
+    "gain": 2
+   },
+   "wrought": {
+    "m": 1,
+    "pbr": [
+     0.5,
+     0.7
+    ],
+    "gain": 1.6
+   },
+   "rubble": {
+    "m": 4,
+    "pbr": [
+     0.85,
+     0
+    ],
+    "like": "wall"
+   },
+   "slime": {
+    "m": 5,
+    "pbr": [
+     0.35,
+     0
+    ],
+    "like": "rock"
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "cove": "rubble",
+   "coping": "carved",
+   "rib": "dressed",
+   "railing": "wrought",
+   "ramp": {
+    "side": "rubble",
+    "under": "dressed"
+   },
+   "edge": "dressed",
+   "lip": "dressed",
+   "pier": "dressed",
+   "slab": {
+    "side": "dressed",
+    "under": "oakc"
+   },
+   "leg": "dressed",
+   "foot": "carved",
+   "beam": "oak",
+   "fascia": "carved",
+   "column/struct": "drum",
+   "column/trim": "carved",
+   "ruined column/struct": "drum",
+   "ruined column/trim": "rubble",
+   "fallen drum": "drum",
+   "arch/struct": "dressed",
+   "arch/trim": "carved",
+   "broken arch/struct": "dressed",
+   "broken arch/trim": "carved",
+   "statue": "basalt",
+   "jersey": "rubble",
+   "pillar": {
+    "side": "slime"
+   },
+   "deflector": "rubble"
+  },
+  "mats": {
+   "rail": {
+    "top": "wrought",
+    "side": "wrought"
+   },
+   "prop2": {
+    "top": "wrought",
+    "side": "wrought"
+   }
+  },
+  "blend": {
+   "wall": [
+    [
+     "wallb",
+     -0.55
+    ],
+    [
+     "wallc",
+     -0.4
+    ]
+   ],
+   "rock": [
+    [
+     "slime",
+     -0.6
+    ]
+   ]
+  }
+ },
+ "hirise": {
+  "layers": {
+   "wallp": {
+    "m": 4,
+    "pbr": [
+     0.7,
+     0
+    ],
+    "gain": 0.95,
+    "bump": 1.5
+   },
+   "wallc": {
+    "m": 4,
+    "pbr": [
+     0.7,
+     0
+    ],
+    "gain": 0.9
+   },
+   "slip": {
+    "m": 4,
+    "pbr": [
+     0.65,
+     0
+    ],
+    "gain": 0.85
+   },
+   "dado": {
+    "m": 3,
+    "pbr": [
+     0.6,
+     0
+    ],
+    "gain": 1.0,
+    "bump": 1.3
+   },
+   "block": {
+    "m": 3,
+    "pbr": [
+     0.6,
+     0
+    ],
+    "gain": 0.7,
+    "bump": 1.4
+   },
+   "parapet": {
+    "m": 0.95,
+    "pbr": [
+     0.75,
+     0
+    ],
+    "gain": 0.85,
+    "fit": "y",
+    "bump": 1.4
+   },
+   "soffit": {
+    "m": 4,
+    "pbr": [
+     0.8,
+     0
+    ],
+    "gain": 1.0,
+    "bump": 1.4
+   },
+   "column": {
+    "m": 2,
+    "pbr": [
+     0.6,
+     0
+    ],
+    "gain": 0.8,
+    "bump": 1.3
+   },
+   "sprinkler": {
+    "m": 0.8,
+    "pbr": [
+     0.32,
+     -0.6
+    ],
+    "gain": 0.9
+   },
+   "rail": {
+    "m": 1,
+    "pbr": [
+     0.42,
+     -0.6
+    ],
+    "gain": 0.8
+   },
+   "fins": {
+    "m": 1.5,
+    "pbr": [
+     0.4,
+     0.6
+    ],
+    "fit": "whole"
+   },
+   "beam": {
+    "m": 1.3,
+    "pbr": [
+     0.45,
+     -0.6
+    ],
+    "fit": "whole"
+   }
+  },
+  "skins": {
+   "lamp/rail": "shared/k_housing",
+   "lamp/trim": "shared/k_housing",
+   "door": "shared/k_door",
+   "padframe": "shared/k_frame",
+   "boost ramp/metal": "shared/k_frame",
+   "boost ramp/trim": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "tint": true
+   },
+   "plinth/trim": "shared/k_pedestal",
+   "parapet": {
+    "side": "parapet",
+    "top": "slip"
+   },
+   "railing": "rail",
+   "ramp": {
+    "side": "slip"
+   },
+   "ramp barrier/wall": "slip",
+   "corkscrew/wall": "wallp",
+   "corkscrew/prop": {
+    "top": "dado",
+    "side": "dado",
+    "under": "dado",
+    "tint": true
+   },
+   "pipe": "sprinkler",
+   "column/prop": {
+    "top": "dado",
+    "side": "dado",
+    "under": "dado",
+    "tint": true
+   },
+   "stair core/prop": {
+    "top": "dado",
+    "side": "dado",
+    "under": "dado",
+    "tint": true
+   },
+   "corkscrew/struct": {
+    "side": "slip",
+    "under": "k_soffit"
+   },
+   "stair core/wall": "k_block",
+   "column/struct": "column",
+   "lift mast/metal": "beam",
+   "cradle/metal": {
+    "side": "beam",
+    "under": "beam"
+   },
+   "bridge/metal": {
+    "side": "beam",
+    "under": "beam"
+   },
+   "chiller/prop": {
+    "side": "fins"
+   },
+   "lamp post": "rail",
+   "hose": "sprinkler",
+   "tray": "shared/k_fibre"
+  },
+  "blend": {
+   "k_wallp": [
+    [
+     "wallc",
+     -0.5
+    ]
+   ]
+  },
+  "mats": {
+   "wall": {
+    "side": "wallp",
+    "top": "slip"
+   },
+   "struct": {
+    "side": "slip"
+   },
+   "prop": {
+    "top": "shared/k_paint",
+    "side": "shared/k_paint",
+    "under": "shared/k_paint"
+   }
+  },
+  "set": {
+   "ceil": "k_soffit"
+  }
+ }
+}

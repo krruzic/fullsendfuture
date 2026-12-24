@@ -67,7 +67,7 @@ export const COLUMNS: P2[] = [
   [-47, 28],
 ];
 
-type Look = { mat?: Mat; topMat?: Mat; deco?: boolean; ghost?: boolean; tint?: string; mover?: string };
+type Look = { skin?: string; mat?: Mat; topMat?: Mat; deco?: boolean; ghost?: boolean; tint?: string; mover?: string };
 const bx = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, look: Look = {}): Prim => ({
   t: "box",
   p: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
@@ -132,8 +132,8 @@ function parapet(a: P2, b: P2, y: number, out: number): Prim[] {
         [(X0 + X1) / 2, y, Z1],
       ];
   return [
-    bx(X0, X1, y, y + 0.85, Z0, Z1, { mat: Mat.Wall, topMat: Mat.Wall }),
-    { t: "sweep", path: mid, prof: rectProf(0.14, 1.0, 1.14), shut: true, mat: Mat.Rail, deco: true },
+    { ...bx(X0, X1, y, y + 0.85, Z0, Z1, { mat: Mat.Wall, topMat: Mat.Wall }), skin: "parapet" },
+    { t: "sweep", path: mid, prof: rectProf(0.14, 1.0, 1.14), shut: true, mat: Mat.Rail, deco: true, skin: "railing" },
     // the collision reaches the rail's top (a car's body can't hook over the upstand)
     bx(
       X0 + (alongX ? 0 : 0.1),
@@ -256,6 +256,8 @@ function corkscrew(): Prim[] {
     tint,
     deco: true,
   });
+  // (the drum wall's dressing stops at each landing's mouth: run across it, the kerb, dado and stripe barred the way out)
+  const turns: [number, number][] = [0, 1, 2].map((lv) => [lv * 360 + H.land, (lv + 1) * 360 - H.land]);
   out.push(
     {
       t: "sweep",
@@ -265,33 +267,37 @@ function corkscrew(): Prim[] {
       mat: Mat.Trim,
       deco: true,
     },
-    {
-      t: "sweep",
-      path: along(rw - 0.16, H.land, a1),
-      prof: rectProf(0.36, 0, 0.16),
-      shut: true,
-      mat: Mat.Trim,
-      deco: true,
-    },
-    // a dark painted dado on the drum wall and the core (it also keeps the pale concrete from bouncing every lamp's
-    // light round the whole turn), a conduit above it
-    band(rd, H.land, a1, 0.16, 1.3, "#b8c0cc"),
+    // a dark painted dado on the core (it also keeps the pale concrete from bouncing every lamp's light round the
+    // whole turn)
     band(rc, H.land, a1, 0.16, 1.3, "#b8c0cc"),
-    {
-      t: "sweep",
-      path: along(rd, H.land, a1, 3.0),
-      prof: rectProf(0.07, 0, 0.07),
-      shut: true,
-      mat: Mat.Rail,
-      deco: true,
-    },
   );
+  for (const [t0, t1] of turns)
+    out.push(
+      {
+        t: "sweep",
+        path: along(rw - 0.16, t0, t1),
+        prof: rectProf(0.36, 0, 0.16),
+        shut: true,
+        mat: Mat.Trim,
+        deco: true,
+      },
+      // the same dado on the drum wall, a conduit above it
+      band(rd, t0, t1, 0.16, 1.3, "#b8c0cc"),
+      {
+        t: "sweep",
+        path: along(rd, t0, t1, 3.0),
+        prof: rectProf(0.07, 0, 0.07),
+        shut: true,
+        mat: Mat.Rail,
+        deco: true,
+      },
+    );
   // each turn carries the colour of the level it climbs from: a stripe over the dado on both walls
   for (let lv = 0; lv < 3; lv++) {
     const t0 = lv * 360 + H.land,
       t1 = (lv + 1) * 360 + H.land;
     out.push(
-      band(rd - 0.01, t0, t1, 1.3, 1.62, LEVEL_TINT[lv], 0.06),
+      band(rd - 0.01, t0, t1 - 2 * H.land, 1.3, 1.62, LEVEL_TINT[lv], 0.06),
       band(rc + 0.01, t0, t1, 1.3, 1.62, LEVEL_TINT[lv], 0.06),
     );
   }
@@ -509,7 +515,7 @@ function corkscrew(): Prim[] {
 function rampBarrier(path: P3[]): Prim[] {
   return [
     { t: "sweep", path, prof: rectProf(0.4, 0, 0.9), shut: true, mat: Mat.Wall },
-    { t: "sweep", path, prof: rectProf(0.14, 1.0, 1.14), shut: true, mat: Mat.Rail, deco: true },
+    { t: "sweep", path, prof: rectProf(0.14, 1.0, 1.14), shut: true, mat: Mat.Rail, deco: true, skin: "railing" },
     { t: "sweep", path, prof: rectProf(0.2, 0.9, 1.14), shut: true, ghost: true },
   ];
 }
@@ -1358,9 +1364,15 @@ export function hirise(): ArenaDef {
       );
     // cable trays with their hangers
     for (const z of [-20.5, 17]) {
-      prims.push(bx(block[1] + 0.5, 52, yc - 1.12, yc - 1.04, z - 0.25, z + 0.25, { mat: Mat.Rail, deco: true }));
-      prims.push(bx(block[1] + 0.5, 52, yc - 1.04, yc - 0.94, z - 0.27, z - 0.23, { mat: Mat.Rail, deco: true }));
-      prims.push(bx(block[1] + 0.5, 52, yc - 1.04, yc - 0.94, z + 0.23, z + 0.27, { mat: Mat.Rail, deco: true }));
+      prims.push(
+        bx(block[1] + 0.5, 52, yc - 1.12, yc - 1.04, z - 0.25, z + 0.25, { skin: "tray", mat: Mat.Rail, deco: true }),
+      );
+      prims.push(
+        bx(block[1] + 0.5, 52, yc - 1.04, yc - 0.94, z - 0.27, z - 0.23, { skin: "tray", mat: Mat.Rail, deco: true }),
+      );
+      prims.push(
+        bx(block[1] + 0.5, 52, yc - 1.04, yc - 0.94, z + 0.23, z + 0.27, { skin: "tray", mat: Mat.Rail, deco: true }),
+      );
       for (let x = block[1] + 4; x < 52; x += 8)
         prims.push(bx(x - 0.03, x + 0.03, yc - 1.12, yc, z - 0.3, z - 0.24, { mat: Mat.Rail, deco: true }));
     }
@@ -1415,9 +1427,9 @@ export function hirise(): ArenaDef {
         const color = alt ? LL.alt : LL.tube;
         const yf = yc - 1.75;
         prims.push(
-          bx(x - 1.35, x + 1.35, yf, yf + 0.1, z - 0.13, z + 0.13, { mat: Mat.Rail, deco: true }),
+          bx(x - 1.35, x + 1.35, yf, yf + 0.1, z - 0.13, z + 0.13, { skin: "lamp", mat: Mat.Rail, deco: true }),
           // the reflector (a shallow tray wider than the body) and the tube under it; two drop rods
-          bx(x - 1.38, x + 1.38, yf - 0.03, yf, z - 0.3, z + 0.3, { mat: Mat.Rail, deco: true }),
+          bx(x - 1.38, x + 1.38, yf - 0.03, yf, z - 0.3, z + 0.3, { skin: "lamp", mat: Mat.Rail, deco: true }),
           bx(x - 1.25, x + 1.25, yf - 0.1, yf - 0.03, z - 0.05, z + 0.05, {
             mat: dead || flicker ? Mat.Prop2 : Mat.Glow,
             tint: dead || flicker ? undefined : color,
@@ -1523,6 +1535,7 @@ export function hirise(): ArenaDef {
     ])
       prims.push(
         bx(cx + sx * 0.5, cx + sx * 0.78, y + 1.0, y + 1.9, cz - 0.42, cz + 0.42, {
+          skin: "hose",
           mat: Mat.Prop,
           tint: "#d0281c",
           deco: true,
@@ -1537,6 +1550,7 @@ export function hirise(): ArenaDef {
           ],
           seg: 12,
           tilt: [0, -90 * sx],
+          skin: "hose",
           mat: Mat.Prop,
           tint: "#b02016",
           deco: true,

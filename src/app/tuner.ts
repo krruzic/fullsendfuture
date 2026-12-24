@@ -19,7 +19,6 @@ export class Tuner {
       "position:fixed;right:0;top:0;bottom:0;width:340px;overflow:auto;background:rgba(14,16,22,.92);color:#dde;font:12px/1.3 system-ui,sans-serif;z-index:50;padding:8px;display:none";
     document.body.appendChild(el);
     this.el = el;
-    this.build();
     window.addEventListener("keydown", (e) => {
       if (e.code === "Backquote") this.toggle();
     });
@@ -27,6 +26,8 @@ export class Tuner {
 
   toggle(force?: boolean): void {
     this.open = force ?? !this.open;
+    // (some eight hundred elements: made for whoever opens it)
+    if (this.open && !this.el.firstChild) this.build();
     this.el.style.display = this.open ? "block" : "none";
   }
 

@@ -13,7 +13,7 @@
 // The blend is dst * (1 + src): src below 0 darkens (dirt), above 0 lightens (paint), in the HDR target.
 import * as THREE from "three";
 import { Mat, type Arena } from "../sim/arena.ts";
-import { drawnTris } from "./coplanar.ts";
+import { arenaGeo } from "./arenaPrep.ts";
 import { noiseTexture } from "./noise.ts";
 
 /** Half extent (m) the texture covers. */
@@ -37,15 +37,12 @@ function groundTexture(arena: Arena, S: number): [THREE.CanvasTexture, THREE.Can
   fg.fillStyle = fg.strokeStyle = "#fff";
   fg.lineWidth = 0.7 * m;
   fg.lineJoin = "round";
-  for (const t of drawnTris(arena)) {
-    if (t.hidden) continue;
-    const lo = Math.min(t.a.y, t.b.y, t.c.y),
-      hi = Math.max(t.a.y, t.b.y, t.c.y);
-    if (lo > 0.35 || hi < 0.06 || t.mat === Mat.Boost) continue;
+  const { xyz } = arenaGeo(arena.def).foot!;
+  for (let o = 0; o < xyz.length; o += 9) {
     fg.beginPath();
-    fg.moveTo(px(t.a.x), px(t.a.z));
-    fg.lineTo(px(t.b.x), px(t.b.z));
-    fg.lineTo(px(t.c.x), px(t.c.z));
+    fg.moveTo(px(xyz[o]), px(xyz[o + 2]));
+    fg.lineTo(px(xyz[o + 3]), px(xyz[o + 5]));
+    fg.lineTo(px(xyz[o + 6]), px(xyz[o + 8]));
     fg.closePath();
     fg.fill();
     fg.stroke();

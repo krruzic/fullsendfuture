@@ -6,6 +6,7 @@
 // Liveries are alpha decals projected in the car's own space (sides and top), drawn over zone 1 in the livery
 // colour. Rims: 9 designs x 3 finishes.
 import * as THREE from "three";
+import { loadImage } from "./images.ts";
 import { TEX, dropGlb, loadGlb } from "./assets.ts";
 import { CAR_DEFS, CAR_IDS, carDef, tyreRadius } from "../sim/cars.ts";
 import type { Tuning } from "../sim/tuning.ts";
@@ -61,27 +62,19 @@ const bodies = new Map<string, BodyTpl>();
 let rimTex: THREE.Texture;
 let liveryTex: THREE.Texture;
 
-const tex = async (url: string, srgb: boolean) => {
-  const t = await new THREE.TextureLoader().loadAsync(url);
-  t.flipY = false;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 4;
-  return t;
-};
+const tex = (url: string, srgb: boolean, flipY = false, later = false) =>
+  loadImage(url, { srgb, flipY, aniso: 4, later });
 let common: Promise<void> | null = null;
 /** What every car shares: the rim and livery atlases, the tyres. */
 function loadCommon(): Promise<void> {
   return (common ??= (async () => {
     const [rims, liveries] = await Promise.all([
-      tex("models/cars/rims.webp", true),
-      tex("models/cars/liveries.webp", false),
+      tex("models/cars/rims.webp", true, true),
+      tex("models/cars/liveries.webp", false, true),
       loadTyres(),
     ]);
     rimTex = rims;
     liveryTex = liveries;
-    rimTex.flipY = true;
-    liveryTex.flipY = true;
-    liveryTex.wrapS = liveryTex.wrapT = THREE.ClampToEdgeWrapping;
   })());
 }
 const loading = new Map<string, Promise<void>>();
@@ -119,7 +112,10 @@ export async function loadCarModels(base = BASE, ids: readonly string[] = CAR_ID
         let p = loading.get(key);
         if (p) return p;
         p = (async () => {
-          const [g, mask] = await Promise.all([loadGlb(`${base}${id}.glb`), tex(`${base}${id}_mask.webp`, false)]);
+          const [g, mask] = await Promise.all([
+            loadGlb(`${base}${id}.glb`),
+            tex(`${base}${id}_mask.webp`, false, false, true),
+          ]);
           let mesh: THREE.Mesh | null = null;
           g.scene.traverse((o) => {
             if ((o as THREE.Mesh).isMesh && !mesh) mesh = o as THREE.Mesh;
@@ -195,6 +191,14 @@ export function useCarTextures(ids: Iterable<string>, px: number): void {
   }
 }
 
+/** Takes every car texture off the GPU: the game's and the menu stage's contexts both hold copies, and this frees
+ * both; what the next match draws goes up again before it shows (Game.warm). Only while nothing draws a car. */
+export function restCarTextures(): void {
+  for (const tpl of bodies.values()) (tpl.map.dispose(), tpl.mask.dispose());
+  rimTex?.dispose();
+  liveryTex?.dispose();
+}
+
 export function bodyBox(id: string): THREE.Box3 {
   return bodyOf(id).box;
 }
@@ -226,6 +230,8 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
     /** The baked light where the car is (src/view/lightmap.ts) and a rim light so it reads in the dark. */
     uLocal: { value: new THREE.Color(0, 0, 0) },
     uRim: { value: new THREE.Color(0, 0, 0) },
+    /** Toward the local light (world): the baked lamps' direction where the car is. */
+    uToward: { value: new THREE.Vector3(0, 1, 0) },
     /** 1 per zone painted in a metallic (src/view/carPaint.ts). */
     uMetal: { value: metalZones(paint.zones) },
     /** Look tools (tools/carlook.ts): 1 / 2 draw the paint zones as flat code colours (and their complements). */
@@ -237,15 +243,29 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
   return mesh;
 }
 
+/** The rim atlas (three cells a side: `rimCell`). */
+export function rimTexture(): THREE.Texture {
+  return rimTex;
+}
+
+/** A rim's cell offset in the atlas and its finish tint. */
+export function rimCell(rim: string): { cell: THREE.Vector2; tint: THREE.Color } {
+  const [design, finish] = rim.split("-");
+  const d = Math.max(0, RIM_DESIGNS.indexOf(design));
+  return {
+    cell: new THREE.Vector2((d % 3) / 3, (2 - Math.floor(d / 3)) / 3),
+    tint: new THREE.Color(...(RIM_FINISHES[finish] ?? RIM_FINISHES.chrome)),
+  };
+}
+
 /** A wheel material for one rim: the atlas cell, the finish tint on the rim face only; the tyre from the tyre atlas
  * (src/view/tyres.ts). */
 export function wheelMaterial(rim: string, lights?: Record<string, { value: unknown }>): THREE.Material {
-  const [design, finish] = rim.split("-");
-  const d = Math.max(0, RIM_DESIGNS.indexOf(design));
+  const { cell, tint } = rimCell(rim);
   const t = rimTex.clone();
   t.repeat.set(1 / 3, 1 / 3);
-  t.offset.set((d % 3) / 3, (2 - Math.floor(d / 3)) / 3);
-  return tyreMaterial(t, new THREE.Color(...(RIM_FINISHES[finish] ?? RIM_FINISHES.chrome)), lights);
+  t.offset.copy(cell);
+  return tyreMaterial(t, tint, lights);
 }
 
 /** The wheel mesh for a tyre part (data/parts.json tyres; default stock radials). */

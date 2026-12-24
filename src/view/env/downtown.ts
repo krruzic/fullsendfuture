@@ -1014,6 +1014,7 @@ export function downtown(c: EnvCtx): Surround {
     }
   }
   const train = new THREE.Group();
+  train.userData.moves = true;
   const tm = tb.meshes(mat);
   for (const m of tm) m.position.set(-OFF, 0, -OFF);
   train.add(...tm);

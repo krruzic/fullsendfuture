@@ -6,8 +6,10 @@
 //   fittings  what carries the baked lights (data/lights.json): tube fittings on the garage ceiling, bracket lamps
 //             on the building fronts, the lenses of the street lamps
 import * as THREE from "three";
+import { dressing } from "./assets.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
-import { cones } from "./env/kit.ts";
+import { cones, HASH_GLSL } from "./env/kit.ts";
+import { envMat } from "./env/envTex.ts";
 import { downtownTowerRoofs } from "./env/downtown.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
 import type { Arena } from "../sim/arena.ts";
@@ -157,14 +159,16 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   drawAtlas(cv, "sans-serif");
   const atlas = new THREE.CanvasTexture(cv);
   atlas.anisotropy = 8;
-  new FontFace("DowntownBS", `url(${bsUrl})`, { weight: "100 900" })
-    .load()
-    .then((f) => {
-      document.fonts.add(f);
-      drawAtlas(cv, "DowntownBS");
-      atlas.needsUpdate = true;
-    })
-    .catch(() => undefined);
+  void dressing(
+    new FontFace("DowntownBS", `url(${bsUrl})`, { weight: "100 900" })
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        drawAtlas(cv, "DowntownBS");
+        atlas.needsUpdate = true;
+      })
+      .catch(() => undefined),
+  );
 
   const white = lin("#f4f4ea"),
     yellow = lin("#f0cc58");
@@ -452,7 +456,7 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   const fg = new THREE.BufferGeometry();
   fg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   fg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  const fit = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const fit = new THREE.Mesh(fg, envMat(new THREE.MeshBasicMaterial({ vertexColors: true }), "steel", HASH_GLSL));
   fit.matrixAutoUpdate = false;
   root.add(fit);
   return root;

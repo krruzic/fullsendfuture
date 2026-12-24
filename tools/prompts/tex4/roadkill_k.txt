@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: a worn-out dockside freeway junction: warm grey concrete, rust, soot, faded paint.
+
+Top left cell: precast freeway girder concrete, warm grey, horizontal formwork lines, rust weeping from reinforcement, black soot and white lime runs straight down (4 m across).
+Top centre cell: underside of a freeway deck: concrete slab with steel plate joints, damp stains, soot, spalled patches with rebar grid (5 m across).
+Top right cell: round concrete bridge pier surface: vertical formwork seams, scraped vehicle paint, cracks, tide marks (3 m across).
+Middle left cell: galvanised steel, weathered grey spangle with brown rust stains round bolts (1.5 m across).
+Centre cell: white-grey painted steel tube, paint peeling to rust, dirty lower patches spread evenly (1 m across).
+Middle right cell: white enamelled steel ceiling panels in long horizontal strips, yellowed, screw rows, soot and fly specks (3 m across).
+Bottom left cell: lead-grey metal parapet flashing, folded seams, tar repairs, dents (2 m across).
+Bottom centre cell: corbelled red-brown brick cornice, courses stepping out, soot, white lime bloom (2 m across).
+Bottom right cell: concrete barrier face, black rubber streaks along it, faded yellow paint remains, chipped aggregate (3 m across).

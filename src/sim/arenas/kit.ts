@@ -45,6 +45,9 @@ export const named = <T extends Prim | Prim[]>(tag: string, p: T): T =>
 /** A collision-only copy of a drawn piece (hits exactly what is drawn; tools/hitbox.ts). */
 export const solidCopy = (p: Prim): Prim => ({ ...p, deco: false, ghost: true });
 
+/** Says which part of a structure these are (Prim.skin: the arena's textures.json gives each part its material). */
+export const skinned = (skin: string, prims: Prim[]): Prim[] => prims.map((p) => ({ ...p, skin }));
+
 /** Marks prims as deco (no collision). */
 export const deco = (prims: Prim[]): Prim[] => prims.map((p) => ({ ...p, deco: true }));
 
@@ -127,7 +130,7 @@ export interface PerimOpts {
 function perimFrom(path: P3[], boxes: Prim[], h: number, o: PerimOpts): Prim[] {
   const r = o.cove ?? 1.2;
   const out: Prim[] = [...boxes];
-  out.push({ t: "sweep", path, prof: coveProf(r), closed: true, mat: Mat.Trim, topMat: Mat.Trim });
+  out.push({ t: "sweep", path, prof: coveProf(r), closed: true, mat: Mat.Trim, topMat: Mat.Trim, skin: "cove" });
   if (o.coping !== false)
     out.push({
       t: "sweep",
@@ -135,6 +138,7 @@ function perimFrom(path: P3[], boxes: Prim[], h: number, o: PerimOpts): Prim[] {
       prof: copingProf(),
       closed: true,
       shut: true,
+      skin: "coping",
       mat: Mat.Trim,
       deco: true,
     });
@@ -172,7 +176,7 @@ function perimFrom(path: P3[], boxes: Prim[], h: number, o: PerimOpts): Prim[] {
             mat: Mat.Struct,
           },
         ];
-        out.push(...deco(xf(rib, x + ix * 0.01, 0, z + iz * 0.01, dm.atan2(ix, iz) / RAD)));
+        out.push(...deco(xf(skinned("rib", rib), x + ix * 0.01, 0, z + iz * 0.01, dm.atan2(ix, iz) / RAD)));
       }
     }
   }
@@ -314,6 +318,7 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
       shape,
       top,
       base: o.base ?? 0,
+      skin: "ramp",
       mat: o.mat ?? Mat.Struct,
       topMat: o.topMat ?? Mat.Ramp,
       ...(o.surf !== undefined ? { surf: o.surf } : {}),
@@ -328,7 +333,15 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
   for (const sx of [-1, 1]) {
     const path = edge.map(([, ey, ez]) => [sx * (w / 2), ey, ez] as P3);
     // travel +z: the right side (+s) is -x, so the outside of the +x edge is s < 0
-    out.push({ t: "sweep", path, prof: rectProf(0.28, -0.7, 0.12, -sx * 0.14), shut: true, mat: Mat.Trim, deco: true });
+    out.push({
+      t: "sweep",
+      path,
+      prof: rectProf(0.28, -0.7, 0.12, -sx * 0.14),
+      shut: true,
+      mat: Mat.Trim,
+      deco: true,
+      skin: "edge",
+    });
     if (o.rails) out.push(...rail3(path.map(([px, py, pz]) => [px + sx * 0.45, py, pz] as P3)));
     // piers on high sides
     if (h >= 3)
@@ -340,6 +353,7 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
           t: "box",
           p: [sx * (w / 2 + 0.18), hh / 2 - 0.4, zz],
           s: [0.36, hh - 0.8, 0.9],
+          skin: "pier",
           mat: Mat.Struct,
           deco: true,
         });
@@ -350,10 +364,19 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
 
 /** A launch kicker at (x, z) facing yaw: curved wedge with steel cheeks and a lip plate. */
 export function kicker(x: number, z: number, yaw: number, h = 5, d = 18, w = 14, y = 0): Prim[] {
-  const out: Prim[] = [{ t: "ramp", p: [0, 0, 0], w, d, h, shape: "kicker", mat: Mat.Struct, topMat: Mat.Ramp }];
+  const out: Prim[] = [
+    { t: "ramp", p: [0, 0, 0], w, d, h, shape: "kicker", mat: Mat.Struct, topMat: Mat.Ramp, skin: "ramp" },
+  ];
   // lip plate along the top edge and cheeks
   // (1 cm proud of the wedge's back face: flush, the two faces z-fought)
-  out.push({ t: "box", p: [0, h - 0.12, d / 2 - 0.14], s: [w + 0.4, 0.3, 0.3], mat: Mat.Trim, deco: true });
+  out.push({
+    t: "box",
+    p: [0, h - 0.12, d / 2 - 0.14],
+    s: [w + 0.4, 0.3, 0.3],
+    mat: Mat.Trim,
+    deco: true,
+    skin: "lip",
+  });
   for (const sx of [-1, 1]) {
     const pts: P3[] = [];
     for (let i = 0; i <= 8; i++) pts.push([sx * (w / 2), h * profile("kicker", i / 8), -d / 2 + (d * i) / 8]);
@@ -367,6 +390,7 @@ export function kicker(x: number, z: number, yaw: number, h = 5, d = 18, w = 14,
         [-0.25, 0.1],
       ],
       shut: true,
+      skin: "lip",
       mat: Mat.Trim,
       deco: true,
     });
@@ -376,11 +400,12 @@ export function kicker(x: number, z: number, yaw: number, h = 5, d = 18, w = 14,
         t: "box",
         p: [sx * (w / 2 - 1), h / 2, d / 2 + 0.2],
         s: [0.6, h, 0.4],
+        skin: "pier",
         mat: Mat.Struct,
         deco: true,
       });
   }
-  out.push({ t: "box", p: [0, h / 2, d / 2 + 0.2], s: [0.6, h, 0.4], mat: Mat.Struct, deco: true });
+  out.push({ t: "box", p: [0, h / 2, d / 2 + 0.2], s: [0.6, h, 0.4], mat: Mat.Struct, deco: true, skin: "pier" });
   return xf(out, x, y, z, yaw);
 }
 
@@ -398,7 +423,7 @@ export function rail3(path: P3[], h = 1.0): Prim[] {
     acc = 0;
     out.push({ t: "box", p: [x, y + h / 2, z], s: [0.1, h, 0.1], mat: Mat.Rail, deco: true });
   }
-  return out;
+  return skinned("railing", out);
 }
 
 // ── decks ──
@@ -427,7 +452,7 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
   const out: Prim[] = [];
   const topMat = o.topMat ?? Mat.Deck;
   if (legs) {
-    out.push({ t: "box", p: [0, h - slab / 2, 0], s: [w, slab, d], topMat, mat: o.mat ?? Mat.Struct });
+    out.push({ t: "box", p: [0, h - slab / 2, 0], s: [w, slab, d], topMat, mat: o.mat ?? Mat.Struct, skin: "slab" });
     const span = o.span ?? 14;
     const nx = Math.max(1, Math.round((w - 3) / span)),
       nz = Math.max(1, Math.round((d - 3) / span));
@@ -443,7 +468,14 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
           (i === nx && ag.includes("e")) ||
           (k === 0 && ag.includes("s")) ||
           (k === nz && ag.includes("n"));
-        out.push({ t: "box", p: [lx, lh / 2, lz], s: [1, lh, 1], mat: Mat.Struct, ...(walled ? { deco: true } : {}) });
+        out.push({
+          t: "box",
+          p: [lx, lh / 2, lz],
+          s: [1, lh, 1],
+          mat: Mat.Struct,
+          skin: "leg",
+          ...(walled ? { deco: true } : {}),
+        });
         // plinth and capital
         out.push({
           t: "poly",
@@ -451,6 +483,7 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
           pts: sq(1.5),
           h: 0.5,
           bevel: 0.2,
+          skin: "foot",
           mat: Mat.Trim,
           deco: true,
         });
@@ -460,19 +493,42 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
           pts: sq(1),
           h: 0.7,
           inset: -0.35,
+          skin: "leg",
           mat: Mat.Struct,
           deco: true,
         });
       }
     // beams under the slab along the long edges
     out.push(
-      { t: "box", p: [0, h - slab - 0.3, -d / 2 + 1.5], s: [w - 2, 0.6, 0.7], mat: Mat.Struct, deco: true },
-      { t: "box", p: [0, h - slab - 0.3, d / 2 - 1.5], s: [w - 2, 0.6, 0.7], mat: Mat.Struct, deco: true },
+      {
+        t: "box",
+        p: [0, h - slab - 0.3, -d / 2 + 1.5],
+        s: [w - 2, 0.6, 0.7],
+        mat: Mat.Struct,
+        deco: true,
+        skin: "beam",
+      },
+      {
+        t: "box",
+        p: [0, h - slab - 0.3, d / 2 - 1.5],
+        s: [w - 2, 0.6, 0.7],
+        mat: Mat.Struct,
+        deco: true,
+        skin: "beam",
+      },
     );
   } else {
-    out.push({ t: "box", p: [0, h / 2, 0], s: [w, h, d], topMat, mat: o.mat ?? Mat.Struct });
+    out.push({ t: "box", p: [0, h / 2, 0], s: [w, h, d], topMat, mat: o.mat ?? Mat.Struct, skin: "block" });
     // plinth band at the foot (collision: it's what you hit)
-    out.push({ t: "poly", p: [0, 0, 0], pts: rect(w + 0.6, d + 0.6), h: 0.6, bevel: 0.25, mat: Mat.Trim });
+    out.push({
+      t: "poly",
+      p: [0, 0, 0],
+      pts: rect(w + 0.6, d + 0.6),
+      h: 0.6,
+      bevel: 0.25,
+      mat: Mat.Trim,
+      skin: "foot",
+    });
   }
   // a fascia lip round the slab top
   out.push({
@@ -491,6 +547,7 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
     ],
     closed: true,
     shut: false,
+    skin: "fascia",
     mat: Mat.Trim,
     deco: true,
   });
@@ -602,6 +659,7 @@ export function padFrame(x: number, z: number, yaw: number, w: number, len: numb
           [-0.35, 0],
         ],
         closed: true,
+        skin: "padframe",
         mat: Mat.Trim,
         deco: true,
       },

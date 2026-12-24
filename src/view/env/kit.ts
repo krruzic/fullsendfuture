@@ -8,17 +8,23 @@
 // draw of soft sprites on segments; steam and snow one instanced particle draw. Distance fades toward the arena's
 // fog near and the sky's horizon far (atmospheric depth).
 import * as THREE from "three";
+import { dressing, TEX } from "../assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import shopData from "../../../data/shops.json" with { type: "json" };
 import { SHOPS } from "../arenaTextures.ts";
 import { SURF_GLSL } from "./surfaces.ts";
+import { as, ENV_GLSL, envL, envUniforms, green, layerFor, tagOf, type EnvLayer } from "./envTex.ts";
 
 export type V3 = [number, number, number];
 export const lin = (c: string): V3 => {
   const k = new THREE.Color(c).convertSRGBToLinear();
   return [k.r, k.g, k.b];
 };
-export const mul = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
+export const mul = (a: V3, s: number): V3 => {
+  const c: V3 = [a[0] * s, a[1] * s, a[2] * s],
+    t = tagOf(a);
+  return t ? as(t, c) : c;
+};
 
 /** Seeded random (the same world every load: the arena-select loops are deterministic). */
 export function rng(seed: number): () => number {
@@ -79,15 +85,48 @@ export interface Bake {
   groundFall?: number;
 }
 
-type Opt = { emit?: boolean; fac?: [number, number]; ao?: number[]; sub?: number };
+type Opt = {
+  emit?: boolean;
+  fac?: [number, number];
+  ao?: number[];
+  sub?: number;
+  /** The material (envTex.ts) where the colour doesn't carry one. */
+  tex?: EnvLayer;
+  /** Where the texture starts across a -> b and a -> d (m): faces that go on round a curve. */
+  uv0?: [number, number];
+};
 
 const SECTORS = 6;
 
+/** A sector's vertices, in arrays that double as they fill. */
+class Verts {
+  n = 0;
+  pos = new Float32Array(3 * 256);
+  col = new Float32Array(4 * 256);
+  fac = new Float32Array(4 * 256);
+  /** Makes room for `k` more vertices. */
+  room(k: number): void {
+    if ((this.n + k) * 3 <= this.pos.length) return;
+    const more = (a: Float32Array) => {
+      const b = new Float32Array(a.length * 2);
+      b.set(a);
+      return b;
+    };
+    this.pos = more(this.pos);
+    this.col = more(this.col);
+    this.fac = more(this.fac);
+  }
+}
+/** Builder.quad's grid of vertices: position, colour, facade (11 numbers each, 13 x 13 at most). */
+const GRID = new Float64Array(11 * 169);
+const LIT = new Float64Array(3);
+const NO_LAMPS: Lamp[] = [];
+const FLAT = [0, 1, 2, 0, 2, 3],
+  FLIP = [0, 2, 1, 0, 3, 2];
+
 /** Vertex-coloured, baked triangles in angular sectors (one draw each, culled per view). */
 export class Builder {
-  private pos: number[][] = Array.from({ length: SECTORS }, () => []);
-  private col: number[][] = Array.from({ length: SECTORS }, () => []);
-  private fac: number[][] = Array.from({ length: SECTORS }, () => []);
+  private sec = Array.from({ length: SECTORS }, () => new Verts());
   tris = 0;
   constructor(public bake: Bake) {}
 
@@ -96,7 +135,7 @@ export class Builder {
   // (per bake: Melee builds its hangar under one bake and the airfield under another with the same builder; with one
   // set of bins the second bake's lamps were never binned and the apron's masts lit nothing)
   private binsOf = new WeakMap<Bake, { bins: Map<number, Lamp[]>; binned: number }>();
-  private near(p: V3): Lamp[] | undefined {
+  private near(x: number, z: number): Lamp[] | undefined {
     const all = this.bake.lamps;
     if (!all) return undefined;
     let st = this.binsOf.get(this.bake);
@@ -113,52 +152,67 @@ export class Builder {
           else st.bins.set(k, [L]);
         }
     }
-    return st.bins.get(Math.floor(p[0] / C) * 4096 + Math.floor(p[2] / C));
+    return st.bins.get(Math.floor(x / C) * 4096 + Math.floor(z / C));
   }
 
   light(p: V3, n: V3): V3 {
+    this.lightAt(p[0], p[1], p[2], n[0], n[1], n[2]);
+    return [LIT[0], LIT[1], LIT[2]];
+  }
+
+  /** The light at a point facing n, into LIT. */
+  private lightAt(px: number, py: number, pz: number, nx: number, ny: number, nz: number): void {
     const B = this.bake;
-    const up = 0.5 + 0.5 * n[1];
-    const gf = B.groundFall ? 1 / (1 + Math.max(0, (p[1] - (B.floor ?? 0)) / B.groundFall) ** 2) : 1;
+    const up = 0.5 + 0.5 * ny;
+    const gf = B.groundFall ? 1 / (1 + Math.max(0, (py - (B.floor ?? 0)) / B.groundFall) ** 2) : 1;
     let r = B.sky[0] * up + B.ground[0] * (1 - up) * gf,
       g = B.sky[1] * up + B.ground[1] * (1 - up) * gf,
       b = B.sky[2] * up + B.ground[2] * (1 - up) * gf;
     if (B.key) {
-      const d = Math.max(0, n[0] * B.key.dir[0] + n[1] * B.key.dir[1] + n[2] * B.key.dir[2]);
+      const d = Math.max(0, nx * B.key.dir[0] + ny * B.key.dir[1] + nz * B.key.dir[2]);
       r += B.key.col[0] * d;
       g += B.key.col[1] * d;
       b += B.key.col[2] * d;
     }
-    for (const L of this.near(p) ?? []) {
-      const dx = L.p[0] - p[0],
-        dy = L.p[1] - p[1],
-        dz = L.p[2] - p[2];
+    for (const L of this.near(px, pz) ?? NO_LAMPS) {
+      const dx = L.p[0] - px,
+        dy = L.p[1] - py,
+        dz = L.p[2] - pz;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > L.r * L.r * 64) continue;
       const d = Math.sqrt(d2) || 1;
-      const lam = Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / d) * 0.8 + 0.2;
+      const lam = Math.max(0, (nx * dx + ny * dy + nz * dz) / d) * 0.8 + 0.2;
       let f = (lam / (d2 / (L.r * L.r) + 1)) * Math.max(0, 1 - d / (L.r * 8));
-      if (L.down && p[1] > L.p[1] - 0.3) f *= 0.12;
+      if (L.down && py > L.p[1] - 0.3) f *= 0.12;
       r += L.col[0] * f;
       g += L.col[1] * f;
       b += L.col[2] * f;
     }
-    const ao = 0.55 + 0.45 * Math.min(1, Math.max(0, (p[1] - (B.floor ?? 0)) / 5));
-    const f = B.fill ?? [0, 0, 0];
-    return [r * ao + f[0], g * ao + f[1], b * ao + f[2]];
+    const ao = 0.55 + 0.45 * Math.min(1, Math.max(0, (py - (B.floor ?? 0)) / 5));
+    const f = B.fill;
+    LIT[0] = r * ao + (f ? f[0] : 0);
+    LIT[1] = g * ao + (f ? f[1] : 0);
+    LIT[2] = b * ao + (f ? f[2] : 0);
+  }
+
+  /** The sector a triangle goes to, by the angle of its centre (the sums of its corners' x and z). */
+  private sector(sx: number, sz: number): Verts {
+    const a = Math.atan2(sz / 3, sx / 3);
+    const v = this.sec[Math.min(SECTORS - 1, Math.floor(((a + Math.PI) / (Math.PI * 2)) * SECTORS))];
+    v.room(3);
+    this.tris++;
+    return v;
   }
 
   private tri(ps: V3[], cs: number[][], fs: number[][]): void {
-    const cx = (ps[0][0] + ps[1][0] + ps[2][0]) / 3,
-      cz = (ps[0][2] + ps[1][2] + ps[2][2]) / 3;
-    const a = Math.atan2(cz, cx);
-    const s = Math.min(SECTORS - 1, Math.floor(((a + Math.PI) / (Math.PI * 2)) * SECTORS));
-    for (let i = 0; i < 3; i++) {
-      this.pos[s].push(...ps[i]);
-      this.col[s].push(...cs[i]);
-      this.fac[s].push(...fs[i]);
+    const v = this.sector(ps[0][0] + ps[1][0] + ps[2][0], ps[0][2] + ps[1][2] + ps[2][2]);
+    for (let i = 0; i < 3; i++, v.n++) {
+      for (let k = 0; k < 3; k++) v.pos[v.n * 3 + k] = ps[i][k];
+      for (let k = 0; k < 4; k++) {
+        v.col[v.n * 4 + k] = cs[i][k];
+        v.fac[v.n * 4 + k] = fs[i][k];
+      }
     }
-    this.tris++;
   }
 
   /** A quad a b c d facing `want` (flipped if needed), subdivided so the vertex light has resolution. Facade
@@ -167,7 +221,7 @@ export class Builder {
     const u: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
       v: V3 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const l = Math.hypot(...n) || 1;
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
     n = [n[0] / l, n[1] / l, n[2] / l];
     let flip = false;
     if (want && n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) {
@@ -175,45 +229,78 @@ export class Builder {
       n = [-n[0], -n[1], -n[2]];
     }
     const sub = o.sub ?? 14;
-    const nu = Math.max(1, Math.min(12, Math.ceil(Math.hypot(...u) / sub))),
-      nv = Math.max(1, Math.min(12, Math.ceil(Math.hypot(...v) / sub)));
-    const ao = o.ao ?? [1, 1, 1, 1];
-    const lu = Math.hypot(u[0], u[2]) > 0.01 ? Math.hypot(...u) : 0;
-    const pt = (s: number, t: number) => {
-      // bilinear over the four corners
-      const p: V3 = [0, 0, 0];
-      for (let k = 0; k < 3; k++)
-        p[k] = (1 - s) * (1 - t) * a[k] + s * (1 - t) * b[k] + s * t * c[k] + (1 - s) * t * d[k];
-      const occ = (1 - s) * (1 - t) * ao[0] + s * (1 - t) * ao[1] + s * t * ao[2] + (1 - s) * t * ao[3];
-      let col: number[];
-      if (o.emit) col = [alb[0], alb[1], alb[2], 0];
-      else {
-        const L = this.light(p, n);
-        col = [alb[0] * L[0] * occ, alb[1] * L[1] * occ, alb[2] * L[2] * occ, 1];
+    const hu = Math.hypot(u[0], u[1], u[2]),
+      hv = Math.hypot(v[0], v[1], v[2]);
+    const nu = Math.max(1, Math.min(12, Math.ceil(hu / sub))),
+      nv = Math.max(1, Math.min(12, Math.ceil(hv / sub)));
+    const ao = o.ao;
+    const lu = Math.hypot(u[0], u[2]) > 0.01 ? hu : 0;
+    // shops carry the face's length (dm) and seed packed in w, so the fronts fit the face
+    const fac = o.fac;
+    const fw = fac ? (fac[0] === Win.Shops ? Math.round(lu * 10) * 1000 + shopSeed(fac[1]) : fac[1]) : 0;
+    const flat = Math.abs(n[1]) > 0.7;
+    const [nx, ny, nz] = n;
+    // the material: its layer goes in the colour's w (+ 1; 0 = none), its coordinates in the facade's x, y (walls: along
+    // the face and up; flat faces: the plan), carried on from face to face where they lie in one plane
+    const lay =
+      o.emit && !o.tex ? -1 : o.tex ? envL(o.tex) : layerFor(alb, fac ? fac[0] : 0, fac ? fac[1] : 0, hu, hv, flat);
+    const hl = Math.hypot(nx, nz) || 1;
+    const tx = flat ? 1 : nz / hl,
+      tz = flat ? 0 : -nx / hl;
+    const wx = flat ? 0 : ny * tz,
+      wy = flat ? 0 : hl,
+      wz = flat ? 1 : -ny * tx;
+    const uv0 = o.uv0;
+    let at = 0;
+    for (let j = 0; j <= nv; j++)
+      for (let i = 0; i <= nu; i++, at += 11) {
+        const s = i / nu,
+          t = j / nv;
+        // bilinear over the four corners
+        const wa = (1 - s) * (1 - t),
+          wb = s * (1 - t),
+          wc = s * t,
+          wd = (1 - s) * t;
+        for (let k = 0; k < 3; k++) GRID[at + k] = wa * a[k] + wb * b[k] + wc * c[k] + wd * d[k];
+        if (o.emit) {
+          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k];
+        } else {
+          const occ = ao ? wa * ao[0] + wb * ao[1] + wc * ao[2] + wd * ao[3] : wa * 1 + wb * 1 + wc * 1 + wd * 1;
+          this.lightAt(GRID[at], GRID[at + 1], GRID[at + 2], nx, ny, nz);
+          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k] * LIT[k] * occ;
+        }
+        GRID[at + 6] = lay + 1;
+        // facade coordinates: along a -> b and up for walls; along a -> b and a -> d for flat faces
+        GRID[at + 7] = fac ? s * (lu || hu) : uv0 ? uv0[0] + s * hu : GRID[at] * tx + GRID[at + 2] * tz;
+        GRID[at + 8] = fac
+          ? flat
+            ? t * hv
+            : GRID[at + 1] - a[1]
+          : uv0
+            ? uv0[1] + t * hv
+            : GRID[at] * wx + GRID[at + 1] * wy + GRID[at + 2] * wz;
+        GRID[at + 9] = fac ? fac[0] : 0;
+        GRID[at + 10] = fw;
       }
-      // shops carry the face's length (dm) and seed packed in w, so the fronts fit the face
-      const w = o.fac?.[0] === Win.Shops ? Math.round(lu * 10) * 1000 + shopSeed(o.fac[1]) : o.fac?.[1];
-      // facade coordinates: along a -> b and up for walls; along a -> b and a -> d for flat faces
-      const fv = Math.abs(n[1]) > 0.7 ? t * Math.hypot(...v) : p[1] - a[1];
-      const f = o.fac ? [s * (lu || Math.hypot(...u)), fv, o.fac[0], w!] : [0, 0, 0, 0];
-      return { p, col, f };
-    };
-    const grid: ReturnType<typeof pt>[][] = [];
-    for (let j = 0; j <= nv; j++) {
-      grid.push([]);
-      for (let i = 0; i <= nu; i++) grid[j].push(pt(i / nu, j / nv));
-    }
+    const ord = flip ? FLIP : FLAT;
+    const row = (nu + 1) * 11;
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
-        const q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]];
-        const ord = flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
+        const q0 = j * row + i * 11;
+        const corner = (k: number) => (k === 0 ? q0 : k === 1 ? q0 + 11 : k === 2 ? q0 + row + 11 : q0 + row);
         for (let t = 0; t < 6; t += 3) {
-          const k = [q[ord[t]], q[ord[t + 1]], q[ord[t + 2]]];
-          this.tri(
-            k.map((x) => x.p),
-            k.map((x) => x.col),
-            k.map((x) => x.f),
-          );
+          const k0 = corner(ord[t]),
+            k1 = corner(ord[t + 1]),
+            k2 = corner(ord[t + 2]);
+          const v = this.sector(GRID[k0] + GRID[k1] + GRID[k2], GRID[k0 + 2] + GRID[k1 + 2] + GRID[k2 + 2]);
+          for (let c = 0; c < 3; c++, v.n++) {
+            const g = c === 0 ? k0 : c === 1 ? k1 : k2;
+            for (let k = 0; k < 3; k++) v.pos[v.n * 3 + k] = GRID[g + k];
+            for (let k = 0; k < 4; k++) {
+              v.col[v.n * 4 + k] = GRID[g + 3 + k];
+              v.fac[v.n * 4 + k] = GRID[g + 7 + k];
+            }
+          }
         }
       }
   }
@@ -229,7 +316,7 @@ export class Builder {
     d: number,
     yaw: number,
     alb: V3,
-    o: { faces?: string; fac?: [number, number]; top?: V3; emit?: boolean; sub?: number } = {},
+    o: { faces?: string; fac?: [number, number]; top?: V3; emit?: boolean; sub?: number; tex?: EnvLayer } = {},
   ): void {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
@@ -242,7 +329,7 @@ export class Builder {
       az: V3 = [s, 0, c];
     const faces = o.faces ?? "xXzZY";
     const f = (k: number) => (o.fac ? ([o.fac[0], o.fac[1] + k * 0.137] as [number, number]) : undefined);
-    const base = { emit: o.emit, sub: o.sub };
+    const base = { emit: o.emit, sub: o.sub, tex: o.tex };
     if (faces.includes("Z"))
       this.quad(P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), alb, az, { ...base, fac: f(0) });
     if (faces.includes("z"))
@@ -252,7 +339,10 @@ export class Builder {
     if (faces.includes("x"))
       this.quad(P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1), alb, mul(ax, -1), { ...base, fac: f(3) });
     if (faces.includes("Y"))
-      this.quad(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), o.top ?? alb, [0, 1, 0], base);
+      this.quad(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), o.top ?? alb, [0, 1, 0], {
+        ...base,
+        tex: o.top ? undefined : o.tex,
+      });
     if (faces.includes("y")) this.quad(P(-1, 0, -1), P(1, 0, -1), P(1, 0, 1), P(-1, 0, 1), alb, [0, -1, 0], base);
   }
 
@@ -263,11 +353,14 @@ export class Builder {
     prof: [number, number][],
     seg: number,
     alb: V3,
-    o: { top?: V3; emit?: boolean; fac?: [number, number] } = {},
+    o: { top?: V3; emit?: boolean; fac?: [number, number]; tex?: EnvLayer } = {},
   ) {
+    const chord = 2 * Math.max(...prof.map((p) => p[0])) * Math.sin(Math.PI / seg);
+    let up = prof[0][1];
     for (let k = 0; k < prof.length - 1; k++) {
       const [r0, y0] = prof[k],
         [r1, y1] = prof[k + 1];
+      if (k) up += Math.hypot(r0 - prof[k - 1][0], y0 - prof[k - 1][1]);
       for (let i = 0; i < seg; i++) {
         const a0 = (i / seg) * Math.PI * 2,
           a1 = ((i + 1) / seg) * Math.PI * 2,
@@ -280,6 +373,8 @@ export class Builder {
           emit: o.emit,
           sub: 40,
           fac: o.fac,
+          tex: o.tex,
+          uv0: [i * chord, up],
         });
       }
     }
@@ -321,12 +416,27 @@ export class Builder {
       const n: V3 = [(s1[0] * (a + b)) / 2 + (s2[0] * (c + d)) / 2, 0, 0];
       n[1] = (s1[1] * (a + b)) / 2 + (s2[1] * (c + d)) / 2;
       n[2] = (s1[2] * (a + b)) / 2 + (s2[2] * (c + d)) / 2;
-      this.quad(at(p, a, c), at(q, a, c), at(q, b, d), at(p, b, d), alb, n, { emit, sub: 1e3 });
+      // (`emit`: a thin bar in a light of its own, not a lamp: still steel)
+      const plain = tagOf(alb) === "none" || (emit && Math.max(...alb) > 0.9);
+      const tex = plain ? undefined : (tagOf(alb) ?? "steel");
+      this.quad(at(p, a, c), at(q, a, c), at(q, b, d), at(p, b, d), alb, n, {
+        emit,
+        sub: 1e3,
+        tex: tex === "none" ? undefined : tex,
+        uv0: [p[0] + p[2] + a, a * w],
+      });
     }
   }
 
   /** A round tube (duct, pipe, tank) between two points, radius r, seg sides, open ends unless caps. */
-  tube(p: V3, q: V3, r: number, seg: number, alb: V3, o: { emit?: boolean; caps?: boolean } = {}): void {
+  tube(
+    p: V3,
+    q: V3,
+    r: number,
+    seg: number,
+    alb: V3,
+    o: { emit?: boolean; caps?: boolean; tex?: EnvLayer } = {},
+  ): void {
     const t: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const L = Math.hypot(...t) || 1;
     const d: V3 = [t[0] / L, t[1] / L, t[2] / L];
@@ -348,13 +458,20 @@ export class Builder {
         a[1] * Math.cos(am) + c[1] * Math.sin(am),
         a[2] * Math.cos(am) + c[2] * Math.sin(am),
       ];
-      this.quad(ring(p, k), ring(q, k), ring(q, k + 1), ring(p, k + 1), alb, n, { emit: o.emit, sub: 30 });
+      const tag = tagOf(alb);
+      const tex = o.emit || tag === "none" ? o.tex : (o.tex ?? tag ?? (r > 1.2 ? "tank" : "galv"));
+      this.quad(ring(p, k), ring(q, k), ring(q, k + 1), ring(p, k + 1), alb, n, {
+        emit: o.emit,
+        sub: 30,
+        tex,
+        uv0: [p[0], k * 2 * r * Math.sin(Math.PI / seg)],
+      });
       if (o.caps)
         for (const [e, s] of [
           [p, -1],
           [q, 1],
         ] as [V3, number][])
-          this.quad(e, ring(e, k), ring(e, k + 1), e, alb, mul(d, s), { emit: o.emit, sub: 1e3 });
+          this.quad(e, ring(e, k), ring(e, k + 1), e, alb, mul(d, s), { emit: o.emit, sub: 1e3, tex });
     }
   }
 
@@ -391,11 +508,16 @@ export class Builder {
           const n: V3 = [nxv / l, (2 * e) / l, nzv / l];
           const a = alb(p[0], p[2], p[1], 1 - n[1]);
           const L = this.light([p[0], p[1] + 5, p[2]], n);
-          return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 1];
+          return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 0];
         });
-        const z4 = [0, 0, 0, 0];
-        this.tri([ps[0], ps[2], ps[1]], [cols[0], cols[2], cols[1]], [z4, z4, z4]);
-        this.tri([ps[0], ps[3], ps[2]], [cols[0], cols[3], cols[2]], [z4, z4, z4]);
+        // (one material a cell, the middle's)
+        const m = alb(xa + cell / 2, za + cell / 2, h(xa + cell / 2, za + cell / 2), 0),
+          t = tagOf(m);
+        for (const q of cols)
+          q[3] = 1 + (t ? (t === "none" ? -1 : envL(t)) : green(m) ? envL("grass") : envL("concrete"));
+        const f = ps.map((p) => [p[0], p[2], 0, 0]);
+        this.tri([ps[0], ps[2], ps[1]], [cols[0], cols[2], cols[1]], [f[0], f[2], f[1]]);
+        this.tri([ps[0], ps[3], ps[2]], [cols[0], cols[3], cols[2]], [f[0], f[3], f[2]]);
       }
   }
 
@@ -410,9 +532,10 @@ export class Builder {
     const col = (p: V3) => {
       const a = alb(p[0], p[2]),
         L = this.light([p[0], p[1] + 5, p[2]], [0, 1, 0]);
-      return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 1];
+      return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 1 + (t === "none" ? -1 : envL(t ?? "concrete"))];
     };
-    const z4 = [0, 0, 0, 0];
+    const t = tagOf(alb(cx, cz));
+    const f = (p: V3) => [p[0], p[2], 0, 0];
     for (let k = 0; k < rings; k++)
       for (let i = 0; i < seg; i++) {
         const a = pt(k, i),
@@ -420,19 +543,27 @@ export class Builder {
           c = pt(k + 1, i + 1),
           d = pt(k + 1, i);
         // up-facing: (c - a) x (d - a) has +y for these angles
-        this.tri([a, c, d], [col(a), col(c), col(d)], [z4, z4, z4]);
-        if (k > 0) this.tri([a, b, c], [col(a), col(b), col(c)], [z4, z4, z4]);
+        this.tri([a, c, d], [col(a), col(c), col(d)], [f(a), f(c), f(d)]);
+        if (k > 0) this.tri([a, b, c], [col(a), col(b), col(c)], [f(a), f(b), f(c)]);
       }
   }
 
   meshes(mat: THREE.Material): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
-    for (let s = 0; s < SECTORS; s++) {
-      if (!this.pos[s].length) continue;
+    const u = (mat as THREE.ShaderMaterial).uniforms;
+    if (u?.glSky) {
+      u.glSky.value.set(...this.bake.sky);
+      if (this.bake.key) {
+        u.glKey.value.set(...this.bake.key.dir).normalize();
+        u.glKeyCol.value.set(...this.bake.key.col);
+      }
+    }
+    for (const v of this.sec) {
+      if (!v.n) continue;
       const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos[s], 3));
-      g.setAttribute("aCol", new THREE.Float32BufferAttribute(this.col[s], 4));
-      g.setAttribute("aFac", new THREE.Float32BufferAttribute(this.fac[s], 4));
+      g.setAttribute("position", new THREE.BufferAttribute(v.pos.slice(0, v.n * 3), 3));
+      g.setAttribute("aCol", new THREE.BufferAttribute(v.col.slice(0, v.n * 4), 4));
+      g.setAttribute("aFac", new THREE.BufferAttribute(v.fac.slice(0, v.n * 4), 4));
       g.computeBoundingSphere();
       out.push(new THREE.Mesh(g, mat));
     }
@@ -541,6 +672,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
   return new THREE.ShaderMaterial({
     uniforms: {
       ...airUniforms(a),
+      ...envUniforms(),
       time,
       // brightness of the lit rooms of the close-up facades (OfficeHi / FlatsHi); an arena sets it on its material
       hiGain: { value: 1 },
@@ -551,6 +683,10 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
       duskDir: { value: new THREE.Vector3(1, 0, 0) },
       duskCol: { value: new THREE.Vector3(0, 0, 0) },
       zenCol: { value: new THREE.Vector3(0, 0, 0) },
+      // the moon or sun and the sky in what is glossy close by (Builder.meshes fills them from its bake)
+      glKey: { value: new THREE.Vector3(0, 1, 0) },
+      glKeyCol: { value: new THREE.Vector3() },
+      glSky: { value: new THREE.Vector3() },
       sShop: SHOPS.tex,
       shopOn: SHOPS.on,
       SHOP: {
@@ -568,14 +704,18 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
     fragmentShader: /* glsl */ `
       ${FOG_GLSL}
       ${HASH_GLSL}
-      uniform float time; uniform float hiGain; uniform vec3 hiTint; uniform vec3 duskDir; uniform vec3 duskCol; uniform vec3 zenCol;
+      uniform float time; uniform float hiGain; uniform vec3 hiTint; uniform vec3 duskDir; uniform vec3 duskCol; uniform vec3 zenCol; uniform vec3 glKey; uniform vec3 glKeyCol; uniform vec3 glSky;
       uniform sampler2D sShop; uniform float shopOn; uniform vec4 SHOP;
       varying vec4 vCol; varying vec4 vFac; varying vec3 vW;
+      ${ENV_GLSL}
       ${SURF_GLSL}
       float near0(float px) { return 1.0 - smoothstep(0.1, 0.3, px); }
       void main() {
-        vec3 c = vCol.rgb;
+        vec3 grain = envTex(vCol.a - 1.0, vFac.xy);
+        vec3 c = vCol.a > 0.5 ? vCol.rgb * grain : vCol.rgb;
         int k = int(vFac.z + 0.5);
+        // (surfaces that were drawn here before there were textures for them)
+        if (envOn > 0.5 && vCol.a > 0.5 && (k == 10 || k == 11 || k == 20 || k == 23 || k == 24 || k == 25 || k == 26)) k = 0;
         // what a pane of dark glass on this face shows of the dusk sky (walls only; nothing unless the arena sets it)
         vec3 sky = vec3(0.0);
         if (k > 0 && k < 10 && duskCol.r + zenCol.b > 0.0) {
@@ -595,10 +735,11 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           float cw = len / max(1.0, floor(len / SHOP.x + 0.5));
           vec2 cc = vec2(vFac.x / cw, vFac.y / SHOP.y);
           vec2 id = floor(cc), f = fract(cc);
+          // (before the branch: its edge runs through 2x2 quads, and a derivative inside reads the idle pixels)
+          vec2 gx = dFdx(cc), gy = dFdy(cc);
           if (id.y < 0.5) {
             float s = mod(id.x * 7.0 + sd * 13.0, SHOP.w);
             vec2 o = vec2(mod(s, SHOP.z), floor(s / SHOP.z));
-            vec2 gx = dFdx(cc), gy = dFdy(cc);
             gx.y = -gx.y; gy.y = -gy.y;
             vec4 A = textureGrad(sShop, (o + clamp(vec2(f.x, 1.0 - f.y), 0.002, 0.998)) / SHOP.z, gx / SHOP.z, gy / SHOP.z);
             c = A.rgb * c * 3.0 + A.rgb * A.a * 1.6;
@@ -868,6 +1009,20 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           }
         }
         float d = length(vW - cameraPosition);
+        // close by, what is glossy gives back the sky, the moon and the light it stands in (sheet metal, felt after
+        // rain, damp slabs): the grain breaks it up
+        vec3 gN = cross(dFdx(vW), dFdy(vW));
+        float gl2 = dot(gN, gN);
+        if (vCol.a > 0.5 && k == 0 && d < 170.0 && gl2 > 1e-20) {
+          vec3 v = (vW - cameraPosition) / d;
+          gN *= inversesqrt(gl2);
+          if (dot(gN, v) > 0.0) gN = -gN;
+          float g = envGloss(vCol.a - 1.0, grain, d);
+          vec3 r = reflect(v, normalize(gN + (grain - 1.0) * 0.12));
+          float fr = 0.08 + 0.92 * pow(1.0 - max(dot(-v, gN), 0.0), 4.0);
+          float ks = pow(max(dot(r, glKey), 0.0), mix(12.0, 90.0, g));
+          c += g * (fr * mix(hazeCol, glSky, smoothstep(-0.05, 0.6, r.y)) * 0.9 + glKeyCol * ks * (0.25 + fr) + vCol.rgb * fr * 1.6);
+        }
         gl_FragColor = vec4(air(c, d), 1.0);
       }`,
   });
@@ -1102,7 +1257,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a), time, key: { value: new THREE.Vector3(...(key ?? [0, 1, 0])) } },
+      uniforms: { ...airUniforms(a), ...envUniforms(), time, key: { value: new THREE.Vector3(...(key ?? [0, 1, 0])) } },
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
         attribute vec4 aS; attribute vec4 aCol; attribute vec4 aAcc; attribute float aLen;
@@ -1115,6 +1270,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
       fragmentShader: /* glsl */ `
         ${FOG_GLSL}
         ${HASH_GLSL}
+        ${ENV_GLSL}
         uniform float time; uniform vec3 key;
         varying vec4 vS; varying vec4 vCol; varying vec4 vAcc; varying vec3 vW; varying float vLen;
         float fbm(float x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(x); x = x * 2.03 + 17.0; a *= 0.5; } return s; }
@@ -1125,22 +1281,37 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
           float y = t * H; // metres above the band's foot
           vec3 c = vCol.rgb;
           float px = fwidth(y);
+          // cliffs and snowfields at the scale of a mountainside (a repeat of 150 m and 90 m)
+          vec3 gRock = envTex(${envL("rock")}.0, vec2(u, y) / 6.0), gSnow = envTex(${envL("snow")}.0, vec2(u, y) / 10.0);
+          gRock = mix(vec3(1.0), gRock, 0.85);
           if (st == 0) {
             float wrap = smoothstep(0.85, 1.0, u / vLen);
-            float top = H * (0.25 + 0.75 * mix(ridge(u / 520.0 + sd), ridge((u - vLen) / 520.0 + sd), wrap) * 0.95);
+            // (every noise below is left out where what it feeds is multiplied by zero: this band is the dearest
+            // thing in the surroundings)
+            float rd = ridge(u / 520.0 + sd);
+            if (wrap > 0.0) rd = mix(rd, ridge((u - vLen) / 520.0 + sd), wrap);
+            float top = H * (0.25 + 0.75 * rd * 0.95);
             if (y > top + px) discard;
             // shading: faces turned to the key by the ridge's slope plus 2D facets; snow lies above a noisy line and
             // in streaks down the gullies; forest teeth at the foot
             float sl = (ridge((u + 8.0) / 520.0 + sd) - ridge((u - 8.0) / 520.0 + sd));
             float facet = n2(vec2(u / 70.0, y / 55.0) + sd) * 0.6 + n2(vec2(u / 22.0, y / 18.0) - sd) * 0.4;
             float lit = 0.7 + 0.45 * clamp(sl * 30.0 * sign(key.x + key.z + 0.001), -0.6, 0.6) + 0.5 * (facet - 0.5);
-            float snowLine = top - H * (0.22 + 0.3 * fbm(u / 110.0 + sd * 2.0));
-            float streak = n2(vec2(u / 9.0, y / 70.0) + sd * 4.0);
-            float sn = (y - snowLine) / (H * 0.12) + (streak - 0.5) * 1.6 + (facet - 0.5) * 1.2;
-            float snow = smoothstep(-0.2, 0.25, sn);
-            c = mix(c * lit, vAcc.rgb * (0.75 + 0.4 * facet) * mix(0.8, 1.15, lit - 0.5), snow);
-            float tree = H * 0.1 * (0.5 + fbm(u / 40.0 + sd)) + 6.0 * abs(fract(u / 7.0) - 0.5);
-            c = mix(c, c * 0.35, (1.0 - smoothstep(tree - px, tree + px, y)) * step(0.3, fbm(u / 160.0 + sd * 5.0)));
+            // (the fbms and noises are 0..1: no snow under the lowest line they can make, no trees over the tallest)
+            float snow = 0.0;
+            if (y > top - H * 0.75) {
+              float snowLine = top - H * (0.22 + 0.3 * fbm(u / 110.0 + sd * 2.0));
+              float streak = n2(vec2(u / 9.0, y / 70.0) + sd * 4.0);
+              float sn = (y - snowLine) / (H * 0.12) + (streak - 0.5) * 1.6 + (facet - 0.5) * 1.2;
+              snow = smoothstep(-0.2, 0.25, sn);
+            }
+            // (the rock breaks through where it stands proud: its own light and dark set the snow's edge)
+            snow = clamp(snow * smoothstep(0.35, 0.95, gRock.g + snow * 0.75), 0.0, 1.0);
+            c = mix(c * lit * gRock, vAcc.rgb * (0.75 + 0.4 * facet) * mix(0.8, 1.15, lit - 0.5) * gSnow, snow);
+            if (y < H * 0.151 + 3.1 + px) {
+              float tree = H * 0.1 * (0.5 + fbm(u / 40.0 + sd)) + 6.0 * abs(fract(u / 7.0) - 0.5);
+              c = mix(c, c * 0.35, (1.0 - smoothstep(tree - px, tree + px, y)) * step(0.3, fbm(u / 160.0 + sd * 5.0)));
+            }
           } else {
             // stepped blocks: a building every 18-40 m with its own height, setbacks, a spire now and then
             float w = 24.0;
@@ -1174,6 +1345,8 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
         }`,
     }),
   );
+  // behind everything else out there: after it, so only what shows of it is worked out
+  m.renderOrder = 900;
   return m;
 }
 
@@ -1354,10 +1527,20 @@ export function envFonts(): Promise<unknown> {
   ).catch(() => null);
   return fontsReady;
 }
-export function labels(list: Label[], a: Air): THREE.Mesh {
-  const PX = 48; // px a metre
+interface Sheet {
+  W: number;
+  H: number;
+  /** Drawn at this scale. */
+  k: number;
+  cells: { x: number; y: number; w: number; h: number }[];
+}
+const PX = 48; // px a metre
+
+/** Shelf-packs the signs in their order; the height rounded up to a power of two. (Whole blocks of 256 rows would do:
+ * HIRISE 179 -> 118 MB, Plaza 89 -> 50, Melee 45 -> 25. The other sheet height rounds the uvs differently and up to 27
+ * pixels of a picture change, so it waits for the owner's yes: docs/handoff/perf2-load.md.) */
+function sheet(list: Label[]): Sheet {
   const W = 2048;
-  // shelf-pack the cells
   let x = 0,
     y = 0,
     row = 0;
@@ -1370,7 +1553,41 @@ export function labels(list: Label[], a: Air): THREE.Mesh {
     row = Math.max(row, h);
     return c;
   });
-  const H = 2 ** Math.ceil(Math.log2(Math.max(16, y + row)));
+  return { W, H: 2 ** Math.ceil(Math.log2(Math.max(16, y + row))), k: 1, cells };
+}
+
+/** MOBILE: one 1024 x 1024 sheet, the tallest signs first, at the largest scale they all fit at. (HIRISE's full one is
+ * 2048 x 16384: an iPhone makes no canvas over 16.7 million pixels, and shrunk to the preset's 1024 it was 128 wide.) */
+export function sheetLite(list: Pick<Label, "w" | "h" | "px">[]): Sheet {
+  const S = 1024;
+  const order = list
+    .map((_, i) => i)
+    .sort((i, j) => list[j].h * (list[j].px ?? PX) - list[i].h * (list[i].px ?? PX) || i - j);
+  for (let k = 1; ; k *= 0.96) {
+    const cells: Sheet["cells"] = [];
+    let x = 0,
+      y = 0,
+      row = 0,
+      fits = true;
+    for (const i of order) {
+      const px = (list[i].px ?? PX) * k;
+      const w = Math.max(1, Math.ceil(list[i].w * px)),
+        h = Math.max(1, Math.ceil(list[i].h * px));
+      if (x + w > S) ((x = 0), (y += row + 2), (row = 0));
+      cells[i] = { x, y, w, h };
+      x += w + 2;
+      row = Math.max(row, h);
+      if (w > S || y + row > S) {
+        fits = false;
+        break;
+      }
+    }
+    if (fits) return { W: S, H: S, k, cells };
+  }
+}
+
+export function labels(list: Label[], a: Air): THREE.Mesh {
+  const { W, H, k, cells } = TEX.lite ? sheetLite(list) : sheet(list);
   const pos: number[] = [],
     uv: number[] = [],
     col: number[] = [];
@@ -1448,13 +1665,14 @@ export function labels(list: Label[], a: Air): THREE.Mesh {
       g2.rect(c.x, c.y, c.w, c.h);
       g2.clip();
       g2.translate(c.x, c.y);
-      l.draw(g2, c.w, c.h);
+      if (k !== 1) g2.scale(k, k);
+      l.draw(g2, c.w / k, c.h / k);
       g2.restore();
     });
     tex.needsUpdate = true;
   };
   paint();
-  void envFonts().then(paint);
+  void dressing(envFonts().then(paint));
   return m;
 }
 

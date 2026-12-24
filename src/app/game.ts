@@ -25,20 +25,25 @@ import { BATTLE_ARENAS } from "../sim/arenas/battle.ts";
 import type { ArenaDef } from "../sim/arena.ts";
 import { defaultTuning, TUNING, type WeaponKind } from "../sim/tuning.ts";
 import { IDLE, World, type Command, type GameEvent } from "../sim/world.ts";
-import { buildArenaMesh, type ArenaMesh } from "../view/arenaView.ts";
+import { buildArenaMesh, fetchArena, type ArenaMesh } from "../view/arenaView.ts";
+import { prepareArt } from "../view/art.ts";
+import { arenaGeo, prepareArena } from "../view/arenaPrep.ts";
 import { ArenaLighting } from "../view/arenaLights.ts";
 import { makeDecals } from "../view/decals.ts";
 import { makeBackdrop } from "../view/backdrop.ts";
-import { makeBillboards, placeBoards } from "../view/billboards.ts";
+import { makeBillboards } from "../view/billboards.ts";
 import { makeProps } from "../view/props.ts";
+import { makeSurround } from "../view/surround.ts";
 import { THEMES } from "../view/themes.ts";
 import { ChaseCam } from "../view/camera.ts";
 import { Poses } from "../view/poses.ts";
+import { dropArenaEnv } from "../view/carPaint.ts";
 import { CarViews, loadCarModels } from "../view/cars.ts";
 import { LIVERIES, PALETTE, RIM_DESIGNS, useCarTextures, type Paint } from "../view/carModels.ts";
 import { CAR_IDS, carDef } from "../sim/cars.ts";
 import { parseParts } from "../sim/parts.ts";
 import { botAutopilot } from "../sim/bot.ts";
+import { giveNav } from "../sim/nav.ts";
 import { parseRules, type Rules } from "../sim/rules.ts";
 import { RulesView } from "../view/rulesView.ts";
 import { RulesHud } from "./rulesHud.ts";
@@ -51,8 +56,10 @@ import { Tuner } from "./tuner.ts";
 import { isManual } from "../sim/gearbox.ts";
 import { Mobile, handheld, touchCapable } from "./mobile.ts";
 import { prof } from "../view/prof.ts";
+import { seedView } from "../view/rand.ts";
 import { QUALITY } from "../ui/setup.ts";
-import { TEX } from "../view/assets.ts";
+import { dressed, TEX } from "../view/assets.ts";
+import { uploadAll, uploadsTo } from "../view/images.ts";
 import { loadRounds } from "../view/fx/rounds.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
@@ -131,6 +138,7 @@ export class Game {
     const T = TUNING;
     this.params = params;
     this.applyParams();
+    uploadsTo(this.renderer.gl);
     this.hud = new Hud(T, this.colors);
     // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
@@ -163,8 +171,10 @@ export class Game {
     // renderer's limit); the compressed arena textures and the light map have their own smaller files (TEX.lite)
     const caps = this.renderer.gl.capabilities as { maxTextureSize: number };
     this.maxTex ??= caps.maxTextureSize;
-    caps.maxTextureSize = q.id === "mobile" ? Math.min(1024, this.maxTex) : this.maxTex;
-    TEX.lite = q.id === "mobile";
+    // (&fulltex: MOBILE with the desktop's textures, for tools/mobilestills.ts)
+    const lite = q.id === "mobile" && !new URLSearchParams(location.search).has("fulltex");
+    caps.maxTextureSize = lite ? Math.min(1024, this.maxTex) : this.maxTex;
+    TEX.lite = lite;
     (RENDER as { maxDpr: number }).maxDpr = q.dpr === 1 ? 1 : 1.5;
   }
 
@@ -173,9 +183,9 @@ export class Game {
     const T = TUNING,
       D = DEFAULTS,
       p = this.params;
-    this.players = Math.max(1, Math.min(4, Number(p.get("players") ?? 1)));
-    const bots = Math.max(0, Math.min(4 - this.players, Number(p.get("bots") ?? 0) || 0));
-    this.field = Math.max(this.players + bots, Math.min(4, Number(p.get("field") ?? this.players)));
+    const { players, bots, field } = seats(p);
+    this.players = players;
+    this.field = field;
     const list = (k: string) =>
       p
         .get(k)
@@ -206,14 +216,48 @@ export class Game {
     this.newMatch();
   }
 
+  /** Gets the arena of a coming match ready off the main thread (its geometry, its downloads). Call it, and wait for
+   * it, before configure(): that then only has the scene to put together. Nothing may be drawing the old arena. */
+  async prepare(params: URLSearchParams): Promise<void> {
+    const cars = Array.from({ length: seats(params).field }, (_, i) => this.carFor(i, params));
+    fetchArena(this.arenaDef(params), this.renderer.gl);
+    await Promise.all([this.prepareGeometry(params), loadCarModels(cars), prepareArt()]);
+  }
+
+  prepareGeometry(params: URLSearchParams): Promise<void> {
+    return prepareArena(this.arenaDef(params));
+  }
+
+  /** configure() in slices, so the loading card keeps moving. Set `mode` idle first; false: `wanted` said no halfway
+   * (another match is on its way) and what is there is not a match. */
+  async configureInSteps(params: URLSearchParams, wanted: () => boolean): Promise<boolean> {
+    this.params = params;
+    this.applyParams();
+    for (const _ of this.build()) {
+      await new Promise((r) => setTimeout(r));
+      if (!wanted()) return false;
+    }
+    return true;
+  }
+
+  /** The first frame's work ahead of it, off the frame: the textures still to upload, one a task, and the shaders,
+   * compiled side by side by the driver. Part of `arenaLoaded`; the title also calls it before it shows. */
+  async warm(): Promise<void> {
+    await uploadAll(this.renderer.scene);
+    await this.renderer.compile();
+  }
+
   /** Loads what the first battle needs (its cars' bodies, the weapons) and starts the frame loop; `build` false
    * leaves the first match to the caller (the front end's attract battle: one arena build on boot, not two). */
   async start(build = true): Promise<void> {
-    // (a dev URL loads every body, as it always did: the capture tools' pictures depend on what was created before
-    // the match, through the random phases of its effects; &lazycars loads like the menus do, for load timings)
+    // (a dev URL loads every body; &lazycars loads like the menus do, for load timings)
     const all = build && !new URLSearchParams(location.search).has("lazycars");
-    await loadCarModels(all ? undefined : Array.from({ length: this.field }, (_, i) => this.carFor(i)));
-    if (build) this.newMatch();
+    const cars = all ? undefined : Array.from({ length: this.field }, (_, i) => this.carFor(i));
+    await Promise.all([loadCarModels(cars), prepareArt()]);
+    if (build) {
+      await prepareArena(this.arenaDef());
+      this.newMatch();
+    }
     window.addEventListener("keydown", (e) => {
       if (this.onPause) return;
       if (e.code === "KeyP") this.paused = !this.paused;
@@ -227,10 +271,19 @@ export class Game {
     requestAnimationFrame(frame);
   }
 
+  private arenaDef(p = this.params): ArenaDef {
+    return ARENAS[p.get("arena") ?? "test"] ?? TEST_ARENA;
+  }
+
   newMatch(): void {
+    for (const _ of this.build());
+  }
+
+  /** A new match on the params, with a pause (yield) between the pieces of work. */
+  private *build(): Generator<void> {
     const T = TUNING;
     const teams = T.rules.teams;
-    const arena = ARENAS[this.params.get("arena") ?? "test"] ?? TEST_ARENA;
+    const arena = this.arenaDef();
     const teamOf = (i: number) => {
       const t = Number(this.params.get("team")?.split(",")[i]);
       return teams ? (Number.isInteger(t) && t >= 0 ? t : i % 2) : i;
@@ -248,6 +301,8 @@ export class Game {
       startWeapon: weapon ?? undefined,
       rules: this.rules,
     });
+    giveNav(this.world.arena.world, arenaGeo(arena).nav);
+    yield;
     useCarTextures(
       this.world.spec.players.map((p) => p.car ?? CAR_IDS[0]),
       this.carTex,
@@ -267,14 +322,25 @@ export class Game {
     this.arenaFx = am;
     am.mesh.userData.match = true;
     scene.add(am.mesh);
+    this.renderer.cull.clear(arenaGeo(arena).cull.occluders);
+    this.renderer.cull.take(am.mesh, arenaGeo(arena).cull.tree);
+    yield;
     const decals = makeDecals(this.world.arena, theme.fogDensity);
     if (decals) {
       decals.userData.match = true;
       scene.add(decals);
     }
     const back = makeBackdrop(arena, theme);
-    const boards = makeBillboards(placeBoards(arena), this.renderer.gl, new THREE.Color(theme.fog), theme.fogDensity);
-    this.props = makeProps(arena, new THREE.Color(theme.fog), theme.fogDensity, this.world.arena);
+    yield;
+    const boards = makeBillboards(
+      arenaGeo(arena).boards,
+      this.renderer.gl,
+      new THREE.Color(theme.fog),
+      theme.fogDensity,
+    );
+    const env = makeSurround(arena, theme);
+    yield;
+    this.props = makeProps(arena, new THREE.Color(theme.fog), theme.fogDensity, this.world.arena, env);
     const crowd = this.props.userData.crowd;
     if (crowd && "shadows" in crowd)
       crowd.lightAt = (p: { x: number; y: number; z: number }, out: THREE.Color) =>
@@ -283,26 +349,54 @@ export class Game {
     const arena3d = Promise.all([am.loaded, boards.userData.loaded]);
     back.userData.match = true;
     scene.add(back);
+    yield;
+    for (const _ of this.renderer.cull.add(back)) yield;
     this.carViews = new CarViews(
       this.world,
       T,
       this.world.cars.map((c) => this.paintFor(c.id, c.team)),
     );
     this.carViews.root.userData.match = true;
+    // (a car with its wings out, its weapon and shield reach 3.7 m from its middle: 5 with something in hand)
+    for (const v of this.carViews.views) this.renderer.cull.follow(v.root, 5);
     this.lighting = new ArenaLighting(am, T, theme);
     scene.add(this.carViews.root);
+    yield;
+    // (after the last pause before each: a frame drawn in one may use numbers too)
+    seedView(this.world.spec.seed);
     this.fx = new Fx(this.world, T, this.colors);
     this.fx.attach(this.carViews);
     // (the projectiles' and the debris' models with it: a capture that waits for this draws the same rounds and
     // wreck pieces, and the same random numbers, whatever order the files land in)
-    this.arenaLoaded = Promise.all([arena3d, this.fx.loaded, loadRounds().catch(() => undefined)]).then(
-      () => undefined,
-    );
+    const world = this.world;
+    this.arenaLoaded = Promise.all([arena3d, this.fx.loaded, loadRounds().catch(() => undefined)]).then(async () => {
+      // (another match may have started while this one's files came in)
+      const mine = () => this.world === world && !!this.carViews && !!this.fx;
+      if (!mine()) return;
+      // (the reflections show the finished arena, whatever order its files came in)
+      await dressed();
+      if (!mine()) return;
+      // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
+      await this.warm();
+      if (!mine()) return;
+      const hide = [this.carViews.root, this.fx.root, this.rulesView!.root];
+      // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
+      am.lights([], [], []);
+      const set = this.renderer.probes(arena.size, hide);
+      am.setProbes(set);
+      this.carViews.root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+        if (m?.isMeshPhysicalMaterial) ((m.envMap = set.car), (m.envMapIntensity = 0.75));
+      });
+      dropArenaEnv(this.renderer.gl);
+    });
     this.fx.root.userData.match = true;
     scene.add(this.fx.root);
+    yield;
     this.rulesView = new RulesView(this.world);
     this.rulesView.root.userData.match = true;
     scene.add(this.rulesView.root);
+    seedView(this.world.spec.seed + 1);
     this.cams = this.world.cars.map(() => new ChaseCam(T));
     this.poses = new Poses();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
@@ -312,8 +406,8 @@ export class Game {
   }
 
   /** Player i's car: ?cars= list, else a spread of four different ones. */
-  private carFor(i: number): string {
-    const list = (this.params.get("cars") ?? "").split(",").filter((m) => CAR_IDS.includes(m));
+  private carFor(i: number, p = this.params): string {
+    const list = (p.get("cars") ?? "").split(",").filter((m) => CAR_IDS.includes(m));
     return list.length ? list[i % list.length] : ["vortex", "stomper", "brawler", "glider"][i];
   }
 
@@ -540,6 +634,7 @@ export class Game {
         rect: rects[k],
         flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]),
         car: i,
+        level: this.lighting?.level(i),
       };
     });
   }
@@ -568,7 +663,7 @@ export class Game {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     prof.begin();
-    this.controls.poll(now / 1000);
+    this.controls.poll(now / 1000, this.mode === "match" && !this.paused && !this.menuUp?.());
     for (let i = 0; i < 4; i++)
       if (this.controls.pad(i).pressed.pause) {
         if (!this.onPause) this.paused = !this.paused;
@@ -617,7 +712,8 @@ export class Game {
               ? "PAUSED"
               : "";
     this.hud.help = this.showHelp ? CONTROLS_HELP : [];
-    this.hud.draw(w, views, dt, this.mode === "match" && !this.camera ? this.rulesHud : null);
+    // (clip mode: the damage rim fades on game time, in advance(), not on rendered frames)
+    this.hud.draw(w, views, this.clip ? 0 : dt, this.mode === "match" && !this.camera ? this.rulesHud : null);
     this.onRendered?.();
     prof.mark("hud");
     if (this.stats) {
@@ -636,11 +732,19 @@ export class Game {
 
 const DEFAULTS = defaultTuning();
 
+/** How many views, CPU cars and cars in all the params ask for. */
+function seats(p: URLSearchParams): { players: number; bots: number; field: number } {
+  const players = Math.max(1, Math.min(4, Number(p.get("players") ?? 1)));
+  const bots = Math.max(0, Math.min(4 - players, Number(p.get("bots") ?? 0) || 0));
+  return { players, bots, field: Math.max(players + bots, Math.min(4, Number(p.get("field") ?? players))) };
+}
+
 /** Frees the GPU side of a removed match object (shared car / wheel resources re-upload on their next use). */
 function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    m.geometry?.dispose();
+    // (the arena's vertex buffers stay for a rematch: src/view/arenaPrep.ts)
+    if (!m.geometry?.userData.cached) m.geometry?.dispose();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
     for (const mat of mats) {
       // (a loader's cached texture stays on the GPU for the next match in this arena: src/view/assets.ts keep)

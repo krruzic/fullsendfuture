@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: heavy industrial arena hardware of the near future, evenly lit flat scans.
+
+Top left cell: die-cast aluminium lamp housing: grey hammered enamel with cooling fins as fine horizontal ribs, screw heads, dust (0.6 m across).
+Top centre cell: graphite black armoured steel plate with a coarse raised lozenge tread, orange paint worn off the high points, bolt heads (1.2 m across).
+Top right cell: machined steel turntable plate, fine concentric-free diagonal knurling, dark oil in the grooves, scratches (1 m across).
+Middle left cell: grey painted steel service door panels: two recessed panels, rivets, kick marks along the bottom, louvre slots (2 m across).
+Centre cell: grey weathered scaffold boards, five long horizontal planks, splits, galvanised end bands, cement splashes (2 m across).
+Middle right cell: crane yellow painted structural steel, chalky, chipped to dark rust, weld beads (1.5 m across).
+Bottom left cell: wall of glass blocks, five by five, blue-green rippled glass, white grout joints (1.5 m across).
+Bottom centre cell: cast stone with fine exposed marble chips, green algae stains, tiny pits (1.5 m across).
+Bottom right cell: black corrugated plastic conduit and cable bundle laid side by side in exact horizontal rows with cable ties (0.8 m across).

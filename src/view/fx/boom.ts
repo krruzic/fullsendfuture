@@ -12,6 +12,7 @@ import type { CarViews } from "../cars.ts";
 import { Tile } from "./atlas.ts";
 import { FX } from "./presets.ts";
 import { Mode, fxAmbient, hx, spec, type Sprites } from "./sprites.ts";
+import { rnd } from "../rand.ts";
 
 /** Fireball size by what killed the car (forced cause first): 1 = a gatling kill. */
 const CAUSE: Record<string, number> = {
@@ -253,7 +254,7 @@ class Balls {
     d[o + 7] = life;
     d[o + 8] = s0;
     d[o + 9] = s1;
-    d[o + 10] = Math.random();
+    d[o + 10] = rnd();
     d[o + 11] = heat;
     d[o + 12] = rise;
     d[o + 13] = Math.max(0.05, drag);
@@ -341,7 +342,7 @@ interface Boom {
 
 const tint = new THREE.Color();
 const v3 = new THREE.Vector3();
-const r = (a: number, b: number) => a + Math.random() * (b - a);
+const r = (a: number, b: number) => a + rnd() * (b - a);
 
 export class BoomView {
   readonly root = new THREE.Group();
@@ -512,6 +513,6 @@ export class BoomView {
     for (const w of view.wheels) if (w.off && w.off.life > 4 && w.off.vel.lengthSq() > 4) opts.push(w.mesh.position);
     if (view.weaponOff && view.weaponOff.vel.lengthSq() > 4) opts.push(view.weapon.root.position);
     if (view.hulk && view.hulk.vel.lengthSq() > 4) opts.push(view.root.position);
-    return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
+    return opts.length ? opts[Math.floor(rnd() * opts.length)] : null;
   }
 }

@@ -4,8 +4,9 @@
 // One draw, multiplied into the lit floor (so it takes the baked light, headlights and fog); per-arena mix, count and
 // strength in data/textures.json `decals`.
 import * as THREE from "three";
+import { loadImage } from "./images.ts";
 import { Mat, type Arena, type Tri } from "../sim/arena.ts";
-import { drawnTris } from "./coplanar.ts";
+import { arenaGeo } from "./arenaPrep.ts";
 import cfg from "../../data/textures.json" with { type: "json" };
 
 type Decals = {
@@ -60,15 +61,19 @@ function rng(seed: number): () => number {
   };
 }
 
+type Face = Pick<Tri, "a" | "b" | "c" | "mat">;
+
 export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, lite: boolean): THREE.Mesh | null {
   const d = (cfg.arenas as unknown as Record<string, { decals?: Decals }>)[name]?.decals;
   if (!d || d.n <= 0) return null;
   const R = rng(d.seed ?? 7);
   const mats = new Set((d.mats ?? ["floor", "deck"]).map((m) => MATS[m]));
-  const flat: Tri[] = [];
+  const flat: Face[] = [];
   const hot: [number, number, number][] = arena.def.spawns.map((s) => [s.p[0], s.p[1] - 1.2, s.p[2]]);
-  for (const t of drawnTris(arena)) {
-    if (t.hidden || t.tex) continue;
+  const { mat, xyz } = arenaGeo(arena.def).floor;
+  for (let i = 0; i < mat.length; i++) {
+    const p = (k: number) => ({ x: xyz[i * 9 + k], y: xyz[i * 9 + k + 1], z: xyz[i * 9 + k + 2] });
+    const t: Face = { a: p(0), b: p(3), c: p(6), mat: mat[i] };
     const ny = (t.b.z - t.a.z) * (t.c.x - t.a.x) - (t.b.x - t.a.x) * (t.c.z - t.a.z);
     const level = Math.abs(t.a.y - t.b.y) < 0.01 && Math.abs(t.a.y - t.c.y) < 0.01;
     if ((t.mat === Mat.Ramp || t.mat === Mat.Boost) && R() < 0.5) {
@@ -81,7 +86,7 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
   if (!flat.length) return null;
   // (a grid over the flat triangles, for the corner tests)
   const G = 8;
-  const grid = new Map<string, Tri[]>();
+  const grid = new Map<string, Face[]>();
   const areas: number[] = [];
   let total = 0;
   for (const t of flat) {
@@ -170,13 +175,14 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
-  const tex = new THREE.TextureLoader().load("textures/stains.webp");
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const map = { value: null as THREE.Texture | null };
+  void loadImage("textures/stains.webp", { srgb: true, flipY: true, aniso: 8, arena: true })
+    .then((t) => (map.value = t))
+    .catch(() => undefined);
   const mesh = new THREE.Mesh(
     geo,
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, fogDensity: { value: fogDensity }, k: { value: d.k } },
+      uniforms: { map, fogDensity: { value: fogDensity }, k: { value: d.k } },
       vertexShader: `varying vec2 vUv; varying float vD; void main(){ vUv = uv;
         vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D map; uniform float fogDensity; uniform float k; varying vec2 vUv; varying float vD;

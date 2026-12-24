@@ -34,6 +34,7 @@ import {
   xf,
   type P2,
   type P3,
+  skinned,
 } from "./kit.ts";
 import {
   CONTAINER_TINTS,
@@ -117,6 +118,7 @@ const deflector = (x: number, z: number, yaw: number, leg = 8, y = 0, h = 1.6, m
   h,
   // a steep sloped top (70 deg): a car dropping onto it slides off rather than sitting on a ledge
   inset: h * 0.37,
+  skin: "deflector",
   mat,
 });
 
@@ -596,7 +598,7 @@ function atomicShaft(PIT: number): Prim[] {
         [0.2, 0.3, "#a8aca8"],
       ] as [number, number, string][]) {
         const [px, pz] = turn(u * side, PIT - 0.3 - r, a);
-        out.push({ t: "cyl", p: [px, -41.8, pz], r, h: 39.2, seg: 10, mat: Mat.Rail, tint, deco: true });
+        out.push({ t: "cyl", p: [px, -41.8, pz], r, h: 39.2, seg: 10, mat: Mat.Rail, tint, deco: true, skin: "pipe" });
         for (const y of [-10, -18, -26, -34]) {
           out.push({
             t: "box",
@@ -791,6 +793,7 @@ function atomicPumpHouse(): Prim[] {
       t: "box",
       p: [sx * (hw + 0.03), 1.25, Z - 1.6],
       s: [0.1, 2.5, 1.5],
+      skin: "door",
       mat: Mat.Metal,
       topMat: Mat.Metal,
       deco: true,
@@ -1066,8 +1069,8 @@ function atomic(): ArenaDef {
       { t: "box", p: at(R - 0.9, sa, 8.75), s: [1.3, 0.5, 0.8], yaw: sa, tilt: [-24, 0], mat: Mat.Trim, deco: true },
     );
   }
-  prims.push(...atomicWallLamps(R));
-  prims.push(...atomicBeacons());
+  prims.push(...skinned("lamp", atomicWallLamps(R)));
+  prims.push(...skinned("lamp", atomicBeacons()));
   const spawns = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
     const [x, z] = pol(100, a + 22.5);
     return { p: [x, 1.2, z] as P3, yaw: a + 22.5 + 180 };
@@ -1214,7 +1217,7 @@ function downtown(): ArenaDef {
           topMat: Mat.Deck,
         },
         // the door and its hood
-        { t: "box", p: [sx * 65.47, y + 1.05, z], s: [0.08, 2.1, 1.1], mat: Mat.Rail, deco: true },
+        { t: "box", p: [sx * 65.47, y + 1.05, z], s: [0.08, 2.1, 1.1], mat: Mat.Rail, deco: true, skin: "door" },
         { t: "box", p: [sx * 65.2, y + 2.35, z], s: [0.7, 0.1, 1.7], mat: Mat.Rail, deco: true },
       );
       lights.push({
@@ -2060,7 +2063,16 @@ function dungeon(): ArenaDef {
   );
   // stepping stones: ruined columns rising out of the chasm
   for (const x of [-30, 30, -48])
-    prims.push({ t: "cyl", p: [x, -46, 0], r: 3.2, h: 47, seg: 14, mat: Mat.Struct, topMat: Mat.Struct });
+    prims.push({
+      t: "cyl",
+      p: [x, -46, 0],
+      r: 3.2,
+      h: 47,
+      seg: 14,
+      mat: Mat.Struct,
+      topMat: Mat.Struct,
+      skin: "pillar",
+    });
   // a low kicker on the south bank lined up on the ram's stone (x 30): a hop onto it and on across the chasm to the
   // north bank (it was only reached by wing; one way: a kicker on the far bank stood its lip in the landing)
   prims.push(...kicker(30, -(CZ + 2), 0, 0.7, 4, 7));

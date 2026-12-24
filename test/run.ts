@@ -908,6 +908,8 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
     );
   });
 
+import { arenaGeoTests } from "./arenageo.ts";
+await arenaGeoTests(test, ok);
 import { audioTests } from "./audio.ts";
 audioTests(test, ok);
 import { netTests } from "./net.ts";

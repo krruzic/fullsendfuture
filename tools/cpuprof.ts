@@ -88,7 +88,8 @@ async function hudLoop(at: number): Promise<{ ms: number[]; total: number; calls
   const g = (rb.hud as unknown as { g: Record<string, Fn> }).g;
   const proto = CanvasRenderingContext2D.prototype as unknown as Record<string, Fn>;
   const counts: Record<string, number> = {};
-  for (const k of Object.getOwnPropertyNames(proto)) {
+  // (the WebGL HUD makes no canvas calls: &hud2d for the 2D one's)
+  for (const k of (g as unknown) instanceof CanvasRenderingContext2D ? Object.getOwnPropertyNames(proto) : []) {
     if (typeof Object.getOwnPropertyDescriptor(proto, k)!.value !== "function") continue;
     const f = proto[k];
     g[k] = function (this: unknown, ...a: unknown[]) {

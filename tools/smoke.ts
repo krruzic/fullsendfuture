@@ -1,5 +1,6 @@
 // Release smoke test (docs/deploy.md): loads the landing page (/), then the game's title screen (/play) and a 2-player
-// battle of CPU drivers (/play?watch...) in headless Chromium against a URL, for 20 s real time, and fails on any page
+// battle of CPU drivers (/play?watch...) in headless Chromium against a URL, for 20 s real time, then three battles in one
+// page through the loading card (another arena, back, and a rematch in the same one), and fails on any page
 // error or console error, a landing page without its PLAY link, a title that never shows, or a battle that doesn't
 // run. Screenshots in runs/smoke/. On the dev server (http://localhost:5230/) / is the game too, so the landing check
 // is skipped there (its page is /site/).
@@ -54,6 +55,33 @@ try {
   await page.screenshot({ path: "runs/smoke/battle.jpg", type: "jpeg", quality: 85 });
   console.log(`battle: ${s.time.toFixed(1)} s of match time, scores ${s.scores.join(" ")}`);
   if (s.time < 10) ok = false;
+  // one page, several matches: what a match leaves behind has to serve the next one
+  await page.goto(`${play}?attract=${arena}`);
+  await page.waitForFunction(() => !document.getElementById("boot"), null, { timeout: 60000 });
+  type Fe = {
+    current: string;
+    save: { players: unknown[]; rules: { arena: string; bots: number } };
+    game: { world: { time: number } };
+    go(name: string, arg?: unknown): void;
+  };
+  for (const a of [arena === "hirise" ? "melee" : "hirise", arena, arena]) {
+    await page.evaluate((a) => {
+      const fe = (window as unknown as { fe: Fe }).fe;
+      fe.save.rules.arena = a;
+      fe.save.rules.bots = 3;
+      fe.go("setup");
+      fe.go("loading", fe.save.players.slice(0, 1));
+    }, a);
+    await page.waitForFunction(
+      () => {
+        const fe = (window as unknown as { fe: Fe }).fe;
+        return fe.current === "match" && fe.game.world.time > 2;
+      },
+      null,
+      { timeout: 60000 },
+    );
+    console.log(`through the menus: a battle in ${a}`);
+  }
 } catch (e) {
   errors.push(String(e));
 } finally {

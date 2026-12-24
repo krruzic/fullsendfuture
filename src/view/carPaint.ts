@@ -52,7 +52,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         varying vec3 vLP;
         varying vec3 vLN;
         uniform sampler2D uMask, uLiv;
-        uniform vec3 uZ1, uZ2, uZ3, uLivCol, uBoxMin, uBoxMax, uLocal, uRim, uMetal;
+        uniform vec3 uZ1, uZ2, uZ3, uLivCol, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
         uniform vec2 uLivCell;
         uniform float uLivOn, uLivMirror, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow;
         float flakeHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`,
@@ -130,7 +130,17 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
       )
       .replace(
         "#include <lights_fragment_end>",
-        "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += material.diffuseColor * uLocal;",
+        `#include <lights_fragment_end>
+        {
+          // the baked light where the car is, from where it comes: form on the body, and the lamp in the clear coat
+          vec3 wn = inverseTransformDirection(normal, viewMatrix);
+          float up = max(uToward.y, 0.3);
+          float lit = max(dot(wn, uToward), 0.0) / up;
+          reflectedLight.indirectDiffuse += material.diffuseColor * uLocal * (0.34 + 0.16 * wn.y + 0.62 * min(lit, 1.9));
+          vec3 hv = normalize(uToward + inverseTransformDirection(geometryViewDir, viewMatrix));
+          float nh = max(dot(wn, hv), 0.0);
+          reflectedLight.directSpecular += uLocal / up * (pow(nh, 220.0) * 2.4 + pow(nh, 24.0) * 0.1) * (1.0 - uBurn);
+        }`,
       )
       .replace(
         "#include <opaque_fragment>",
@@ -169,10 +179,12 @@ function panel(w: number, h: number, mat: THREE.Material, pos: number[], look: n
   return m;
 }
 
+const targets = new WeakMap<THREE.Texture, THREE.WebGLRenderTarget>();
 function bake(gl: THREE.WebGLRenderer, scene: THREE.Scene, blur: number): THREE.Texture {
   const pm = new THREE.PMREMGenerator(gl);
   const rt = pm.fromScene(scene, blur);
   pm.dispose();
+  targets.set(rt.texture, rt);
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     m.geometry?.dispose();
@@ -197,7 +209,8 @@ function room(top: THREE.Color, horizon: THREE.Color, floor: THREE.Color): THREE
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
 }
 
-const studioCache = new Map<string, THREE.Texture>();
+/** The last accent's, per renderer (6 MB each). */
+const studioCache = new Map<string, { accent: string; tex: THREE.Texture }>();
 
 /**
  * The menus' studio (per renderer and accent): a dark room, a big overhead softbox, two long strips overhead
@@ -205,9 +218,9 @@ const studioCache = new Map<string, THREE.Texture>();
  * flanks, a low front fill card, and a low strip in the accent behind (a coloured line along the clear coat's edges).
  */
 export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Texture {
-  const key = `${(gl.domElement.dataset.envId ??= String(Math.random()))}|${accent}`;
-  let t = studioCache.get(key);
-  if (t) return t;
+  const id = (gl.domElement.dataset.envId ??= String(Math.random()));
+  const last = studioCache.get(id);
+  if (last?.accent === accent) return last.tex;
   const s = new THREE.Scene();
   const lin = (h: string) => new THREE.Color(h);
   s.add(room(lin("#14161c"), lin("#0a0b0f"), lin("#050507")));
@@ -223,12 +236,22 @@ export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Textur
   s.add(panel(10, 2.2, emissive("#e8ecf4", 1.4), [0, 1.5, 14]));
   s.add(panel(22, 0.7, emissive(accent, 1.4), [0, 0.5, -13]));
   s.add(panel(0.8, 5, emissive(accent, 0.6), [-11, 1.5, -8]));
-  t = bake(gl, s, 0.02);
-  studioCache.set(key, t);
-  return t;
+  const tex = bake(gl, s, 0.02);
+  if (last) targets.get(last.tex)?.dispose();
+  studioCache.set(id, { accent, tex });
+  return tex;
 }
 
-const arenaCache = new Map<string, THREE.Texture>();
+/** Lets a renderer's studio go (the stage at rest). */
+export function dropStudio(gl: THREE.WebGLRenderer): void {
+  const id = gl.domElement.dataset.envId ?? "";
+  const last = studioCache.get(id);
+  if (last) targets.get(last.tex)?.dispose();
+  studioCache.delete(id);
+}
+
+/** The last arena's, per renderer (6 MB each: another arena's replaces it). */
+const arenaCache = new Map<string, { key: string; tex: THREE.Texture }>();
 
 /**
  * An arena's environment from its theme: the sky's colours above, the fog colour below, the arena's light colours
@@ -236,19 +259,10 @@ const arenaCache = new Map<string, THREE.Texture>();
  * so reflections show where the arena's lights are without lighting the car.
  */
 export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture {
-  const key = [
-    (gl.domElement.dataset.envId ??= String(Math.random())),
-    th.skyTop,
-    th.skyHorizon,
-    th.glow,
-    th.fog,
-    th.neonA,
-    th.sun,
-    th.rim,
-    th.windows,
-  ].join();
-  let t = arenaCache.get(key);
-  if (t) return t;
+  const id = (gl.domElement.dataset.envId ??= String(Math.random()));
+  const key = [th.skyTop, th.skyHorizon, th.glow, th.fog, th.neonA, th.sun, th.rim, th.windows].join();
+  const last = arenaCache.get(id);
+  if (last?.key === key) return last.tex;
   const s = new THREE.Scene();
   const c = (h: string, k: number) => new THREE.Color(h).multiplyScalar(k);
   s.add(room(c(th.skyTop, 1.6), c(th.skyHorizon, 1.2).add(c(th.glow, 0.4)), c(th.fog, 0.6)));
@@ -269,9 +283,20 @@ export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture {
     const a = (k / 6) * Math.PI * 2;
     s.add(panel(8, 2.5, win, [Math.sin(a) * 34, 7, Math.cos(a) * 34]));
   }
-  t = bake(gl, s, 0.035);
-  arenaCache.set(key, t);
-  return t;
+  const tex = bake(gl, s, 0.035);
+  if (last) targets.get(last.tex)?.dispose();
+  arenaCache.set(id, { key, tex });
+  return tex;
+}
+
+/** Lets the arena's stand-in environment go once the cars reflect the arena itself (src/view/probes.ts); the next match
+ * makes its own. */
+export function dropArenaEnv(gl: THREE.WebGLRenderer): void {
+  const id = gl.domElement.dataset.envId ?? "";
+  const last = arenaCache.get(id);
+  if (last) targets.get(last.tex)?.dispose();
+  arenaCache.delete(id);
+  gameEnv = null;
 }
 
 /** The game's renderer calls this with each arena's theme: the env and the paint grade for the bodies made next. */

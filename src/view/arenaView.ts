@@ -1,5 +1,5 @@
-// The arena mesh, straight from the collision triangles (what you see is what you hit), in ONE draw with one
-// shader: each face carries its material id (floor, wall, ramp, metal, ice, glow, deck, brick, boost), and the
+// The arena mesh, straight from the collision triangles (what you see is what you hit; its buffers are built by
+// src/view/arenaGeo.ts in a worker), in ONE draw with one shader: each face carries its material id (floor, wall, ramp, metal, ice, glow, deck, brick, boost), and the
 // arena's texture table (src/view/arenaTextures.ts, data/textures.json) picks a layer of the arena's KTX2 arrays
 // (or the shared ones) for its tops, sides, bottom band, top cap, deck edges and ceilings. Light is BAKED (pnpm bake:
 // src/view/lightmap.ts): the lightmap gives each texel the light arriving there (strip lights, pools, sky, bounce,
@@ -8,12 +8,16 @@
 // rotated second sample on stochastic layers, grime at wall feet and streaks from the tops, worn edges).
 // Emissive output goes above 1 into the half-float target, so the bloom pass picks it up.
 import * as THREE from "three";
-import { Mat, type Arena } from "../sim/arena.ts";
+import { arenaImages, loadImage } from "./images.ts";
+import type { Arena, ArenaDef } from "../sim/arena.ts";
 import { showColor, type Theme } from "./themes.ts";
 import {
   AWNINGS,
   hasTextures,
   loadArenaArrays,
+  SHARED_AT,
+  SKINS,
+  SLOTS,
   loadShops,
   ROOMS,
   SHOPS,
@@ -21,15 +25,14 @@ import {
   texTable,
   usesShops,
 } from "./arenaTextures.ts";
-import { lightmapLayout, loadLightmap, type Lightmap } from "./lightmap.ts";
-import { drawnTris } from "./coplanar.ts";
+import { fetchLightmap, loadLightmap, type Lightmap } from "./lightmap.ts";
+import { arenaGeo, arenaGeometry } from "./arenaPrep.ts";
 import { noiseTexture } from "./noise.ts";
+import { foldUniforms } from "./foldUniforms.ts";
+import { LightGrid } from "./lightGrid.ts";
 import { floorPaint } from "./floorPaint.ts";
-import { shopOffset } from "./shopPick.ts";
-import { shopBays, sideSpans } from "./shopBays.ts";
+import { MAX_PROBES, PROBE_GLSL, type ProbeSet } from "./probes.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
-export { sideSpans };
-import shops from "../../data/shops.json" with { type: "json" };
 
 const vert = /* glsl */ `
 attribute float aMat;
@@ -42,20 +45,21 @@ attribute vec3 aTint;
 attribute vec2 aSpan; // side faces: the face's extent along the wall (u min, max), for facade cells
 attribute vec2 aCanv; // awnings: the wall's tangent (aSpan = the wall's span), so stripes follow its shops
 attribute float aShop; // shop walls: the first bay's offset into the shop atlas (src/view/shopPick.ts)
-varying float vShop;
-varying vec2 vSpan;
-varying vec2 vCanv;
-varying vec3 vTint;
-varying float vMat;
+flat varying float vShop;
+flat varying vec2 vSpan;
+flat varying vec2 vCanv;
+flat varying vec3 vTint;
+flat varying float vMat;
 varying vec3 vTuv;
 varying vec3 vEdge;
-varying vec2 vDir;
+flat varying vec2 vDir;
 varying vec3 vPos;
 varying vec3 vN;
 varying vec3 vCol;
 varying float vFog;
 varying vec2 vLm;
 varying vec3 vBnd;
+invariant gl_Position;
 void main() {
   vSpan = aSpan; vCanv = aCanv; vShop = aShop;
   vMat = aMat; vTuv = aTuv; vTint = aTint; vEdge = aEdge; vDir = aDir; vCol = color; vLm = aLm; vBnd = aBnd;
@@ -64,6 +68,11 @@ void main() {
   vFog = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
+
+/** Where the headlights and the explosions' light end: in the shader, and in the grid that says where it need not
+ * look (src/view/lightGrid.ts). A light that ends elsewhere, or not at all, has to change both. */
+const BEAM = { range: 55, cone: 0.76 };
+const BLAST = 40;
 
 const frag = /* glsl */ `
 precision highp sampler2DArray;
@@ -77,11 +86,12 @@ uniform sampler2D tLm; uniform float lmOn; uniform float lmRange; uniform float 
 uniform sampler2D tModel; uniform float modelOn; uniform sampler2D tProps; uniform float propsOn;
 uniform sampler2D tNoise;
 uniform float ready;
-uniform float uLayer[48]; uniform float uBaseH[16]; uniform float uScale[28]; uniform float uGlow[28];
-uniform vec3 uTint[28]; uniform float uVary[28]; uniform float uBomb[28]; uniform float uVar[28];
+uniform float uLayer[48]; uniform float uUnder[16]; uniform float uSkin[${SKINS * 3}]; // skin: top, side, under
+ uniform float uBaseH[16]; uniform float uScale[${SLOTS}]; uniform float uGlow[${SLOTS}];
+uniform vec3 uTint[${SLOTS}]; uniform float uVary[${SLOTS}]; uniform float uBomb[${SLOTS}]; uniform float uVar[${SLOTS}];
 uniform vec4 uZoneR[24]; uniform vec4 uZoneP[24]; uniform int uZoneN; // paving plan: rects (x0, z0, x1, z1); layer, y0, y1, Mat bitmask
-uniform vec4 uBlend[28]; // a second (and third) material in macro patches: layer, amount, layer, amount (layer -1 none)
-uniform vec4 uPave[28]; // bomb 4 (pavers): tile w, h (m), bond (row shift; < 0 random), joint (m); bomb 3 (hex): cell (repeats), turn, snap
+uniform vec4 uBlend[${SLOTS}]; // a second (and third) material in macro patches: layer, amount, layer, amount (layer -1 none)
+uniform vec4 uPave[${SLOTS}]; // bomb 4 (pavers): tile w, h (m), bond (row shift; < 0 random), joint (m); bomb 3 (hex): cell (repeats), turn, snap
 uniform sampler2D sShop; uniform vec4 uShop; uniform float shopOn;
 uniform sampler2D sRoom; uniform float roomOn; uniform vec4 uRoom; // pier, sill, head (m), depth (m)
 uniform vec3 uAwnA[16]; uniform vec3 uAwnB[16];
@@ -106,16 +116,38 @@ uniform vec4 uFlare; uniform vec4 uFlareC; // themes.ts flare: toward it + power
 uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
 uniform vec4 uPick[8]; uniform vec3 uPickC[8];
 uniform vec4 uBoom[4];
+uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions
 uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; uniform vec2 uLowFog; // theme corePulse, beacons, lowFog
+uniform sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
+uniform vec4 uPbr[${SLOTS}]; // roughness, metalness, roughness contrast, the texture's own mean roughness
+uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
 uniform float uWarmNeutral; // theme warmNeutral: warm light reads warm on a strongly tinted surface (0 = off)
-varying float vMat; varying vec3 vEdge; varying vec2 vDir; varying vec3 vPos; varying vec3 vN; varying vec3 vCol;
-varying float vFog; varying vec2 vLm; varying vec3 vBnd; varying vec3 vTuv; varying vec3 vTint; varying vec2 vSpan; varying vec2 vCanv; varying float vShop;
+flat varying float vMat; varying vec3 vEdge; flat varying vec2 vDir; varying vec3 vPos; varying vec3 vN; varying vec3 vCol;
+varying float vFog; varying vec2 vLm; varying vec3 vBnd; varying vec3 vTuv; flat varying vec3 vTint; flat varying vec2 vSpan; flat varying vec2 vCanv; flat varying float vShop;
 
+// Derivatives, taken once at the top of main(). Everything below that needs one uses these with explicit gradients:
+// inside a branch only some pixels of a 2x2 quad take (a wall's cap or base band against the wall, a snow line, a
+// painted strip), dFdx and a texture's own LOD read the idle neighbours' leftovers, and the pixels along the line
+// took another value every frame.
+vec2 gUx; vec2 gUy; // uv
+vec2 gTx; vec2 gTy; // vTuv.xy
+vec3 gEx; vec3 gEy; // vEdge
+vec3 gPx; vec3 gPy; // vPos
+vec4 noiseG(vec2 p, vec2 dx, vec2 dy) { return textureGrad(tNoise, p, dx, dy); }
+// the noise at top-down world positions times k
+vec4 noiseW(vec2 k, vec2 o) { return textureGrad(tNoise, vPos.xz * k + o, gPx.xz * k, gPy.xz * k); }
+
+${PROBE_GLSL}
+// GGX highlight: roughness a (squared), n.h, n.l, n.v -> D * V
+float ggx(float a, float nh, float nl, float nv) {
+  float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0;
+  return a2 / (3.14159 * d * d) * 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-3);
+}
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 
-bool hasMat(float mask, int m) { return mod(floor(mask / exp2(float(m))), 2.0) > 0.5; }
+bool hasMat(float mask, int m) { return ((int(mask) >> m) & 1) == 1; }
 
 void fetchL(float L, vec2 tuv, vec2 gx, vec2 gy, out vec4 A, out vec3 N) {
   if (L >= 99.5) {
@@ -179,18 +211,18 @@ void paveL(float L, in vec4 P, float sc, vec2 uv, float vary, float dirt, out ve
   vec2 cs = k < 0.5 ? vec2(1.0, 0.0) : k < 1.5 ? vec2(0.0, 1.0) : k < 2.5 ? vec2(-1.0, 0.0) : vec2(0.0, -1.0);
   mat2 R = mat2(cs.x, cs.y, -cs.y, cs.x);
   vec2 c = (f - 0.5) * P.xy;
-  fetchL(L, R * c / sc + h * 5.0, R * dFdx(uv) / sc, R * dFdy(uv) / sc, A, N);
+  fetchL(L, R * c / sc + h * 5.0, R * gUx / sc, R * gUy / sc, A, N);
   vec2 n2 = transpose(R) * (N.rg * 2.0 - 1.0);
   // the tile's own value and warmth; one in fourteen is a newer (cleaner) or a damper (darker) one
   float odd = step(0.95, h21(id + 5.5 + L));
   A.rgb *= 1.0 + vary * ((h.x - 0.5) * 0.36 + odd * (h.y > 0.5 ? 0.16 : -0.14));
   A.rgb *= 1.0 + vary * 0.16 * (h.y - 0.5) * vec3(1.0, 0.1, -1.0);
-  N.b = clamp(N.b + (h0 - 0.5) * 0.22 * vary + odd * 0.1, 0.04, 1.0);
-  n2 += (h - 0.5) * 0.05;
+  N.b = clamp(N.b + (h0 - 0.5) * 0.08 * vary + odd * 0.04, 0.04, 1.0);
+  n2 += (h - 0.5) * 0.025;
   // the joint: dirt in it (wider and darker where the floor is dirty), an arris that catches the light
   vec2 e = min(f, 1.0 - f) * P.xy;
   float d = min(e.x, e.y);
-  float px = max(length(dFdx(uv)), length(dFdy(uv)));
+  float px = max(length(gUx), length(gUy));
   float jw = P.w * (0.35 + 0.5 * dirt);
   float j = clamp((jw - d) / max(px, 1e-4) + 0.5, 0.0, 1.0) * min(1.0, 2.0 * jw / max(px, 1e-4));
   float soil = (1.0 - smoothstep(jw, jw + 0.03 + 0.07 * dirt, d)) * dirt;
@@ -234,8 +266,8 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out vec4 
   float chv = band || nV < 0.5 || uFac.z > 0.5 ? ch : min(Hf / nV, ch * 1.15);
   vec2 c = vec2((vSpan.y - u) / cw, vy / chv);
   vec2 id = floor(c), f = fract(c);
-  vec2 gx = dFdx(c), gy = dFdy(c);
-  gx.y = -gx.y; gy.y = -gy.y;
+  // (c's gradient, v flipped as t below; vPos.y and vEdge.x differ by a constant on a wall)
+  vec2 gx = vec2(-gUx.x / cw, -gEx.x / chv), gy = vec2(-gUy.x / cw, -gEy.x / chv);
   float h = h21(id + vec2(vSpan.x * 0.173 + 17.0, vSpan.y * 0.311));
   vec2 t = vec2(f.x, 1.0 - f.y);
   if (vr < 0.0) {
@@ -306,7 +338,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out vec4 
       vec2 lo = vec2(0.8, 0.5), hi = vec2(shopCw - 0.8, Hf - 1.3);
       vec2 dd = min(vec2(px, py) - lo, hi - vec2(px, py));
       float din = min(dd.x, dd.y);
-      float aw = max(fwidth(px), fwidth(py)) + 1e-4;
+      float aw = max(abs(gUx.x) + abs(gUy.x), abs(gEx.x) + abs(gEy.x)) + 1e-4;
       float inside = smoothstep(-aw, aw, din);
       float frame = smoothstep(-0.09 - aw, -0.09, din) * (1.0 - inside);
       A.rgb *= 1.0 - 0.3 * inside * (0.55 + 0.45 * smoothstep(0.0, 0.3, hi.y - py));
@@ -354,7 +386,7 @@ void main() {
   int m = int(floor(vMat + 0.5));
   vec3 alb = vCol;
   vec3 emit = vec3(0.0);
-  float rough = 0.8;
+  float rough = 0.8, metal = 0.0;
   vec2 dir = length(vDir) > 0.01 ? normalize(vDir) : vec2(0.0, 1.0);
   vec2 uv; vec3 T; vec3 B;
   bool side = abs(n.y) < 0.5;
@@ -369,10 +401,20 @@ void main() {
     uv = vTuv.z > 0.5 ? vec2(vTuv.x, -vTuv.y) : vec2(dot(vPos.xz, t), -vEdge.x);
     T = vec3(t.x, 0.0, t.y); B = vec3(0.0, -1.0, 0.0);
   }
+  gUx = dFdx(uv); gUy = dFdy(uv);
+  gTx = dFdx(vTuv.xy); gTy = dFdy(vTuv.xy);
+  gEx = dFdx(vEdge); gEy = dFdy(vEdge);
+  gPx = dFdx(vPos); gPy = dFdy(vPos);
   float bnd = min(vBnd.x, min(vBnd.y, vBnd.z));
   float L = n.y > 0.5 ? uLayer[m * 3] : uLayer[m * 3 + 1];
-  if (n.y < -0.5 && uCeil >= 0.0) L = uCeil;
+  if (n.y < -0.5) L = uUnder[m] >= 0.0 ? uUnder[m] : uCeil >= 0.0 ? uCeil : L;
   float baseL = uLayer[m * 3 + 2];
+  // a part or set piece with a material of its own (textures.json skins)
+  int sk = int((vMat - float(m)) * 128.0 + 0.5);
+  if (sk > 0) {
+    float sL = uSkin[sk * 3 - 3 + (n.y > 0.5 ? 0 : n.y < -0.5 ? 2 : 1)];
+    if (sL >= 0.0) { L = sL; baseL = -1.0; }
+  }
   if (side && baseL >= 0.0 && vEdge.x < uBaseH[m]) L = baseL;
   if (side && uCap.x >= 0.0 && vEdge.y < uCap.y && vEdge.x > 1.0 && hasMat(uCap.z, m)) L = uCap.x;
   if (n.y > 0.5 && uEdgeT.x >= 0.0 && bnd < uEdgeT.y && hasMat(uEdgeT.z, m)) L = uEdgeT.x;
@@ -400,13 +442,14 @@ void main() {
       }
     }
   }
-  int slot = L >= 99.5 ? 16 + int(L - 100.0 + 0.5) : int(L + 0.5);
+  int slot = L >= 99.5 ? ${SHARED_AT} + int(L - 100.0 + 0.5) : int(L + 0.5);
   float sc = uScale[slot];
   if (m == 8 && !side && vTuv.z > 0.2 && vTuv.z < 0.3) uv.x += 0.5 * sc - vTuv.x;
   vec2 tuv = uv / sc;
-  vec2 gx = dFdx(uv) / sc, gy = dFdy(uv) / sc;
+  vec2 gx = gUx / sc, gy = gUy / sc;
   // world noise: macro (60 m), mid (17 m), streaks
   vec2 wn = side ? uv : vPos.xz;
+  vec2 wnx = side ? gUx : gPx.xz, wny = side ? gUy : gPy.xz;
   vec4 nz0 = texture2D(tNoise, wn / 61.0);
   vec4 nz1 = texture2D(tNoise, wn / 17.0 + 0.37);
   vec3 nt = vec3(0.0, 0.0, 1.0);
@@ -438,7 +481,7 @@ void main() {
       // other states of the same ground in patches the size of the place, not the texture (churned dirt and mud in
       // packed clay, patch repairs in asphalt, drifts on a track): the darker / rougher texel wins the edge
       vec4 bl = uBlend[slot];
-      float fine = texture2D(tNoise, wn / 5.3 + 0.11).r;
+      float fine = noiseG(wn / 5.3 + 0.11, wnx / 5.3, wny / 5.3).r;
       for (int i = 0; i < 2; i++) {
         float bL = i == 0 ? bl.x : bl.z, amt = i == 0 ? bl.y : bl.w;
         if (amt == 0.0) continue;
@@ -448,17 +491,17 @@ void main() {
         bool up = amt < 0.0;
         amt = abs(amt);
         if (up && side) {
-          vec4 ns = texture2D(tNoise, vec2(uv.x / 9.0, uv.y / 47.0) + 0.23);
+          vec4 ns = noiseG(uv / vec2(9.0, 47.0) + 0.23, gUx / vec2(9.0, 47.0), gUy / vec2(9.0, 47.0));
           msk = ns.r * 0.55 + nz0.g * 0.45 + (fine - 0.5) * 0.12 + 0.2 * (1.0 - smoothstep(0.0, 7.0, vEdge.y));
         }
         float w = smoothstep(0.0, 0.07, msk - (1.0 - amt * 0.62));
         if (w <= 0.0) continue;
-        int bs = bL >= 99.5 ? 16 + int(bL - 100.0 + 0.5) : int(bL + 0.5);
+        int bs = bL >= 99.5 ? ${SHARED_AT} + int(bL - 100.0 + 0.5) : int(bL + 0.5);
         // (sheets with a grain, pave h < 0, and upright states: the other state keeps the grain, e.g. streaks down
         // a wall)
         mat2 R = up || (bm > 3.5 && bm < 4.5 && uPave[slot].y < 0.0) ? mat2(1.0, 0.0, 0.0, 1.0) : mat2(-0.6, 0.8, -0.8, -0.6);
         vec4 A2; vec3 N2;
-        fetchL(bL, R * uv / uScale[bs] + 0.37, R * dFdx(uv) / uScale[bs], R * dFdy(uv) / uScale[bs], A2, N2);
+        fetchL(bL, R * uv / uScale[bs] + 0.37, R * gUx / uScale[bs], R * gUy / uScale[bs], A2, N2);
         A = mix(A, vec4(A2.rgb * (uTint[bs] / uTint[slot]), A2.a), w);
         N = mix(N, vec3((transpose(R) * (N2.rg * 2.0 - 1.0)) * 0.5 + 0.5, N2.b), w);
       }
@@ -468,7 +511,7 @@ void main() {
       int gs = int(uGrow.x + 0.5);
       float gsc = uScale[gs];
       vec4 A2; vec3 N2;
-      fetchL(uGrow.x, uv / gsc, dFdx(uv) / gsc, dFdy(uv) / gsc, A2, N2);
+      fetchL(uGrow.x, uv / gsc, gUx / gsc, gUy / gsc, A2, N2);
       float bias = side ? 0.34 * (1.0 - smoothstep(0.2, 3.2, vEdge.x)) - 0.1 * smoothstep(6.0, 14.0, vEdge.x)
         : n.y > 0.0 ? 0.3 * (1.0 - smoothstep(0.0, 2.6, bnd)) : -0.04;
       float gm = nz1.r * 0.55 + nz0.g * 0.45 + bias + (dot(A2.rgb, vec3(0.33)) - 0.2) * 0.25;
@@ -479,7 +522,10 @@ void main() {
     alb = A.rgb;
     nt = vec3(N.rg * 2.0 - 1.0, 0.0);
     nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
-    rough = N.b;
+    // (a negative metalness: painted steel, bare only where the paint is gone: the albedo's alpha says where)
+    float bare = uPbr[slot].y < 0.0 ? A.a : 1.0;
+    metal = abs(uPbr[slot].y) * bare;
+    rough = clamp(uPbr[slot].x + (N.b - uPbr[slot].w) * uPbr[slot].z - (uPbr[slot].y < 0.0 ? 0.12 * bare : 0.0), 0.05, 1.0);
     float g = uGlow[slot] * A.a;
     if (m == 8) g *= 0.55 + 0.9 * pow(fract(tuv.y * 0.333 + time * 1.4), 4.0);
     emit += A.rgb * g * 2.0 * (uGlowTint > 0.5 ? vTint * 1.25 : vec3(1.0));
@@ -487,13 +533,14 @@ void main() {
   }
   // a generated model (Prim "mesh"): its own albedo at its uvs (aTuv z = 2), no layer tint or normal map
   bool model = vTuv.z > 1.5;
+  vec4 mt = vec4(1.0);
   if (model) {
     // (the generated albedo is a studio render's, lighter than the arena layers': brought down to their level)
     // (aTuv z = 3: the props every arena shares, models/arena/props.webp, at their own gain)
     bool shared = vTuv.z > 2.5;
-    vec4 mt = shared
-      ? (propsOn > 0.5 ? texture2D(tProps, vTuv.xy) : vec4(0.45, 0.45, 0.45, 1.0))
-      : (modelOn > 0.5 ? texture2D(tModel, vTuv.xy) : vec4(0.6, 0.6, 0.6, 1.0));
+    mt = shared
+      ? (propsOn > 0.5 ? textureGrad(tProps, vTuv.xy, gTx, gTy) : vec4(0.45, 0.45, 0.45, 1.0))
+      : (modelOn > 0.5 ? textureGrad(tModel, vTuv.xy, gTx, gTy) : vec4(0.6, 0.6, 0.6, 1.0));
     alb = mt.rgb * (shared ? uPropGain : uModelGain);
     nt = vec3(0.0, 0.0, 1.0);
     rough = 0.7;
@@ -513,16 +560,17 @@ void main() {
     float tu = uv.x / sc, pf = fract(tu);
     // (the layer's two panel joints)
     float id = 2.0 * floor(tu) + (pf < 0.265 ? 0.0 : pf < 0.815 ? 1.0 : 2.0);
-    vec4 pn = texture2D(tNoise, vec2(id * 0.173 + 0.31, id * 0.071 + 0.6));
-    vec4 w1 = texture2D(tNoise, vec2(uv.x / 9.0, h / 4.0) + 0.21);
-    vec4 w2 = texture2D(tNoise, vec2(uv.x / 1.7, h / 0.6) + 0.63);
+    vec4 pn = textureLod(tNoise, vec2(id * 0.173 + 0.31, id * 0.071 + 0.6), 0.0);
+    vec2 wx = vec2(gUx.x, gEx.x), wy = vec2(gUy.x, gEy.x);
+    vec4 w1 = noiseG(vec2(uv.x, h) / vec2(9.0, 4.0) + 0.21, wx / vec2(9.0, 4.0), wy / vec2(9.0, 4.0));
+    vec4 w2 = noiseG(vec2(uv.x, h) / vec2(1.7, 0.6) + 0.63, wx / vec2(1.7, 0.6), wy / vec2(1.7, 0.6));
     alb *= 1.0 + ww * 0.34 * (pn.r - 0.5);
     alb = mix(alb, dot(alb, vec3(0.3, 0.6, 0.1)) * vec3(1.02, 1.0, 0.72), ww * 0.3 * smoothstep(0.62, 0.8, pn.g));
     alb *= mix(1.0, mix(0.3, 1.15, smoothstep(0.0, 9.0, h + (w1.g - 0.5) * 3.0)), ww);
-    float scr = texture2D(tNoise, vec2(uv.x / 13.0, h / 0.45) + 0.4).r;
+    float scr = noiseG(vec2(uv.x, h) / vec2(13.0, 0.45) + 0.4, wx / vec2(13.0, 0.45), wy / vec2(13.0, 0.45)).r;
     float bump = smoothstep(0.3, 0.8, h) * smoothstep(2.4, 1.2, h);
     alb *= 1.0 - ww * 0.7 * bump * smoothstep(0.46, 0.64, scr * 0.7 + w1.b * 0.3);
-    float st = texture2D(tNoise, vec2(uv.x / 2.1, vEdge.y / 40.0) + 0.77).g;
+    float st = noiseG(vec2(uv.x / 2.1, vEdge.y / 40.0) + 0.77, vec2(gUx.x / 2.1, gEx.y / 40.0), vec2(gUy.x / 2.1, gEy.y / 40.0)).g;
     alb *= 1.0 - ww * 0.4 * smoothstep(0.52, 0.8, st) * (1.0 - smoothstep(0.4, 4.0 + 4.0 * w1.a, vEdge.y));
     float dh = 0.8 + 2.4 * w1.r * w1.r + 0.7 * w2.g;
     float dust = (1.0 - smoothstep(dh * 0.25, dh, h)) * (0.5 + 0.5 * w2.r);
@@ -536,23 +584,27 @@ void main() {
     // corner castings, streaks and dents, laid over the container's long sides and closed end by its atlas uvs
     float mk = floor((vTuv.z - 3.0) * 16.0 + 0.5);
     if (mk > 0.5 && paintOn > 0.5 && uPaintBox.z > 0.0) {
-      vec2 px = vTuv.xy * vec2(4096.0, 2048.0);
+      vec2 px = vTuv.xy * vec2(4096.0, 2048.0), pxx = gTx * vec2(4096.0, 2048.0), pxy = gTy * vec2(4096.0, 2048.0);
       vec3 f = vec3(-1.0); // along (m, reading direction), up (m), 0 side / 1 end
-      if (px.x > 811.0 && px.x < 1228.0 && px.y > 57.0 && px.y < 1019.5) f = vec3((px.y - 57.0) / 80.2, (px.x - 811.0) / 160.4, 0.0);
-      else if (px.x > 1230.5 && px.x < 1647.0 && px.y > 58.0 && px.y < 1020.5) f = vec3(12.0 - (px.y - 58.0) / 80.2, (1647.0 - px.x) / 160.2, 0.0);
-      else if (px.x > 1652.0 && px.x < 2036.0 && px.y > 813.0 && px.y < 1023.0) f = vec3((2036.0 - px.x) / 157.0, (px.y - 813.0) / 80.7, 1.0);
+      vec2 fx = vec2(0.0), fy = vec2(0.0); // its screen derivatives
+      if (px.x > 811.0 && px.x < 1228.0 && px.y > 57.0 && px.y < 1019.5) { f = vec3((px.y - 57.0) / 80.2, (px.x - 811.0) / 160.4, 0.0); fx = pxx.yx / vec2(80.2, 160.4); fy = pxy.yx / vec2(80.2, 160.4); }
+      else if (px.x > 1230.5 && px.x < 1647.0 && px.y > 58.0 && px.y < 1020.5) { f = vec3(12.0 - (px.y - 58.0) / 80.2, (1647.0 - px.x) / 160.2, 0.0); fx = pxx.yx / vec2(-80.2, -160.2); fy = pxy.yx / vec2(-80.2, -160.2); }
+      else if (px.x > 1652.0 && px.x < 2036.0 && px.y > 813.0 && px.y < 1023.0) { f = vec3((2036.0 - px.x) / 157.0, (px.y - 813.0) / 80.7, 1.0); fx = pxx / vec2(-157.0, 80.7); fy = pxy / vec2(-157.0, 80.7); }
       if (f.x >= 0.0) {
         float idx = mk - 1.0;
-        vec2 cell = vec2(mod(idx, uPaintBox.w), floor(idx / uPaintBox.w)) * uPaintCell.xy;
+        // (half a step inside: 3 / 3 comes out a hair under 1 on some GPUs, and that box got the wrong cell: no lettering)
+        float row = floor((idx + 0.5) / uPaintBox.w);
+        vec2 cell = vec2(idx - row * uPaintBox.w, row) * uPaintCell.xy;
         vec2 c = uPaintBox.xy + cell + vec2(f.z * uPaintCell.z + f.x * uPaintBox.z, (2.6 - f.y) * uPaintBox.z);
-        vec4 P = texture2D(tPaint, (c - uPaint.xy) * uPaint.zw);
+        vec2 fk = vec2(uPaintBox.z, -uPaintBox.z) * uPaint.zw;
+        vec4 P = textureGrad(tPaint, (c - uPaint.xy) * uPaint.zw, fx * fk, fy * fk);
         // (the sheet's corrugation shows through the paint)
-        float cg = propsOn > 0.5 ? clamp(dot(texture2D(tProps, vTuv.xy).rgb, vec3(0.33)) / 0.78, 0.45, 1.15) : 1.0;
+        float cg = propsOn > 0.5 ? clamp(dot(mt.rgb, vec3(0.33)) / 0.78, 0.45, 1.15) : 1.0;
         alb = mix(alb, P.rgb / max(P.a, 0.004) * 0.62 * cg, P.a);
       }
     }
-    vec4 w0 = texture2D(tNoise, vPos.xz / 3.3 + vPos.y * 0.37);
-    vec4 w1 = texture2D(tNoise, vPos.zx / 0.83 + vPos.y * 1.31);
+    vec4 w0 = noiseG(vPos.xz / 3.3 + vPos.y * 0.37, gPx.xz / 3.3 + gPx.y * 0.37, gPy.xz / 3.3 + gPy.y * 0.37);
+    vec4 w1 = noiseG(vPos.zx / 0.83 + vPos.y * 1.31, gPx.zx / 0.83 + gPx.y * 1.31, gPy.zx / 0.83 + gPy.y * 1.31);
     float lum = dot(alb, vec3(0.3, 0.6, 0.1));
     alb *= 0.8 + 0.4 * w0.g;
     float rust = smoothstep(0.66, 0.8, w0.r * 0.62 + w1.g * 0.38) * uPropWear;
@@ -560,7 +612,7 @@ void main() {
     float foot = 1.0 - smoothstep(0.0, 0.2 + 0.45 * w1.r, mod(vPos.y + 0.02, 2.62));
     alb *= 1.0 - 0.55 * foot * uPropWear * step(vN.y, 0.5);
     if (vN.y > 0.5) {
-      float st = texture2D(tNoise, vec2(vPos.x * 0.9, vPos.z * 0.035)).r;
+      float st = noiseW(vec2(0.9, 0.035), vec2(0.0)).r;
       alb = mix(alb, vec3(0.95, 0.97, 1.0) * lum * (0.7 + 0.5 * w1.a), (0.4 + 0.4 * w0.b) * uPropWear);
       alb *= 1.0 - 0.5 * smoothstep(0.5, 0.72, st) * uPropWear;
     }
@@ -577,16 +629,16 @@ void main() {
   // painted floor markings and stains (src/view/floorPaint.ts): a top-down map mixed into the ground floor's albedo,
   // worn through by noise and by the texture's own dark detail (joints, cracks), so it sits in the surface
   if (paintOn > 0.5 && m == 0 && n.y > 0.5 && abs(vPos.y) < 0.05) {
-    vec4 P = texture2D(tPaint, (vPos.xz - uPaint.xy) * uPaint.zw);
-    float fine = texture2D(tNoise, vPos.xz / 2.3).b;
+    vec4 P = textureGrad(tPaint, (vPos.xz - uPaint.xy) * uPaint.zw, gPx.xz * uPaint.zw, gPy.xz * uPaint.zw);
+    float fine = noiseW(vec2(1.0 / 2.3), vec2(0.0)).b;
     float wear = smoothstep(0.2, 0.62, fine * 0.55 + nz1.r * 0.45 + (nz0.a - 0.5) * 0.3);
     float detail = clamp(dot(alb, vec3(0.33)) / uPaintRef, 0.0, 1.3);
     // (dark paint = stains: they soak in, no wear)
     vec3 pc = P.rgb / max(P.a, 0.004); // (premultiplied map)
     float isPaint = step(0.1, dot(pc, vec3(0.33)));
-    float a = P.a * mix(1.0, mix(0.4, 1.0, wear) * smoothstep(0.25, 0.6, detail), isPaint);
+    float a = P.a * mix(0.7, mix(0.4, 1.0, wear) * smoothstep(0.25, 0.6, detail), isPaint);
     alb = mix(alb, pc * mix(1.0, 0.6 + 0.4 * detail, isPaint), a);
-    rough = mix(rough, 0.55, a * isPaint * 0.6);
+    rough = mix(rough, 0.5, a * 0.6);
   }
   // the same on raised decks (FloorPaint.strips): each deck top's strip of the map
   if (paintOn > 0.5 && n.y > 0.5 && !model) {
@@ -594,8 +646,9 @@ void main() {
       vec4 r = uPaintStrip[i], to = uPaintStripTo[i];
       if (abs(vPos.y - to.w) > 0.05 || vPos.x < r.x || vPos.x > r.z || vPos.z < r.y || vPos.z > r.w) continue;
       vec2 d = vPos.xz - r.xy;
-      vec4 P = texture2D(tPaint, (to.xy + (to.z > 0.5 ? d.yx : d) - uPaint.xy) * uPaint.zw);
-      float fine = texture2D(tNoise, vPos.xz / 2.3).b;
+      bool sw = to.z > 0.5;
+      vec4 P = textureGrad(tPaint, (to.xy + (sw ? d.yx : d) - uPaint.xy) * uPaint.zw, (sw ? gPx.zx : gPx.xz) * uPaint.zw, (sw ? gPy.zx : gPy.xz) * uPaint.zw);
+      float fine = noiseW(vec2(1.0 / 2.3), vec2(0.0)).b;
       float wear = smoothstep(0.2, 0.62, fine * 0.55 + nz1.r * 0.45 + (nz0.a - 0.5) * 0.3);
       vec3 pc = P.rgb / max(P.a, 0.004);
       float isPaint = step(0.1, dot(pc, vec3(0.33)));
@@ -608,17 +661,18 @@ void main() {
   }
   if (uGrow.z > 0.0 && m == 0 && n.y > 0.9) {
     // standing water in the hollows of the floor: dark, flat, glossy
-    float pd = texture2D(tNoise, vPos.xz / 27.0 + 0.71).g * 0.7 + nz0.b * 0.3;
+    float pd = noiseW(vec2(1.0 / 27.0), vec2(0.71)).g * 0.7 + nz0.b * 0.3;
     float pw = smoothstep(0.68, 0.78, pd) * uGrow.z;
     alb *= 1.0 - 0.5 * pw;
-    rough = mix(rough, 0.42, pw);
+    rough = mix(rough, 0.1, pw);
+    metal *= 1.0 - pw;
     nt = normalize(mix(nt, vec3(0.0, 0.0, 1.0), pw));
   }
   // grime: dark wall feet (soft, noisy line), streaks running down from the tops, worn (lighter) outer edges
   if (side) {
     float foot = 1.0 - smoothstep(0.0, 0.7 + 1.4 * nz1.b, vEdge.x);
     alb *= 1.0 - uGrime * 0.55 * foot;
-    float streak = texture2D(tNoise, vec2(uv.x / 2.3, vEdge.y / 31.0)).b;
+    float streak = noiseG(vec2(uv.x / 2.3, vEdge.y / 31.0), vec2(gUx.x / 2.3, gEx.y / 31.0), vec2(gUy.x / 2.3, gEy.y / 31.0)).b;
     alb *= 1.0 - uGrime * 0.4 * uGrow.w * smoothstep(0.45, 0.85, streak) * smoothstep(0.0, 1.5, vEdge.y) * (1.0 - foot);
   } else if (n.y > 0.5 && bnd < 0.6) {
     alb *= mix(0.7, 1.0, smoothstep(0.0, 0.6, bnd));
@@ -634,7 +688,7 @@ void main() {
   // blown over the edges of ice and in streaks across it: no hard line where snow, ice and structure meet
   if (uSnow.x >= 0.0 && ready > 0.5 && !model && m != 5 && m != 8) {
     float sw = 0.0;
-    vec2 suv = vPos.xz;
+    vec2 suv = vPos.xz, sx = gPx.xz, sy = gPy.xz;
     if (side) {
       float footY = vPos.y - vEdge.z;
       float ground = max(step(abs(footY), 0.35), step(abs(footY + 3.0), 0.35));
@@ -644,22 +698,23 @@ void main() {
       sw = max(sw, rime * uSnow.w);
       // a lip a hand high (the lakes' ice sheets): buried, and lit like the snow round it
       if (ground > 0.5 && vEdge.z + vEdge.y < 0.2) { sw = 1.0; snowLip = 1.0; }
-      suv = vec2(uv.x, vPos.y);
+      suv = vec2(uv.x, vPos.y); sx = vec2(gUx.x, gPx.y); sy = vec2(gUy.x, gPy.y);
     } else if (n.y > 0.5 && m == 4) {
       float d = bnd + (nz1.r - 0.5) * 1.1 * uSnow.z + (nz0.g - 0.5) * 0.8 * uSnow.z;
       sw = 1.0 - smoothstep(0.0, uSnow.z * 0.6, d);
-      float dust = texture2D(tNoise, vPos.xz * vec2(0.009, 0.06) + 0.21).g * 0.75 + nz1.b * 0.25;
+      float dust = noiseW(vec2(0.009, 0.06), vec2(0.21)).g * 0.75 + nz1.b * 0.25;
       sw = max(sw, smoothstep(0.56, 0.74, dust) * 0.6);
     }
     if (sw > 0.004) {
       float ssc = uScale[int(uSnow.x + 0.5)];
       vec4 SA; vec3 SN;
-      fetchL(uSnow.x, suv / ssc, dFdx(suv) / ssc, dFdy(suv) / ssc, SA, SN);
+      fetchL(uSnow.x, suv / ssc, sx / ssc, sy / ssc, SA, SN);
       // a harder line where the albedo under it is dark or bumpy: the snow fills the low spots first
       sw = smoothstep(0.0, 1.0, sw * 1.25 + (SA.g - 0.75) * 0.5 * sw * (1.0 - sw) * 4.0);
       alb = mix(alb, SA.rgb * uTint[int(uSnow.x + 0.5)] * (1.0 + 0.25 * (nz1.g - 0.5)), sw);
       nt = normalize(mix(nt, vec3(SN.rg * 2.0 - 1.0, 1.0), sw));
       rough = mix(rough, 0.72, sw);
+      metal *= 1.0 - sw;
       emit *= 1.0 - sw;
     }
   }
@@ -670,6 +725,16 @@ void main() {
   }
   // light: baked (or a flat ambient fallback), then the dynamic lights
   vec3 irr;
+  // where the baked light comes from, how directional it is there, and how open the spot is
+  vec3 kd = n;
+  float kl = 0.0, ao = 1.0;
+  if (dirOn > 0.5) {
+    vec4 q = texture2D(tLmD, vLm);
+    kd = q.xyz * 2.0 - 1.0;
+    kl = min(length(kd), 1.0);
+    kd = kd / max(kl, 1e-3);
+    ao = q.a;
+  }
   if (lmOn > 0.5) {
     vec4 lm = texture2D(tLm, vLm);
     irr = lm.rgb * lm.a * lmRange * lmExp;
@@ -677,7 +742,12 @@ void main() {
     irr = ambient * mix(0.5, 1.0, nw.y * 0.5 + 0.5) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
   }
   // a readability floor: soft hemispheric fill (bounce off everything), so nothing you drive on goes near-black
-  irr += fill * (0.55 + 0.45 * nw.y) * (1.0 + 3.0 * snowLip);
+  // relief: the same light on the bumps, turned toward it or away (a flat texel keeps the baked level)
+  float nk = max(dot(n, kd), 0.15);
+  vec3 key = irr / nk;
+  float kn = max(dot(nw, kd), 0.0);
+  irr *= mix(1.0, min(kn / nk, 2.2), uLook.z * kl);
+  irr += fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
   // show lighting (themes.ts show: the Stadium's screens): big soft coloured sources, no shadow; w = ref distance^2
   for (int i = 0; i < 2; i++) {
     if (uShowP[i].w <= 0.0) continue;
@@ -686,28 +756,33 @@ void main() {
     irr += uShowC[i] * min(uShowP[i].w / d2, 2.5) * (0.35 + 0.65 * max(dot(nw, d * inversesqrt(d2)), 0.0));
   }
   vec3 dyn = vec3(0.0);
+  int reach = int(texelFetch(tLights, ivec2((vPos.xz - uLightMap.xy) * uLightMap.zw), 0).r);
+  if (reach != 0) {
   for (int i = 0; i < 4; i++) {
-    if (uCar[i].w < 0.5) continue;
+    if ((reach & (1 << i)) == 0) continue;
     vec3 d = vPos - uCar[i].xyz;
     float dist = length(d);
     vec3 dn = d / max(dist, 0.001);
-    float cone = smoothstep(0.80, 0.97, dot(dn, uCarF[i]));
-    float att = cone / (1.0 + dist * dist * 0.012) * smoothstep(45.0, 6.0, dist);
-    dyn += uHead * att * max(dot(nw, -dn), 0.0);
+    float ca = dot(dn, uCarF[i]);
+    // (a dipped beam: cut off just above level, so it lights the road and what stands on it, not the ceiling)
+    float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.95, ca) * (0.5 + 0.5 * smoothstep(0.95, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
+    float att = cone / (1.0 + dist * dist * 0.006) * (1.0 - smoothstep(8.0, ${BEAM.range.toFixed(1)}, dist));
+    dyn += uHead * att * (0.3 * smoothstep(0.0, 5.0, dist) + 0.5 * max(dot(nw, -dn), 0.0));
   }
   for (int i = 0; i < 8; i++) {
-    if (uPick[i].w <= 0.0) continue;
+    if ((reach & (16 << i)) == 0) continue;
     vec3 d = uPick[i].xyz - vPos;
     float dist = length(d);
     float att = 1.0 - smoothstep(0.0, uPick[i].w, dist);
     dyn += uPickC[i] * att * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
   }
   for (int i = 0; i < 4; i++) {
-    if (uBoom[i].w <= 0.0) continue;
+    if ((reach & (4096 << i)) == 0) continue;
     vec3 d = uBoom[i].xyz - vPos;
     float dist = length(d);
-    float att = uBoom[i].w / (1.0 + dist * dist * 0.02) * smoothstep(40.0, 4.0, dist);
+    float att = uBoom[i].w / (1.0 + dist * dist * 0.02) * smoothstep(${BLAST.toFixed(1)}, 4.0, dist);
     dyn += vec3(1.0, 0.55, 0.22) * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
+  }
   }
   // a far flickering source (themes.ts flare: Road Kill's refinery flares): on what faces it and is not deep in shade
   if (uFlare.w > 0.0) {
@@ -726,7 +801,7 @@ void main() {
   // a damp street: wetter in patches, where it is darker and smoother
   float wet = 0.0;
   if (uWet.x > 0.0 && m == 0 && n.y > 0.9 && abs(vPos.x) < uWet.z) {
-    float wp = texture2D(tNoise, vPos.xz / 23.0 + 0.37).g * 0.65 + nz0.b * 0.35;
+    float wp = noiseW(vec2(1.0 / 23.0), vec2(0.37)).g * 0.65 + nz0.b * 0.35;
     wet = uWet.x * mix(uWet.y, 1.0, smoothstep(0.38, 0.62, wp));
     alb *= 1.0 - 0.22 * wet;
     rough = mix(rough, uWetR, wet);
@@ -752,16 +827,62 @@ void main() {
     float warm = clamp((irr.r - irr.b) / max(irr.r + irr.b, 0.02) * 2.4, 0.0, 1.0);
     alb = mix(alb, vec3(dot(alb, vec3(0.25, 0.6, 0.15))), uWarmNeutral * warm);
   }
-  vec3 col = alb * (irr + dyn);
-  // gloss: the surroundings' light in reflections (sky in the open, the local light level everywhere)
-  float gloss = (1.0 - rough) * (1.0 - rough);
+  // the surface: metalness / roughness, GGX. Diffuse light on what Fresnel leaves; the baked light's highlight toward
+  // where it comes from; the arena's own reflections (src/view/probes.ts), dimmed where the spot is darker than the
+  // probe's surroundings or shut in
+  float nv = clamp(dot(nw, v), 0.02, 1.0);
   vec3 r = reflect(-v, nw);
-  float fres = pow(1.0 - max(dot(nw, v), 0.0), 4.0);
+  float gloss = (1.0 - rough) * (1.0 - rough);
   float lvl = dot(irr + dyn, vec3(0.3, 0.5, 0.2));
-  vec3 env = mix(skyHor * 1.5, skyTop, clamp(r.y * 1.5, 0.0, 1.0)) * 0.6 + (irr + dyn) * 0.35;
-  env += neonA * 0.05 * smoothstep(0.25, 0.0, abs(r.y - 0.05)) * min(lvl * 4.0, 1.0);
-  col = mix(col, env, gloss * (0.03 + 0.55 * fres));
-  col += (irr + dyn) * pow(max(r.y, 0.0), 6.0 + 60.0 * gloss) * gloss * 0.25;
+  // (normal maps finer than a pixel roughen the surface instead of sparkling)
+  vec3 dnx = dFdx(nw), dny = dFdy(nw);
+  rough = clamp(sqrt(rough * rough + min(0.5 * (dot(dnx, dnx) + dot(dny, dny)), 0.25)), 0.05, 1.0);
+  vec3 f0 = mix(vec3(0.04), alb * 1.6, metal);
+  vec4 br = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a004 = min(br.x * br.x, exp2(-9.28 * nv)) * br.x + br.y;
+  vec2 ab = vec2(-1.04, 1.04) * a004 + br.zw;
+  vec3 fenv = f0 * ab.x + ab.y;
+  vec3 col = alb * (1.0 - 0.75 * metal) * (1.0 - fenv) * (irr + dyn);
+  if (uEnvN > 0) {
+    int pk = probeOf(vPos + n * 0.05);
+    vec3 er = envAt(envBox(vPos, r, pk), rough, pk);
+    float here = clamp(0.25 + 0.75 * lvl / (uEnvLo[pk].w * 2.5), 0.25, 1.5);
+    float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    col += er * fenv * uLook.x * mix(1.0, here, 0.35 + 0.65 * rough) * so * smoothstep(-0.25, 0.05, dot(r, n));
+  } else {
+    vec3 env = mix(skyHor * 1.5, skyTop, clamp(r.y * 1.5, 0.0, 1.0)) * 0.6 + (irr + dyn) * 0.35;
+    col += env * fenv;
+  }
+  if (kn > 0.0 && kl > 0.0) {
+    vec3 h = normalize(kd + v);
+    // (a lamp has a size and the bake one direction for all of them: never a pinpoint)
+    float ra = max(rough, 0.3);
+    float vh = 1.0 - max(dot(v, h), 0.0), vh2 = vh * vh;
+    vec3 fk = f0 + (1.0 - f0) * vh2 * vh2 * vh;
+    col += min(key, vec3(3.0)) * fk * min(ggx(ra * ra, max(dot(nw, h), 0.0), kn, nv) * 3.14159 * kn, 5.0) * uLook.y * kl * kl;
+  }
+  // pickups, blasts: their glow in whatever is glossy
+  #ifndef LITE
+  if (gloss > 0.06) {
+    float pw = 4.0 + 120.0 * gloss * gloss, pn = (0.1 + 2.0 * gloss) * (0.04 + ab.y);
+    // (the squared cosine under which that power is less than a millionth: most lights are nowhere near the ray)
+    float cut = exp2(-40.0 / pw);
+    for (int i = 0; i < 8; i++) {
+      if (uPick[i].w <= 0.0) continue;
+      vec3 d = uPick[i].xyz - vPos;
+      float rd = dot(r, d), d2 = dot(d, d);
+      if (rd <= 0.0 || rd * rd < cut * d2) continue;
+      col += uPickC[i] * pn * 6.0 * pow(rd * inversesqrt(d2), pw) / (1.0 + d2 * 0.02);
+    }
+    for (int i = 0; i < 4; i++) {
+      if (uBoom[i].w <= 0.0) continue;
+      vec3 d = uBoom[i].xyz - vPos;
+      float rd = dot(r, d), d2 = dot(d, d);
+      if (rd <= 0.0 || rd * rd < cut * d2) continue;
+      col += vec3(1.0, 0.55, 0.22) * uBoom[i].w * pn * 4.0 * pow(rd * inversesqrt(d2), pw) / (1.0 + d2 * 0.01);
+    }
+  }
+  #endif
   if (wet > 0.0) {
     // the shop rows mirrored in the wet: the ray off the (calmed) surface to the wall it meets, the colour of the
     // shop there, smeared tall as a rough road does
@@ -772,7 +893,7 @@ void main() {
       float tw = (sx * uWet.z - vPos.x) / rr.x;
       float hy = rr.y * tw;
       float lvl = floor(clamp((vPos.y + 4.0) / 8.0, 0.0, 2.0));
-      vec3 sc = texture2D(tWet, vec2((vPos.z + rr.z * tw) * uWet.w + 0.5, (lvl * 2.0 + (sx > 0.0 ? 1.5 : 0.5)) / 6.0)).rgb;
+      vec3 sc = textureLod(tWet, vec2((vPos.z + rr.z * tw) * uWet.w + 0.5, (lvl * 2.0 + (sx > 0.0 ? 1.5 : 0.5)) / 6.0), 0.0).rgb;
       float band = smoothstep(0.2, 2.6, hy) * smoothstep(12.0, 4.6, hy);
       float fr = 0.03 + 0.97 * pow(1.0 - max(dot(nf, v), 0.0), 5.0);
       // what stands in the way (textures.json wet.occ): the length of the ray inside a box fades the mirror out
@@ -792,13 +913,13 @@ void main() {
   if (uGlint.w > 0.0 && nw.y > 0.3) {
     float lit = smoothstep(uGlintC.a, uGlintC.a * 2.2, lvl);
     float streak = pow(max(dot(r, uGlint.xyz), 0.0), mix(18.0, 260.0, gloss)) * (0.15 + 2.2 * gloss);
-    vec4 sp = texture2D(tNoise, vPos.xz * 1.9);
+    vec4 sp = noiseW(vec2(1.9), vec2(0.0));
     vec3 fn = normalize(nw + (sp.rgb - 0.5) * 0.9);
     vec3 hv = normalize(v + uGlint.xyz);
     float spark = pow(max(dot(fn, hv), 0.0), 240.0) * smoothstep(90.0, 20.0, vFog) * step(0.55, sp.a);
     col += uGlintC.rgb * uGlint.w * lit * (streak + spark * 5.0);
   }
-  col += emit;
+  col += emit * uLook.w;
   float fog = (1.0 - exp(-fogDensity * (1.0 + uLowFog.x * exp(-max(vPos.y, 0.0) * uLowFog.y)) * max(vFog - fogNear, 0.0)));
   // (themes.ts fogSun: the haze toward a low sun glows; zero elsewhere)
   float sunward = max(dot(-v, fogSunDir), 0.0);
@@ -817,134 +938,6 @@ const LITE_PROPS = (): boolean => {
   );
 };
 
-/** Awnings (Mat.Canvas): per piece (triangles joined by shared corners) the wall's tangent (from the outward lean of
- * its top) and the wall's span (the awning stops 1 m short of each end), into aSpan / aCanv. */
-function awningSpans(arena: Arena, span: Float32Array): Float32Array {
-  const tris = drawnTris(arena);
-  const out = new Float32Array(tris.length * 6);
-  const idx = tris.flatMap((t, i) => (t.mat === Mat.Canvas && !t.hidden ? [i] : []));
-  const parent = new Map(idx.map((i) => [i, i]));
-  const find = (i: number): number => (parent.get(i) === i ? i : (parent.set(i, find(parent.get(i)!)), parent.get(i)!));
-  const key = (p: { x: number; y: number; z: number }) =>
-    `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`;
-  const seen = new Map<string, number>();
-  for (const i of idx)
-    for (const p of [tris[i].a, tris[i].b, tris[i].c]) {
-      const k = key(p);
-      const j = seen.get(k);
-      if (j === undefined) seen.set(k, i);
-      else parent.set(find(i), find(j));
-    }
-  const groups = new Map<number, number[]>();
-  for (const i of idx) {
-    const r = find(i);
-    if (!groups.has(r)) groups.set(r, []);
-    groups.get(r)!.push(i);
-  }
-  for (const g of groups.values()) {
-    let ox = 0,
-      oz = 0;
-    for (const i of g) {
-      const t = tris[i];
-      const ux = t.b.x - t.a.x,
-        uy = t.b.y - t.a.y,
-        uz = t.b.z - t.a.z,
-        vx = t.c.x - t.a.x,
-        vy = t.c.y - t.a.y,
-        vz = t.c.z - t.a.z;
-      const nx = uy * vz - uz * vy,
-        ny = uz * vx - ux * vz,
-        nz = ux * vy - uy * vx;
-      // area-weighted, upward faces only: the top's lean points away from the wall
-      if (ny > 0.5 * Math.hypot(nx, ny, nz)) {
-        ox += nx;
-        oz += nz;
-      }
-    }
-    const l = Math.hypot(ox, oz);
-    if (l < 1e-6) continue;
-    const tx = -oz / l,
-      tz = ox / l;
-    let lo = Infinity,
-      hi = -Infinity;
-    for (const i of g)
-      for (const p of [tris[i].a, tris[i].b, tris[i].c]) {
-        const u = p.x * tx + p.z * tz;
-        lo = Math.min(lo, u);
-        hi = Math.max(hi, u);
-      }
-    for (const i of g)
-      for (let k = 0; k < 3; k++) {
-        span.set([lo - 1, hi + 1], i * 6 + k * 2);
-        out.set([tx, tz], i * 6 + k * 2);
-      }
-  }
-  return out;
-}
-
-/** Per-vertex distances to the face's outer edges (edges no coplanar neighbour shares). */
-function boundaryDistances(arena: Arena): Float32Array {
-  const tris = drawnTris(arena);
-  const out = new Float32Array(tris.length * 9);
-  // corners and normals rounded to the centimetre / percent get a number each; an edge is (normal, corner, corner)
-  // (the same grouping as keying on the rounded values' text, without building ~25 strings a triangle)
-  const ids = new Map<number, number>();
-  const id = (x: number, y: number, z: number) => {
-    // (17 bits a coordinate in cm: one exact integer)
-    if (Math.abs(x) > 650 || Math.abs(y) > 650 || Math.abs(z) > 650) throw new Error("arena too big for the edge keys");
-    const k =
-      ((Math.round(x * 100) + 65536) * 131072 + Math.round(y * 100) + 65536) * 131072 + Math.round(z * 100) + 65536;
-    let v = ids.get(k);
-    if (v === undefined) ids.set(k, (v = ids.size));
-    return v;
-  };
-  const n3 = new THREE.Vector3(),
-    m3 = new THREE.Vector3();
-  const nids = new Map<number, Map<number, number>>();
-  const edge: number[] = new Array(tris.length * 3);
-  const count: number[] = [];
-  for (let i = 0; i < tris.length; i++) {
-    const t = tris[i];
-    const n = n3
-      .set(t.b.x - t.a.x, t.b.y - t.a.y, t.b.z - t.a.z)
-      .cross(m3.set(t.c.x - t.a.x, t.c.y - t.a.y, t.c.z - t.a.z))
-      .normalize();
-    const nk = ((Math.round(n.x * 100) + 128) * 256 + Math.round(n.y * 100) + 128) * 256 + Math.round(n.z * 100) + 128;
-    let byPair = nids.get(nk);
-    if (!byPair) nids.set(nk, (byPair = new Map()));
-    const v = [id(t.a.x, t.a.y, t.a.z), id(t.b.x, t.b.y, t.b.z), id(t.c.x, t.c.y, t.c.z)];
-    for (let e = 0; e < 3; e++) {
-      const p = v[(e + 1) % 3],
-        q = v[(e + 2) % 3];
-      // (corners < 2^26: exact in a double)
-      const k = Math.min(p, q) * 67108864 + Math.max(p, q);
-      let ei = byPair.get(k);
-      if (ei === undefined) (byPair.set(k, (ei = count.length)), count.push(0));
-      edge[i * 3 + e] = ei;
-      count[ei]++;
-    }
-  }
-  const P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  for (let i = 0; i < tris.length; i++) {
-    const t = tris[i];
-    if (t.ns) {
-      out.fill(1000, i * 9, i * 9 + 9);
-      continue;
-    }
-    P[0].set(t.a.x, t.a.y, t.a.z);
-    P[1].set(t.b.x, t.b.y, t.b.z);
-    P[2].set(t.c.x, t.c.y, t.c.z);
-    const area2 = P[1].clone().sub(P[0]).cross(P[2].clone().sub(P[0])).length();
-    for (let e = 0; e < 3; e++) {
-      // edge e is opposite vertex e
-      const outer = count[edge[i * 3 + e]] === 1;
-      const alt = area2 / Math.max(1e-6, P[(e + 1) % 3].distanceTo(P[(e + 2) % 3]));
-      for (let k = 0; k < 3; k++) out[i * 9 + k * 3 + e] = outer ? (k === e ? alt : 0) : 1000;
-    }
-  }
-  return out;
-}
-
 /** The colour of the shop standing at each z of the walls x = +-wallX, per terrace (rows: level x 2 + side), for the
  * wet street's reflections: the same colours the bake spills from the signs (data/lights.json shopSpill). */
 function shopRowMap(arena: Arena, wallX: number, name: string): THREE.DataTexture {
@@ -957,7 +950,7 @@ function shopRowMap(arena: Arena, wallX: number, name: string): THREE.DataTextur
     ]
   ).map((c) => new THREE.Color(c));
   const size = arena.def.size;
-  for (const b of shopBays(arena)) {
+  for (const b of arenaGeo(arena.def).bays) {
     if (Math.abs(Math.abs(b.o[0]) - wallX) > 0.1 || b.n[0] * b.o[0] > 0) continue;
     const row = Math.min(2, Math.max(0, Math.round(b.o[1] / 8))) * 2 + (b.o[0] > 0 ? 1 : 0);
     const z0 = Math.min(b.o[2], b.o[2] + b.a[2] * b.w),
@@ -991,11 +984,21 @@ function shopRowMap(arena: Arena, wallX: number, name: string): THREE.DataTextur
   return tex;
 }
 
+/** Starts the arena's downloads ahead of its match (beside the worker building its geometry). The last arena's
+ * textures leave the GPU: only while nothing draws it. */
+export function fetchArena(def: ArenaDef, gl: THREE.WebGLRenderer): void {
+  const name = texName(def.theme ?? def.name);
+  if (hasTextures(name)) void loadArenaArrays(gl, name).catch(() => undefined);
+  fetchLightmap(def.name, 2048);
+}
+
 export interface ArenaMesh {
   mesh: THREE.Mesh;
   update(time: number): void;
   loaded: Promise<void>;
   lightmap: Lightmap | null;
+  /** The arena's reflections, once they have been captured (null: off). */
+  setProbes(set: ProbeSet | null): void;
   /** Light that is neither baked nor a frame's event (Downtown's LED wall): added to `out` for a thing at p. */
   ambientAt?(p: { x: number; y: number; z: number }, out: THREE.Color): void;
   /** Dynamic lights for this frame: cars' headlights (pos, forward), pickups (pos, radius, colour), explosions. */
@@ -1006,98 +1009,20 @@ export interface ArenaMesh {
   ): void;
 }
 
+/** The uniforms written in place while a battle runs; the others are sent again only when their value is replaced
+ * (src/view/submit.ts UniformsOnce). A new per-frame uniform has to be named here. */
+const LIVE = ["uShowC", "uScrC", "uCar", "uCarF", "uPick", "uPickC", "uBoom"];
+/** What stays a uniform in the shader compiled for one arena: those, the clock, and the layers' sizes, which the
+ * shader divides by (a compiler's reciprocal rounds differently from the GPU's, enough to tip a hex tile's weight over
+ * its threshold; looked up by layer, they have nothing to fold), and the reflection probes, which are taken of the
+ * finished arena, after its shader is compiled. */
+const KEPT = new Set([...LIVE, "time", "uScale", "uPave", "uEnvN", "uEnvLo", "uEnvHi", "uEnvP"]);
+
 export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer): ArenaMesh {
-  const tris = drawnTris(arena);
-  const pos = new Float32Array(tris.length * 9);
-  const nor = new Float32Array(tris.length * 9);
-  const col = new Float32Array(tris.length * 9);
-  const mat = new Float32Array(tris.length * 3);
-  const edge = new Float32Array(tris.length * 9);
-  const dir = new Float32Array(tris.length * 6);
-  const tuv = new Float32Array(tris.length * 9);
-  const tint = new Float32Array(tris.length * 9).fill(1);
-  const tintOf = new Map<string, THREE.Color>();
-  const albedo: Record<number, THREE.Color> = {
-    [Mat.Floor]: lin(th.floor),
-    [Mat.Wall]: lin(th.wall),
-    [Mat.Ramp]: lin(th.deck),
-    [Mat.Boost]: lin(th.stripeB),
-    [Mat.Metal]: lin(th.metal),
-    [Mat.Ice]: lin(th.ice),
-    [Mat.Glow]: lin("#ffffff"),
-    [Mat.Deck]: lin(th.deck),
-    [Mat.Brick]: lin(th.brick),
-  };
-  const a = new THREE.Vector3(),
-    b = new THREE.Vector3(),
-    d = new THREE.Vector3(),
-    n = new THREE.Vector3();
-  tris.forEach((t, i) => {
-    if (t.hidden) return;
-    a.set(t.a.x, t.a.y, t.a.z);
-    b.set(t.b.x, t.b.y, t.b.z);
-    d.set(t.c.x, t.c.y, t.c.z);
-    n.copy(b).sub(a).cross(d.clone().sub(a)).normalize();
-    // wall feet below the ground (perimeter boxes start at -1) count from the ground; curved / bevelled pieces
-    // count from the whole piece's foot
-    const lo = t.span ? t.span[0] : Math.min(a.y, b.y, d.y),
-      hi = t.span ? t.span[1] : Math.max(a.y, b.y, d.y);
-    const minY = Math.max(lo, Math.min(0, hi)),
-      maxY = hi;
-    const c = albedo[t.mat] ?? albedo[Mat.Wall];
-    const sx = t.dir ? t.dir[0] : -n.x,
-      sz = t.dir ? t.dir[1] : -n.z;
-    let boostMid: number | null = null;
-    if (t.mat === Mat.Boost && t.dir && n.y > 0.5) {
-      const dl = Math.hypot(sx, sz) || 1;
-      const cross = [a, b, d].map((p) => (p.x * sz - p.z * sx) / dl);
-      boostMid = (Math.min(...cross) + Math.max(...cross)) / 2;
-    }
-    [a, b, d].forEach((p, k) => {
-      pos.set([p.x, p.y, p.z], i * 9 + k * 3);
-      const sn = t.ns?.[k] ?? n;
-      nor.set([sn.x, sn.y, sn.z], i * 9 + k * 3);
-      col.set([c.r, c.g, c.b], i * 9 + k * 3);
-      mat[i * 3 + k] = t.mat;
-      edge.set([p.y - minY, maxY - p.y, p.y - lo], i * 9 + k * 3);
-      dir.set([sx, sz], i * 6 + k * 2);
-      if (t.tint) {
-        let c = tintOf.get(t.tint);
-        if (!c) tintOf.set(t.tint, (c = lin(t.tint)));
-        tint.set([c.r, c.g, c.b], i * 9 + k * 3);
-      }
-      // (z: 2 = the arena's own model atlas, 3 = the shared props', + mark / 16)
-      if (t.tex)
-        tuv.set(
-          [t.tex.uv[k * 2], t.tex.uv[k * 2 + 1], t.tex.name === "props" ? 3 + (t.tex.mark ?? 0) / 16 : 2],
-          i * 9 + k * 3,
-        );
-      else if (t.lm) tuv.set([t.lm.uv[k * 2], t.lm.uv[k * 2 + 1], 1], i * 9 + k * 3);
-      // (z 0.25: a boost strip's top; x = its centre line across the push, so the chevrons sit centred on the strip
-      // wherever it stands in the world)
-      else if (boostMid !== null) tuv.set([boostMid, 0, 0.25], i * 9 + k * 3);
-    });
-  });
-  const layout = lightmapLayout(arena);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.setAttribute("aMat", new THREE.BufferAttribute(mat, 1));
-  geo.setAttribute("aEdge", new THREE.BufferAttribute(edge, 3));
-  geo.setAttribute("aDir", new THREE.BufferAttribute(dir, 2));
-  geo.setAttribute("aLm", new THREE.BufferAttribute(layout.uv, 2));
-  geo.setAttribute("aTuv", new THREE.BufferAttribute(tuv, 3));
-  geo.setAttribute("aTint", new THREE.BufferAttribute(tint, 3));
-  geo.setAttribute("aBnd", new THREE.BufferAttribute(boundaryDistances(arena), 3));
-  const spans = sideSpans(arena);
-  geo.setAttribute("aCanv", new THREE.BufferAttribute(awningSpans(arena, spans), 2));
-  geo.setAttribute("aSpan", new THREE.BufferAttribute(spans, 2));
-  const shopOff = new Float32Array(tris.length * 3);
-  for (let i = 0; i < shopOff.length; i++)
-    if (spans[i * 2 + 1] > spans[i * 2]) shopOff[i] = shopOffset(spans[i * 2], spans[i * 2 + 1], shops.shops.length);
-  geo.setAttribute("aShop", new THREE.BufferAttribute(shopOff, 1));
-  geo.computeBoundingSphere();
+  arenaImages(arena.def.name);
+  const built = arenaGeo(arena.def);
+  const geo = arenaGeometry(built);
+  const grid = new LightGrid(geo.boundingBox!);
   const u = {
     ambient: { value: lin(th.hemiSky).multiplyScalar(th.ambient) },
     fill: { value: lin(th.fillColor).multiplyScalar(th.fill) },
@@ -1116,6 +1041,17 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     sAlb: { value: null as THREE.Texture | null },
     sNrm: { value: null as THREE.Texture | null },
     tLm: { value: null as THREE.Texture | null },
+    tLmD: { value: null as THREE.Texture | null },
+    dirOn: { value: 0 },
+    uPbr: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4(0.8, 0, 1, 0.8)) },
+    uLook: {
+      value: new THREE.Vector4(th.reflect ?? 1, th.keySpec ?? 1, th.relief ?? 0.85, th.emit ?? 2),
+    },
+    tEnv: { value: null as THREE.Texture | null },
+    uEnvN: { value: 0 },
+    uEnvLo: { value: Array.from({ length: MAX_PROBES }, () => new THREE.Vector4()) },
+    uEnvHi: { value: Array.from({ length: MAX_PROBES }, () => new THREE.Vector4()) },
+    uEnvP: { value: Array.from({ length: MAX_PROBES }, () => new THREE.Vector3()) },
     lmOn: { value: 0 },
     lmRange: { value: 8 },
     lmExp: { value: 1 },
@@ -1126,18 +1062,20 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     tNoise: { value: noiseTexture() },
     ready: { value: 0 },
     uLayer: { value: new Array(48).fill(0) },
+    uUnder: { value: new Array(16).fill(-1) },
+    uSkin: { value: new Array(SKINS * 3).fill(-1) },
     uBaseH: { value: new Array(16).fill(0) },
-    uScale: { value: new Array(28).fill(4) },
-    uGlow: { value: new Array(28).fill(0) },
-    uTint: { value: Array.from({ length: 28 }, () => new THREE.Vector3(1, 1, 1)) },
-    uVary: { value: new Array(28).fill(0.3) },
-    uBomb: { value: new Array(28).fill(0) },
+    uScale: { value: new Array(SLOTS).fill(4) },
+    uGlow: { value: new Array(SLOTS).fill(0) },
+    uTint: { value: Array.from({ length: SLOTS }, () => new THREE.Vector3(1, 1, 1)) },
+    uVary: { value: new Array(SLOTS).fill(0.3) },
+    uBomb: { value: new Array(SLOTS).fill(0) },
     uZoneR: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
     uZoneP: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
     uZoneN: { value: 0 },
-    uBlend: { value: Array.from({ length: 28 }, () => new THREE.Vector4(-1, 0, -1, 0)) },
-    uPave: { value: Array.from({ length: 28 }, () => new THREE.Vector4(1, 1, 0, 0.02)) },
-    uVar: { value: new Array(28).fill(0) },
+    uBlend: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4(-1, 0, -1, 0)) },
+    uPave: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4(1, 1, 0, 0.02)) },
+    uVar: { value: new Array(SLOTS).fill(0) },
     sShop: SHOPS.tex,
     shopOn: SHOPS.on,
     sRoom: ROOMS.tex,
@@ -1217,6 +1155,8 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     uPick: { value: Array.from({ length: MAX_PICKS }, () => new THREE.Vector4()) },
     uPickC: { value: Array.from({ length: MAX_PICKS }, () => new THREE.Vector3()) },
     uBoom: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+    tLights: { value: grid.tex as THREE.Texture | null },
+    uLightMap: { value: grid.map },
     uShowP: {
       value: [0, 1].map(
         (i) => new THREE.Vector4(...(th.show?.pos[i] ?? [0, 0, 0]), th.show?.pos[i] ? th.show.ref ** 2 : 0),
@@ -1248,11 +1188,21 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     },
     loaded: Promise.resolve(),
     lightmap: null,
+    setProbes: (set) => {
+      u.uEnvN.value = set?.n ?? 0;
+      u.tEnv.value = set?.tex ?? null;
+      if (!set) return;
+      u.uEnvLo.value = set.lo;
+      u.uEnvHi.value = set.hi;
+      u.uEnvP.value = set.pos;
+    },
     lights(cars, picks, booms) {
+      grid.begin();
       cars.forEach((c, i) => {
         if (i > 3) return;
         u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on ? 1 : 0);
         u.uCarF.value[i].copy(c.fwd);
+        if (c.on) grid.add(i, c.pos.x, c.pos.z, BEAM.range, c.fwd, BEAM.cone - 0.01);
       });
       for (let i = cars.length; i < 4; i++) u.uCar.value[i].w = 0;
       for (let i = 0; i < MAX_PICKS; i++) {
@@ -1260,22 +1210,29 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
         if (p) {
           u.uPick.value[i].set(p.pos.x, p.pos.y, p.pos.z, p.r);
           u.uPickC.value[i].set(p.color.r, p.color.g, p.color.b);
+          if (p.r > 0) grid.add(4 + i, p.pos.x, p.pos.z, p.r);
         } else u.uPick.value[i].w = 0;
       }
       for (let i = 0; i < 4; i++) {
         const bm = booms[i];
-        if (bm) u.uBoom.value[i].set(bm.pos.x, bm.pos.y, bm.pos.z, bm.k);
-        else u.uBoom.value[i].w = 0;
+        if (bm) {
+          u.uBoom.value[i].set(bm.pos.x, bm.pos.y, bm.pos.z, bm.k);
+          if (bm.k > 0) grid.add(12 + i, bm.pos.x, bm.pos.z, BLAST);
+        } else u.uBoom.value[i].w = 0;
       }
+      grid.end();
     },
   };
   if (gl && hasTextures(name)) {
     const t = texTable(name);
     u.uLayer.value = t.layer;
+    u.uUnder.value = t.under;
+    u.uSkin.value = t.skin;
     u.uBaseH.value = t.baseH;
     u.uScale.value = t.scale;
     u.uGlow.value = t.glow;
     u.uTint.value = t.tint;
+    u.uPbr.value = t.pbr;
     u.uVary.value = t.vary;
     // (phones: the stochastic layers fall back to the two-sample blend)
     u.uBomb.value = LITE_PROPS() ? t.bomb.map((b, i) => (b === 3 ? (t.pave[i].y > 0.5 ? 1 : 2) : b)) : t.bomb;
@@ -1378,39 +1335,30 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
       u.uPaintCell.value.set(b.cellW, b.cellH, b.endX);
     }
   }
-  const lmLoad = loadLightmap(arena, layout).then((lm) => {
+  const lmLoad = loadLightmap(arena, built).then((lm) => {
     am.lightmap = lm;
     if (!lm) return;
     u.tLm.value = lm.tex;
     u.lmOn.value = 1;
     u.lmRange.value = lm.range;
     u.lmExp.value = lm.exposure;
+    if (lm.dir) ((u.tLmD.value = lm.dir), (u.dirOn.value = 1));
   });
   // a generated model's albedo (one per arena: the first Prim "mesh" drawn)
   // (and the shared props' atlas beside it, when the arena draws any of them)
-  const model = tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props")?.tex?.name;
-  const propsLoad = !tris.some((t) => t.tex?.name === "props" && !t.hidden)
+  const model = built.model;
+  const propsLoad = !built.props
     ? Promise.resolve()
-    : new THREE.TextureLoader()
-        .loadAsync(`models/arena/${LITE_PROPS() ? "props_lo" : "props"}.webp`)
+    : loadImage(`models/arena/${LITE_PROPS() ? "props_lo" : "props"}.webp`, { srgb: true, aniso: 4, arena: true })
         .then((tx) => {
-          tx.colorSpace = THREE.SRGBColorSpace;
-          tx.flipY = false;
-          tx.anisotropy = 4;
-          tx.needsUpdate = true;
           u.tProps.value = tx;
           u.propsOn.value = 1;
         })
         .catch(() => undefined);
   const modelLoad = !model
     ? Promise.resolve()
-    : new THREE.TextureLoader()
-        .loadAsync(`models/arena/${model}.webp`)
+    : loadImage(`models/arena/${model}.webp`, { srgb: true, aniso: 4, arena: true })
         .then((tx) => {
-          tx.colorSpace = THREE.SRGBColorSpace;
-          tx.flipY = false;
-          tx.anisotropy = 4;
-          tx.needsUpdate = true;
           u.tModel.value = tx;
           u.modelOn.value = 1;
         })
@@ -1419,11 +1367,36 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   const material = new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: frag,
+    // (phones: one roughness level per reflection, no pickup glints)
+    defines: LITE_PROPS() ? { LITE: "" } : {},
     uniforms: u,
     vertexColors: true,
   });
+  material.userData.live = LIVE;
   const mesh = new THREE.Mesh(geo, material);
   mesh.matrixAutoUpdate = false;
   am.mesh = mesh;
+  // The shader for this arena alone (foldUniforms.ts), once everything it asks about is in; the same material, so its
+  // place in the draw order stays. `?nofold` keeps the one shader for all, whose uniforms can be changed live.
+  if (gl && !location.search.includes("nofold"))
+    am.loaded = am.loaded.then(() => {
+      material.fragmentShader = foldUniforms(frag, u, KEPT);
+      material.needsUpdate = true;
+    });
+  // Depth first: the arena is one mesh in no particular order and its fragment shader is the dearest thing on screen,
+  // so hidden surfaces were shaded and then covered. The same triangles go down depth-only before everything else
+  // (the same invariant gl_Position: the same depth to the bit), so the colour pass shades each pixel once.
+  const pre = new THREE.Mesh(
+    geo,
+    new THREE.ShaderMaterial({
+      vertexShader: `invariant gl_Position;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: "void main() {}",
+      colorWrite: false,
+    }),
+  );
+  pre.matrixAutoUpdate = false;
+  pre.renderOrder = -1;
+  mesh.add(pre);
   return am;
 }

@@ -7,6 +7,7 @@
 // turning, the RPG reloading its warhead, missiles / mines leaving the pod / stack as ammo goes, the sonic dish
 // pulsing, the plasma coils flickering, the ram punching on a hit. The same models float in the pickup beams.
 import * as THREE from "three";
+import { loadImage } from "./images.ts";
 import { TEX, loadGlb } from "./assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { frontMountOf, mountOf, muzzleName, WEAPON_MODELS, type Mount } from "../sim/mounts.ts";
@@ -31,10 +32,8 @@ export async function loadWeaponModels(): Promise<void> {
   loadedLite = TEX.lite;
   const [g, mask] = await Promise.all([
     loadGlb("models/weapons/weapons.glb"),
-    new THREE.TextureLoader().loadAsync("models/weapons/weapons_mask.webp"),
+    loadImage("models/weapons/weapons_mask.webp"),
   ]);
-  mask.flipY = false;
-  mask.colorSpace = THREE.NoColorSpace;
   maskTex = mask;
   for (const kind of Object.keys(WEAPON_MODELS)) {
     const root = g.scene.getObjectByName(kind);
@@ -146,6 +145,8 @@ const COWL_R = 0.25,
   COWL_B = 0.3,
   COWL_MAX = 0.18;
 const DOWN = new THREE.Vector3(0, -1, 0);
+const cowlMaterial = () =>
+  new THREE.MeshPhongMaterial({ color: 0x24262b, shininess: 40, specular: 0x404040, side: THREE.DoubleSide });
 
 const easeBack = (t: number) => {
   if (t >= 1) return 1;
@@ -153,6 +154,40 @@ const easeBack = (t: number) => {
   const x = t - 1;
   return 1 + x * x * ((s + 1) * x + s);
 };
+
+/** Per car body the cowl's triangles: 28 rays against the whole body, once per model instead of per car and match. */
+const cowls = new WeakMap<THREE.BufferGeometry, number[]>();
+function cowlRing(m: Mount, body: THREE.Object3D): number[] {
+  body.updateWorldMatrix(true, true);
+  const ray = new THREE.Raycaster();
+  const N = 28;
+  const s = m.scale;
+  const pos: number[] = [];
+  const top: number[] = [];
+  const bot: number[] = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const cx = Math.cos(a),
+      cz = Math.sin(a);
+    ray.set(new THREE.Vector3(m.at[0] + cx * COWL_B * s, m.at[1] + 0.6, m.at[2] + cz * COWL_B * s), DOWN);
+    ray.far = 0.6 + COWL_MAX * s;
+    const hit = ray.intersectObject(body, false)[0];
+    const y = hit ? Math.max(-COWL_MAX, Math.min(-0.02, (hit.point.y - m.at[1]) / s - 0.03)) : -0.1;
+    top.push(cx * COWL_R, 0.012, cz * COWL_R);
+    bot.push(cx * COWL_B, y, cz * COWL_B);
+  }
+  // side band (top ring -> bottom ring) and a flat lid over the turret ring's open bottom
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    const t0 = top.slice(i * 3, i * 3 + 3),
+      t1 = top.slice(j * 3, j * 3 + 3),
+      b0 = bot.slice(i * 3, i * 3 + 3),
+      b1 = bot.slice(j * 3, j * 3 + 3);
+    pos.push(...t0, ...b1, ...b0, ...t0, ...t1, ...b1);
+    pos.push(0, 0.012, 0, ...t1, ...t0);
+  }
+  return pos;
+}
 
 /** The weapon a car holds. `root` goes on the car's root at its roof mount, or at its nose mount for the battering
  * ram (the roof is empty then); the car views fling it on a wreck. */
@@ -195,46 +230,22 @@ export class RoofWeapon {
   seat(body: THREE.Object3D): void {
     const m = this.roof;
     if (!m || this.cowl) return;
-    body.updateWorldMatrix(true, true);
-    const ray = new THREE.Raycaster();
-    const N = 28;
-    const s = m.scale;
-    const pos: number[] = [];
-    const top: number[] = [];
-    const bot: number[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const cx = Math.cos(a),
-        cz = Math.sin(a);
-      ray.set(new THREE.Vector3(m.at[0] + cx * COWL_B * s, m.at[1] + 0.6, m.at[2] + cz * COWL_B * s), DOWN);
-      ray.far = 0.6 + COWL_MAX * s;
-      const hit = ray.intersectObject(body, false)[0];
-      const y = hit ? Math.max(-COWL_MAX, Math.min(-0.02, (hit.point.y - m.at[1]) / s - 0.03)) : -0.1;
-      top.push(cx * COWL_R, 0.012, cz * COWL_R);
-      bot.push(cx * COWL_B, y, cz * COWL_B);
-    }
-    // side band (top ring -> bottom ring) and a flat lid over the turret ring's open bottom
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      const t0 = top.slice(i * 3, i * 3 + 3),
-        t1 = top.slice(j * 3, j * 3 + 3),
-        b0 = bot.slice(i * 3, i * 3 + 3),
-        b1 = bot.slice(j * 3, j * 3 + 3);
-      pos.push(...t0, ...b1, ...b0, ...t0, ...t1, ...b1);
-      pos.push(0, 0.012, 0, ...t1, ...t0);
-    }
+    const shape = (body as THREE.Mesh).geometry;
+    let pos = cowls.get(shape);
+    if (!pos) cowls.set(shape, (pos = cowlRing(m, body)));
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
-    const mat = new THREE.MeshPhongMaterial({
-      color: 0x24262b,
-      shininess: 40,
-      specular: 0x404040,
-      side: THREE.DoubleSide,
-    });
-    this.cowl = new THREE.Mesh(g, mat);
+    this.cowl = new THREE.Mesh(g, cowlMaterial());
     this.inner.add(this.cowl);
     this.reset();
+  }
+
+  /** One cowl material for a match's cars. (three.js draws by the order materials were made in, and where the cowl
+   * meets the body at the same depth the later draw shows: call it when every car's own materials exist.) */
+  static shareCowls(weapons: RoofWeapon[]): void {
+    const mat = cowlMaterial();
+    for (const w of weapons) if (w.cowl) w.cowl.material = mat;
   }
 
   /** On its mount (the nose for the ram, else the roof): after a weapon change or a wreck that flung it. */

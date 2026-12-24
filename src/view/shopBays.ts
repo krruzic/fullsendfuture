@@ -83,9 +83,8 @@ export interface ShopBay {
 
 /** Every shop bay of the arena's shop walls that faces somewhere you can drive (the faces sunk into a terrace or
  * against the perimeter are skipped), with the shop the shader draws on it. */
-export function shopBays(arena: Arena, bay = shopsJson.cell.w): ShopBay[] {
+export function shopBays(arena: Arena, spans = sideSpans(arena), bay = shopsJson.cell.w): ShopBay[] {
   const tris = drawnTris(arena);
-  const spans = sideSpans(arena);
   const out: ShopBay[] = [];
   const seen = new Set<string>();
   tris.forEach((t, i) => {

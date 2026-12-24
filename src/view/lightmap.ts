@@ -1,49 +1,29 @@
 // Baked arena lighting (pnpm bake -> public/light/<arena>.png + .json; WebP in the release build): the RGBM lightmap
-// as a texture for the arena shader, its chart layout (recomputed here from the triangles, src/view/lightmapUV.ts),
+// as a texture for the arena shader, its chart layout (recomputed on the client from the triangles, src/view/arenaGeo.ts),
 // and a CPU copy so cars and props can pick up the light of the spot they are on (lightAt). A bake whose geometry hash doesn't match the arena
 // is ignored (the shader falls back to flat ambient + contact shadows).
 import * as THREE from "three";
-import type { Arena, Tri } from "../sim/arena.ts";
-import { arenaHash, layoutLightmap, THIN_CHARTS, type LmLayout } from "./lightmapUV.ts";
-import { drawnAlias, drawnTris } from "./coplanar.ts";
+import { upload } from "./images.ts";
+import type { Arena } from "../sim/arena.ts";
+import type { ArenaGeo } from "./arenaGeo.ts";
 import { TEX, assetUrl, keep } from "./assets.ts";
-import hints from "../../data/lightmaps.json" with { type: "json" };
 
 export interface Lightmap {
   tex: THREE.Texture;
-  layout: LmLayout;
   range: number;
   exposure: number;
+  /** Where the light comes from (world direction, rgb) and ambient occlusion (a), at half size; null: not baked. */
+  dir: THREE.Texture | null;
   /** Baked light (linear rgb, before exposure) on the surface below p, or null off the map. */
-  lightAt(p: { x: number; y: number; z: number }, out: THREE.Color): THREE.Color | null;
-}
-
-const KNOWN = hints as Record<string, { hash: string; density: number; mode: number } | undefined>;
-let last: { arena: string; hash: string; layout: LmLayout } | null = null;
-
-/** The arena's charts. The search for the density is skipped when the bake left its answer for this geometry
- * (data/lightmaps.json: same uvs, a fortieth of the time), and a rematch in the same arena reuses the last one. */
-export function lightmapLayout(arena: Arena): LmLayout {
-  const name = arena.def.name;
-  const tris = drawnTris(arena);
-  const hash = arenaHash(tris);
-  if (last && last.arena === name && last.hash === hash) return last.layout;
-  const k = KNOWN[name];
-  const layout = layoutLightmap(
-    tris,
-    arena.def.size / 2,
-    2048,
-    THIN_CHARTS.has(name),
-    k && k.hash === hash ? k : undefined,
-  );
-  last = { arena: name, hash, layout };
-  return layout;
+  /** `dir`: set to where that light comes from (toward it, world), when the bake has it. */
+  lightAt(p: { x: number; y: number; z: number }, out: THREE.Color, dir?: THREE.Vector3): THREE.Color | null;
 }
 
 interface Baked {
   meta: { hash: string; size: number; density: number; range: number; exposure?: number };
   /** On the GPU until another arena's bake replaces it (its cache's: a match's teardown leaves it). */
   tex: THREE.Texture;
+  dir: { tex: THREE.Texture; px: Uint8ClampedArray } | null;
   /** CPU copy at half size (canvas data is premultiplied: dark texels lose precision, fine for a probe). */
   px: Uint8ClampedArray;
 }
@@ -52,33 +32,52 @@ interface Baked {
  * the GPU. The MOBILE preset (TEX.lite) takes the build's half-size map. */
 let baked: { key: string; data: Promise<Baked> } | null = null;
 
+async function image(file: string): Promise<ImageBitmap> {
+  const blob = await (await fetch(assetUrl(file))).blob();
+  return createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+}
+
+/** A texture of plain numbers (no colour space, no mips), its decoded image closed once it is on the GPU. */
+function dataTex(bmp: ImageBitmap): THREE.Texture {
+  const tex = keep(new THREE.Texture(bmp as unknown as HTMLImageElement));
+  tex.flipY = false;
+  tex.premultiplyAlpha = false;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  tex.onUpdate = () => {
+    bmp.close();
+    tex.onUpdate = null as unknown as () => void;
+  };
+  return tex;
+}
+
 function bake(name: string, S: number): Promise<Baked> {
   const lite = TEX.lite && import.meta.env.PROD;
   const key = `${name}${lite ? ".m" : ""}`;
   if (baked?.key === key) return baked.data;
-  void baked?.data.then((b) => b.tex.dispose()).catch(() => undefined);
+  void baked?.data.then((b) => (b.tex.dispose(), b.dir?.tex.dispose())).catch(() => undefined);
   const data = (async () => {
+    const dir = image(`light/${key}.d.${import.meta.env.PROD ? "webp" : "png"}`)
+      .then(async (b) => {
+        const cv = new OffscreenCanvas(S >> 1, S >> 1);
+        const g = cv.getContext("2d")!;
+        g.drawImage(b, 0, 0, S >> 1, S >> 1);
+        const px = g.getImageData(0, 0, S >> 1, S >> 1).data;
+        return { tex: await upload(dataTex(b)), px };
+      })
+      .catch(() => null);
     const meta = (await (await fetch(assetUrl(`light/${name}.json`))).json()) as Baked["meta"];
     // the release build ships the bakes as lossless WebP (vite.config.ts), a third smaller than the PNGs
     const file = `light/${key}.${import.meta.env.PROD ? "webp" : "png"}`;
-    const blob = await (await fetch(assetUrl(file))).blob();
-    const bmp = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    const bmp = await image(file);
     const cv = new OffscreenCanvas(S, S);
     const g = cv.getContext("2d")!;
     g.drawImage(bmp, 0, 0, S, S);
-    const tex = keep(new THREE.Texture(bmp as unknown as HTMLImageElement));
-    tex.flipY = false;
-    tex.premultiplyAlpha = false;
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.needsUpdate = true;
-    tex.onUpdate = () => {
-      bmp.close();
-      tex.onUpdate = null as unknown as () => void;
-    };
-    return { meta, tex, px: g.getImageData(0, 0, S, S).data };
+    const tex = await upload(dataTex(bmp));
+    return { meta, tex, dir: await dir, px: g.getImageData(0, 0, S, S).data };
   })();
   baked = { key, data };
   data.catch(() => {
@@ -87,39 +86,40 @@ function bake(name: string, S: number): Promise<Baked> {
   return data;
 }
 
-export async function loadLightmap(arena: Arena, layout: LmLayout): Promise<Lightmap | null> {
+/** Starts fetching an arena's light map ahead of the match that uses it (the last arena's goes). */
+export function fetchLightmap(name: string, size: number): void {
+  void bake(name, size >> 1).catch(() => undefined);
+}
+
+export async function loadLightmap(arena: Arena, geo: ArenaGeo): Promise<Lightmap | null> {
   const name = arena.def.name;
   try {
+    const { layout, probe } = geo;
     const S = layout.size >> 1;
-    const { meta, tex, px } = await bake(name, S);
-    if (
-      meta.hash !== arenaHash(drawnTris(arena)) ||
-      meta.size !== layout.size ||
-      Math.abs(meta.density - layout.density) > 1e-3
-    ) {
+    const { meta, tex, dir, px } = await bake(name, S);
+    if (meta.hash !== geo.hash || meta.size !== layout.size || Math.abs(meta.density - layout.density) > 1e-3) {
       console.warn(`lightmap for ${name} is stale (pnpm bake ${name})`);
       return null;
     }
-    const uv = layout.uv;
-    const drawn = drawnTris(arena),
-      alias = drawnAlias(arena);
+    const { uv, xyz } = probe;
     const range = meta.range;
     return {
       tex,
-      layout,
+      dir: dir?.tex ?? null,
       range,
       exposure: meta.exposure ?? 1,
-      lightAt(p, out) {
+      lightAt(p, out, dirOut) {
         const hit = arena.world.raycast({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 30);
         if (!hit) return null;
         // the drawn face there: the hit one, or (z-fighting fixed: src/view/coplanar.ts) the one that shows it
-        const bary = (t: Tri) => {
-          const ax = t.a.x,
-            az = t.a.z;
-          const v0x = t.b.x - ax,
-            v0z = t.b.z - az,
-            v1x = t.c.x - ax,
-            v1z = t.c.z - az,
+        const bary = (t: number) => {
+          const o = t * 9;
+          const ax = xyz[o],
+            az = xyz[o + 2];
+          const v0x = xyz[o + 3] - ax,
+            v0z = xyz[o + 5] - az,
+            v1x = xyz[o + 6] - ax,
+            v1z = xyz[o + 8] - az,
             v2x = hit.point.x - ax,
             v2z = hit.point.z - az;
           const den = v0x * v1z - v1x * v0z;
@@ -130,17 +130,17 @@ export async function loadLightmap(arena: Arena, layout: LmLayout): Promise<Ligh
         };
         let ti = hit.tri;
         let b: number[] | null = null;
-        if (drawn[ti].hidden) {
-          // (a cover that was itself moved shows through its copy)
-          const al = (alias.get(ti) ?? []).flatMap((j) => (drawn[j].hidden ? (alias.get(j) ?? []) : [j]));
+        if (probe.hidden[ti]) {
+          const from = probe.start[ti],
+            to = probe.start[ti + 1];
+          if (to === from) return null;
           ti = -1;
-          for (const j of al) {
-            const bb = bary(drawn[j]);
-            if (bb && bb.every((v) => v > -0.02)) ((ti = j), (b = bb));
+          for (let k = from; k < to; k++) {
+            const bb = bary(probe.alias[k]);
+            if (bb && bb.every((v) => v > -0.02)) ((ti = probe.alias[k]), (b = bb));
           }
-          if (ti < 0 && al.length) ((ti = al[0]), (b = bary(drawn[ti])));
-          if (ti < 0) return null;
-        } else b = bary(drawn[ti]);
+          if (ti < 0) ((ti = probe.alias[from]), (b = bary(ti)));
+        } else b = bary(ti);
         if (!b) return null;
         const [b0, b1, b2] = b;
         const i = ti * 6;
@@ -149,6 +149,13 @@ export async function loadLightmap(arena: Arena, layout: LmLayout): Promise<Ligh
         const x = Math.min(S - 1, Math.max(0, Math.floor(u * S))),
           y = Math.min(S - 1, Math.max(0, Math.floor(v * S)));
         const k = (y * S + x) * 4;
+        if (dirOut && dir) {
+          const H = S >> 1;
+          const j = (Math.min(H - 1, Math.floor(v * H)) * H + Math.min(H - 1, Math.floor(u * H))) * 4;
+          dirOut.set(dir.px[j] / 127.5 - 1, dir.px[j + 1] / 127.5 - 1, dir.px[j + 2] / 127.5 - 1);
+          if (dirOut.lengthSq() < 0.05) dirOut.set(0, 1, 0);
+          dirOut.normalize();
+        }
         // canvas data is unpremultiplied on read; rgb * m * range
         const m = (px[k + 3] / 255) * range;
         return out.setRGB((px[k] / 255) * m, (px[k + 1] / 255) * m, (px[k + 2] / 255) * m, THREE.LinearSRGBColorSpace);

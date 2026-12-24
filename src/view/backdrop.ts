@@ -75,7 +75,7 @@ export function makeSky(th: Theme): THREE.Mesh {
       auroraCS: { value: new THREE.Vector2(Math.sin(sk.auroraAz ?? 0), Math.cos(sk.auroraAz ?? 0)) },
     },
     vertexShader:
-      "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }",
     fragmentShader: `uniform vec3 zen; uniform vec3 hor; uniform vec3 glow; uniform float stars; uniform float time;
       uniform vec3 moonDir; uniform vec3 moonCol; uniform float moonSize; uniform float moonHalo;
       uniform vec3 sunDir; uniform vec3 sunCol; uniform float sunGlow;
@@ -183,7 +183,8 @@ export function makeSky(th: Theme): THREE.Mesh {
         gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), mat);
-  m.renderOrder = -10;
+  // last of the solid things, on the far plane: only the pixels nothing covers are shaded
+  m.renderOrder = 1000;
   m.frustumCulled = false;
   m.userData.sky = true;
   return m;

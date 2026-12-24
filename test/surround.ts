@@ -7,7 +7,8 @@ import { hasSurround, makeSurround, SURROUND_CLEAR } from "../src/view/surround.
 import { THEMES } from "../src/view/themes.ts";
 import { buildArena } from "../src/sim/arena.ts";
 import { drawnTris, remaining } from "../src/view/coplanar.ts";
-import { boardFits, layoutOf, placeBoards, type Board } from "../src/view/billboards.ts";
+import { boardFits, layoutOf, type Board } from "../src/view/boardSpots.ts";
+import { arenaGeo } from "../src/view/arenaPrep.ts";
 
 type T = (name: string, f: () => void) => void;
 type Ok = (c: unknown, msg: string) => void;
@@ -15,9 +16,9 @@ type Ok = (c: unknown, msg: string) => void;
 export function surroundTests(test: T, ok: Ok): void {
   test("billboards: none stands in the play space or on a drivable roof, none passes through geometry", () => {
     for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
-      const L = layoutOf(def);
+      const L = layoutOf(buildArena(def));
       const fence = fenceOf(def);
-      for (const b of placeBoards(def)) {
+      for (const b of arenaGeo(def).boards) {
         ok(boardFits(b, L), `${name}: board at ${b.p.join(",")} does not fit`);
         const a = (b.yaw * Math.PI) / 180;
         const inside = [-1, 0, 1].some((s) => {
@@ -39,7 +40,7 @@ export function surroundTests(test: T, ok: Ok): void {
     }
     // the reported one: a roof frame across Downtown's rooftop run (z ~ -42), cars drove through it
     const run: Board = { p: [-57, 10, -42], yaw: 0, w: 18, h: 4.5, kind: "wide", lit: 0.7, frame: 0.5, legs: 8 };
-    ok(!boardFits(run, layoutOf(BATTLE_ARENAS.downtown)), "a frame on Downtown's rooftop run fits");
+    ok(!boardFits(run, layoutOf(buildArena(BATTLE_ARENAS.downtown))), "a frame on Downtown's rooftop run fits");
   });
   for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
     if (!hasSurround(name)) continue;

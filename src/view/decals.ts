@@ -159,7 +159,7 @@ export function makeDecals(arena: Arena, fogDensity: number): THREE.Mesh | null 
     const y0 = st ? st[Math.floor(rnd() * st.length)] + 3 : 60;
     const hit = arena.world.raycast({ x, y: y0, z }, { x: 0, y: -1, z: 0 }, st ? 4 : 120);
     if (!hit || hit.normal.y < 0.97) continue;
-    const t = arena.tris[hit.tri];
+    const t = arena.col[hit.tri];
     if (t.hidden || ![Mat.Floor, Mat.Deck, Mat.Ramp].includes(t.mat)) continue;
     let pick = rnd() * total,
       kind: Kind = kinds[0][0];

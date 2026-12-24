@@ -6,7 +6,8 @@
 // pass a lamp. They fade at their box's edges (no pop on the wrap) and close to the camera, and never fall under a
 // roof: a heightmap of the arena's highest surface per 2 m cell hides flakes below it (bridges, decks, the tower).
 import * as THREE from "three";
-import { buildArena, type ArenaDef } from "../../sim/arena.ts";
+import type { ArenaDef } from "../../sim/arena.ts";
+import { arenaGeo } from "../arenaPrep.ts";
 import lightsJson from "../../../data/lights.json" with { type: "json" };
 import { airUniforms, lin, rng, type Air, type V3 } from "./kit.ts";
 
@@ -18,51 +19,9 @@ const LAYERS = [
 const CELL = 2;
 const MAXL = 24;
 
-/** The arena's top surface height per cell (highest up-facing drawn face over it), as a float texture. */
+/** The arena's top surface height per cell (src/view/arenaGeo.ts roofHeights), as a float texture. */
 function roofMap(def: ArenaDef): { tex: THREE.DataTexture; half: number; n: number } {
-  const half = def.size / 2 + 8;
-  const n = Math.ceil((half * 2) / CELL);
-  const h = new Float32Array(n * n).fill(-50);
-  const a = buildArena(def);
-  for (const t of a.tris) {
-    if (t.hidden) continue;
-    const ux = t.b.x - t.a.x,
-      uy = t.b.y - t.a.y,
-      uz = t.b.z - t.a.z,
-      vx = t.c.x - t.a.x,
-      vy = t.c.y - t.a.y,
-      vz = t.c.z - t.a.z;
-    const ny = uz * vx - ux * vz,
-      l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx);
-    if (l < 1e-6 || ny / l < 0.3) continue;
-    // rasterise: each cell centre inside the triangle (in xz) takes the triangle's height there
-    const i0 = Math.max(0, Math.floor((Math.min(t.a.x, t.b.x, t.c.x) + half) / CELL)),
-      i1 = Math.min(n - 1, Math.floor((Math.max(t.a.x, t.b.x, t.c.x) + half) / CELL)),
-      j0 = Math.max(0, Math.floor((Math.min(t.a.z, t.b.z, t.c.z) + half) / CELL)),
-      j1 = Math.min(n - 1, Math.floor((Math.max(t.a.z, t.b.z, t.c.z) + half) / CELL));
-    const det = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z);
-    if (Math.abs(det) < 1e-9) continue;
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        // the cell's centre and corners: the triangle covers the cell if any of them is inside
-        let best = -Infinity;
-        for (const [ox, oz] of [
-          [0.5, 0.5],
-          [0.05, 0.05],
-          [0.95, 0.05],
-          [0.05, 0.95],
-          [0.95, 0.95],
-        ]) {
-          const x = (i + ox) * CELL - half,
-            z = (j + oz) * CELL - half;
-          const u = ((x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (z - t.a.z)) / det,
-            v = ((t.b.x - t.a.x) * (z - t.a.z) - (x - t.a.x) * (t.b.z - t.a.z)) / det;
-          if (u < -1e-4 || v < -1e-4 || u + v > 1 + 1e-4) continue;
-          best = Math.max(best, t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y));
-        }
-        if (best > h[j * n + i]) h[j * n + i] = best;
-      }
-  }
+  const { h, half, n } = arenaGeo(def).roof!;
   const tex = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.FloatType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
   tex.needsUpdate = true;

@@ -33,6 +33,7 @@ import {
   type Spark,
   type V3,
 } from "./kit.ts";
+import { ENV_GLSL, envUniforms } from "./envTex.ts";
 
 const TOWERS: [number, number, number][] = [
   [-250, 330, 1],
@@ -69,12 +70,12 @@ function gnd(x: number, z: number): number {
  * space (tops from above, walls from the side, blended round curves); aLay = layer (-1: plain colour), metres. */
 function yardMaterial(a: Air): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...airUniforms(a), tAlb: { value: null }, ready: { value: 0 } },
+    uniforms: { ...airUniforms(a), ...envUniforms(), tAlb: { value: null }, ready: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec4 aCol; attribute vec2 aLay;
-      varying vec4 vCol; varying vec2 vLay; varying vec3 vW;
+      attribute vec4 aCol; attribute vec2 aLay; attribute vec4 aFac;
+      varying vec4 vCol; varying vec2 vLay; varying vec3 vW; varying vec2 vQ;
       void main() {
-        vCol = aCol; vLay = aLay;
+        vCol = aCol; vLay = aLay; vQ = aFac.xy;
         vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -82,10 +83,13 @@ function yardMaterial(a: Air): THREE.ShaderMaterial {
       precision highp sampler2DArray;
       ${FOG_GLSL}
       ${HASH_GLSL}
+      ${ENV_GLSL}
       uniform sampler2DArray tAlb; uniform float ready;
-      varying vec4 vCol; varying vec2 vLay; varying vec3 vW;
+      varying vec4 vCol; varying vec2 vLay; varying vec3 vW; varying vec2 vQ;
       void main() {
         vec3 c = vCol.rgb;
+        vec3 grain = envTex(vCol.a - 1.0, vQ);
+        if (vLay.x < -0.5 && vCol.a > 0.5) c *= grain;
         if (vLay.x > -0.5 && vCol.a > 0.5) {
           vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
           float m = vLay.y;
@@ -271,6 +275,18 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
           float ao = smoothstep(0.0, 5.0, r - ${R_IN.toFixed(1)});
           for (int i = 0; i < 3; i++) ao *= 0.35 + 0.65 * smoothstep(-8.0, 3.0, length(p - PAD[i].xy) - PAD[i].z + 8.0);
           c *= L * (0.45 + 0.55 * ao) * 2.6;
+          // the road's lamps in the damp asphalt and on the slabs
+          {
+            float dist = length(vW - cameraPosition);
+            vec3 vd = (vW - cameraPosition) / dist, rd = reflect(vd, vec3(0.0, 1.0, 0.0));
+            float t = 10.0 / max(rd.y, 0.03);
+            vec2 m = p + rd.xz * t;
+            float ma = (floor(atan(m.y, m.x) / st) + 0.5) * st;
+            vec2 md = m - vec2(cos(ma), sin(ma)) * 155.2;
+            float s2 = pow(0.8 + 0.1 * t, 2.0);
+            float gl = max(road, conc * 0.5) * (0.35 + 0.65 * nB) * (1.0 - smoothstep(120.0, 220.0, dist));
+            c += gl * vec3(1.0, 0.36, 0.05) * 5.0 * exp(-dot(md, md) / s2) * min(1.0, 2.5 / s2 + 0.12) * (0.12 + pow(1.0 - max(-vd.y, 0.0), 4.0));
+          }
           gl_FragColor = vec4(air(c, length(vW - cameraPosition)), 1.0);
         }`,
     }),
@@ -1042,7 +1058,6 @@ export function atomic(c: EnvCtx): Surround {
         lay[i * 2 + 1] = m;
       }
       g.setAttribute("aLay", new THREE.BufferAttribute(lay, 2));
-      g.deleteAttribute("aFac");
       const ctr = g.boundingSphere!.center;
       const s = Math.min(5, Math.floor(((Math.atan2(ctr.z, ctr.x) + Math.PI) / (Math.PI * 2)) * 6));
       bucket[s].push(g);

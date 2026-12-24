@@ -2,7 +2,7 @@
 // (src/view/lightmapUV.ts), each face's texture layer (for bounce colour and emission) and the arena's lights
 // (data/lights.json) to runs/bake/<arena>.json, then runs Blender headless (tools/blender/bake_light.py: Cycles,
 // diffuse direct + indirect, no albedo) which writes public/light/<arena>.png (RGBM, range in the meta) and
-// public/light/<arena>.json (geometry hash, so a stale bake is ignored). Usage: pnpm bake [arena ...|all] [--samples N]
+// public/light/<arena>.json (geometry hash, so a stale bake is ignored), and <arena>.d.png (light direction + AO). Usage: pnpm bake [arena ...|all] [--samples N]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,16 +19,18 @@ import lights from "../data/lights.json" with { type: "json" };
 import { shopBays } from "../src/view/shopBays.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
-import { MATS, matOf } from "../src/view/matNames.ts";
-type MatMap = { top?: string; side?: string; base?: string; baseH?: number };
+import { MATS, matOf, skinOf, type Skin } from "../src/view/matNames.ts";
+type MatMap = { top?: string; side?: string; under?: string; base?: string; baseH?: number };
 /** Bake presets (docs/decisions.md "Bake speed"). */
 type Preset = { samples: number; q: { adaptive?: number; minSamples?: number; denoise?: boolean } };
 const LEGACY: Preset = { samples: 256, q: {} };
-const FULL: Preset = { samples: 256, q: {} };
+// (narrow lamps leave blotches at 256 raw samples; half as many, denoised, are cleaner and quicker)
+const FULL: Preset = { samples: 128, q: { denoise: true } };
 const DRAFT: Preset = { samples: 16, q: { denoise: true } };
 type TexArena = {
   layers: Record<string, { glow?: number; bakeGlow?: number }>;
   mats: Record<string, MatMap>;
+  skins?: Record<string, Skin>;
   ceil?: string;
 };
 
@@ -106,10 +108,15 @@ for (const name of list) {
         : // bakeGlow: a fitting's lens whose light is already a lamp in data/lights.json
           (tex.layers[s]?.bakeGlow ?? tex.layers[s]?.glow ?? 0);
   void shared;
-  const layerOf = (m: number, ny: number): string | undefined => {
+  const skinNames = new Map(Object.keys(tex.skins ?? {}).map((n, i) => [n, i]));
+  const skinDefs = Object.values(tex.skins ?? {});
+  const layerOf = (m: number, ny: number, part: (typeof tris)[number]["part"]): string | undefined => {
+    const s = skinDefs[skinOf(skinNames, part, m)];
+    const own = typeof s === "string" ? s : s && (ny > 0.5 ? s.top : ny < -0.5 ? (s.under ?? s.side) : s.side);
+    if (own) return own;
     const mm = matOf(tex.mats, MATS[m]);
     const top = mm.top ?? mm.side;
-    if (ny < -0.5 && tex.ceil) return tex.ceil;
+    if (ny < -0.5 && (mm.under ?? tex.ceil)) return mm.under ?? tex.ceil;
     return ny > 0.5 ? top : (mm.side ?? top);
   };
   const files: string[] = [];
@@ -135,7 +142,7 @@ for (const name of list) {
       ny = uz * vx - ux * vz,
       nz = ux * vy - uy * vx;
     const ny1 = ny / (Math.hypot(nx, ny, nz) || 1);
-    const L = layerOf(t.mat, ny1);
+    const L = layerOf(t.mat, ny1, t.tex ? undefined : t.part);
     face.push(L ? fileIdx(file(L)) : -1, glowOf(L), t.mat);
   }
   const L0 = ((lights as Record<string, unknown>)[name] ?? (lights as Record<string, unknown>)[texName] ?? {}) as {
@@ -170,8 +177,9 @@ for (const name of list) {
       files.map((f) => (existsSync(f) ? sha(readFileSync(f)) : "-")).join(","),
   );
   const cached = join(CACHE, key);
-  if (!flag("no-cache") && existsSync(`${cached}.png`) && existsSync(`${cached}.json`)) {
+  if (!flag("no-cache") && existsSync(`${cached}.d.png`) && existsSync(`${cached}.json`)) {
     copyFileSync(`${cached}.png`, `${outDir}/${name}.png`);
+    copyFileSync(`${cached}.d.png`, `${outDir}/${name}.d.png`);
     copyFileSync(`${cached}.json`, `${outDir}/${name}.json`);
     console.log(`${name}: unchanged since an earlier bake, copied from the cache (${key.slice(0, 10)})`);
     continue;
@@ -195,11 +203,14 @@ for (const name of list) {
       encoding: "utf8",
     },
   );
-  const lines = log.split("\n").filter((l) => /^(device|scene|baked|chart|oidn|denoise|layer|png|wrote)/.test(l));
+  const lines = log
+    .split("\n")
+    .filter((l) => /^(device|scene|baked|chart|oidn|denoise|direction|layer|png|wrote)/.test(l));
   console.log(flag("verbose") ? log : lines.map((l) => `  ${l}`).join("\n"));
   if (!flag("no-cache")) {
     mkdirSync(CACHE, { recursive: true });
     copyFileSync(`${outDir}/${name}.png`, `${cached}.png`);
+    copyFileSync(`${outDir}/${name}.d.png`, `${cached}.d.png`);
     copyFileSync(`${outDir}/${name}.json`, `${cached}.json`);
   }
   console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${outDir}/${name}.png`);

@@ -84,6 +84,8 @@ export class Controls {
   private upLatch = [false, false, false, false];
   private downLatch = [false, false, false, false];
   private flick = [0, 0, 0, 0];
+  /** When a key was last pressed (s, the poll's clock). */
+  private keyAt = -Infinity;
 
   constructor() {
     new ProCon2Waker();
@@ -98,6 +100,8 @@ export class Controls {
     });
     attachDom(this.input.keyboard);
     window.addEventListener("keydown", (e) => {
+      this.keyAt = performance.now() / 1000;
+      this.input.keyboardEnabled = true;
       if (e.code === "KeyH" && e.ctrlKey) void requestHidPads(this.gc, this.pro);
     });
   }
@@ -112,7 +116,9 @@ export class Controls {
     return this.touch ? this.input.seatOf(TOUCH_HANDLE) : -1;
   }
 
-  poll(now: number): void {
+  /** `battle`: a battle is on and no menu over it. */
+  poll(now: number, battle = false): void {
+    this.input.keyboardEnabled = !battle || this.keysWanted(now);
     this.input.poll(now);
     const touch = this.touch;
     if (touch) {
@@ -137,6 +143,17 @@ export class Controls {
         else this.downLatch[i] = true;
       } else if (Math.abs(y) < REARM) this.flick[i] = 0;
     });
+  }
+
+  /**
+   * Whether the keyboard halves are worth reading in a battle: one is seated, was the last device used, or a key was
+   * pressed in the last half minute. On pads and phones they are not, and reading them (every bound key of both, each
+   * frame) is most of the poll. A key press turns them on again before the next poll, so no press is missed.
+   */
+  private keysWanted(now: number): boolean {
+    if (now - this.keyAt < 30 || this.input.lastDevice?.startsWith("keyboard")) return true;
+    for (const h of this.input.seatMap()) if (h?.startsWith("keyboard")) return true;
+    return false;
   }
 
   /** Forget presses made while the game doesn't step (pause menus: the d-pad moves the cursor there). */

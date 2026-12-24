@@ -3,7 +3,7 @@
 // - GPU memory: every WebGL2 texture and renderbuffer allocation is tracked at the context (texStorage / texImage /
 //   compressedTexImage / generateMipmap / renderbufferStorage, freed on delete), so the number is what the game
 //   really asked the driver for, whatever three.js or a cache holds on to: `__probe.gpu()` -> { texMB, rbMB, textures,
-//   top: [...] }. Sizes are the formats' nominal ones (BC7 / ASTC 4x4 1 byte a texel, RGBA8 4, RGBA16F 8, ...).
+//   top: [...] }, and `.raw()` lists them with their ids (texture.__id). Sizes are the formats' nominal ones (BC7 / ASTC 4x4 1 byte a texel, RGBA8 4, RGBA16F 8, ...).
 // - Long main-thread tasks (PerformanceObserver "longtask"): `__probe.long` = [{ t, ms }].
 // - CPU-side copies: `__probe.buffers()` sums the ArrayBuffers the scene's textures still hold (compressed mips kept
 //   for a re-upload), which the JS heap figure doesn't include.
@@ -47,6 +47,13 @@ export const PROBE = `(() => {
   wrap("compressedTexImage2D", (gl, a) => { const r = rec(gl, a[0]); if (!r || r.fixed) return; set(r, a[0], a[1], a[3] * a[4] * bpp(a[2]), a[3], a[4], 1, a[2]); });
   wrap("compressedTexImage3D", (gl, a) => { const r = rec(gl, a[0]); if (!r || r.fixed) return; set(r, a[0], a[1], a[3] * a[4] * a[5] * bpp(a[2]), a[3], a[4], a[5], a[2]); });
   wrap("generateMipmap", (gl, [target]) => { const r = rec(gl, target); if (r && !r.fixed) r.mip = 4 / 3; });
+  // vertex / index buffers
+  const vbufs = new Map();
+  const ocb = G.createBuffer;
+  G.createBuffer = function () { const b = ocb.call(this); if (b) b.__id = nextId++; return b; };
+  wrap("bindBuffer", (gl, [target, b]) => (st(gl).bound["b" + target] = b));
+  wrap("bufferData", (gl, [target, d]) => { const b = st(gl).bound["b" + target]; if (b) vbufs.set(b.__id, typeof d === "number" ? d : d ? d.byteLength : 0); });
+  wrap("deleteBuffer", (gl, [b]) => b && vbufs.delete(b.__id));
   const orb = G.createRenderbuffer;
   G.createRenderbuffer = function () { const t = orb.call(this); if (t) { t.__id = nextId++; live.set(t.__id, { levels: {}, mip: 1, w: 0, h: 0, d: 1, fmt: 0, kind: "rb" }); } return t; };
   wrap("deleteRenderbuffer", (gl, [t]) => t && live.delete(t.__id));
@@ -81,8 +88,9 @@ export const PROBE = `(() => {
       rows.push([b, (b / 1e6).toFixed(1) + "MB " + r.kind + " " + r.w + "x" + r.h + (r.d > 1 ? "x" + r.d : "") + " 0x" + r.fmt.toString(16) + (names.has(id) ? " " + names.get(id) : "")]);
     }
     rows.sort((a, b) => b[0] - a[0]);
-    return { texMB: Math.round(tex / 1e5) / 10, rbMB: Math.round(rb / 1e5) / 10, textures: n, top: rows.slice(0, top).map((r) => r[1]) };
+    return { texMB: Math.round(tex / 1e5) / 10, rbMB: Math.round(rb / 1e5) / 10, bufMB: Math.round([...vbufs.values()].reduce((a, b) => a + b, 0) / 1e5) / 10, textures: n, top: rows.slice(0, top).map((r) => r[1]) };
   };
+  P.raw = () => [...live].map(([id, r]) => ({ id, mb: bytes(r) / 1e6, w: r.w, h: r.h, d: r.d, fmt: r.fmt, kind: r.kind })).sort((a, b) => b.mb - a.mb);
   P.buffers = () => {
     const rb = window.rb;
     if (!rb || !rb.renderer) return 0;

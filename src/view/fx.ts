@@ -22,6 +22,7 @@ import { MineViews } from "./fx/mines.ts";
 import { RoundViews } from "./fx/rounds.ts";
 import { SonicView } from "./fx/sonic.ts";
 import { BoomView } from "./fx/boom.ts";
+import { rnd } from "./rand.ts";
 
 /** Pickup light beams, all in one instanced draw (instance colour = the weapon colour). */
 function beamMaterial(gain: number): THREE.ShaderMaterial {
@@ -334,7 +335,7 @@ export class Fx {
       );
     void color;
     this.root.add(icon);
-    return { icon, acc: Math.random() };
+    return { icon, acc: rnd() };
   }
 
   /** Ground under a point: y (and the normal / surface in gHit), or null. */
@@ -484,7 +485,7 @@ export class Fx {
         0,
         dc,
       );
-      if (kind !== "gatling" || Math.random() < 0.3)
+      if (kind !== "gatling" || rnd() < 0.3)
         S.burst(FX.chips, Math.round(4 * big), x, y, z, nx, ny, nz, 1, -1e5, 0, 0, 0, dc.multiplyScalar(0.6));
     }
     if (kind === "plasma") {
@@ -827,10 +828,10 @@ export class Fx {
       }
       obj.visible = true;
       obj.position.set(p.x, p.y + 0.5, p.z);
-      const a = Math.random() * Math.PI * 2;
-      const s = 6 + Math.random() * 10;
-      d.vel.set(Math.cos(a) * s, 8 + Math.random() * 10, Math.sin(a) * s);
-      d.spin.set(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6);
+      const a = rnd() * Math.PI * 2;
+      const s = 6 + rnd() * 10;
+      d.vel.set(Math.cos(a) * s, 8 + rnd() * 10, Math.sin(a) * s);
+      d.spin.set(rnd() * 12 - 6, rnd() * 12 - 6, rnd() * 12 - 6);
       d.life = 3.5;
       d.acc = 0;
     }
@@ -924,7 +925,7 @@ export class Fx {
         const nx = x - dx * back,
           ny = y - dy * back,
           nz = z - dz * back;
-        const flick = 0.8 + Math.random() * 0.4;
+        const flick = 0.8 + rnd() * 0.4;
         tint.copy(hx(s.meteor ? "#ff8a30" : "#fff0d0")).multiplyScalar(4 * flick * (s.meteor ? 1.6 : 1));
         L.put(
           nx,
@@ -1126,13 +1127,13 @@ export class Fx {
           0,
           FX.shotArc,
           FX.shotArc.tile,
-          Math.random() * 6.3,
+          rnd() * 6.3,
           -1e5,
           this.now,
           1,
           tint.copy(wc).lerp(WHITE, 0.3).multiplyScalar(3),
         );
-        if (Math.random() < dt * 40)
+        if (rnd() < dt * 40)
           this.glow.burst(FX.plasmaShed, 1, x, y, z, 0, 0, 0, 1, -1e5, vx, vy, vz, tint.copy(wc).multiplyScalar(1.5));
         this.underGlow(x, y, z, wc, 7, 0.7);
       }
@@ -1220,9 +1221,9 @@ export class Fx {
         this.glow.burst(
           FX.mote,
           1,
-          x + (Math.random() - 0.5) * 2,
+          x + (rnd() - 0.5) * 2,
           y - 0.8,
-          z + (Math.random() - 0.5) * 2,
+          z + (rnd() - 0.5) * 2,
           0,
           0,
           0,
@@ -1336,7 +1337,7 @@ export class Fx {
           while (c.wreckAcc >= 1) {
             c.wreckAcc -= 1;
             S.burst(FX.wreckSmoke, 1, p.x, p.y + 0.8, p.z, 0, 0, 0, 1, wy);
-            if (Math.random() < 0.6) S.burst(FX.fire, 1, p.x, p.y + 0.5, p.z, 0, 0, 0, 1.4, wy);
+            if (rnd() < 0.6) S.burst(FX.fire, 1, p.x, p.y + 0.5, p.z, 0, 0, 0, 1.4, wy);
           }
           this.underGlow(p.x, p.y, p.z, tint2.copy(hx("#ff7a2a")), 7, 0.45 + 0.15 * Math.sin(time * 13 + i));
         }
@@ -1365,8 +1366,8 @@ export class Fx {
             c.fireAcc -= 1;
             S.burst(FX.fire, 1, ex, ey - 0.1, ez, 0, 0, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
           }
-          if (Math.random() < dt * 6) G.burst(FX.embers, 2, ex, ey, ez, 0, 0, 0, 0.6, -1e5, b.vel.x, b.vel.y, b.vel.z);
-        } else if (hpk < 0.35 && Math.random() < dt * 2)
+          if (rnd() < dt * 6) G.burst(FX.embers, 2, ex, ey, ez, 0, 0, 0, 0.6, -1e5, b.vel.x, b.vel.y, b.vel.z);
+        } else if (hpk < 0.35 && rnd() < dt * 2)
           G.burst(FX.hubSparks, 4, ex, ey, ez, 0, 1, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
       }
       // wheels: skid marks, tyre smoke / spray, missing-wheel hubs
@@ -1426,7 +1427,7 @@ export class Fx {
               0,
               -1e5,
               this.now,
-              0.6 + Math.random() * 0.3,
+              0.6 + rnd() * 0.3,
               tint2.copy(hx("#ff8a30")),
             );
           } else skid.live = hot.live = false;
@@ -1487,7 +1488,7 @@ export class Fx {
             1,
           );
         }
-        if (Math.random() < dt * 40)
+        if (rnd() < dt * 40)
           G.burst(
             FX.boostSpark,
             1,
@@ -1525,13 +1526,13 @@ export class Fx {
         }
       } else c.tips[0].live = c.tips[1].live = false;
       // repair: green plus signs rising round the car for a second
-      if (this.now - c.repairT < 1.2 && Math.random() < dt * 30)
+      if (this.now - c.repairT < 1.2 && rnd() < dt * 30)
         G.burst(
           FX.plus,
           1,
-          b.pos.x + (Math.random() - 0.5) * 3,
+          b.pos.x + (rnd() - 0.5) * 3,
           b.pos.y,
-          b.pos.z + (Math.random() - 0.5) * 4,
+          b.pos.z + (rnd() - 0.5) * 4,
           0,
           0,
           0,

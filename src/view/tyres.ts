@@ -6,8 +6,9 @@
 // Nano Banana 3 sheet (tools/tyres.py: public/models/cars/tyres.webp albedo + tyres_n.webp normals, tyres.json the
 // tread heights round the tyre): the second uv set picks the part's tread band and the HYPERGRIP sidewall band; the
 // off-road and all-terrain knobs also shape the silhouette. At speed the tread is blurred along the tyre (several
-// taps, a mip bias) and its normals fade, so spinning tyres never strobe (setWheelSpin).
+// taps, a mip bias) and its normals fade, so spinning tyres never strobe (wheelSpin).
 import * as THREE from "three";
+import { loadImage } from "./images.ts";
 
 export const TYRE_KINDS = ["stock", "allterrain", "offroad", "slicks", "proslicks"];
 /** Atlas rows in a 1024-row layout (shipped at 512): band i at rows 8 + 170 i (160 tall); band 5 is the sidewall;
@@ -42,19 +43,11 @@ const geos = new Map<string, THREE.BufferGeometry>();
 let crowns: number[][] = [];
 
 export async function loadTyres(): Promise<void> {
-  const tl = new THREE.TextureLoader();
   const [a, n, j] = await Promise.all([
-    tl.loadAsync("models/cars/tyres.webp"),
-    tl.loadAsync("models/cars/tyres_n.webp"),
+    loadImage("models/cars/tyres.webp", { srgb: true, aniso: 4, wrapS: THREE.RepeatWrapping }),
+    loadImage("models/cars/tyres_n.webp", { aniso: 4, wrapS: THREE.RepeatWrapping }),
     fetch("models/cars/tyres.json").then((r) => r.json() as Promise<{ crown: number[][] }>),
   ]);
-  for (const t of [a, n]) {
-    t.flipY = false;
-    t.wrapS = THREE.RepeatWrapping;
-    t.anisotropy = 4;
-  }
-  a.colorSpace = THREE.SRGBColorSpace;
-  n.colorSpace = THREE.NoColorSpace;
   alb = a;
   nrm = n;
   crowns = j.crown;
@@ -204,6 +197,45 @@ function build(kind: number): THREE.BufferGeometry {
   return g;
 }
 
+type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
+
+/** The wheel's look, shared by the plain material and the batch's (whose per-wheel values are flat varyings). */
+function patchFragment(sh: Shader, inputs: string): void {
+  sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", `#include <common>\n${inputs}\nuniform sampler2D uTyre;`)
+    .replace(
+      "#include <lights_fragment_end>",
+      "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * (vColor.g > 0.5 ? vec3(dot(uLocal, vec3(0.3, 0.59, 0.11))) : uLocal);",
+    )
+    .replace(
+      "#include <opaque_fragment>",
+      `float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+      if (vColor.g > 0.5) {
+        // rubber stays near-black and neutral under coloured arena light: a grey rim sheen, the colour mostly drained
+        outgoingLight += 0.12 * vec3(dot(uRim, vec3(0.3, 0.59, 0.11))) * fres;
+        outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), 0.75);
+      } else outgoingLight += 0.6 * uRim * fres;
+      #include <opaque_fragment>`,
+    )
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      if (vColor.r > 0.5) diffuseColor.rgb *= uTint;
+      else if (vColor.g > 0.5) {
+        // the tread / sidewall, blurred round the tyre while it spins (no strobing)
+        float bias = clamp(log2(1.0 + uBlur * 60.0), 0.0, 1.5);
+        vec3 s = vec3(0.0);
+        for (int i = 0; i < 5; i++)
+          s += texture2D(uTyre, vNormalMapUv + vec2((float(i) / 4.0 - 0.5) * uBlur, 0.0), bias).rgb;
+        diffuseColor.rgb = s * (1.5 / 5.0) * (1.0 - 4.0 * min(uBlur, 0.06));
+      }`,
+    )
+    .replace(
+      "#include <specularmap_fragment>",
+      "float specularStrength = vColor.r > 0.5 ? 0.6 + 0.4 * diffuseColor.g : vColor.g > 0.5 ? 0.35 : 0.08;",
+    );
+}
+
 /** The wheel material: the rim face from the rim atlas cell `rim` (tinted), the tyre from the tyre atlas. `lights`:
  * the body material's uLocal / uRim (the baked light where the car is, its rim light), so the wheels match the body. */
 export function tyreMaterial(
@@ -229,53 +261,57 @@ export function tyreMaterial(
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.fragmentShader = sh.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nuniform vec3 uTint, uLocal, uRim;\nuniform sampler2D uTyre;\nuniform float uBlur;",
-      )
-      .replace(
-        "#include <lights_fragment_end>",
-        "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * (vColor.g > 0.5 ? vec3(dot(uLocal, vec3(0.3, 0.59, 0.11))) : uLocal);",
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-        if (vColor.g > 0.5) {
-          // rubber stays near-black and neutral under coloured arena light: a grey rim sheen, the colour mostly drained
-          outgoingLight += 0.12 * vec3(dot(uRim, vec3(0.3, 0.59, 0.11))) * fres;
-          outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), 0.75);
-        } else outgoingLight += 0.6 * uRim * fres;
-        #include <opaque_fragment>`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        if (vColor.r > 0.5) diffuseColor.rgb *= uTint;
-        else if (vColor.g > 0.5) {
-          // the tread / sidewall, blurred round the tyre while it spins (no strobing)
-          float bias = clamp(log2(1.0 + uBlur * 60.0), 0.0, 1.5);
-          vec3 s = vec3(0.0);
-          for (int i = 0; i < 5; i++)
-            s += texture2D(uTyre, vNormalMapUv + vec2((float(i) / 4.0 - 0.5) * uBlur, 0.0), bias).rgb;
-          diffuseColor.rgb = s * (1.5 / 5.0) * (1.0 - 4.0 * min(uBlur, 0.06));
-        }`,
-      )
-      .replace(
-        "#include <specularmap_fragment>",
-        "float specularStrength = vColor.r > 0.5 ? 0.6 + 0.4 * diffuseColor.g : vColor.g > 0.5 ? 0.35 : 0.08;",
-      );
+    patchFragment(sh, "uniform vec3 uTint, uLocal, uRim;\nuniform float uBlur;");
   };
   m.customProgramCacheKey = () => "carwheel2";
   return m;
 }
 
-/** A car's wheels spinning at `w` rad/s (the fastest wheel) over a frame of `dt` s: tread blur and normal fade. */
-export function setWheelSpin(m: THREE.Material, w: number, dt: number): void {
-  const u = m.userData.u as { uBlur: { value: number } } | undefined;
-  if (!u) return;
+/** The batch's material (src/view/wheelBatch.ts): the same shader with each wheel's view-space matrices, rim cell,
+ * finish, blur, normal strength and light as instance attributes instead of uniforms. */
+export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial {
+  const m = tyreMaterial(rims, new THREE.Color());
+  const flat = "vec3 uTint, uLocal, uRim;\nflat varying float uBlur, uNormal;";
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTyre = { value: alb };
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>\nattribute vec4 i0, i1, i2, i3, i4, i5, i6;\nattribute vec3 i7, i8;\nflat varying ${flat}`,
+      )
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+        vMapUv = uv / 3.0 + vec2(i4.w, i5.w);
+        uTint = vec3(i0.w, i1.w, i2.w);
+        uBlur = i3.w;
+        uNormal = i6.w;
+        uLocal = i7;
+        uRim = i8;`,
+      )
+      .replace(
+        "#include <defaultnormal_vertex>",
+        "vec3 transformedNormal = mat3(i4.xyz, i5.xyz, i6.xyz) * objectNormal;",
+      )
+      .replace(
+        "#include <project_vertex>",
+        `vec4 mvPosition = vec4(transformed, 1.0);
+        mvPosition = mat4(i0.xyz, 0.0, i1.xyz, 0.0, i2.xyz, 0.0, i3.xyz, 1.0) * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;`,
+      );
+    patchFragment(sh, `flat varying ${flat}`);
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <normal_fragment_maps>",
+      THREE.ShaderChunk.normal_fragment_maps.replace("normalScale", "vec2(uNormal)"),
+    );
+  };
+  m.customProgramCacheKey = () => "carwheels";
+  return m;
+}
+
+/** Tread blur and normal strength of a wheel spinning at `w` rad/s over a frame of `dt` s. */
+export function wheelSpin(w: number, dt: number, out: { blur: number; k: number }): void {
   const du = Math.min(0.06, (Math.abs(w) * Math.max(dt, 1 / 240)) / (Math.PI * 2));
-  u.uBlur.value = du < 0.004 ? 0 : du;
-  const k = 1 - Math.min(1, Math.max(0, (du - 0.004) / 0.03));
-  (m as THREE.MeshPhongMaterial).normalScale.set(k, k);
+  out.blur = du < 0.004 ? 0 : du;
+  out.k = 1 - Math.min(1, Math.max(0, (du - 0.004) / 0.03));
 }

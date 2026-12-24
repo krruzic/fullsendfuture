@@ -10,6 +10,7 @@
 //   casings  ejected from the gatling's breech, bouncing and settling on the floor, then shrinking away (CPU, pooled)
 // Reads the world, never writes it. Nothing allocates per frame.
 import * as THREE from "three";
+import { loadImage } from "../images.ts";
 import { loadGlb } from "../assets.ts";
 import projData from "../../../data/projectiles.json" with { type: "json" };
 import type { GameEvent, Shot, World } from "../../sim/world.ts";
@@ -17,6 +18,7 @@ import type { Tuning } from "../../sim/tuning.ts";
 import { Tile } from "./atlas.ts";
 import { Mode, hx, spec, type Sprites } from "./sprites.ts";
 import { newHead, type TrailHead, type Trails } from "./trails.ts";
+import { rnd } from "../rand.ts";
 
 type Kind = "grenade" | "rocket" | "missile" | "casing";
 const ITEMS = projData.items as Record<Kind, { size: number[]; points: Record<string, number[]> }>;
@@ -222,10 +224,8 @@ export function loadRounds(): Promise<void> {
   loading ??= (async () => {
     const [g, mask] = await Promise.all([
       loadGlb("models/projectiles/projectiles.glb"),
-      new THREE.TextureLoader().loadAsync("models/projectiles/projectiles_mask.webp"),
+      loadImage("models/projectiles/projectiles_mask.webp"),
     ]);
-    mask.flipY = false;
-    mask.colorSpace = THREE.NoColorSpace;
     const geos: Partial<Record<Kind, THREE.BufferGeometry>> = {};
     let map: THREE.Texture | null = null;
     g.scene.traverse((o) => {
@@ -390,18 +390,18 @@ export class RoundViews {
     // out of the right side of the breech (the ammo box is on the left), up and a little back
     v.set(d.x, 0, d.z).normalize();
     v2.crossVectors(v, UP).normalize();
-    const r = Math.random();
+    const r = rnd();
     k.p.set(p.x - d.x * 1.0 + v2.x * 0.2, p.y - 0.05, p.z - d.z * 1.0 + v2.z * 0.2);
     k.v
       .set(bv.x, bv.y, bv.z)
       .addScaledVector(v2, 3 + r * 2)
-      .addScaledVector(UP, 2.5 + Math.random() * 1.5)
-      .addScaledVector(v, -1 - Math.random());
+      .addScaledVector(UP, 2.5 + rnd() * 1.5)
+      .addScaledVector(v, -1 - rnd());
     k.q.setFromUnitVectors(Z, v2);
-    k.w.set(Math.random() * 30 - 15, Math.random() * 30 - 15, Math.random() * 10 - 5);
+    k.w.set(rnd() * 30 - 15, rnd() * 30 - 15, rnd() * 10 - 5);
     const gy = this.hooks.ground(k.p.x, k.p.y, k.p.z, 6);
     k.floor = gy ?? -1e5;
-    k.life = 2.2 + Math.random() * 0.6;
+    k.life = 2.2 + rnd() * 0.6;
     k.rest = false;
     void car;
   }
@@ -531,7 +531,7 @@ export class RoundViews {
     if (!s.burnt) {
       // the motor sputters in its last 0.3 s
       const dying = Math.min(1, Math.max(0, (R.burn - age) / 0.3));
-      const k = 0.35 + 0.65 * dying * (Math.random() < 0.8 ? 1 : 0.3);
+      const k = 0.35 + 0.65 * dying * (rnd() < 0.8 ? 1 : 0.3);
       this.motor(nx, ny, nz, dx, dy, dz, 1, k, dt, now);
       this.puffs(st, nx, ny, nz, 0.35, P.rocketSmoke, 1);
       this.sys.trails.extend(st.head, nx, ny, nz, 0.22, 0.3, hx("#ffffff"), 0.35, 0.6, 0.9, 0.15);
@@ -628,8 +628,8 @@ export class RoundViews {
     now: number,
   ): void {
     const L = this.sys.live;
-    const f1 = 0.75 + Math.random() * 0.5,
-      f2 = 0.8 + Math.random() * 0.4;
+    const f1 = 0.75 + rnd() * 0.5,
+      f2 = 0.8 + rnd() * 0.4;
     // the outer flame: orange, ~1.6 m, its centre half a length behind the nozzle (a streak is centred on its point)
     const lo = 1.6 * size * k * f1;
     L.put(
@@ -709,7 +709,7 @@ export class RoundViews {
       tint.copy(hx("#ff9a50")),
     );
     // the plume: a few short-lived sparks blown back
-    if (Math.random() < dt * 45 * k)
+    if (rnd() < dt * 45 * k)
       this.sys.glow.burst(P.plume, 1, nx, ny, nz, -dx, -dy, -dz, size, -1e5, 0, 0, 0, tint.copy(hx("#ffc070")));
   }
 
@@ -799,9 +799,7 @@ export class RoundViews {
             c.v.y = -c.v.y * 0.35;
             c.v.x *= 0.5;
             c.v.z *= 0.5;
-            c.w
-              .multiplyScalar(0.6)
-              .add(v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(10));
+            c.w.multiplyScalar(0.6).add(v.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(10));
           } else {
             c.rest = true;
             // settle on its side

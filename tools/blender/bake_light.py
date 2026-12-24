@@ -4,7 +4,10 @@ Builds the arena mesh from the exported triangles with the lightmap UVs, a diffu
 mean colour, so bounce light is tinted) plus emission where the layer glows, the wall-foot glow strips as emitters,
 the arena's lights (data/lights.json), and bakes Cycles DIFFUSE (direct + indirect, no colour) = the light arriving at
 each texel. Charts are dilated into their padding, then the result is written as RGBM PNG (rgb * m * RANGE) by a
-tiny PNG writer (exact bytes, no colour management), with <out>.json = {hash, size, range}.
+tiny PNG writer (exact bytes, no colour management), with <out>.json = {hash, size, range}. A second map at half the
+size, <out>.d.png, says where that light comes from: rgb = the dominant direction (world, y up, 0.5 + 0.5 d; from how
+the irradiance changes when the shading normal is tilted), a = ambient occlusion within a few metres. The arena shader
+gets normal-mapped relief, highlights and contact shade from it.
 """
 import json, math, os, struct, sys, time, zlib
 import bpy
@@ -288,7 +291,7 @@ if L.get("blockers"):
 
 
 
-def chart_guide():
+def chart_guide(SIZE):
     """A flat colour per lightmap chart (charts sit >= 6 texels apart in the atlas: triangles whose texel boxes
     touch are one chart), black between them: the denoiser's albedo guide, so it never mixes two charts."""
     lab = np.zeros((SIZE, SIZE), dtype=np.int32)
@@ -350,14 +353,14 @@ def spread(a, valid, steps):
     return a
 
 
-def denoise(px):
+def denoise(px, SIZE=SIZE):
     """OpenImageDenoise over the baked atlas (few samples + this ~ many samples), guided per chart; texels the bake
     left empty stay empty. Falls back to the noisy bake when oidnDenoise is missing."""
     import subprocess, tempfile
 
     t1 = time.time()
     lit = px.max(axis=2) > 0
-    guide = chart_guide()
+    guide = chart_guide(SIZE)
     print(f"chart guide in {time.time() - t1:.1f}s")
     tmp = tempfile.mkdtemp(prefix="rbbake")
     try:
@@ -369,7 +372,7 @@ def denoise(px):
         t2 = time.time()
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
         print(f"oidn in {time.time() - t2:.1f}s")
-        out = np.clip(np.nan_to_num(read_pfm(tmp + "/o.pfm")), 0, RANGE)
+        out = np.clip(np.nan_to_num(read_pfm(tmp + "/o.pfm")), 0, None)
         out[~lit] = 0
         print(f"denoised in {time.time() - t1:.1f}s")
         return out
@@ -404,9 +407,111 @@ px = np.empty(SIZE * SIZE * 4, dtype=np.float32)
 lm.pixels.foreach_get(px)
 px = px.reshape(SIZE, SIZE, 4)[::-1, :, :3]  # top row first
 px = np.nan_to_num(np.clip(px, 0, RANGE))
+
+
+def direction_map():
+    """The light's dominant direction and the ambient occlusion, at half size (see the header)."""
+    S = SIZE // 2
+    t1 = time.time()
+    img2 = bpy.data.images.new("lmd", S, S, float_buffer=True, alpha=True)
+    # the shading normal, tilted: a vector per corner on the baked mesh (the occluder keeps its own normal)
+    names = ("n0", "n1", "n2")
+    k = 0.6
+    nv = np.zeros((n, 3), dtype=np.float32)
+    for t in range(n):
+        a, b, c = (Vector(verts[t * 3 + j]) for j in range(3))
+        w = (b - a).cross(c - a)
+        nv[t] = tuple(w.normalized()) if w.length > 1e-9 else (0, 0, 1)
+    ref = np.where(np.abs(nv[:, 2:3]) > 0.7, np.array([[1, 0, 0]], np.float32), np.array([[0, 0, 1]], np.float32))
+    ta = ref - nv * (ref * nv).sum(axis=1, keepdims=True)
+    ta /= np.linalg.norm(ta, axis=1, keepdims=True)
+    tb = np.cross(nv, ta)
+    tilt = [nv, (nv + k * ta) / math.sqrt(1 + k * k), (nv + k * tb) / math.sqrt(1 + k * k)]
+    for o, own in ((me, False), (ome, True)):
+        for i, nm in enumerate(names):
+            at = o.attributes.new(nm, "FLOAT_VECTOR", "CORNER")
+            at.data.foreach_set("vector", np.repeat(nv if own else tilt[i], 3, axis=0).astype(np.float32).ravel())
+    attrs = []
+    for m in mesh_mats:
+        nt = m.node_tree
+        for nd in nt.nodes:
+            if nd.type == "TEX_IMAGE":
+                nd.image = img2
+        an = nt.nodes.new("ShaderNodeAttribute")
+        an.attribute_type = "GEOMETRY"
+        dif = next(x for x in nt.nodes if x.type == "BSDF_DIFFUSE")
+        nt.links.new(an.outputs["Vector"], dif.inputs["Normal"])
+        attrs.append(an)
+    full = scene.cycles.samples
+    scene.cycles.samples = max(16, full // 3)
+    lum = []
+    for nm in names:
+        for an in attrs:
+            an.attribute_name = nm
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True, margin=3)
+        q = np.empty(S * S * 4, dtype=np.float32)
+        img2.pixels.foreach_get(q)
+        q = np.nan_to_num(np.clip(q.reshape(S, S, 4)[::-1, :, :3], 0, 64)) @ np.array([0.3, 0.55, 0.15], np.float32)
+        lum.append(q)
+    world.light_settings.distance = float(L.get("aoDist", 5))
+    scene.cycles.samples = max(16, full // 4)
+    bpy.ops.object.bake(type="AO", use_clear=True, margin=3)
+    q = np.empty(S * S * 4, dtype=np.float32)
+    img2.pixels.foreach_get(q)
+    ao = np.clip(q.reshape(S, S, 4)[::-1, :, 0], 0, 1)
+    q = denoise(np.repeat(ao[..., None], 3, axis=2), S)
+    ao = q[..., 0]
+    e3 = denoise(np.stack(lum, axis=2) + (np.max(lum, axis=0) > 0)[..., None] * 1e-5, S)
+    # each texel's face normal and tangents
+    fid = np.zeros((S, S), dtype=np.int32) - 1
+    for t in range(n):
+        us = np.array([uv[t * 6 + j * 2] * S for j in range(3)])
+        vs = np.array([uv[t * 6 + j * 2 + 1] * S for j in range(3)])
+        if us.max() < 3 and vs.max() < 3:
+            continue
+        x0, x1 = max(0, int(us.min()) - 3), min(S, int(us.max()) + 4)
+        y0, y1 = max(0, int(vs.min()) - 3), min(S, int(vs.max()) + 4)
+        X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        den = (vs[1] - vs[2]) * (us[0] - us[2]) + (us[2] - us[1]) * (vs[0] - vs[2])
+        if abs(den) < 1e-9:
+            continue
+        l0 = ((vs[1] - vs[2]) * (X - us[2]) + (us[2] - us[1]) * (Y - vs[2])) / den
+        l1 = ((vs[2] - vs[0]) * (X - us[2]) + (us[0] - us[2]) * (Y - vs[2])) / den
+        inside = np.minimum(np.minimum(l0, l1), 1 - l0 - l1)
+        reg = fid[y0:y1, x0:x1]
+        reg[(inside > -0.02) | ((inside > -0.6) & (reg < 0))] = t
+    lit = fid >= 0
+    f = np.maximum(fid, 0)
+    g1 = (e3[..., 1] * math.sqrt(1 + k * k) - e3[..., 0]) / k
+    g2 = (e3[..., 2] * math.sqrt(1 + k * k) - e3[..., 0]) / k
+    v = nv[f] * np.maximum(e3[..., 0], 1e-5)[..., None] + ta[f] * g1[..., None] + tb[f] * g2[..., None]
+    v /= np.maximum(np.linalg.norm(v, axis=2, keepdims=True), 1e-8)
+    v = np.stack([v[..., 0], v[..., 2], -v[..., 1]], axis=2)  # blender (z up) -> three (y up)
+    # neighbours averaged (inside a chart: the same face normal): noise cancels, and where the light comes from many
+    # sides the vector gets shorter, which is how the shader knows it has no highlight there
+    acc, cnt = v * lit[..., None], lit.astype(np.float32)
+    fn = nv[f]
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            if not (dx or dy):
+                continue
+            w = np.exp(-(dx * dx + dy * dy) / 3.0) * (np.roll(lit, (dy, dx), (0, 1)) & lit)
+            w = w * ((fn * np.roll(fn, (dy, dx), (0, 1))).sum(axis=2) > 0.8)
+            acc = acc + np.roll(v, (dy, dx), (0, 1)) * w[..., None]
+            cnt = cnt + w
+    v = acc / np.maximum(cnt, 1e-4)[..., None]
+    o = np.zeros((S, S, 4), dtype=np.float32)
+    o[..., :3] = np.where(lit[..., None], v * 0.5 + 0.5, 0.5)
+    o[..., 3] = np.where(lit, np.maximum(ao, 0.004), 1)
+    scene.cycles.samples = full
+    print(f"direction + AO map in {time.time() - t1:.1f}s")
+    return np.round(np.clip(o, 0, 1) * 255).astype(np.uint8)
+
+
+dmap = direction_map()
 # draft bakes: OpenImageDenoise first (on the raw samples), then the arena's own blur below
 if Q.get("denoise"):
-    px = denoise(px)
+    px = np.clip(denoise(px), 0, RANGE)
 # denoise (lights.json `denoise`: gaussian sigma in texels): many small lamps under low ceilings leave sampling noise;
 # a blur over the lit texels only (normalised by coverage, so charts don't darken at their edges)
 sig = float(L.get("denoise", 0) or 0)
@@ -452,6 +557,7 @@ def write_png(path, a):
 
 t_w = time.time()
 write_png(out + ".png", img)
+write_png(out + ".d.png", dmap)
 print(f"png written in {time.time() - t_w:.1f}s")
 meta = {"hash": D["hash"], "size": SIZE, "density": round(D["density"], 4), "range": RANGE, "exposure": L.get("exposure", 1)}
 if Q.get("draft"):

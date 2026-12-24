@@ -14,6 +14,7 @@ import type { CollisionWorld } from "../sim/collide.ts";
 import type { Car } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import type { Pose } from "./poses.ts";
+import { rnd } from "./rand.ts";
 
 const TAU = Math.PI * 2;
 const D2R = Math.PI / 180;
@@ -58,7 +59,7 @@ export class ChaseCam {
   shake = 0;
   /** Last frame's boom: its full length, the length it has, the clear length (tools/camaudit.ts). */
   readonly boomInfo = { full: 0, now: 0, clear: 0 };
-  private seed = Math.random() * 100;
+  private seed = rnd() * 100;
   private init = false;
   private yaw = new Spring();
   private elev = new Spring();

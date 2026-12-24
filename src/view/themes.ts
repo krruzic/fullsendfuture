@@ -1,6 +1,8 @@
 // Arena themes (docs/style.md): each arena's palette, sky, fog, grade and the small lights that aren't baked, taken
 // from its ROM still (ref/rom/). Dark, moody, coloured light: the baked lightmap (data/lights.json, pnpm bake) does
 // the arena's lighting; the key / fill here only light cars and props, the grade pulls each arena toward its still.
+import type { Probe } from "./probes.ts";
+
 export interface Theme {
   /** Flat colours before the textures load (or for untextured faces). */
   floor: string;
@@ -55,6 +57,28 @@ export interface Theme {
   contrast: number;
   lift: string;
   gain: string;
+  /** The arena shader's surface response: reflections, the baked light's highlights, normal-map relief under it, and
+   * how far above white the emissive faces sit (1, 1, 0.85, 2). */
+  reflect?: number;
+  keySpec?: number;
+  relief?: number;
+  emit?: number;
+  /** Reflection probes (src/view/probes.ts), first match wins; default one over the middle of the arena. */
+  probes?: Probe[];
+  /** The air (the grade pass, from the depth): colour, density per m at height y0, scale height h (m), the light in it
+   * toward `sun` (dir, colour, g = how tight round it), and the most it may hide (0..1). */
+  air?: {
+    color: string;
+    density: number;
+    y0: number;
+    h: number;
+    max?: number;
+    sun?: { dir: [number, number, number]; color: string; g: number };
+  };
+  /** Eye adaptation per view: the baked level the exposure is set for, and how far it follows (0 none). */
+  adapt?: [number, number];
+  /** Bloom strength and the width of its glow (0..1). */
+  bloom?: [number, number];
   /** Strength of the pickup beams (default 1): under a dark sky they outshine the arena's own lighting. */
   beams?: number;
   /** Mood extras in the arena shader, off unless set. Ice (Mat.Ice) glowing from within: colour, strength. */
@@ -176,7 +200,7 @@ const base: Theme = {
   fillColor: "#a0a8c0",
   grime: 0.8,
   headlights: "#fff1d8",
-  headlightPower: 2.2,
+  headlightPower: 15,
   rim: "#9ab8ff",
   rimPower: 0.35,
   carFloor: 0.1,
@@ -195,8 +219,11 @@ export const THEMES: Record<string, Theme> = {
     // a night event under floodlights: a hard cool-white key from the two north towers (the bake), warm sodium
     // shade, slow coloured spill off the two video screens, lit haze in the bowl under a dark sky
     exposure: 1.0,
-    fill: 0.4,
-    fillColor: "#c8a070",
+    contrast: 1.12,
+    saturation: 1.02,
+    fill: 0.16,
+    fillColor: "#b89878",
+    adapt: [0.34, 0.18],
     neonA: "#ff9a3a",
     skyTop: "#02030a",
     skyHorizon: "#0b0f1c",
@@ -232,14 +259,24 @@ export const THEMES: Record<string, Theme> = {
       power: 0.55,
       ref: 160,
     },
+    air: {
+      color: "#1a2230",
+      density: 0.0016,
+      y0: 0,
+      h: 24,
+      max: 0.59,
+      sun: { dir: [0.12, 0.45, 0.83], color: "#2c3a50", g: 0.35 },
+    },
+    probes: [{ p: [0, 8, 30], box: [-112, 0, -112, 112, 60, 112] }],
   },
   // Battle 2: an aircraft hangar on the night shift: every other high-bay is off, so the teal floor is pools of
   // white light with steel-blue shade between; sodium work light under the mezzanines, the moon through the
   // skylights, the apron's floods through the open doors (data/lights.json melee, tools/meleelights.py)
   melee: {
     ...base,
-    fill: 0.2,
-    fillColor: "#7088b8",
+    adapt: [0.22, 0.18],
+    fill: 0.1,
+    fillColor: "#8494b4",
     exposure: 0.95,
     neonA: "#40d0ff",
     skyTop: "#020406",
@@ -257,20 +294,23 @@ export const THEMES: Record<string, Theme> = {
     hemiSky: "#6088b0",
     rim: "#80d0ff",
     contrast: 1.08,
-    saturation: 1.0,
+    saturation: 0.88,
     gain: "#f6f8ff",
     lift: "#06204a",
     warmNeutral: 0.92,
+    air: { color: "#1c2834", density: 0.0022, y0: 0, h: 16, max: 0.51 },
+    probes: [{ p: [-20, 4, 20], box: [-105, -2, -75, 105, 25, 75] }],
   },
   // Battle 3: a covered ice hall: pale grey-blue floor, white lattice skylights, dark panel blocks with cyan windows
   tundra: {
     ...base,
+    adapt: [0.3, 0.18],
     // polar night (docs/handoff/mood-tundra.md): a low moon in the west-north-west is the key (long shadows down the arena, a
     // glitter path along the river), the aurora in the north fills the shade green, sodium lamps make warm islands
-    fill: 0.12,
-    fillColor: "#5f9ed8",
-    exposure: 1.15,
-    contrast: 1.1,
+    fill: 0.08,
+    fillColor: "#84a4d0",
+    exposure: 0.9,
+    contrast: 1.14,
     neonA: "#a0e8ff",
     skyTop: "#03050d",
     skyHorizon: "#16264a",
@@ -293,14 +333,23 @@ export const THEMES: Record<string, Theme> = {
     iceGlow: { color: "#3fd8ff", power: 0.32 },
     glint: { dir: [-0.82, 0.5, 0.28], color: "#dce8ff", power: 0.9, lit: 0.3 },
     lensTint: true,
+    air: {
+      color: "#2a3a5c",
+      density: 0.0022,
+      y0: 0,
+      h: 20,
+      max: 0.64,
+      sun: { dir: [-0.82, 0.5, 0.28], color: "#4a5c84", g: 0.5 },
+    },
   },
   // Battle 4: mottled olive / blue floor, ornate walls with round emblems lit green, yellow and blue, a domed reactor
   atomic: {
     ...base,
+    adapt: [0.25, 0.18],
     // mood (docs/handoff/mood-atomic.md): moonlit blue shade, sodium at the yard wall, the shaft's green in the middle
-    exposure: 1.45,
-    fill: 0.3,
-    fillColor: "#6c88c8",
+    exposure: 1.6,
+    fill: 0.18,
+    fillColor: "#8496bc",
     neonA: "#5aff3a",
     skyTop: "#03050c",
     skyHorizon: "#1a2028",
@@ -314,7 +363,7 @@ export const THEMES: Record<string, Theme> = {
     sun: "#c8d8f0",
     hemiSky: "#6888a8",
     rim: "#90ffd0",
-    saturation: 0.95,
+    saturation: 0.9,
     gain: "#fff4e6",
     lift: "#0c1a30",
     // under the shaft's pool (-42): the default plane at -25 hid the bottom 17 m of the shaft
@@ -322,12 +371,22 @@ export const THEMES: Record<string, Theme> = {
     corePulse: { r0: 26, r1: 62, amp: 0.16, rate: 1.0 },
     beacons: { r: 113.8, y: 10.75, n: 8, off: 22.5, rate: 0.8, color: "#ff2a12", power: 26, reach: 44 },
     lowFog: { k: 1.6, h: 5 },
+    air: {
+      color: "#243038",
+      density: 0.0025,
+      y0: 0,
+      h: 14,
+      max: 0.64,
+      sun: { dir: [-0.55, 0.5, 0.62], color: "#34404c", g: 0.4 },
+    },
+    probes: [{ p: [44, 5, 44], box: [-116, 0, -116, 116, 60, 116] }],
   },
   // Battle 5: grey streets with yellow lines, brick buildings, a green-lit tunnel; a lavender dusk
   downtown: {
     ...base,
-    fill: 0.14,
-    fillColor: "#8088d0",
+    adapt: [0.3, 0.18],
+    fill: 0.09,
+    fillColor: "#9094b8",
     neonA: "#60ff90",
     skyTop: "#141428",
     skyHorizon: "#5a5878",
@@ -355,19 +414,37 @@ export const THEMES: Record<string, Theme> = {
     hemiSky: "#8088c8",
     hemi: 0.8,
     rim: "#d0c8ff",
-    exposure: 1.45,
-    saturation: 0.96,
+    exposure: 1.12,
+    saturation: 0.8,
     contrast: 1.08,
     gain: "#fff2e4",
     lift: "#1a2050",
+    air: {
+      color: "#4a4258",
+      density: 0.0021,
+      y0: 0,
+      h: 24,
+      max: 0.64,
+      sun: { dir: [-0.85, 0.12, 0.42], color: "#94603f", g: 0.5 },
+    },
+    probes: [
+      { p: [0, 3, -88], box: [-20, -1, -105, 20, 6.8, -72] },
+      { p: [32, 3, -92], box: [-43, -1, -130, 43, 40, -54] },
+      { p: [10, 12, 10], box: [-65, 7, -130, 65, 60, 130] },
+    ],
   },
   // Battle 6: a civic square at blue hour: granite under a deep blue sky (the key), warm light from the tower's
   // glass, the canopy and the deck's strips, an amber tunnel, an aqua fountain, clean white floods
   plaza: {
     ...base,
-    exposure: 1.75,
-    fill: 0.9,
-    fillColor: "#6f92dc",
+    emit: 1,
+    reflect: 0.8,
+    relief: 0.6,
+    keySpec: 0.45,
+    adapt: [0.25, 0.18],
+    exposure: 1.94,
+    fill: 0.32,
+    fillColor: "#86a0cc",
     neonA: "#40a0ff",
     skyTop: "#1a2a58",
     skyHorizon: "#4a6498",
@@ -396,14 +473,27 @@ export const THEMES: Record<string, Theme> = {
     contrast: 1.07,
     gain: "#fff6ea",
     lift: "#0c1c3a",
+    air: {
+      color: "#2c3e5c",
+      density: 0.0025,
+      y0: 0,
+      h: 20,
+      max: 0.64,
+      sun: { dir: [-0.94, 0.1, 0.33], color: "#4c7484", g: 0.45 },
+    },
+    probes: [
+      { p: [0, 2.6, 0], box: [-46, -1, -8, 46, 5.4, 8] },
+      { p: [-80, 2.6, 82], box: [-106, -1, 58, -54, 6.6, 106] },
+      { p: [-50, 4, -30], box: [-106, 0, -106, 106, 60, 106] },
+    ],
   },
   // Battle 7: night streets with a purple tint under an orange smoggy sky, brick warehouses, yellow centre lines
   roadkill: {
     ...base,
-    fill: 0.18,
+    fill: 0.12,
     lensTint: true,
     flare: { dir: [0.98, 0.14, 0.16], color: "#ff8a3a", power: 0.3, shade: 0.02 },
-    fillColor: "#7c88d8",
+    fillColor: "#9096bc",
     neonA: "#ff8a3a",
     skyTop: "#1a1c4a",
     skyHorizon: "#6a4a80",
@@ -431,19 +521,33 @@ export const THEMES: Record<string, Theme> = {
     hemiSky: "#7a80c0",
     hemiGround: "#3a2420",
     rim: "#ffb888",
-    saturation: 0.86,
-    contrast: 1.06,
-    exposure: 1.7,
+    saturation: 0.93,
+    contrast: 1.1,
+    exposure: 1.09,
+    adapt: [0.3, 0.18],
     gain: "#fff8f0",
     lift: "#1c1a3c",
+    air: {
+      color: "#4e3c40",
+      density: 0.0021,
+      y0: 0,
+      h: 26,
+      max: 0.68,
+      sun: { dir: [0.8, 0.16, -0.5], color: "#a85c2c", g: 0.6 },
+    },
+    probes: [{ p: [-34, 3.5, 24], box: [-125, 0, -125, 125, 45, 125] }],
   },
   // Battle 8: a stone hall by firelight: candle-gold chandelier pools, amber lanterns, cool blue-grey shade, violet
   // lanterns and crystals, ice-blue runes; green only out of the chasm
   dungeon: {
     ...base,
-    exposure: 1.32,
-    fill: 0.46,
-    fillColor: "#5a8ce8",
+    contrast: 1.1,
+    reflect: 0.8,
+    keySpec: 0.7,
+    adapt: [0.2, 0.18],
+    exposure: 1.2,
+    fill: 0.2,
+    fillColor: "#8496c4",
     neonA: "#a070ff",
     skyTop: "#010203",
     skyHorizon: "#05060c",
@@ -456,17 +560,20 @@ export const THEMES: Record<string, Theme> = {
     sunIntensity: 0.6,
     hemiSky: "#56608a",
     rim: "#b89cff",
-    saturation: 0.98,
-    gain: "#fff6ea",
+    saturation: 0.8,
+    gain: "#f4f5ff",
     lift: "#0a1230",
+    air: { color: "#1e2028", density: 0.003, y0: 0, h: 14, max: 0.51 },
+    probes: [{ p: [-14, 5, -34], box: [-82, -1, -62, 82, 18, 62] }],
   },
   // 9: a multi-storey car park at 2 a.m.: each deck under its own tubes (sodium amber, cool white, green-white) in
   // pools with blue shade between, the city's sign light raking in through the open sides, a cold moon over the roof
   hirise: {
     ...base,
-    exposure: 1.3,
-    fill: 0.2,
-    fillColor: "#6f86e0",
+    adapt: [0.3, 0.18],
+    exposure: 1.12,
+    fill: 0.1,
+    fillColor: "#8c98c4",
     neonA: "#2b78ff",
     skyTop: "#04060f",
     skyHorizon: "#262a52",
@@ -483,9 +590,23 @@ export const THEMES: Record<string, Theme> = {
     sun: "#b8c8f8",
     hemiSky: "#7088c8",
     rim: "#8ab4ff",
-    saturation: 1.0,
-    contrast: 1.1,
+    saturation: 0.86,
+    contrast: 1.14,
     gain: "#fff8f0",
     lift: "#0e1838",
+    air: {
+      color: "#222c44",
+      density: 0.0018,
+      y0: 0,
+      h: 30,
+      max: 0.55,
+      sun: { dir: [0.45, 0.5, 0.74], color: "#38445c", g: 0.4 },
+    },
+    probes: [
+      { p: [20, 2.8, 14], box: [-66, -1, -46, 66, 7.6, 46] },
+      { p: [20, 10.8, 14], box: [-66, 7.6, -46, 66, 15.6, 46] },
+      { p: [20, 18.8, 14], box: [-66, 15.6, -46, 66, 23.6, 46] },
+      { p: [10, 28, 10], box: [-66, 23.6, -46, 66, 70, 46] },
+    ],
   },
 };

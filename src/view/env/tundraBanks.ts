@@ -6,6 +6,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ArenaDef } from "../../sim/arena.ts";
+import { HASH_GLSL } from "./kit.ts";
+import { ENV_GLSL, envL, envMat, envUniforms } from "./envTex.ts";
 
 export function tundraLightBanks(def: ArenaDef): THREE.Group {
   const g = new THREE.Group();
@@ -21,14 +23,18 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
     ROWS = 3;
   const lamp = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
+    uniforms: envUniforms(),
     vertexShader: /* glsl */ `
       attribute vec2 aCell; varying vec2 vCell;
       void main() { vCell = aCell; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       varying vec2 vCell;
-      float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      ${HASH_GLSL}
+      ${ENV_GLSL}
       void main() {
-        if (!gl_FrontFacing) { gl_FragColor = vec4(0.012, 0.015, 0.022, 1.0); return; }
+        // (the back: profiled sheet over the lamps' housings)
+        vec3 back = envTex(${envL("clad")}.0, vCell * 1.5);
+        if (!gl_FrontFacing) { gl_FragColor = vec4(vec3(0.03, 0.038, 0.055) * back, 1.0); return; }
         vec2 id = floor(vCell), f = fract(vCell);
         vec2 px = fwidth(vCell);
         float far = smoothstep(0.12, 0.45, max(px.x, px.y));
@@ -51,7 +57,7 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
         gl_FragColor = vec4(tintc * v * 1.32, 1.0);
       }`,
   });
-  const steelMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const steelMat = envMat(new THREE.MeshBasicMaterial({ vertexColors: true }), "steel", HASH_GLSL);
   const lit = new THREE.Color(0.13, 0.17, 0.24),
     dark = new THREE.Color(0.035, 0.045, 0.065),
     snow = new THREE.Color(0.42, 0.5, 0.64);

@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich, high-contrast surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people or objects, no labels.
+Mood: flat evenly lit scans; paint cells are WHITE or pale neutral grey paint so they can be tinted.
+
+Top left cell: thick white gloss paint on steel, many chips to grey steel and brown rust along scratches, scuffs, grime, drips (1.5 m across).
+Top centre cell: white masonry paint on rough concrete, heavily scraped along by cars in long horizontal scratches down to grey concrete, black rubber streaks, flaking (3 m across).
+Top right cell: rough board-formed concrete wall with deep horizontal plank relief, tie holes, dark vertical water runs, white lime (4 m across).
+Middle left cell: cold blue-grey cast concrete quay wall, horizontal formwork joints, tie holes, white salt and frost bloom, frozen drips, no brown at all (4 m across).
+Centre cell: cold blue-grey precast concrete panels in a 3 by 2 grid with deep joints, frost in the joints, icy runs, no brown at all (4 m across).
+Middle right cell: top of a wall: overlapping lead-grey bitumen-coated metal sheets, standing dust, puddle marks, bird droppings, screws (3 m across).
+Bottom left cell: large honed grey granite cladding panels in stacked bond, exactly 3 by 3, thin dark open joints, strongly rain-streaked and darker, lichen spots (4 m across).
+Bottom centre cell: underside of an ancient timber floor: wide dark oak boards of very different widths running horizontally, crossed by nothing, soot, cracks, few nails (4 m across).
+Bottom right cell: heavy woven tarpaulin fabric, off-white, visible weave, seams, dirt, faded folds (1.5 m across).

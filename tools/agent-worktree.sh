@@ -104,7 +104,7 @@ cmd_finish() {
   if [ "$(git -C "$w" rev-parse HEAD)" != "$(git -C "$MAIN" rev-parse "$BASE_BRANCH")" ]; then
     (cd "$w" && pnpm check ${RB_FINISH_CHECK:-}) || die "pnpm check failed in $w: nothing merged"
     # master may have moved while the check ran
-    if ! git -C "$w" merge-base --is-ancestor "$BASE_BRANCH" HEAD; then cmd_finish "$n"; return; fi
+    if ! git -C "$w" merge-base --is-ancestor "$BASE_BRANCH" HEAD; then cmd_finish "$n" "${2:-}"; return; fi
     # fast-forward only: refuses (and changes nothing) when it would overwrite someone's uncommitted file in the main tree
     [ "$(git -C "$MAIN" rev-parse --abbrev-ref HEAD)" = "$BASE_BRANCH" ] || die "main tree is not on $BASE_BRANCH"
     git -C "$MAIN" merge --ff-only -q "wt/$n" ||

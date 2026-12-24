@@ -216,8 +216,8 @@ export class FrontEnd {
   }
 
   /** After the game has started (models loaded): the first screen. */
-  boot(first: ScreenName = "title", arg?: unknown): void {
-    this.attract();
+  async boot(first: ScreenName = "title", arg?: unknown): Promise<void> {
+    await this.attract();
     this.go(first, arg, false);
   }
 
@@ -267,15 +267,29 @@ export class FrontEnd {
   }
 
   /** The title's live battle: four CPU cars, a cutting chase cam, full screen, no HUD. */
-  attract(): void {
+  attract(): Promise<void> {
     const arena = ARENA_IDS[this.attractArena++ % ARENA_IDS.length];
-    this.runCpu(arena);
+    return this.runCpu(arena);
   }
 
-  private runCpu(arena: string): void {
+  /** The attract battle being built (0: none), and a count that tells a stale one. */
+  private coming = 0;
+  private runs = 0;
+
+  private async runCpu(arena: string): Promise<void> {
     const g = this.game;
+    const run = (this.coming = ++this.runs);
+    const wanted = () => this.coming === run;
+    const params = this.attractParams(arena);
+    g.mode = "idle";
+    this.attractOn = "";
+    await g.prepare(params);
+    if (!wanted()) return;
     g.autopilot = botAutopilot(0, 0.75);
-    g.configure(this.attractParams(arena));
+    if (!(await g.configureInSteps(params, wanted))) return;
+    await g.warm();
+    if (!wanted()) return;
+    this.coming = 0;
     g.mode = "attract";
     const full = () => ({ x: 0, y: 0, w: g.renderer.width, h: g.renderer.height });
     this.attractOn = arena;
@@ -287,6 +301,7 @@ export class FrontEnd {
   /** Menus over an opaque backdrop: stop simulating and rendering the game. */
   idle(): void {
     const g = this.game;
+    this.coming = 0;
     if (g.mode === "idle") return;
     g.mode = "idle";
     g.sound.audio.stopLoops(0.2);
@@ -295,7 +310,8 @@ export class FrontEnd {
   /** Back to the live attract (keeps the current world if it's an attract one). */
   resumeAttract(): void {
     const g = this.game;
-    if (!g.camera || !this.attractOn) this.attract();
+    if (this.coming) return;
+    if (!g.camera || !this.attractOn) return void this.attract();
     g.mode = "attract";
     setWorldLevel(0.35);
   }
@@ -324,7 +340,8 @@ export class FrontEnd {
     }
     // past the title: the other cars' bodies (the car select shows them all; a battle waits for its own), and
     // after a change of preset this preset's files
-    if (name !== "title") {
+    // (not on the way into a battle or after it: it loads its own, and MOBILE has just let the others go)
+    if (!["title", "loading", "match", "results"].includes(name)) {
       void loadCarModels().catch(() => undefined);
       (this.screens.setup as SetupScreen).warm();
     }

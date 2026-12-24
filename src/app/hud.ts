@@ -6,7 +6,7 @@
 // Transient things slide in and out like lower-thirds (kills, pickups, rule calls), the mode strap sits top centre
 // (src/app/rulesHud.ts), plus rival markers / off-screen arrows in their colours, damage direction arcs, the WRECKED
 // card with the respawn countdown and the winner card. Everything with text is a cached sprite (src/app/hudKit.ts):
-// per frame the HUD mostly blits.
+// per frame the HUD mostly blits, through WebGL (src/app/hudGl.ts).
 // Touch (a phone, one view; `Hud.touch`): the bottom corners belong to the thumbs, so the plate goes top left, the
 // score tile top right (beside the PAUSE button), the scorebug between them, the gauge under the plate, power-up
 // chips and lower-thirds beside the gauge, the kill feed under the score tile; all inside the safe area, on a bigger
@@ -17,6 +17,7 @@ import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { cueAt, isManual, revs, type Cue } from "../sim/gearbox.ts";
 import type { ViewRect } from "../view/renderer.ts";
+import { HudGl, type HudCtx } from "./hudGl.ts";
 import type { BugInfo, RulesHud, Strap } from "./rulesHud.ts";
 import {
   DIM,
@@ -121,8 +122,12 @@ const FORCED: Record<string, string> = {
 };
 
 export class Hud {
-  readonly canvas: HTMLCanvasElement;
-  private g: CanvasRenderingContext2D;
+  /** The HUD's element over the game (hide it by its style): the canvas is inside. */
+  readonly canvas = document.createElement("div");
+  private screen!: HTMLCanvasElement;
+  private g!: HudCtx;
+  /** The WebGL canvas behind `g` (src/app/hudGl.ts); null: `g` is a 2D context. */
+  private gl: HudGl | null = null;
   private kit = new SpriteCache();
   private feed: FeedItem[] = [];
   private hitMark = [-9, -9, -9, -9];
@@ -164,10 +169,39 @@ export class Hud {
     private T: Tuning,
     private colors: string[],
   ) {
-    this.canvas = document.createElement("canvas");
-    this.canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10";
+    this.canvas.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:10";
     document.body.appendChild(this.canvas);
-    this.g = this.canvas.getContext("2d")!;
+    this.mount(!new URLSearchParams(location.search).has("hud2d"));
+  }
+
+  /** The canvas to draw in: WebGL, or 2D where there is none (or its context is lost, or &hud2d asks for it). */
+  private mount(webgl: boolean): void {
+    const c = document.createElement("canvas");
+    c.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    this.canvas.replaceChildren(c);
+    this.screen = c;
+    this.gl = null;
+    this.kit.onClear = null;
+    if (webgl) {
+      try {
+        const gl = c.getContext("webgl2", {
+          alpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          powerPreference: "high-performance",
+        });
+        if (gl) {
+          this.g = this.gl = new HudGl(gl, this.kit);
+          c.addEventListener("webglcontextlost", () => this.mount(false));
+          return;
+        }
+      } catch (e) {
+        console.warn("HUD in 2D:", e);
+      }
+      return this.mount(false);
+    }
+    this.g = c.getContext("2d")!;
   }
 
   private col(world: World, i: number): string {
@@ -253,7 +287,11 @@ export class Hud {
   }
 
   draw(world: World, views: View[], dt: number, rules: RulesHud | null = null): void {
-    const c = this.canvas;
+    for (let i = 0; i < 4; i++) this.hurt[i] = Math.max(0, this.hurt[i] - dt * 1.6);
+    for (const q of this.calls) while (q.length && world.time - q[0].t > q[0].life) q.shift();
+    // (the menus' battles run behind a hidden HUD)
+    if (this.canvas.style.visibility === "hidden") return;
+    const c = this.screen;
     const dpr = Math.min(2, devicePixelRatio || 1);
     const W = Math.round(window.innerWidth * dpr);
     const H = Math.round(window.innerHeight * dpr);
@@ -265,8 +303,6 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     if (this.boxes) this.boxes.length = 0;
     this.vi = -1;
-    for (let i = 0; i < 4; i++) this.hurt[i] = Math.max(0, this.hurt[i] - dt * 1.6);
-    for (const q of this.calls) while (q.length && world.time - q[0].t > q[0].life) q.shift();
     const sx = W / Math.max(1, views.length ? Math.max(...views.map((v) => v.rect.x + v.rect.w)) : W);
     const n = views.length;
     const rects = views.map((v) => ({ x: v.rect.x * sx, y: v.rect.y * sx, w: v.rect.w * sx, h: v.rect.h * sx }));
@@ -379,6 +415,7 @@ export class Hud {
       blit(g, s, W / 2 - s.w / 2, H - s.h - H / 50);
     }
     if (this.help.length) this.helpPanel(W, H);
+    this.gl?.flush();
   }
 
   /** A one-line slab: text on the dark slab with a coloured bar at the left. */

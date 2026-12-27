@@ -1,5 +1,5 @@
 // What the light is at an hour of an arena's day (docs/handoff/daynight.md): plain numbers from plan.ts's clock, the
-// arena's theme (its designed look, which is the look at its start hour) and data/lights.json. Every consumer takes them
+// arena's theme (its designed look, which is the look at its own hour) and data/lights.json. Every consumer takes them
 // from here: the light map's mix (layers.ts), the live key, the sky (sky.ts), fog, the grade, the lamps' lenses, what
 // stands round the arena (relight.ts). No drawing, no state of its own: the same hour gives the same numbers anywhere.
 import * as THREE from "three";
@@ -99,6 +99,8 @@ export class DayState {
   /** 1 in the depth of the night, 0 by day; 1 at the designed look. */
   night = 0;
   sig = 1;
+  /** 0 where the light changes from the sun's side to the moon's, 1 a few degrees off it: what has a side is out there. */
+  turn = 1;
   sun = new THREE.Vector3(0, 1, 0);
   moon = new THREE.Vector3(0, 1, 0);
   /** The sun's height (degrees). */
@@ -276,7 +278,15 @@ interface Base {
   keySize: number;
   sky: THREE.Color;
   bounces: { deg: number }[];
+  /** The bounce at the designed look: one of the four. */
+  own: number;
+  /** The sun's height at which it and the moon take turns, in the morning and in the evening. */
+  low: [number, number];
 }
+/** The sun's height (degrees) with nothing left of its glow. */
+const LOW = -6;
+/** Hours to either side of a sunlit designed look in which some of it is left. */
+const NEAR = 1.15;
 const bases = new Map<string, Base>();
 function baseOf(def: ArenaDef, th: Theme): Base {
   let b = bases.get(def.name);
@@ -297,7 +307,14 @@ function baseOf(def: ArenaDef, th: Theme): Base {
     keySize: keys[0]?.dir ? keys[0].size : 0.03,
     sky: new THREE.Color(L.sky[0]).multiplyScalar(L.sky[1]),
     bounces: bounceAt(def.name),
+    own: P.own < 12 ? 0 : 3,
+    low: [LOW, LOW],
   };
+  // (where the designed look is one of a low sun, the moon waits until the last of it is gone)
+  if (P.by === "sun") {
+    const last = onPath(pathOf(def.name), sunAt(P.own + (P.own < 12 ? -NEAR : NEAR)));
+    b.low[P.own < 12 ? 0 : 1] = Math.min(LOW, (Math.asin(last[1]) * 180) / Math.PI);
+  }
   bases.set(def.name, b);
   return b;
 }
@@ -334,9 +351,9 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   const am = hour < 12;
   const nightly = P.by === "moon" || P.by === "lamps";
   // how much of it is the designed look: all night long where that is a night, else round its own hour
-  let away = Math.abs(hour - P.start);
+  let away = Math.abs(hour - P.own);
   away = Math.min(away, 24 - away);
-  const sig = (S.sig = nightly ? smooth(-3, -13, el) : 1 - smooth(0.1, 1.15, away));
+  const sig = (S.sig = nightly ? smooth(-3, -13, el) : 1 - smooth(0.1, NEAR, away));
   const day = smooth(-5, 11, el),
     night = (S.night = 1 - smooth(-12, 1, el));
   // (the grade opens up toward the day: its levels are set by the light instead)
@@ -354,10 +371,11 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   const top = Math.max(...T, 1e-6);
   const warm = tmp.setRGB(T[0] / top, T[1] / top, T[2] / top).lerp(tmp2.setRGB(1, 0.93, 0.82), 0.25);
   const k = S.key;
-  const LOW = -6;
+  const low = B.low[am ? 0 : 1];
+  S.turn = smooth(0, 2.5, Math.abs(el - low));
   // (floodlights and sun take turns: one goes out as the other comes, and the sky has it for a moment)
   S.floods = P.by === "lamps" ? smooth(-0.5, -3.6, el) : 0;
-  if (el > LOW) {
+  if (el > low) {
     // the sun; before it is up and after it has set the bright sky over the place it is at
     const up = smooth(P.by === "lamps" ? -0.5 : -1.5, 3, el);
     const glow = P.by === "lamps" ? 0 : smooth(LOW, -1, el) * (1 - up);
@@ -371,7 +389,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
     const mel = -el;
     if (m) k.color.set(m[0]).multiplyScalar(m[1] * U);
     else k.color.copy(B.key);
-    k.color.multiplyScalar(P.by === "lamps" ? 0 : smooth(6, 15, mel));
+    k.color.multiplyScalar(P.by === "lamps" ? 0 : smooth(-low, 9 - low, mel));
     lifted(S.moon, 11, k.dir);
     k.size = B.keySize < 0.05 ? B.keySize : 0.03;
   }
@@ -382,7 +400,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   }
   S.bounce.copy(k.color);
   // which of the four baked places the bounce comes from
-  const deg = P.by === "sun" && sig > 0.5 ? B.bounces[am ? 0 : 3].deg : el > LOW ? sunAt(hour) : moonAt(hour);
+  const deg = el > low ? sunAt(hour) : moonAt(hour);
   const D = B.bounces.map((b) => b.deg);
   const sh = [0, 0, 0, 0];
   if (deg <= D[0]) sh[0] = 1;
@@ -393,6 +411,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
     sh[i + 1] = (deg - D[i]) / (D[i + 1] - D[i]);
     sh[i] = 1 - sh[i + 1];
   }
+  if (P.by === "sun") for (let i = 0; i < 4; i++) sh[i] = mix(sh[i], i === B.own ? 1 : 0, sig);
   S.shares.fromArray(sh);
 
   // ── the sky ──
@@ -443,6 +462,9 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   S.fill.copy(deep(th.fillColor)).multiplyScalar(f);
   const lift = 0.09 * day * (1 - sig) * U * B.exp;
   S.fill.add(tmp2.copy(skyDay).multiplyScalar(lift / Math.max(lum(skyDay), 1e-4)));
+  // (a little more while neither the sun nor the moon is there: a match may open then)
+  const gap = 0.1 * (1 - smooth(1, 9, Math.abs(el - low)));
+  S.fill.add(tmp2.set("#8ea4d8").multiplyScalar((gap / lum(tmp2)) * Us));
   if (K.floor) S.fill.add(tmp2.set("#8ea4d8").multiplyScalar((K.floor / lum(tmp2)) * (1 - day) * Us));
   const uc = deep(th.fillColor);
   uc.multiplyScalar(1 / lum(uc)).lerp(tmp2.setRGB(1, 1, 1), 0.5);
@@ -471,9 +493,9 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   S.haze.copy(deep(N?.horizon ?? th.skyHorizon)).add(tmp2.copy(deep(N?.glow ?? th.glow)).multiplyScalar(0.5));
   S.haze.multiplyScalar(1 - day * 0.8).add(tmp2.copy(horizon).multiplyScalar(0.8));
   S.haze.lerp(tmp2.copy(deep(th.skyHorizon)).add(deep(th.glow).multiplyScalar(0.5)), sig);
-  const low = smooth(-3, 2, el) * (1 - smooth(10, 26, el));
-  S.fogSun.copy(warm.setRGB(T[0] / top, T[1] / top, T[2] / top)).multiplyScalar(0.2 * low * Us);
-  S.fogSun.lerp(deep(th.fogSun?.color ?? "#000000"), sig);
+  const red = smooth(-3, 2, el) * (1 - smooth(10, 26, el));
+  S.fogSun.copy(warm.setRGB(T[0] / top, T[1] / top, T[2] / top)).multiplyScalar(0.2 * red * Us);
+  S.fogSun.lerp(deep(th.fogSun?.color ?? "#000000"), sig).multiplyScalar(S.turn);
   const A = th.air;
   if (A) {
     S.air.color.set(A.color);
@@ -483,10 +505,10 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
     S.air.max = A.max ?? 0.85;
     S.air.g = mix(0.6, A.sun?.g ?? 0.4, sig);
     S.air.sun.copy(S.fogSun).multiplyScalar(1.2);
-    if (day < 1 && !sig) S.air.sun.add(tmp2.set("#38445c").multiplyScalar(night));
-    S.air.sun.lerp(tmp2.set(A.sun?.color ?? "#000000"), sig);
+    S.air.sun.add(tmp2.set("#38445c").multiplyScalar(night));
+    S.air.sun.lerp(tmp2.set(A.sun?.color ?? "#000000"), sig).multiplyScalar(S.turn);
     S.air.dir.copy(k.dir);
-    if (A.sun && sig >= 1 && P.by === "lamps") S.air.dir.set(...A.sun.dir).normalize();
+    if (A.sun && el <= low && P.by === "lamps") S.air.dir.set(...A.sun.dir).normalize();
   }
 
   // ── the grade ──
@@ -524,13 +546,13 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   O.city.set("#d8a070").multiplyScalar(0.05 * (K.city ?? 0) * dark * Us);
   O.sunCol.setRGB(T[0], T[1], T[2]).multiplyScalar(26 * Us);
   O.moonCol.set(th.sky?.moon?.color ?? "#e0e6f6").multiplyScalar(mix(0.35, 1.6, 1 - day) * mix(1, 1, sig));
-  if (el > LOW) {
+  if (el > low) {
     // (up there the sun still shines when it has set down here)
     const H = through(2500, S.sun.y + 0.035, haze);
     O.cloudSun.setRGB(H[0], H[1], H[2]).multiplyScalar(2.1 * Us * smooth(LOW, -2, el));
     lifted(S.sun, 3, O.cloudDir);
   } else {
-    O.cloudSun.set("#aebcdc").multiplyScalar(0.075 * Us * smooth(6, 12, -el));
+    O.cloudSun.set("#aebcdc").multiplyScalar(0.075 * Us * smooth(-low, 6 - low, -el));
     lifted(S.moon, 6, O.cloudDir);
   }
   O.cloudSky
@@ -554,6 +576,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
       O.cloudSun.lerp(deep(cl.lit).multiplyScalar(1.7), sig * 0.85);
     }
   }
+  O.cloudSun.multiplyScalar(S.turn);
   O.stars = Math.max(th.stars, 0.5) * (1 - smooth(-14, -4, el));
   O.aurora = (th.sky?.aurora ?? 0) * (1 - smooth(-14, -7, el));
   const c0 = th.sky?.clouds?.cover ?? 0.35;

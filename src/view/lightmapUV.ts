@@ -14,6 +14,8 @@ export interface LmTri {
   hidden?: boolean;
   /** Own chart (curved pieces): key and corner coordinates in metres. */
   lm?: { k: number; uv: number[] };
+  /** A ramp's road (with `lm`: in one chart, which the hash has to know). */
+  road?: boolean;
 }
 
 export interface LmLayout {
@@ -41,6 +43,7 @@ export function arenaHash(tris: LmTri[]): string {
   for (const t of tris) {
     if (t.hidden) continue;
     for (const p of [t.a, t.b, t.c]) (mix(p.x), mix(p.y), mix(p.z));
+    if (t.road && t.lm) t.lm.uv.forEach(mix);
     n++;
   }
   return (h >>> 0).toString(16).padStart(8, "0") + "-" + n;

@@ -533,7 +533,7 @@ export function botSetup(i: number, seed: number): PlayerSetup {
   // (about one in three comes in one of its car's special skins)
   p.livery =
     (seed * 5 + i * 7) % 3 === 0
-      ? SPECIAL_LIVERIES[(((seed / 3) | 0) + i) % 2]
+      ? SPECIAL_LIVERIES[(((seed / 3) | 0) + i) % SPECIAL_LIVERIES.length]
       : LIVERIES[(seed + i) % LIVERIES.length];
   p.team = i % 2;
   return p;

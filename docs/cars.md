@@ -49,15 +49,19 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   right way round. Under a livery zone 2's doors, roofs and side panels join the body colour (`absorb`); wings, fins and
   pods keep theirs (`keep`). The number is the seat's, in Big Shoulders. Review: `tools/liveryshots.ts <dir> [cars]
   [liveries]` (car x livery x view grid).
-- **Special liveries** (liveries `special` and `special2`, two per car, picked after the standard ones; a skin's key is the
-  car's id, the second's with a 2: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
+- **Special liveries** (liveries `special`, `special2` and `special3`, three per car, picked after the standard ones; a skin's key is the
+  car's id, the others' with a 2 or 3: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
   (`special/<id>.webp`) over every paint zone, with its own colours for the wings and weapon mount. Freighter AMBULANCE,
   Interceptor POLICE, Cabbie TAXI, Hauler WRECK & ROLL, Pip BIG SLICE, Stomper GATORJAW, Sandstorm DUNE RAID 7, Monarch
   MOONLITE, Vortex ZAPRA GT 88, Brawler THUNDERPIPE 49, Inferno EIGHT BALL, Glider ORBITER OV-49, Apex FULL SEND WORKS.
   The seconds: Freighter BRAIN FREEZE (ice-cream van), Interceptor EX-COP (sold off and badly house-painted), Cabbie
   STUDENT DRIVER (driving school), Hauler CANADIANA, Pip PIXEL PALACE (arcade), Stomper SCHOOL'S OUT (school bus),
   Sandstorm DO NOT FEED (zebra), Monarch WANDERER (wood-panel wagon), Vortex DRIFT MISSILE, Brawler KNUCKLE SANDWICH
-  (comic), Inferno THE 10:49 (steam locomotive), Glider NIGHT SHIFT (stealth), Apex KOI. Designed by Nano Banana 3 straight on
+  (comic), Inferno THE 10:49 (steam locomotive), Glider NIGHT SHIFT (stealth), Apex KOI.
+  The thirds: Vortex FRESH KICKS (trainer), Brawler EL KABOOM (masked wrestler), Pip TOAST (toaster), Interceptor STAKEOUT
+  (police car dressed as a hedge), Hauler DRY CREEK (plain two-tone ranch truck), Stomper NAN'S SOFA, Glider RUG BURN
+  (flying carpet), Sandstorm OARSOME (longship), Freighter HOLDFAST (cash-in-transit van), Inferno ONE-MAN BAND, Monarch
+  COUNT VROOMULA, Apex SLIPSTREAM (banana), Cabbie BOOGIE CAB (disco). Designed by Nano Banana 3 straight on
   the square-on views (prompts: tools/specials.py `LOOK2`; words and marks: tools/specials2.py). A skin can also have
   `signs` (writing on the glass, the cab's roof panes), a `model`, its own wheel colour (`rim`), leaves on
   the glide wings (`leaf`) and strong colours that shine (`lit`; strengths in src/view/glow.ts `trim`, `bulb`).
@@ -65,6 +69,7 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   light bars, lamps, the ice-cream cone, the giant pencil. Parametric surfaces, each with its own painted patch (colour,
   height -> normals, coat / roughness / metal), occlusion traced against the car's body; about a second a skin on the CPU.
   They take the body's light, reflections and shadows (`propLight`, src/view/carPaint.ts); lenses are glass over a lit inside.
+  Each has a distance version (about a sixth of the triangles, from 17 m) and may have one part that turns (`spin`).
   Beats: the two sides of a flasher, steady, or a place in a chase. 1.3k-18k triangles (the ice-cream van is the big one).
 - **One light bar**: the Interceptor's and the Hauler's modelled roof bars are cut off their bodies and the roof is closed
   (tools/blender/car_unbar.py, run by car_build.py too); every livery mounts one of ours, standard colours a dark one (`STOCK`).

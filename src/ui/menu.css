@@ -447,6 +447,36 @@
 #fe .liv.special.two {
   clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
 }
+#fe .liv.special.three {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+#fe .cars .rows .r {
+  position: relative;
+}
+#fe .cars .lpips {
+  position: absolute;
+  right: 20px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#fe .cars .lpips i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+}
+#fe .cars .lpips i.own {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+#fe .cars .lpips i.on {
+  opacity: 1;
+  background: var(--sig);
+  scale: 1.5;
+}
 #fe .liv.none {
   -webkit-mask: none;
   mask: none;
@@ -2588,8 +2618,43 @@
   margin-top: 12px;
   max-width: 1080px;
 }
-#fe .loading .muts:empty {
+#fe .loading .muts:empty,
+#fe .loading .when:empty {
   display: none;
+}
+#fe .loading .when {
+  position: absolute;
+  top: -98px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#fe .loading .when b {
+  font: 900 52px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe .loading .when > span:last-child {
+  font: 700 26px "JetBrains Mono";
+}
+#fe .loading .dial {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+}
+#fe .loading .dial i {
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: 50%;
+  width: 4px;
+  height: 17px;
+  background: var(--ink);
+  transform-origin: 50% 100%;
+}
+#fe .loading .dial .hh {
+  height: 12px;
 }
 #fe .rulebook .rside .chips {
   display: flex;

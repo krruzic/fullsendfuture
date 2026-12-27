@@ -1,21 +1,22 @@
 // Day and night, the part that is only numbers (docs/handoff/daynight.md): the clock, the path of the sun and the moon
 // over each arena, which lamps are out by day. No three.js, no DOM: the bake (tools/bake.ts), the game and the tests read
-// the same file. An arena's own designed look is one point of its day: its signature hour, where a match starts.
+// the same file. An arena's own designed look is one point of its day: its own hour. On CYCLE a match starts
+// at any hour, by the seed every machine has.
 
 export type V3 = [number, number, number];
 /** The match rule (data/rules.json `daytime`). */
 export type DayRule = "cycle" | "dawn" | "day" | "dusk" | "night";
 
 /** Seconds a whole day takes. */
-export const DAY_SECS = 600;
+export const DAY_SECS = 420;
 /** The clock: [hour, seconds into the day]. Dawn and dusk go by slowly, the night faster than the day. */
 const CLOCK: [number, number][] = [
   [0, 0],
-  [5, 105],
-  [7.25, 185],
-  [16.75, 400],
-  [19.5, 490],
-  [24, 600],
+  [5, 73.5],
+  [7.25, 129.5],
+  [16.75, 280],
+  [19.5, 343],
+  [24, 420],
 ];
 const FIXED = { dawn: 6.7, day: 13, dusk: 17.55, night: 0.5 } as const;
 
@@ -33,17 +34,31 @@ const wrap = (x: number, n: number) => ((x % n) + n) % n;
 export function hourAt(start: number, t: number): number {
   return walk(wrap(walk(start, 0) + Math.max(0, t), DAY_SECS), 1);
 }
-/** What time it is in a match: every machine and every view works it out from the world's own clock. */
-export function matchHour(arena: string, rule: DayRule, t: number): number {
-  const p = PLANS[arena];
-  if (!p) return 0;
-  return rule === "cycle" ? hourAt(p.start, t) : FIXED[rule];
+/** The hour a CYCLE match starts at: any moment of the day's seconds, by the match's seed, the one number every machine
+ * already has. (The battle's own dice are not touched.) */
+export function startHour(seed: number): number {
+  let x = (seed ^ 0x5bd1e995) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return hourAt(0, (((x ^ (x >>> 16)) >>> 0) / 2 ** 32) * DAY_SECS);
 }
+/** What time it is in a match: every machine and every view works it out from the world's own seed and clock. */
+export function matchHour(arena: string, rule: DayRule, seed: number, t: number): number {
+  if (!PLANS[arena]) return 0;
+  return rule === "cycle" ? hourAt(startHour(seed), t) : FIXED[rule];
+}
+/** An hour in a word, and as a clock says it. */
+export const partOf = (h: number): "Dawn" | "Day" | "Dusk" | "Night" =>
+  h < 5 || h >= 19.5 ? "Night" : h < 7.25 ? "Dawn" : h < 16.75 ? "Day" : "Dusk";
+export const clockOf = (h: number): string => {
+  const m = Math.floor(h * 60 + 1e-6) % 1440;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+};
 
 /** How a day goes over an arena. */
 export interface DayPlan {
-  /** The hour of the designed look, and where a match starts. */
-  start: number;
+  /** The hour of the designed look: it lays the path and the bake; matches start at any hour. */
+  own: number;
   /** The key light of the designed look (data/lights.json), and what it is: the moon; a sun at the horizon, up or not,
    * whose light the look has come from higher than it stands; or floodlights (the moon is then only seen). */
   key: V3;
@@ -55,14 +70,14 @@ export interface DayPlan {
 }
 
 export const PLANS: Record<string, DayPlan> = {
-  stadium: { start: 3, key: [-0.5, 0.58, -0.64], by: "lamps" },
-  melee: { start: 3, key: [-0.5, 0.55, 0.88], by: "moon" },
-  tundra: { start: 3, key: [-0.82, 0.5, 0.28], by: "moon", lean: -1 },
-  atomic: { start: 3, key: [-0.55, 0.5, 0.62], by: "moon" },
-  downtown: { start: 18, key: [-0.85, 0.21, 0.42], by: "sun", tilt: 33 },
-  plaza: { start: 5.3, key: [-0.9, 0.34, 0.28], by: "sun", tilt: 36 },
-  roadkill: { start: 6.35, key: [0.8, 0.36, -0.5], by: "sun", tilt: 38 },
-  hirise: { start: 3, key: [0.45, 0.5, 0.74], by: "moon" },
+  stadium: { own: 3, key: [-0.5, 0.58, -0.64], by: "lamps" },
+  melee: { own: 3, key: [-0.5, 0.55, 0.88], by: "moon" },
+  tundra: { own: 3, key: [-0.82, 0.5, 0.28], by: "moon", lean: -1 },
+  atomic: { own: 3, key: [-0.55, 0.5, 0.62], by: "moon" },
+  downtown: { own: 18, key: [-0.85, 0.21, 0.42], by: "sun", tilt: 33 },
+  plaza: { own: 5.3, key: [-0.9, 0.34, 0.28], by: "sun", tilt: 36 },
+  roadkill: { own: 6.35, key: [0.8, 0.36, -0.5], by: "sun", tilt: 38 },
+  hirise: { own: 3, key: [0.45, 0.5, 0.74], by: "moon" },
 };
 
 const rad = Math.PI / 180;
@@ -87,7 +102,7 @@ export function pathOf(arena: string): Path {
   const P = PLANS[arena];
   const d = norm(P.key);
   const lean = P.lean ?? 1;
-  const at = (P.by === "sun" ? (P.start < 12 ? 0 : 180) : moonAt(P.start)) * rad;
+  const at = (P.by === "sun" ? (P.own < 12 ? 0 : 180) : moonAt(P.own)) * rad;
   const tilt = P.tilt !== undefined ? P.tilt * rad : Math.acos(Math.min(1, d[1] / Math.sin(at)));
   // (the key's bearing, less how far the path has turned from its rising point by then)
   const turn = Math.atan2(Math.sin(at) * Math.sin(tilt) * lean, Math.cos(at));
@@ -111,7 +126,7 @@ export function bounceAt(arena: string): { deg: number; dir: V3 }[] {
     path = pathOf(arena);
   const out = [14, 58, 122, 166].map((deg) => ({ deg, dir: onPath(path, deg) }));
   if (P.by === "lamps") return out;
-  const own = P.by === "sun" ? (P.start < 12 ? 20 : 160) : moonAt(P.start);
+  const own = P.by === "sun" ? (P.own < 12 ? 20 : 160) : moonAt(P.own);
   let k = 0;
   out.forEach((o, i) => {
     if (Math.abs(o.deg - own) < Math.abs(out[k].deg - own)) k = i;

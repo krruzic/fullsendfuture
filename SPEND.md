@@ -508,3 +508,43 @@
 | 2026-12-27T07:39 | google/nano-banana-3/edit | 4K | $0.1437 | liveries2: canadiana top view g1 |
 | 2026-12-27T07:54 | google/nano-banana-3/edit | 4K | $0.1419 | liveries2: apex koi candidate c |
 | 2026-12-27T07:54 | google/nano-banana-3/edit | 4K | $0.1427 | liveries2: apex koi candidate b |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1425 | liveries3: pip candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1425 | liveries3: apex candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1427 | liveries3: glider candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1445 | liveries3: freighter candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1448 | liveries3: brawler candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1414 | liveries3: stomper candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1434 | liveries3: sandstorm candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1450 | liveries3: hauler candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1435 | liveries3: inferno candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1435 | liveries3: monarch candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1426 | liveries3: interceptor candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1446 | liveries3: vortex candidate a |
+| 2026-12-27T18:47 | google/nano-banana-3/edit | 4K | $0.1433 | liveries3: cabbie candidate a |
+| 2026-12-27T18:48 | google/nano-banana-3/edit | 4K | $0.1422 | liveries3: sandstorm candidate b |
+| 2026-12-27T18:48 | google/nano-banana-3/edit | 4K | $0.1420 | liveries3: pip candidate b |
+| 2026-12-27T18:48 | google/nano-banana-3/edit | 4K | $0.1426 | liveries3: vortex candidate b |
+| 2026-12-27T18:48 | google/nano-banana-3/edit | 4K | $0.1412 | liveries3: glider candidate b |
+| 2026-12-27T18:52 | google/nano-banana-3/edit | 4K | $0.1430 | liveries3: freighter candidate s1 |
+| 2026-12-27T18:52 | google/nano-banana-3/edit | 4K | $0.1420 | liveries3: vortex candidate s1 |
+| 2026-12-27T18:52 | google/nano-banana-3/edit | 4K | $0.1423 | liveries3: hauler candidate s1 |
+| 2026-12-27T18:52 | google/nano-banana-3/edit | 4K | $0.1422 | liveries3: hauler candidate s2 |
+| 2026-12-27T18:52 | google/nano-banana-3/edit | 4K | $0.1440 | liveries3: freighter candidate s2 |
+| 2026-12-27T18:23 | google/nano-banana-3 | 4K | $0.1413 | oob: facade sheet a (offices) |
+| 2026-12-27T18:24 | google/nano-banana-3 | 4K | $0.1416 | oob: facade sheet c (residential) |
+| 2026-12-27T18:24 | google/nano-banana-3 | 4K | $0.1419 | oob: facade sheet b (masonry) |
+| 2026-12-27T18:24 | google/nano-banana-3 | 4K | $0.1411 | oob: facade sheet e (crowns) |
+| 2026-12-27T18:24 | google/nano-banana-3 | 4K | $0.1426 | oob: facade sheet d (ground floors) |
+| 2026-12-27T18:45 | google/nano-banana-3 | 4K | $0.1386 | oob: snowy pines |
+| 2026-12-27T18:45 | google/nano-banana-3 | 4K | $0.1381 | oob: dry hills |
+| 2026-12-27T18:45 | google/nano-banana-3 | 4K | $0.1379 | oob: alpine ridge |
+| 2026-12-27T20:36 | google/nano-banana-3 | 4K | $0.1396 | oob2: mats |
+| 2026-12-27T20:36 | google/nano-banana-3 | 4K | $0.1387 | oob2: trucks |
+| 2026-12-27T20:36 | google/nano-banana-3 | 4K | $0.1389 | oob2: trees |
+| 2026-12-27T20:36 | google/nano-banana-3 | 4K | $0.1409 | oob2: people |
+| 2026-12-27T21:00 | google/nano-banana-3 | 2K | $0.0655 | liveries3: cat turnaround |
+| 2026-12-27T21:01 | google/nano-banana-3 | 2K | $0.0658 | liveries3: gnome turnaround |
+| 2026-12-27T21:01 | google/nano-banana-3 | 2K | $0.0652 | liveries3: dragon turnaround |
+| 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: gnome mesh |
+| 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: cat mesh |
+| 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: dragon mesh |

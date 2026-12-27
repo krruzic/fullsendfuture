@@ -80,7 +80,7 @@ async function open(arena: string, players: number, w: number, h: number) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on("pageerror", (e) => errors.add(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.add(m.text().slice(0, 1500)));
-  await page.goto(`${RB}/?players=${players}&arena=${arena}${q ? "&" + q : ""}`);
+  await page.goto(`${RB}/?players=${players}&arena=${arena}&hour=own${q ? "&" + q : ""}`);
   await page.waitForFunction("window.rb?.world", null, { timeout: 90000 });
   await page.evaluate("window.rb.arenaLoaded");
   await page.evaluate(`(() => {

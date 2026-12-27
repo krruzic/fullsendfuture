@@ -7,6 +7,9 @@
 //   root.add(t.mesh); lights.push(...t.lights);
 import * as THREE from "three";
 import { airUniforms, rng, type Air, type Spark, type V3 } from "./kit.ts";
+import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
+import { HORIZON } from "./horizonTex.ts";
+import cardData from "../../../data/cards.json" with { type: "json" };
 
 export interface Stream {
   /** A straight run from a to b (vehicles loop along it), at road height. */
@@ -21,6 +24,8 @@ export interface Stream {
   /** Share of box trucks (default 0.15) and vans (0.2). */
   trucks?: number;
   vans?: number;
+  /** Standing: no lamps on. */
+  parked?: boolean;
 }
 export interface TrafficLook {
   /** Light on the bodies: from above (sky + street lamps) and from below / the sides (linear). */
@@ -67,6 +72,9 @@ function unitCar(): { pos: number[]; nor: number[]; part: number[] } {
   };
   box(0, true);
   box(1, true);
+  // a truck's trailer and its running gear (nothing on the others: three axles as dark blocks)
+  box(4, true);
+  for (const k of [5, 6, 7]) box(k, false);
   for (const sx of [-1, 1]) {
     const x0 = sx * 0.2,
       x1 = sx * 0.44;
@@ -118,7 +126,7 @@ export function traffic(
         van = !truck && k < (s.trucks ?? 0.15) + (s.vans ?? 0.2);
       // w, length, body height, cabin height; cabin from c0 to c1 along the body (-0.5 rear .. 0.5 nose), clearance
       const dim = truck
-        ? [2.5, 8.5 + R() * 3, 1.5, 1.9, -0.5, 0.26, 0.55]
+        ? [2.5, 11 + R() * 4.5, 2.2, 0.55, 0.28, 0.47, 0.55]
         : van
           ? [1.95, 4.8 + R() * 0.6, 0.85, 0.95, -0.5, 0.24, 0.3]
           : [1.8, 4.2 + R() * 0.5, 0.62, 0.55, -0.3, 0.14, 0.22];
@@ -133,7 +141,7 @@ export function traffic(
       A.push(sp, ph, s.arc ? 1 : 0, dim[6]);
       S.push(dim[0], dim[1], dim[2], dim[3]);
       C.push(col[0], col[1], col[2], dim[4] * 10 + 5 + (dim[5] + 0.5) * 0.99);
-      if (!s.arc && glow > 0) {
+      if (!s.arc && glow > 0 && !s.parked) {
         const d: V3 = [(s.b![0] - s.a![0]) / L, (s.b![1] - s.a![1]) / L, (s.b![2] - s.a![2]) / L];
         const y = dim[6] + dim[2] * 0.6;
         for (const [end, c, size] of [
@@ -176,6 +184,9 @@ export function traffic(
       uniforms: {
         ...airUniforms(air),
         time,
+        ...DAY_U,
+        map: HORIZON.cards,
+        on: HORIZON.on,
         uSky: { value: new THREE.Vector3(...look.sky) },
         uLamp: { value: new THREE.Vector3(...look.lamp) },
         uHead: { value: new THREE.Vector3(...head) },
@@ -184,7 +195,7 @@ export function traffic(
       vertexShader: /* glsl */ `
         attribute float aPart; attribute vec3 aP0; attribute vec3 aP1; attribute vec4 aA; attribute vec4 aS; attribute vec4 aC;
         uniform float time;
-        varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vY;
+        varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vY; varying vec3 vSide;
         void main() {
           float t = fract(time * aA.x + aA.y);
           vec3 c; vec3 dir;
@@ -201,7 +212,16 @@ export function traffic(
           float c0 = floor(aC.w) / 10.0 - 0.5, c1 = fract(aC.w) / 0.99 - 0.5;
           vec3 p = position;
           vec3 l;
-          if (aPart < 0.5) l = vec3(p.x * w, clear + p.y * bh, p.z * len);
+          bool truck = clear > 0.5;
+          // which of the sheet's four sides a truck carries, and where on it this corner is
+          vSide = vec3(0.5 - p.z * sign(normal.x + 0.01), p.y, abs(normal.x) > 0.5 ? floor(fract(aA.y * 37.7 + len * 3.1) * 4.0) : -1.0);
+          if (aPart > 4.5) {
+            float k = aPart - 5.0;
+            float z = truck ? (k < 0.5 ? 0.5 * len - 1.3 : k < 1.5 ? -0.5 * len + 2.6 : -0.5 * len + 1.3) : (k < 0.5 ? 0.31 * len : k < 1.5 ? -0.31 * len : -0.31 * len);
+            float r = truck ? 0.5 : 0.32;
+            l = vec3(p.x * (w + 0.04), p.y * r * 2.0, z + p.z * r * 2.0 * mix(1.0, 0.72, abs(p.y - 0.5) * 2.0));
+          } else if (aPart > 3.5) l = truck ? vec3(p.x * w * 1.02, 1.05 + p.y * 2.85, mix(-0.5 * len, 0.5 * len - 2.7, p.z + 0.5)) : vec3(0.0);
+          else if (aPart < 0.5) l = truck ? vec3(p.x * w * 0.94, clear + p.y * bh, 0.5 * len - 1.05 + p.z * (2.1 - 0.35 * p.y)) : vec3(p.x * w, clear + p.y * bh, p.z * len);
           else if (aPart < 1.5) {
             // the cabin: narrower, its roof shorter than its waist
             float z = mix(c0, c1, p.z + 0.5);
@@ -211,27 +231,43 @@ export function traffic(
           } else l = vec3(p.x * w, clear + bh * (0.5 + 0.28 * p.y), p.z * (len + 0.04));
           vec3 world = c + right * l.x + vec3(0.0, l.y, 0.0) + dir * l.z;
           vN = right * normal.x + vec3(0.0, normal.y, 0.0) + dir * normal.z;
-          vCol = aC.rgb; vPart = aPart; vW = world; vY = aPart < 1.5 && aPart > 0.5 && ch < 1.2 ? p.y : -1.0;
+          vCol = aC.rgb; vPart = aPart; vW = world;
+          vY = truck ? (aPart < 0.5 ? (p.y - 0.42) * 1.9 : -1.0) : aPart < 1.5 && aPart > 0.5 ? p.y : -1.0;
           gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
         uniform vec3 uSky; uniform vec3 uLamp; uniform vec3 uHead; uniform vec3 uTail;
-        varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vY;
+        varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vY; varying vec3 vSide;
+        uniform sampler2D map; uniform float on;
+        ${DAY_GLSL}
+        ${DAY_ON_GLSL}
+        const vec2 STRIP[4] = vec2[4](${cardData.trucks.map((v) => `vec2(${v[0].toFixed(5)}, ${v[1].toFixed(5)})`).join(", ")});
         void main() {
           vec3 n = normalize(vN);
           vec3 c;
-          if (vPart > 2.5) c = uTail;
-          else if (vPart > 1.5) c = uHead;
+          float burn = mix(0.12, 1.0, dyLamp.x);
+          vec2 st = STRIP[clamp(int(vSide.z + 0.5), 0, 3)];
+          vec3 side = texture2D(map, vec2(clamp(vSide.x, 0.002, 0.998), mix(st.y, st.x, vSide.y))).rgb;
+          bool wheel = vPart > 4.5, box = vPart > 3.5 && !wheel;
+          if (vPart > 2.5 && vPart < 3.5) c = uTail * burn;
+          else if (vPart > 1.5 && vPart < 2.5) c = uHead * burn;
           else {
             vec3 alb = vCol;
+            if (wheel) alb = vec3(0.02);
+            else if (box) {
+              // the trailer: a side off the sheet; doors with their bars at the back; a pale roof
+              alb = vSide.z > -0.5 && on > 0.5 ? side : vec3(0.42, 0.42, 0.4);
+              if (vSide.z < -0.5 && abs(n.y) < 0.5) alb *= 0.75 + 0.25 * step(0.03, abs(fract(vSide.y * 3.0) - 0.5));
+            }
             // the glasshouse: a dark band round the cabin's sides
             if (vY > 0.12 && vY < 0.86 && abs(n.y) < 0.5) alb = vec3(0.025, 0.03, 0.04);
-            c = alb * (uSky * (0.45 + 0.55 * n.y) + uLamp * (0.35 + 0.65 * max(n.y, 0.0)));
+            c = alb * mix(dayOn(n), uSky * (0.45 + 0.55 * n.y) + uLamp * (0.35 + 0.65 * max(n.y, 0.0)), dyKey.w);
+            if (dyKey.w < 0.99) c += alb * uLamp * dyLamp.x * (1.0 - dyKey.w) * 0.5;
           }
           float d = length(vW - cameraPosition);
           float f = 1.0 - exp(-fogDensity * max(d - 8.0, 0.0));
-          if (vPart > 1.5) f *= 0.35;
+          if (vPart > 1.5 && vPart < 3.5) f *= 0.35;
           gl_FragColor = vec4(mix(c, mix(fogCol, hazeCol, smoothstep(120.0, 600.0, d)), f), 1.0);
         }`,
     }),

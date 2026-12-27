@@ -15,13 +15,26 @@ import type { Day } from "./day/index.ts";
 /** On a car until the arena's light map is in: it has to be seen on the plain arena (arenaView.ts waitFrag). */
 const NO_MAP = new THREE.Color(0.34, 0.34, 0.36);
 
+const WAYS = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+  [0, 1, 0],
+  [0, -1, 0],
+];
+const BURN = 0.7;
+const level = (b: { k: number; t: number }, time: number): number =>
+  b.k * Math.pow(Math.max(0, 1 - (time - b.t) / BURN), 2);
+/** Glows the shader takes, and over how many metres the last of them goes out as another comes nearer. */
+const PICKS = 8,
+  GIVE = 12;
+
 export class ArenaLighting {
-  private booms: { pos: THREE.Vector3; t: number; k: number; y: THREE.Vector2 }[] = [];
-  /** How far each car's headlights get: left of ahead, ahead, right (m). */
-  private stops = [0, 1, 2, 3].map(() => new THREE.Vector3(1e3, 1e3, 1e3));
-  private turn = 0;
-  /** The floor under and the ceiling over a spot that a glow stands in, by the spot. */
-  private between = new Map<string, THREE.Vector2>();
+  /** The four brightest blasts, each in the shader's place `slot` until it is out. */
+  private booms: { pos: THREE.Vector3; t: number; k: number; y: THREE.Vector2; slot: number }[] = [];
+  /** The floor under and the ceiling over each glow, eased where it moves: `y` now, `to` where it stands. */
+  private between = new Map<string, { at: THREE.Vector3; y: THREE.Vector2; to: THREE.Vector2 }>();
   private local: THREE.Color[] = [];
   /** Where each car's light comes from, eased. */
   private toward: THREE.Vector3[] = [];
@@ -43,22 +56,38 @@ export class ArenaLighting {
     if (th.beacons) this.sweepC = new THREE.Color(th.beacons.color).convertSRGBToLinear();
   }
 
-  /** What keeps a light at `p` in: the floor under it and the ceiling over it, a hand past each. */
+  /** What keeps a light at `p` in: the floor under it and the ceiling over it, a hand past each (at most 14 m off: further
+   * than any of them reaches that has only this to stop it). */
   private storey(w: World, p: THREE.Vector3): THREE.Vector2 {
     const W = w.arena.world;
-    const up = W.raycast(p, { x: 0, y: 1, z: 0 }, 45),
-      down = W.raycast(p, { x: 0, y: -1, z: 0 }, 45);
-    return new THREE.Vector2(down ? down.point.y - 0.4 : -1e4, up ? up.point.y + 0.4 : 1e4);
+    const up = W.raycast(p, { x: 0, y: 1, z: 0 }, 14),
+      down = W.raycast(p, { x: 0, y: -1, z: 0 }, 14);
+    return new THREE.Vector2(
+      down ? Math.max(down.point.y - 0.4, p.y - 14) : p.y - 14,
+      up ? Math.min(up.point.y + 0.4, p.y + 14) : p.y + 14,
+    );
   }
 
-  private near(w: World, p: THREE.Vector3): THREE.Vector2 {
-    const k = `${Math.round(p.x)},${Math.round(p.y / 2)},${Math.round(p.z)}`;
-    let y = this.between.get(k);
-    if (!y) {
-      if (this.between.size > 200) this.between.clear();
-      this.between.set(k, (y = this.storey(w, p)));
+  private near(w: World, whose: string, p: THREE.Vector3, dt: number): THREE.Vector2 {
+    let s = this.between.get(whose);
+    if (!s || s.at.distanceTo(p) > 4) {
+      const y = this.storey(w, p);
+      this.between.set(whose, (s = { at: p.clone(), y, to: y.clone() }));
+    } else if (s.at.distanceTo(p) > 0.02) {
+      s.to = this.storey(w, p);
+      s.at.copy(p);
     }
-    return y;
+    return s.y.lerp(s.to, Math.min(1, dt * 8));
+  }
+
+  /** A blast's light, clear of what it went off against: from within a wall's face it would light half the room. */
+  private clear(w: World, p: THREE.Vector3): THREE.Vector3 {
+    const room = 1.1;
+    for (const [x, y, z] of WAYS) {
+      const hit = w.arena.world.raycast(p, { x, y, z }, room);
+      if (hit) p.addScaledVector(new THREE.Vector3(x, y, z), hit.t - room);
+    }
+    return p;
   }
 
   /** How much of the day's key reaches each car (0..1), eased: only asked for where no shadow map tells its paint. */
@@ -81,55 +110,49 @@ export class ArenaLighting {
 
   handle(ev: GameEvent[], time: number): void {
     for (const e of ev)
-      if (e.type === "explode")
+      if (e.type === "explode") {
+        let slot = [0, 1, 2, 3].find((s) => !this.booms.some((b) => b.slot === s));
+        if (slot === undefined) {
+          // (a fifth takes the place of the faintest)
+          const old = this.booms.reduce((a, b) => (level(a, time) < level(b, time) ? a : b));
+          slot = old.slot;
+          this.booms.splice(this.booms.indexOf(old), 1);
+        }
         this.booms.push({
           pos: new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z),
           t: time,
           k: e.kind === "car" ? 9 : 5,
           y: new THREE.Vector2(NaN, NaN),
+          slot,
         });
+      }
   }
 
-  frame(w: World, cars: CarViews, time: number, dt: number): void {
-    this.turn++;
-    const carL = w.cars.map((c, i) => {
+  /** `viewed`: the cars that have a view of their own. */
+  frame(w: World, cars: CarViews, time: number, dt: number, viewed: number[] = []): void {
+    const carL = w.cars.map((c) => {
       const f = fwdOf(c.body.q);
-      const fwd = new THREE.Vector3(f.x, f.y - 0.12, f.z).normalize();
-      const pos = new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2);
-      const stop = (this.stops[i] ??= new THREE.Vector3(1e3, 1e3, 1e3));
-      // (one ray a car a frame, in turn: 20 degrees left, level ahead, 20 degrees right)
-      const k = this.turn % 3,
-        a = (1 - k) * 0.35;
-      const flat = Math.hypot(f.x, f.z);
-      if (flat > 0.3) {
-        const x = f.x / flat,
-          z = f.z / flat;
-        const d = { x: x * Math.cos(a) + z * Math.sin(a), y: Math.max(0, f.y), z: z * Math.cos(a) - x * Math.sin(a) };
-        const hit = w.arena.world.raycast({ x: pos.x, y: pos.y + 0.5, z: pos.z }, d, 75);
-        stop.setComponent(k, hit ? Math.hypot(hit.point.x - pos.x, hit.point.z - pos.z) : 1e3);
-      } else stop.set(1e3, 1e3, 1e3);
       return {
-        pos,
-        fwd,
-        stop,
+        pos: new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2),
+        fwd: new THREE.Vector3(f.x, f.y - 0.12, f.z).normalize(),
         on: c.alive && !(c.invisUntil > w.time),
       };
     });
     const picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[] = [];
-    for (const p of w.pickups)
+    for (const [i, p] of w.pickups.entries())
       if (p.holder < 0 && w.time >= p.readyAt)
         picks.push({
           pos: new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z),
-          y: this.near(w, new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z)),
+          y: this.near(w, `k${i}`, new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z), dt),
           r: 7,
           color: new THREE.Color(this.T.weapons[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
         });
-    for (const p of w.powers)
+    for (const [i, p] of w.powers.entries())
       if (w.time >= p.readyAt) {
         const pos = w.powerPos(p);
         picks.push({
           pos: new THREE.Vector3(pos.x, pos.y + 0.6, pos.z),
-          y: this.near(w, new THREE.Vector3(pos.x, pos.y + 0.6, pos.z)),
+          y: this.near(w, `w${i}`, new THREE.Vector3(pos.x, pos.y + 0.6, pos.z), dt),
           r: 7,
           color: new THREE.Color(this.T.powerups[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
         });
@@ -141,20 +164,27 @@ export class ArenaLighting {
       if (lit)
         picks.push({
           pos: new THREE.Vector3(c.body.pos.x, c.body.pos.y + 1.4, c.body.pos.z),
-          y: this.near(w, new THREE.Vector3(c.body.pos.x, c.body.pos.y + 1.4, c.body.pos.z)),
+          y: this.near(w, `c${i}`, new THREE.Vector3(c.body.pos.x, c.body.pos.y + 1.4, c.body.pos.z), dt),
           r: 10,
           color: lit.clone().multiplyScalar(0.5),
         });
     });
-    // nearest pickups to any player first (the shader takes 8)
-    const me = w.cars[0]?.body.pos ?? { x: 0, z: 0 };
-    picks.sort((a, b) => Math.hypot(a.pos.x - me.x, a.pos.z - me.z) - Math.hypot(b.pos.x - me.x, b.pos.z - me.z));
-    this.booms = this.booms.filter((b) => time - b.t < 0.7 && time >= b.t - 0.01);
-    for (const b of this.booms) if (Number.isNaN(b.y.x)) b.y.copy(this.storey(w, b.pos));
-    const booms = this.booms
-      .slice(-4)
-      .map((b) => ({ pos: b.pos, y: b.y, k: b.k * Math.pow(1 - (time - b.t) / 0.7, 2) }));
-    this.am.lights(carL, picks, booms);
+    // the nearest to any car somebody looks at; the last ones fade as the first left out draws level, so none jumps
+    const eyes = w.cars.filter((_, i) => i === 0 || viewed.includes(i));
+    const far = new Map(
+      picks.map((p) => [p, Math.min(...eyes.map((c) => Math.hypot(p.pos.x - c.body.pos.x, p.pos.z - c.body.pos.z)))]),
+    );
+    picks.sort((a, b) => far.get(a)! - far.get(b)!);
+    const next = picks[PICKS] ? far.get(picks[PICKS])! : Infinity;
+    for (const p of picks) p.color.multiplyScalar(THREE.MathUtils.clamp((next - far.get(p)!) / GIVE, 0, 1));
+    this.booms = this.booms.filter((b) => time - b.t < BURN && time >= b.t - 0.01);
+    for (const b of this.booms) if (Number.isNaN(b.y.x)) b.y.copy(this.storey(w, this.clear(w, b.pos)));
+    const booms = this.booms.map((b) => ({ pos: b.pos, y: b.y, k: level(b, time), slot: b.slot }));
+    this.am.lights(
+      carL,
+      picks,
+      [0, 1, 2, 3].map((s) => booms.find((b) => b.slot === s)),
+    );
     // cars: baked light under them, eased
     w.cars.forEach((c, i) => {
       const l = (this.local[i] ??= new THREE.Color(0.2, 0.2, 0.2));

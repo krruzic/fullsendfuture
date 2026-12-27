@@ -2539,3 +2539,45 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   key too, with the shadows of what stands still. Baked keyframes blended over time were the other way: four times the files,
   and shadows that fade into each other instead of moving. Night starts run into the morning, so the dark arenas are light
   for most of a match; Downtown runs into the night. The sky is worked out, not a picture: nothing generated was needed.
+
+## Road Kill's ramp seams and flickering billboards (2026-12-27; docs/handoff/roadkill-fix.md)
+
+- The worn rim on flat tops skips joints where the surface carries on (all arenas); curved ramps have smooth normals.
+- Billboard frames are a rim and a back panel, not a box 2 cm behind the art: the depth buffer cannot tell 2 cm apart past
+  200 m with the near plane at 0.12 m. Moving the near plane out was not an option (it keeps the camera out of walls).
+
+## CPU drivers fight instead of circling (2026-12-27)
+
+- 2026-12-27 **No turning matches between CPU drivers** (owner; docs/handoff/cpu2.md): steering for a point beside the enemy at
+  the speed that makes the arc is a stable circle for two cars. Now attack runs, and when a turn isn't won one car
+  brake-turns and the other leaves (opposite answers worked out from the World, seeded). Going round each other 2.7 -> 0.0 s
+  per bot-minute. Breaking off sooner was tried: no less circling, fewer kills.
+- 2026-12-27 CPU drivers fire on the round's own geometry (src/sim/botAim.ts), brake for edges, and know run-ups to items in the
+  air (src/sim/botHints.ts). **Old and new builds desync online.**
+- 2026-12-27 Third special liveries (`special3`). The owner dropped a bouncy castle on the van for a bank's cash-in-transit van,
+  played straight, and a gift-wrapped pickup for a plain ranch truck: not every special has to be a gag.
+- 2026-12-27 The car select's LIVERY row shows a pip for each choice; a car's own three skins are the diamonds at the end.
+- 2026-12-27 **Out of bounds: buildings with real facades** (docs/handoff/oob.md). Every backdrop building wears one array of
+  twelve facades and eight ground floors / crowns (glass keyed out: sky by day, rooms by night), whole bays and storeys to a
+  face, shared by the city arenas; the horizon is towers and mountain strips instead of painted bands. Shop signs and
+  awnings hang on bare building walls only: a boost ramp's skirts share the shop walls' material, so each got a shop.
+
+## Day and night: 7 minutes, from a random hour (2026-12-27)
+
+- The owner asked for a 7-minute day and a random start on CYCLE. The start comes from the match's seed (every machine has it),
+  uniform over the day's seconds. An arena's own hour only lays the sun's path and the bake.
+- Nothing in the light may switch: sun and moon trade places only where both are at nothing. test/day.ts holds that.
+- 2026-12-27 Lettering on the special skins is checked against the body's own square-on renders (seams, lights, glass) and sits
+  inside one panel. The Vortex's wing words are decals of their own: the sheet printed them on the deck under the wing too.
+- 2026-12-27 The cat, the gnome and the longship's figurehead are generated models (tools/skingen.ts, `scan` in
+  tools/blender/skin_props.py): code does hard things well and animals badly.
+
+## Landing page re-shot on the new look (2026-12-27; site/README.md)
+
+- Every shot has its own hour, so the page shows day, dusk and night. The arena cards are a car in the air (or on Atomic's
+  bank) with the arena round it instead of a view from a fixed camera: the camera hangs on the ride, not on coordinates.
+- The clips ran without anti-aliasing (a dev URL without `quality` leaves it off): they are ULTRA now, the menu loops too.
+- The search and the film of its pick were different battles: the match ran by itself while the page loaded. It is started
+  again before either.
+- The hero is 4 s (was 7): straight on after the hoop is the north wall.
+- The menus' loops have an hour each instead of the arena's own, which is night on six of them and hid what is outside.

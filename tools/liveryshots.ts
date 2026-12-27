@@ -1,6 +1,7 @@
 // Every car x livery x view from one showroom page (docs/cars.md "Liveries"): <dir>/<livery>/<car>-<view>.jpg and a
 // sheet per car (rows: liveries, columns: views).
-//   liveryshots <dir> [cars|all] [liveries|all] [views] [--paint=blue-yellow-black] [--size=800x560] [--bg=#889] [--wings=1] [--studio] [--nosheet]
+//   liveryshots <dir> [cars|all] [liveries|all] [views] [--paint=blue-yellow-black] [--size=800x560] [--bg=#889] [--wings=1] [--studio] [--lit (every lamp on at once)] [--nosheet]
+//   (--bg= : the showroom's own navy)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
@@ -19,7 +20,7 @@ const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 page.on("pageerror", (e) => console.log("page error:", String(e)));
 await page.goto(
-  `${base}/showroom.html?api${process.argv.includes("--studio") ? "&studio" : ""}${opt("wings", "") && `&wings=${opt("wings", "")}`}`,
+  `${base}/showroom.html?api${process.argv.includes("--studio") ? "&studio" : ""}${process.argv.includes("--lit") ? "&lit" : ""}${opt("wings", "") && `&wings=${opt("wings", "")}`}`,
 );
 await page.waitForFunction("window.showroom", null, { timeout: 60000 });
 await page.evaluate("window.showroom.ready");
@@ -29,7 +30,7 @@ for (const id of cars) {
     mkdirSync(`${dir}/${l}`, { recursive: true });
     for (const v of views) {
       const url = (await page.evaluate(
-        `(async () => { await window.showroom.one(${JSON.stringify(id)}, ${JSON.stringify(l)}, ${JSON.stringify(v)}, ${JSON.stringify(opt("paint", "blue-yellow-black"))}, ${JSON.stringify(opt("bg", "#5a6470"))}); return document.querySelector("canvas").toDataURL("image/jpeg", 0.93); })()`,
+        `(async () => { await window.showroom.one(${JSON.stringify(id)}, ${JSON.stringify(l)}, ${JSON.stringify(v)}, ${JSON.stringify(opt("paint", "blue-yellow-black"))}, ${JSON.stringify(opt("bg", "#5a6470") || undefined)}); return document.querySelector("canvas").toDataURL("image/jpeg", 0.93); })()`,
       )) as string;
       const f = `${dir}/${l}/${id}-${v.replaceAll(":", "_")}.jpg`;
       writeFileSync(f, Buffer.from(url.split(",")[1], "base64"));

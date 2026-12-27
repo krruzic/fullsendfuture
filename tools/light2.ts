@@ -31,7 +31,7 @@ export const TARGET = 8;
 export const MED = 20;
 const bad = (s: { p10: number; med: number }) => s.p10 >= 0 && (s.p10 < TARGET || s.med < MED);
 /** --hour=0.5: at that hour of the arena's day (src/view/day); else its own. */
-const HOUR = process.argv.find((a) => a.startsWith("--hour="))?.replace("--", "&") ?? "";
+const HOUR = process.argv.find((a) => a.startsWith("--hour="))?.replace("--", "&") ?? "&hour=own";
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--hour="));
 const opt = (k: string, d: number) => Number(args.find((a) => a.startsWith(`--${k}=`))?.split("=")[1] ?? d);
 const pos = args.filter((a) => !a.startsWith("--"));

@@ -221,7 +221,7 @@ async function run(name: string, sw: boolean): Promise<void> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(`${RB}/${sc.url}`);
+  await page.goto(`${RB}/${sc.url}&hour=own`);
   await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
     timeout: 30000,
   });

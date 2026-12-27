@@ -126,7 +126,8 @@ async function settle(page: Page): Promise<void> {
         for (const m of ([] as unknown[]).concat(o.material ?? []) as Record<string, unknown>[]) {
           seen(m.map);
           const u = m.uniforms as Record<string, { value: unknown }> | undefined;
-          if (u) for (const k in u) if (k !== "time" && k !== "uTime") seen(u[k]?.value);
+          // (`blend`: the sky redraws its cloud map a strip per frame for ever, src/view/day/sky.ts)
+          if (u) for (const k in u) if (k !== "time" && k !== "uTime" && k !== "blend") seen(u[k]?.value);
         }
       });
       const i = W.rb.renderer.gl.info;

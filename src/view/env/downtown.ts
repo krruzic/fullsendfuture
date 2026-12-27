@@ -18,7 +18,6 @@ import {
   labels,
   lin,
   mul,
-  rings,
   rng,
   shopRow,
   SHOP_H,
@@ -47,6 +46,10 @@ import {
 } from "./street.ts";
 import { Surf } from "./surfaces.ts";
 import { waterTower } from "./waterTower.ts";
+import { as } from "./envTex.ts";
+import { ranges } from "./ranges.ts";
+import { wall } from "./facadeTex.ts";
+import { dice, LOW, raise, skyline, TALL } from "./towers.ts";
 
 /** The arena's outer wall, the street grid's pitch and reach. */
 const WALL = { hx: 74, hz: 134 };
@@ -235,7 +238,7 @@ export function downtown(c: EnvCtx): Surround {
       [x + w / 2, y + 0.02, z - d / 2],
       [x + w / 2, y + 0.02, z + d / 2],
       [x - w / 2, y + 0.02, z + d / 2],
-      mul([0.12, 0.115, 0.105], 0.75 + (seed % 5) * 0.08),
+      mul([0.075, 0.073, 0.07], 0.75 + (seed % 5) * 0.08),
       [0, 1, 0],
       { fac: [Surf.Roof, seed % 50], sub: 30 },
     );
@@ -396,7 +399,7 @@ export function downtown(c: EnvCtx): Surround {
     return gLo + SHOP_H;
   };
   /** A brick walk-up or mid-rise: shops, flats over them, a cornice, the roof. */
-  const midrise = (l: Lot, top: number, o: { tank?: boolean; sign?: number } = {}) => {
+  const midrise = (l: Lot, top: number, o: { tank?: boolean; sign?: number; board?: boolean } = {}) => {
     const x = (l.x0 + l.x1) / 2,
       z = (l.z0 + l.z1) / 2,
       w = l.x1 - l.x0,
@@ -404,16 +407,30 @@ export function downtown(c: EnvCtx): Surround {
     const r = Math.hypot(x, z);
     const sd = seed++;
     const col = BRICK[sd % BRICK.length];
-    const near = r < 340 && !lite;
     const y0 = foot(l, col, sd, r);
-    b.box(x, y0, z, w, top - y0, d, 0, col, {
-      fac: [near ? Win.FlatsHi : Win.Tower, sd],
-      faces: "xXzZ",
-      sub: near ? 14 : 30,
-    });
-    b.box(x, top - 0.8, z, w + 1.0, 0.8, d + 1.0, 0, mul(col, 1.18), { faces: "xXzZy", sub: 40 });
-    const Q = rng(sd * 31 + 7);
-    roofTop(x, z, w, d, top, col, sd, r < 300 && !lite ? 2 : r < 420 ? 1 : 0);
+    const Q = dice(sd * 31 + 7);
+    const W = LOW[Math.floor(Q() * LOW.length)];
+    // (a sign or a sponsor's board stands on a flat roof)
+    const T = raise(
+      b,
+      {
+        x,
+        z,
+        w,
+        d,
+        y0,
+        top,
+        seed: sd,
+        wall: W,
+        detail: r < 340 && !lite ? 2 : r < 460 ? 1 : 0,
+        flat: !!o.tank || o.sign !== undefined || o.board,
+        lights,
+        lamps,
+      },
+      Q,
+    );
+    if (r < 300 && !lite) roofBits(x, z, T.w, T.d, T.y, col, sd, 1, false);
+    top = T.y;
     if (o.tank && r < 420) tank(x + (Q() - 0.5) * w * 0.4, z + (Q() - 0.5) * d * 0.4, top, Q);
     if (o.sign !== undefined) {
       // along the roof edge that faces the arena
@@ -433,92 +450,46 @@ export function downtown(c: EnvCtx): Surround {
     const gHi = Math.max(hillY(l.z0), hillY(l.z1));
     const r = Math.hypot(x, z);
     const sd = seed++;
-    const Q = rng(sd * 17 + 3);
+    const Q = dice(sd * 17 + 3);
     const col = STONE[sd % STONE.length];
-    const near = r < 330 && !lite;
-    const style = near && Q() < 0.6 ? Win.OfficeHi : Win.Tower;
-    const sub = near ? 20 : 40;
-    // the podium
+    const W = TALL[Math.floor(Q() * TALL.length)];
+    const detail = r < 340 && !lite ? 2 : r < 460 ? 1 : 0;
+    const p0 = foot(l, col, sd, r);
+    // a podium over the whole lot, the tower set back on it
     const ph = 9 + Math.floor(Q() * 3) * 3.9;
-    const p0 = foot(l, col, sd, r),
-      pTop = gHi + SHOP_H + ph;
-    b.box(x, p0, z, w, pTop - p0, d, 0, col, { fac: [near ? Win.OfficeHi : Win.Tower, sd + 0.5], faces: "xXzZ", sub });
-    b.box(x, pTop - 0.7, z, w + 0.8, 0.7, d + 0.8, 0, mul(col, 1.15), { faces: "xXzZy", sub: 40 });
-    roofTop(x, z, w, d, pTop, col, sd, 0);
-    // the shaft, set back from the podium's edge
+    const pTop = gHi + SHOP_H + ph;
+    raise(b, { x, z, w, d, y0: p0, top: pTop, seed: sd, wall: W, detail: detail ? 1 : 0, flat: true, lamps }, Q);
     const inset = 3 + Q() * 5;
     let sw = Math.max(18, w - 2 * inset),
       sdp = Math.max(18, d - 2 * inset);
     // (slender shafts on big lots)
     if (sw > 46) sw = 34 + Q() * 12;
     if (sdp > 46) sdp = 34 + Q() * 12;
-    const kq = Q();
-    const kind = kq < 0.3 ? 0 : kq < 0.6 ? 1 : kq < 0.9 ? 2 : 3;
-    const tiers = kind === 1 ? 2 + Math.floor(Q() * 2) : kind === 3 ? 1 : 0;
-    const crownH = Math.min(18, (top - pTop) * 0.16) * (tiers ? 1 : 0.45);
-    const shaftTop = top - crownH;
-    b.box(x, pTop, z, sw, shaftTop - pTop, sdp, 0, col, { fac: [style, sd], faces: "xXzZ", sub });
-    // corner piers on some: the shaft reads as built, not as a sheet of windows
-    if (Q() < 0.5)
-      for (const [u, v] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ])
-        b.box(x + (u * sw) / 2, pTop, z + (v * sdp) / 2, 2.2, shaftTop - pTop + 1.2, 2.2, 0, mul(col, 1.1), {
-          sub: 40,
-        });
-    const accent = lin(["#ffd8a0", "#a8d8ff", "#ffb080", "#d0c0ff", "#b0ffd8"][sd % 5]);
-    let y = shaftTop,
-      tw = sw,
-      td = sdp;
-    b.box(x, y - 0.6, z, tw + 0.7, 0.6, td + 0.7, 0, mul(col, 1.15), { faces: "xXzZy", sub: 40 });
-    if (tiers) {
-      // setbacks stepping in, each with its own floors, floodlit from the ledge below
-      for (let k = 0; k < tiers; k++) {
-        const th = (crownH / tiers) * (k === tiers - 1 ? 1.2 : 1);
-        tw *= 0.74;
-        td *= 0.74;
-        for (const s of [-1, 1]) lamps.push({ p: [x + s * (tw / 2 + 1.5), y + 1, z], col: mul(accent, 2.6), r: 7 });
-        for (const s of [-1, 1]) lamps.push({ p: [x, y + 1, z + s * (td / 2 + 1.5)], col: mul(accent, 2.6), r: 7 });
-        b.box(x, y, z, tw, th, td, 0, col, { fac: [Win.Tower, sd + k + 1], faces: "xXzZ", sub: 40 });
-        b.box(x, y + th - 0.5, z, tw + 0.6, 0.5, td + 0.6, 0, mul(col, 1.15), { sub: 40 });
-        y += th;
-      }
-      if (kind === 3) {
-        // a pyramid cap
-        b.lathe(
-          x,
-          z,
-          [
-            [Math.min(tw, td) * 0.7, y],
-            [0.3, y + Math.min(tw, td) * 0.9],
-          ],
-          4,
-          mul(col, 0.9),
-        );
-        y += Math.min(tw, td) * 0.9;
-      }
-    } else {
-      // a flat top: plant behind louvres, a lit band under the parapet
-      const ch = crownH;
-      b.box(x, y, z, tw - 3, ch, td - 3, 0, lin("#70747c"), { fac: [Surf.Louvre, sd], top: lin("#4a4e56"), sub: 40 });
-      if (kind === 2)
-        b.box(x, y - 1.6, z, tw + 0.3, 0.7, td + 0.3, 0, mul(accent, 1.5), { emit: true, faces: "xXzZ", sub: 1e3 });
-      y += ch;
-    }
-    if (o.mast && r > 200) {
-      const mh = 10 + Q() * 22;
-      b.bar([x, y, z], [x, y + mh, z], 0.22, lin("#44464c"));
-      lights.push({ p0: [x, y + mh + 0.4, z], col: [4, 0.15, 0.05], size: 0.9, blink: 0.5, duty: 0.45, phase: Q() });
-    }
-    if (o.sign !== undefined && !tiers) {
+    const T = raise(
+      b,
+      {
+        x,
+        z,
+        w: sw,
+        d: sdp,
+        y0: pTop - 0.3,
+        top,
+        seed: sd,
+        wall: W,
+        detail,
+        lights,
+        lamps,
+        mast: o.mast && r > 200,
+        flat: o.sign !== undefined,
+      },
+      Q,
+    );
+    if (o.sign !== undefined) {
       const yaw = o.sign;
-      const along = yaw === 90 || yaw === 270 ? td : tw;
-      const sx = yaw === 90 ? x + tw / 2 - 1.5 : yaw === 270 ? x - tw / 2 + 1.5 : x,
-        sz = yaw === 0 ? z + td / 2 - 1.5 : yaw === 180 ? z - td / 2 + 1.5 : z;
-      roofSign(sx, y, sz, yaw, Math.min(along * 0.9, 34), r > 260);
+      const along = yaw === 90 || yaw === 270 ? T.d : T.w;
+      const sx = yaw === 90 ? x + T.w / 2 - 1.5 : yaw === 270 ? x - T.w / 2 + 1.5 : x,
+        sz = yaw === 0 ? z + T.d / 2 - 1.5 : yaw === 180 ? z - T.d / 2 + 1.5 : z;
+      roofSign(sx, T.y, sz, yaw, Math.min(along * 0.9, 34), r > 260);
     }
   };
 
@@ -571,7 +542,7 @@ export function downtown(c: EnvCtx): Surround {
         top = Math.max(top, g + 14, 36);
         if (rn < 200) top = Math.min(top, Math.max(0.42 * rn - 2, 34));
         const sign = r < 400 && R() < 0.3 ? facing(cx, cz) : undefined;
-        if (forced) midrise(l, forced.top);
+        if (forced) midrise(l, forced.top, { board: true });
         else if (top - g > 52 && Math.min(l.x1 - l.x0, l.z1 - l.z0) > 24) tower(l, top, { mast: R() < 0.5, sign });
         else midrise(l, top, { tank: R() < 0.6, sign });
       }
@@ -604,7 +575,30 @@ export function downtown(c: EnvCtx): Surround {
     b.box(x, g - 6, z, 70, hillY(z + 40) - g + 8, 70, 0, lin("#8c8c96"), { fac: [Surf.Precast, 3], sub: 40 });
     const prof: [number, number][] = [];
     for (let k = 0; k <= 8; k++) prof.push([30 * (1 - k / 8) + 0.3, g + 6 + k * 28]);
-    b.lathe(x, z, prof, 4, lin("#d8d4cc"));
+    // (a tower that is a pyramid all the way: its storeys run round it, a cap of plain panels on top)
+    for (let k = 0; k < 8; k++) {
+      const [r0, h0] = prof[k],
+        [r1, h1] = prof[k + 1];
+      for (let q = 0; q < 4; q++) {
+        const P = (i: number, rr: number, yy: number): V3 => {
+          const an = ((q + i) / 4) * Math.PI * 2;
+          return [x + Math.cos(an) * rr, yy, z + Math.sin(an) * rr];
+        };
+        const am = ((q + 0.5) / 4) * Math.PI * 2;
+        b.quad(
+          P(0, r0, h0),
+          P(1, r0, h0),
+          P(1, r1, h1),
+          P(0, r1, h1),
+          k > 5 ? as("panels", [0.5, 0.49, 0.47]) : [0.97, 0.97, 0.97],
+          [Math.cos(am), 0.1, Math.sin(am)],
+          {
+            fac: k > 5 ? undefined : [wall("ribbon"), 5],
+            sub: 60,
+          },
+        );
+      }
+    }
     lights.push({ p0: [x, g + 232, z], col: [4, 0.2, 0.06], size: 1.6, blink: 0.4, duty: 0.5 });
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
@@ -622,8 +616,8 @@ export function downtown(c: EnvCtx): Surround {
     let y = -3,
       w = 48;
     for (const h of [70, 50, 35, 22, 12]) {
-      b.box(x, y, z, w, h, w, 0, lin("#b0a490"), { fac: [Win.Tower, 77 + h], top: lin("#5a564c"), sub: 40 });
-      b.box(x, y + h - 1, z, w + 1, 1, w + 1, 0, lin("#c8bca8"), { sub: 40 });
+      b.box(x, y, z, w, h, w, 0, [0.95, 0.92, 0.86], { fac: [wall("deco"), 77], faces: "xXzZ", sub: 40 });
+      b.box(x, y + h - 1, z, w + 1, 1, w + 1, 0, [0.5, 0.43, 0.33], { sub: 40 });
       y += h;
       w *= 0.76;
       for (const s of [-1, 1])
@@ -925,9 +919,12 @@ export function downtown(c: EnvCtx): Surround {
     });
   }
 
+  // the city past the last street
+  skyline(b, { n: lite ? 50 : 90, r0: 640, r1: 800, g: 8, h: [36, 190], seed: 7 }, lights);
+
   // ── draw ──
   const mat = envMaterial(c.air, c.time);
-  mat.uniforms.hiGain.value = 0.5;
+  mat.uniforms.hiGain.value = 0.85;
   (mat.uniforms.duskDir.value as THREE.Vector3).set(sunDir[0], 0, sunDir[2]).normalize();
   (mat.uniforms.duskCol.value as THREE.Vector3).set(0.95, 0.42, 0.34).multiplyScalar(0.55);
   (mat.uniforms.zenCol.value as THREE.Vector3).set(0.05, 0.05, 0.12);
@@ -1051,27 +1048,7 @@ export function downtown(c: EnvCtx): Surround {
     p1: s.p1 ? [s.p1[0], s.p1[1] - hillY(s.p1[2]), s.p1[2]] : undefined,
   });
   root.add(sparks([...lights.map(rel), ...moving], c.air, c.time, HILL_GLSL));
-  root.add(
-    rings(
-      [
-        { r: 700, y0: 30, h: 190, style: "city", seed: 7, col: lin("#2c2a40"), haze: 0.3, acc: lin("#ffc890") },
-        {
-          r: 800,
-          y0: 20,
-          h: 150,
-          style: "city",
-          seed: 13,
-          col: lin("#3a3654"),
-          haze: 0.5,
-          acc: mul(lin("#ffc890"), 0.8),
-        },
-        { r: 880, y0: -20, h: 170, style: "ridge", seed: 4, col: lin("#46426a"), haze: 0.7, acc: lin("#46426a") },
-      ],
-      c.air,
-      c.time,
-      sunDir,
-    ),
-  );
+  root.add(ranges([{ r: 890, y0: -30, h: 210, len: 1500, off: 0.3, haze: 0.4 }], c.air, { light: [0.34, 0.26, 0.34] }));
 
   // the train's run (s along the line from its west end): cruise in, brake to the platform, stand, pull out
   const V = 19,

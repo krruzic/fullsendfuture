@@ -397,6 +397,7 @@ export class Game {
           arena,
           theme,
           this.world.rules.daytime as DayRule,
+          this.world.spec.seed,
           DAY_COST[this.quality],
           this.renderer.caps.float,
         )
@@ -819,7 +820,13 @@ export class Game {
     }
     this.arenaFx?.update(w.time);
     this.props?.userData.crowd?.update(w);
-    this.lighting?.frame(w, this.carViews, w.time, this.clip ? 1 : dt);
+    this.lighting?.frame(
+      w,
+      this.carViews,
+      w.time,
+      this.clip ? 1 : dt,
+      views.map((v, i) => v.car ?? i),
+    );
     prof.mark("arena");
     this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
     this.renderer.render(views, (i) => {

@@ -10,3 +10,5 @@
 - 2026-12-27 props: every 3D extra is a model (docs/cars.md "Solid extras"); change one in tools/blender/skin_props.py, run
   `blender -b --python tools/blender/skin_props.py -- <skin>`, look with `tools/liveryshots.ts <dir> <car> special2
   x:y:z:lookx:looky:lookz:fov --studio`. Before / after: runs/liveries2/props.jpg (main tree).
+- 2026-12-27 thirds: the same way, one design a car (`LOOK3`; `STRAIGHT` for the two played straight). Models: the block "the
+  thirds" in tools/blender/skin_props.py. Sheet: runs/liveries3/sheet.jpg (main tree).

@@ -52,7 +52,10 @@ async function measure(arena: string): Promise<Row> {
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    const more = opt("query", "");
+    // (the designed hour, unless the query says another)
+    const more = opt("query", "")
+      .replace(/^(?!.*\bhour=)/, "hour=own&")
+      .replace(/&$/, "");
     const q = `?${more ? more + "&" : ""}top=${opt("top", "0")}&cartex=${opt("cartex", "4096")}&players=${players}&watch&perf&arena=${arena}&quality=${quality}${rules ? `&rules=${rules}` : ""}`;
     await page.goto(url + q);
     await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {

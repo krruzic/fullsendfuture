@@ -5,11 +5,14 @@ none of it. View only: no simulation file reads the hour (test/day.ts; the world
 
 ## The clock (plan.ts)
 
-- **A day takes 10 minutes** of match time: a match of 4 to 6 minutes sees about half of one. Dawn and dusk are slowed
-  (5:00 to 7:15 in 80 s, 16:45 to 19:30 in 90 s), the night is quicker than the day (3.5 minutes with its twilight).
-- It starts at the arena's own hour, where the picture is the designed one: Stadium, Melee, Tundra, Atomic, HIRISE 3:00
-  (sunrise about 1:50 in, day until about 6:00), Plaza 5:18 (its blue hour is now the one before sunrise), Road Kill 6:21
-  (its low sun now rises), Downtown 18:00 (sunset, then the night: the one arena that is mostly dark for a match).
+- **A day takes 7 minutes** of match time (`DAY_SECS`), in the same proportions as the 10-minute one: dawn 5:00 to 7:15 in 56 s,
+  dusk 16:45 to 19:30 in 63 s, the night quicker than the day.
+- **CYCLE starts at a random hour** (`startHour(seed)`): uniform over the day's seconds, so slow dawn and dusk come up more often
+  than their hours say. The seed is the match's own (`world.spec.seed`): rolled on every visit to the loading card (each
+  match, each rematch), by the host online, whose spec every guest builds from. The sim never reads the hour.
+- `PLANS[arena].own` is the hour of the designed look. It lays the sun's path and the bake, nothing else: a match may start
+  anywhere without a bake. `?hour=own` holds it (arena loops, landing page shots, looks, light2 and perf use it).
+- The loading card shows the hour the match opens at (LoadingScreen `hour`): a small clock, DAWN / DAY / DUSK / NIGHT.
 - The hour is worked out from `world.time`, so it is the same in every view and on every machine online.
 - Rule `daytime` (RULEBOOK > MATCH > TIME OF DAY): CYCLE, DAWN 6:42, DAY 13:00, DUSK 17:33, NIGHT 0:30. `?daytime=night`,
   or `?hour=17.5` for tools; `rb.day.hold = 17.5` in the console.
@@ -22,7 +25,8 @@ none of it. View only: no simulation file reads the hour (test/day.ts; the world
   is which: plan.ts `allDay`. layers.ts mixes them by the hour into the one light map the arena shader always read, a strip a
   frame: nothing is added to that shader's cost, on any preset. The old whole and `.b` maps are gone for these arenas.
 - **Key** (state.ts): one live light. Sun, then the glow it leaves, then the moon; they swap at a sun 6 degrees down, where both
-  are at nothing and the sky lights the place. The Stadium's towers take the moon's part.
+  are at nothing and the sky lights the place. On the sunlit arenas' own side of the day the moon waits until the designed look
+  has faded out (`Base.low`). `S.turn` is 0 at the swap: anything new that has a side must be multiplied by it. The Stadium's towers take the moon's part.
 - **Every preset has the live key now**, also LOW, MOBILE and SHADOWS OFF: the still shadow map alone, four comparisons a
   pixel (one on phones), because no light map holds a sun any more. Cars there ask with a ray whether the sun reaches them.
 - **Lamps**: `S.lamps` runs 0..1 over some ten seconds round sunset and sunrise. Each lens strikes at its own point of it
@@ -35,6 +39,15 @@ none of it. View only: no simulation file reads the hour (test/day.ts; the world
 - **Reflections** are taken again a piece at a time (probes.ts `ProbeCam`), a full round in 1 to 25 s by preset and arena.
 - Levels are in `LOOKS` (state.ts), as levels on the finished picture. `floor` is the extra light in the shade at night.
   `tools/daystate.ts [arena]` prints the numbers by the hour.
+
+## No steps in the light
+
+- test/day.ts goes round a whole day in thirtieths of a second on all eight arenas and fails on a step in any of the light's
+  numbers. `tools/daysteps.ts <arena>` does it on the picture (`--see=<second>` shows a step); run it after a shader change.
+- Never switch on `sig` or `dyKey.w` (`> 0.5`, `>= 1`): mix. That was Melee's step at 9:59 and one in the kit's glass.
+- Reflections taken again fade in over 40 frames (probes.ts `fade`). The probe camera puts the sky back where it was: it left the
+  dome moved, which was the clouds' jump on Plaza and Downtown.
+- Tundra's snow went faster the longer a match lasted (time x gust): it sums the gust now.
 
 ## Readability (tools/light2.ts, spots under target; `--hour=H` is new)
 
@@ -70,7 +83,7 @@ before the last lift of the night levels.
 - Title (Stadium behind it): 37.6 -> 42.3 MB on the wire, phone profile 13.5 -> 15.9. GPU textures as allocated: 680 -> 765 MB,
   phone 159 -> 208.
 - Uniforms: 217 at most on HIGH, 167 on LOW / MOBILE (budgets 900, 200); 15 textures at most.
-- **Bakes: 93 to 125 s an arena, 14 min 40 s for all eight** (full); drafts 40 to 50 s. Moving an arena's start hour, key or
+- **Bakes: 93 to 125 s an arena, 14 min 40 s for all eight** (full); drafts 40 to 50 s. Moving an arena's own hour, key or
   tilt in plan.ts moves the sun's path: bake it again (test/run.ts says so).
 
 ## Left

@@ -1,4 +1,4 @@
-// The special skins (docs/cars.md "Special liveries"): two per car (liveries `special` and `special2`), a full-body sheet (public/models/cars/special/,
+// The special skins (docs/cars.md "Special liveries"): three per car (liveries `special`, `special2`, `special3`), a full-body sheet (public/models/cars/special/,
 // tools/specials.py) in place of the paint zones and any livery, with the colours its wings and weapon mount take and,
 // where it has them, working lights: light bars, beacons and the taxi's roof sign.
 import * as THREE from "three";
@@ -85,7 +85,7 @@ export const SPECIALS: Record<string, Special> = {
   stomper: { name: "GATORJAW", zones: ["#6fa818", "#20380c", "#14180e"] },
   sandstorm: { name: "DUNE RAID 7", zones: ["#c8a878", "#18a8a8", "#d8602a"] },
   monarch: { name: "MOONLITE", zones: ["#a81868", "#ecc46a", "#4a1070"], flake: 0.55, inner: 0.5 },
-  vortex: { name: "ZAPRA GT 88", zones: ["#3c1870", "#9ae010", "#14141a"] },
+  vortex: { name: "ZAPRA GT 88", zones: ["#3c1870", "#9ae010", "#14141a"], model: true },
   brawler: { name: "THUNDERPIPE 49", zones: ["#28a8dc", "#f2641a", "#f0f0f0"] },
   inferno: { name: "EIGHT BALL", zones: ["#101012", "#f07818", "#f4ead0"] },
   glider: { name: "ORBITER OV-49", zones: ["#f0f0f0", "#16244e", "#1a1c20"] },
@@ -148,6 +148,7 @@ export const SPECIALS: Record<string, Special> = {
   vortex2: {
     name: "DRIFT MISSILE",
     zones: ["#ff5cac", "#28a884", "#f2f2f0"],
+    model: true,
     signs: [{ text: ["SEND IT"], at: [0, 0.23, 0.07], size: [1.0, 0.17], pitch: 1.03, bg: "#111114", ink: "#ff7cc0" }],
   },
   pip2: { name: "PIXEL PALACE", zones: ["#1a1244", "#ff2ab8", "#18c8f0"], lit: true },
@@ -155,12 +156,31 @@ export const SPECIALS: Record<string, Special> = {
   brawler2: { name: "KNUCKLE SANDWICH", zones: ["#f8cc10", "#e02420", "#f8f4e8"] },
   sandstorm2: { name: "DO NOT FEED", zones: ["#f4f4f0", "#3a9a30", "#141414"] },
   monarch2: { name: "WANDERER", zones: ["#d8a020", "#6a3c1c", "#f0e6cc"], inner: 0.5 },
+  // the thirds
+  vortex3: { name: "FRESH KICKS", zones: ["#f4f1e8", "#ff5a48", "#2448d8"], model: true },
+  brawler3: { name: "EL KABOOM", zones: ["#0e8c96", "#e01878", "#e8b030"], model: true },
+  pip3: { name: "TOAST", zones: ["#9fdcc8", "#e4e8ea", "#d41f1c"], model: true },
+  interceptor3: { name: "STAKEOUT", zones: ["#4f9a2a", "#2e7320", "#f4f2ea"], model: true },
+  hauler3: { name: "DRY CREEK", zones: ["#5c7f98", "#f0e6cc", "#7a2030"] },
+  stomper3: { name: "NAN'S SOFA", zones: ["#f4ead2", "#c4586a", "#6b3a1c"], model: true },
+  glider3: { name: "RUG BURN", zones: ["#c01e28", "#1c3fb0", "#e8b030"], model: true },
+  sandstorm3: { name: "OARSOME", zones: ["#a8662c", "#b0281c", "#f0e2c0"], model: true },
+  freighter3: { name: "HOLDFAST", zones: ["#b4bcc2", "#14462c", "#d0a83c"], model: true },
+  inferno3: { name: "ONE-MAN BAND", zones: ["#7a1424", "#f2e8d0", "#d8a634"], model: true },
+  monarch3: { name: "COUNT VROOMULA", zones: ["#141216", "#a01424", "#50207a"], inner: 0.5, model: true },
+  apex3: { name: "SLIPSTREAM", zones: ["#ffd21c", "#fbf0c8", "#8a6a1c"], model: true },
+  cabbie3: {
+    name: "BOOGIE CAB",
+    zones: ["#c8ccdc", "#e0309a", "#3a1468"],
+    model: true,
+    signs: cabSign("BOOGIE CAB", "GET DOWN", "#ffd8f4", "#5a1090"),
+  },
   apex2: { name: "KOI", zones: ["#f4f2ee", "#ff7a00", "#f4f2ee"] },
 };
 
-/** The skin a car wears under a livery (a key of SPECIALS): its first special, its second (`<car>2`), or null. */
+/** The skin a car wears under a livery (a key of SPECIALS): its first special, its second or third (`<car>2`, `<car>3`), or null. */
 export function skinOf(car: string, livery: string | null | undefined): string | null {
-  const k = livery === "special" ? car : livery === "special2" ? `${car}2` : "";
+  const k = /^special[23]?$/.test(livery ?? "") ? car + livery!.slice(7) : "";
   return SPECIALS[k] ? k : null;
 }
 
@@ -270,6 +290,8 @@ export class SpecialLights {
   /** The chase: where it is (0..1), how bright. */
   readonly run = new THREE.Vector2(0, 1);
   private has = false;
+  /** Turns what turns (a mirror ball). */
+  private turn: ((dt: number) => void) | null = null;
   private phase = 0;
   private signs: THREE.MeshBasicMaterial[] = [];
   private colors: (THREE.Color | null)[] = [null, null];
@@ -318,7 +340,9 @@ export class SpecialLights {
     const m = this.s.model && !this.has ? propModel(this.skin) : null;
     if (!m) return;
     this.has = true;
-    this.root.add(...propMeshes(m, this.body, this.k, this.run));
+    const p = propMeshes(m, this.body, this.k, this.run);
+    this.root.add(...p.parts);
+    this.turn = p.turn;
     this.colors = [0, 1].map((b) => {
       const l = m.rig.lamps.find((x) => x.beat === b);
       return l ? new THREE.Color(l.color) : null;
@@ -327,6 +351,7 @@ export class SpecialLights {
 
   /** `rate`: double flashes a second on each side (0: the lamps are dark); `on`: the car is alive. */
   update(dt: number, rate: number, on = true): void {
+    if (on) this.turn?.(dt);
     on &&= !this.s.dark;
     this.phase = (this.phase + dt * rate) % 1;
     const p = this.phase;

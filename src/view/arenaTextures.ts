@@ -10,6 +10,8 @@ import { MATS, matOf, type Skin } from "./matNames.ts";
 import { TEX, keep } from "./assets.ts";
 import { twice } from "./limit.ts";
 import { ENV } from "./env/envTex.ts";
+import { FAC, hasFacades } from "./env/facadeTex.ts";
+import { HORIZON, ridgeOf } from "./env/horizonTex.ts";
 
 /** var: a facade, cells fitted to each wall face, picking one of `var` consecutive layers per cell (the first is the
  * plain wall used where a storey doesn't fit); atlas: cells from the shopfront atlas (m wide, h tall). */
@@ -392,6 +394,8 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
       }
       // (the ads are an atlas: its cells do not wrap)
       t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+      if (file.startsWith("ridge")) ((t.wrapS = THREE.MirroredRepeatWrapping), (t.wrapT = THREE.ClampToEdgeWrapping));
+      if (file.startsWith("pines") || file.startsWith("cards")) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       // (the shopfronts are read at a slant from the street)
       t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 16 : TEX.lite ? 4 : 16;
       t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -492,15 +496,35 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   const outside = name !== "dungeon";
   if (outside) mine.add("env_alb.ktx2");
   else ENV.on.value = 0;
+  // (and the backdrop buildings' facades, where there are buildings)
+  const city = hasFacades(name);
+  if (city) mine.add("fac_alb.ktx2");
+  else ((FAC.tex.value = null), (FAC.on.value = 0));
+  // (the mountains on its horizon, Tundra's pines)
+  const ridge = ridgeOf(name),
+    pines = name === "tundra" ? "pines.ktx2" : null;
+  const cards = ["plaza", "hirise", "roadkill"].includes(name) ? "cards.ktx2" : null;
+  for (const f of [ridge, pines, cards]) if (f) mine.add(f);
+  HORIZON.on.value = 0;
   dropKtx((file, key) => !mine.has(file) || key.endsWith(":m") !== TEX.lite);
   loadedArrays.clear();
-  const [alb, nrm, sAlb, sNrm, env] = await Promise.all([
+  const [alb, nrm, sAlb, sNrm, env, fac, far, trees, stand] = await Promise.all([
     load(gl, `${name}_alb.ktx2`),
     load(gl, `${name}_nrm.ktx2`),
     load(gl, "shared_alb.ktx2"),
     load(gl, "shared_nrm.ktx2"),
     outside ? load(gl, "env_alb.ktx2") : null,
+    city ? load(gl, "fac_alb.ktx2") : null,
+    ridge ? load(gl, ridge) : null,
+    pines ? load(gl, pines) : null,
+    cards ? load(gl, cards) : null,
   ]);
+  HORIZON.ridge.value = far;
+  HORIZON.pines.value = trees;
+  HORIZON.cards.value = stand;
+  HORIZON.on.value = 1;
+  FAC.tex.value = fac;
+  FAC.on.value = fac ? 1 : 0;
   ENV.tex.value = env;
   ENV.on.value = env ? 1 : 0;
   const a = { alb, nrm, sAlb, sNrm };

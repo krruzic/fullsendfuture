@@ -1,4 +1,4 @@
-"""The words and marks on the second special skins (docs/cars.md "Special liveries"; run by tools/specials.py): the art under
+"""The words and marks on the second and third special skins (docs/cars.md "Special liveries"; run by tools/specials.py): the art under
 them is painted, the lettering is ours."""
 import math
 import random
@@ -122,11 +122,30 @@ def ghost(a, s, h, c, alpha, wide=None):
     return t
 
 
+def crest(a, d):
+    """HOLDFAST's crest: a shield with a portcullis and a key."""
+    t, g = a.tile(d, d * 1.14)
+    s = t.width
+    P = lambda *p: [(x * s, y * s) for x, y in p]
+    out = ((0.5, 0.0), (0.96, 0.10), (0.93, 0.66), (0.5, 1.12), (0.07, 0.66), (0.04, 0.10))
+    k = lambda f: [(0.5 + (x - 0.5) * f, 0.52 + (y - 0.52) * f) for x, y in out]
+    g.polygon(P(*k(1.0)), fill="#d8b048"), g.polygon(P(*k(0.92)), fill="#12402a"), g.polygon(P(*k(0.83)), fill="#d8b048"), g.polygon(P(*k(0.80)), fill="#12402a")
+    w = round(0.034 * s)
+    for x in (0.26, 0.38, 0.62, 0.74):
+        g.line(P((x, 0.24), (x, 0.60)), fill="#e8ecea", width=w)
+    for y in (0.28, 0.42, 0.56):
+        g.line(P((0.20, y), (0.80, y)), fill="#e8ecea", width=w)
+    g.ellipse([c * s for c in (0.36, 0.26, 0.64, 0.54)], fill="#12402a"), g.ellipse([c * s for c in (0.39, 0.29, 0.61, 0.51)], fill="#d8b048"), g.ellipse([c * s for c in (0.45, 0.35, 0.55, 0.45)], fill="#12402a")
+    g.rectangle([c * s for c in (0.465, 0.49, 0.535, 0.90)], fill="#d8b048")
+    g.rectangle([c * s for c in (0.535, 0.74, 0.63, 0.79)], fill="#d8b048"), g.rectangle([c * s for c in (0.535, 0.83, 0.60, 0.88)], fill="#d8b048")
+    return t
+
+
 def dress(skin, a):
     lob, bar = dict(name="Lobster.ttf"), dict(name="BarlowSemiCondensed-ExtraBoldItalic.ttf")
     if skin == "cabbie2":
         teal = "#0c8c8c"
-        a.sides(0.2, -0.155, a.word("FIRST GEAR", 0.19, teal, wide=1.15, slant=0.1))
+        a.sides(0.13, -0.155, a.word("FIRST GEAR", 0.17, teal, wide=0.98, slant=0.1))
         a.sides(-0.66, -0.16, lplate(a, 0.27))
         a.sides(0.2, -0.43, a.word("DRIVING SCHOOL", 0.09, W, wide=0.8))
         a.put("top", 1.5, 0, lplate(a, 0.62))
@@ -136,32 +155,29 @@ def dress(skin, a):
         g.rounded_rectangle((0, 0, t.width - 1, t.height - 1), radius=a.m(0.03), fill="#f4f4ee")
         a.put("rear", 0, -0.13, t)
         a.put("rear", 0, -0.13, a.word("TOO CLOSE!", 0.18, "#d81018", wide=0.86, stroke=W, line=0.34))
-        a.put("rear", 0, -0.29, a.word("FIRST GEAR DRIVING SCHOOL", 0.055, teal, wide=0.8))
-        a.put("front", 0, -0.08, a.word("LEARNER", 0.08, "#d81018"))
     elif skin == "stomper2":
-        a.sides(0.05, 0.06, a.word("SCHOOL BUS", 0.13, K, wide=0.72))
-        a.sides(0.14, -0.09, a.word("DISTRICT 49", 0.085, K, wide=0.5))
+        a.sides(0.05, 0.035, a.word("SCHOOL BUS", 0.12, K, wide=0.68))
+        a.sides(0.14, -0.1, a.word("DISTRICT 49", 0.085, K, wide=0.5))
         a.sides(-0.24, -0.1, stopsign(a, 0.17))
-        a.put("rear", 0, 0.0, a.word("STOPS FOR NOBODY", 0.14, K, wide=0.98))
+        a.put("rear", 0, 0.0, a.word("STOPS FOR NOBODY", 0.13, K, wide=0.88))
         a.put("top", -1.5, 0, a.word("49", 0.5, K))
     elif skin == "pip2":
-        a.put("rear", 0, -0.08, pixels(a, "INSERT COIN", 0.075, YELL, NAVY))
+        a.put("rear", 0, -0.08, pixels(a, "INSERT COIN", 0.062, YELL, NAVY))
         a.put("rear", 0, -0.27, pixels(a, "PIXEL PALACE", 0.062, CYAN))
-        a.sides(-0.12, -0.45, pixels(a, "HIGH SCORE 2049", 0.062, YELL, NAVY))
+        a.sides(0.07, -0.45, pixels(a, "HIGH SCORE 2049", 0.062, YELL, NAVY))
     elif skin == "glider2":
-        a.sides(-1.42, -0.37, a.word("KRONODYNE", 0.06, "#6c6c78", wide=0.6))
-        a.sides(1.42, -0.37, a.word("KRONODYNE", 0.06, "#6c6c78", wide=0.6))
+        a.sides(-1.32, -0.25, a.word("KRONODYNE", 0.07, "#9c9cac", wide=0.6))
+        a.sides(1.45, -0.25, a.word("KRONODYNE", 0.07, "#9c9cac", wide=0.6))
     elif skin == "vortex2":
-        a.sides(0.27, -0.36, a.word("SIDEWAYS", 0.2, W, wide=0.62, slant=0.2, stroke=K, line=0.2, **bar))
-        a.put("top", -2.02, 0, a.word("SIDEWAYS", 0.33, W, wide=1.75, slant=0.2, stroke=K, line=0.16, **bar))
-        a.put("rear", 0, -0.42, a.word("SEND IT", 0.1, "#f03c94", slant=0.16, wide=0.36))
+        a.sides(-0.05, -0.42, a.word("SIDEWAYS", 0.16, W, wide=0.56, slant=0.2, stroke=K, line=0.2, **bar))
+        a.put("rear", 0, -0.452, a.word("SEND IT", 0.075, "#f03c94", slant=0.16, wide=0.36))
         a.put("top", 1.12, 0, a.word("OOPS", 0.3, "#f03c94", slant=0.16, stroke=K, line=0.14))
-        a.sides(1.5, -0.14, a.board("HYPERGRIP", 0.3, 0.07, K, "#a6e22e", k=0.62))
+        a.sides(0.62, -0.45, a.board("HYPERGRIP", 0.34, 0.08, K, "#a6e22e", k=0.62))
         a.sides(-2.02, -0.24, a.board("GLIDEWAX", 0.24, 0.065, "#ff5cac", W, k=0.62))
         a.put("front", 0.0, -0.33, a.board("PITSTOP 49", 0.34, 0.075, "#ffc814", K, k=0.62))
     elif skin == "brawler2":
-        a.sides(-0.02, -0.31, burst(a, 1.25, 0.72, "POW!", "#f8cc10", "#e02420", 13, 4, 0.46))
-        a.put("top", -1.96, 0, burst(a, 1.5, 0.84, "KABLAM!", "#ffffff", "#e02420", 15, 9, 0.42))
+        a.sides(-0.29, -0.345, burst(a, 0.98, 0.50, "POW!", "#f8cc10", "#e02420", 13, 4, 0.46))
+        a.put("top", -1.96, 0, burst(a, 1.3, 0.64, "KABLAM!", "#ffffff", "#e02420", 15, 9, 0.42))
         a.sides(-2.2, -0.42, a.word("BONK!", 0.13, "#f8cc10", slant=0.12, stroke=K, line=0.2, wide=0.36))
         a.put("rear", 0, -0.42, a.word("THE END?", 0.14, "#e02420", slant=0.12, stroke=K, line=0.14))
         a.sides(1.98, -0.32, a.word("VROOM", 0.09, "#f8cc10", slant=0.12, stroke=K, line=0.2, wide=0.3))
@@ -191,7 +207,7 @@ def dress(skin, a):
     elif skin == "inferno2":
         gold, green = "#f0c860", "#14341e"
         a.sides(0.3, -0.42, plate(a, "MIDNIGHT EXPRESS", 0.86, 0.13, "#a81410", gold, "#d0a040"))
-        a.sides(-0.62, -0.42, plate(a, "1049", 0.3, 0.16, green, gold, "#d0a040"))
+        a.sides(-0.665, -0.42, plate(a, "1049", 0.25, 0.14, green, gold, "#d0a040"))
         a.put("rear", 0, -0.33, plate(a, "1049", 0.44, 0.17, "#a81410", gold, "#d0a040"))
         a.put("top", -1.95, 0, a.word("1049", 0.24, gold))
     elif skin == "monarch2":
@@ -202,4 +218,62 @@ def dress(skin, a):
         a.put("rear", 0.44, -0.33, t)
         a.sides(-0.05, -0.42, a.word("Wanderer", 0.14, "#f6e4b4", stroke="#3c1c08", line=0.16, **lob))
     elif skin == "apex2":
-        a.sides(-0.35, -0.55, a.word("KOI", 0.17, "#16161c", slant=0.1))
+        a.sides(0.03, -0.555, a.word("KOI", 0.15, "#16161c", wide=0.32, slant=0.1, stroke=W, line=0.24))
+    elif skin == "vortex3":
+        pass  # (its name is on the wing: tools/blender/skin_props.py wing_words)
+    elif skin == "brawler3":
+        gold = "#ffd05a"
+        a.sides(-0.25, -0.335, a.word("EL KABOOM", 0.17, gold, wide=0.84, slant=0.12, stroke="#1a0c1c", line=0.18))
+        a.put("rear", 0, -0.42, a.word("EL KABOOM", 0.12, gold, wide=0.9, slant=0.12, stroke="#1a0c1c", line=0.2))
+    elif skin == "pip3":
+        a.put("rear", 0, -0.085, a.word("Toast", 0.15, "#c81c1c", wide=0.6, **lob))
+        a.put("rear", 0, -0.215, a.word("EXTRA CRISPY", 0.05, "#2c3a36", wide=0.5))
+    elif skin == "interceptor3":
+        ink = "#3a2010"
+        a.sides(-0.09, -0.315, stack([a.word("JUST A", 0.075, ink, wide=0.4), a.word("HEDGE", 0.10, ink, wide=0.42)], round(a.m(0.012))))
+        a.put("rear", 0, -0.268, stack([a.word("NOTHING TO", 0.048, ink, wide=0.34), a.word("SEE HERE", 0.058, ink, wide=0.34)], round(a.m(0.012))))
+    elif skin == "hauler3":
+        blue = "#46667e"
+        t = stack([a.word("DRY CREEK", 0.115, blue, wide=0.6), a.word("RANCH", 0.075, "#7a2030", wide=0.34)], round(a.m(0.02)))
+        r = np.random.default_rng(4)
+        n = np.asarray(Image.fromarray((r.random((16, 40)) * 255).astype(np.uint8)).resize(t.size, Image.Resampling.BICUBIC), np.float32) / 255
+        t.putalpha(Image.fromarray((np.asarray(t.getchannel("A"), np.float32) * np.clip(0.55 + n * 0.6, 0, 0.92)).astype(np.uint8)))
+        a.sides(0.12, -0.33, t)
+        a.put("rear", 0, -0.42, a.word("DRY CREEK", 0.10, blue, wide=0.62))
+    elif skin == "stomper3":
+        a.sides(0.05, 0.03, stack([a.word("Nan\'s", 0.13, "#b8465a", wide=0.42, **lob), a.word("GOOD SOFA", 0.055, "#6a4a38", wide=0.42)], round(a.m(0.015))))
+        a.put("rear", 0, 0.028, a.word("Shoes off, please", 0.085, "#b8465a", wide=0.76, **lob))
+    elif skin == "glider3":
+        pass
+    elif skin == "sandstorm3":
+        pass
+    elif skin == "freighter3":
+        grn, gold = "#12402a", "#e0b84a"
+        a.sides(-0.58, 0.145, stack([a.word("HOLDFAST", 0.145, grn, wide=1.05), a.word("SECURE DELIVERY", 0.055, grn, wide=0.9)], round(a.m(0.028))))
+        a.sides(0.52, 0.40, crest(a, 0.32))
+        a.sides(-0.45, -0.09, a.word("NO CASH KEPT ON THIS VEHICLE OVERNIGHT", 0.055, "#eef0ea", wide=1.25))
+        a.sides(0.865, 0.30, a.word("H17", 0.09, grn, wide=0.17))
+        a.put("front", 0, -0.135, a.word("HOLDFAST", 0.10, grn, wide=0.8))
+        a.put("rear", -0.62, 0.36, a.word("H17", 0.10, grn, wide=0.22))
+        a.put("rear", 0.62, 0.36, crest(a, 0.21))
+        a.put("rear", 0, -0.57, a.word("STAY BACK  ·  POLICE FOLLOW THIS VEHICLE", 0.058, "#eef0ea", wide=1.35))
+        a.put("top", -1.12, 0, a.word("H17", 0.62, grn, wide=0.95))
+    elif skin == "inferno3":
+        gold = "#f0c860"
+        a.sides(0.42, -0.47, plate(a, "ONE-MAN BAND", 0.72, 0.15, "#f4ead2", "#7a1424", "#d8a634"))
+        a.put("rear", 0, -0.33, plate(a, "LOUDER!", 0.46, 0.15, "#f4ead2", "#7a1424", "#d8a634"))
+    elif skin == "monarch3":
+        red = "#e02034"
+        a.sides(-0.46, -0.44, a.word("Count Vroomula", 0.105, "#d8dce4", wide=0.74, stroke="#0c0a0e", line=0.12, **lob))
+        t = a.board("", 0.46, 0.17, "#0c0a0e", K, edge="#c8ccd4")
+        n = stack([a.word("I VANT", 0.055, "#d8dce4"), a.word("TO DRIVE", 0.055, "#ff5a68")], round(a.m(0.015)))
+        t.alpha_composite(n, ((t.width - n.width) // 2, (t.height - n.height) // 2))
+        a.put("rear", 0.44, -0.33, t)
+    elif skin == "apex3":
+        for z, x in ((0.08, 0.49), (0.08, -0.49), (1.24, 0)):
+            a.put("top", z, x, a.word("No.1", 0.075, WHITE, wide=0.15))
+        a.sides(-0.08, -0.57, stack([a.word("SLIPSTREAM", 0.036, "#ffd21c", wide=0.22), a.word("No.1", 0.075, WHITE, wide=0.2)], round(a.m(0.012))))
+        a.put("top", -2.2, 0, a.word("SLIPSTREAM", 0.16, "#6a4420", wide=1.0, slant=0.12, **bar))
+    elif skin == "cabbie3":
+        a.sides(0.03, -0.25, a.word("Boogie Cab", 0.15, "#ffe9a8", wide=0.82, stroke="#3a0c60", line=0.26, **lob))
+        a.put("rear", 0, -0.18, a.word("HONK IF YOU'RE FUNKY", 0.085, "#ffd24a", wide=0.82))

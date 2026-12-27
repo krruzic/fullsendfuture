@@ -22,6 +22,13 @@ export const DAY_U = {
 export const DAY_GLSL = /* glsl */ `
 uniform vec3 dySky; uniform vec3 dyGround; uniform vec4 dyKey; uniform vec3 dyDir; uniform vec3 dyLit; uniform vec4 dyLamp;
 `;
+/** `vec3 dayOn(vec3 n)`: the hour's light on a face looking along n, for shaders that keep their albedo apart (mix it with
+ * the light they were made for by dyKey.w, the designed look's share). Needs DAY_GLSL. */
+export const DAY_ON_GLSL = /* glsl */ `
+vec3 dayOn(vec3 n) {
+  float up = 0.5 + 0.5 * n.y;
+  return dySky * up + dyGround * (1.0 - up) + dyKey.rgb * max(dot(n, dyDir), 0.0);
+}`;
 /** Whether the arena being built has a day and a night: builders and materials made while it is follow it. */
 export const DAYLIGHT = { on: false };
 
@@ -148,8 +155,11 @@ function wrap(m: THREE.Material, f: Follows): void {
 
 const g = new THREE.Color();
 /** The hour's light into all of it. `scale`: the bake's units to the surroundings'. */
-export function relit(S: DayState, scale: number): void {
+export function relit(S: DayState, at: number): void {
   const U = DAY_U;
+  // (what stands out there has the albedos of real walls and roads; a full noon on them burnt them out to white)
+  const scale =
+    at * (1 - 0.45 * Math.min(1, Math.max(0, (S.height + 2) / 14)) * (1 - S.sig)) * (1 - 0.3 * S.night * (1 - S.sig));
   U.dySky.value.set(S.sky.r, S.sky.g, S.sky.b).multiplyScalar(0.92 * scale);
   const kl = Math.max(S.key.dir.y, 0) * 0.16;
   g.copy(S.sky).multiplyScalar(0.3);

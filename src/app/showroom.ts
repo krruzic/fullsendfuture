@@ -1,7 +1,7 @@
 // Showroom (showroom.html): every car on a turntable in a grid of viewports, for reviewing models, paint, liveries,
 // rims and the big-tyres cheat (and later the car select). URL: ?scheme=0..2 (paint schemes) &livery=flames|none
 // &tyres=1.5 &yaw=deg (fixed angle; default turning) &only=vortex,stomper &cols=5
-// &wings=0..1 (glide wings out) &studio (the menus' reflections) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
+// &wings=0..1 (glide wings out) &studio (the menus' reflections) &lit (every lamp of a special on) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
 // when the models are loaded.
 import * as THREE from "three";
 import { CAR_IDS, carDef, carTuning, tyreRadius } from "../sim/cars.ts";
@@ -20,7 +20,7 @@ import {
   staticWheels,
   zonesOf,
 } from "../view/carModels.ts";
-import { loadSpecial, skinOf } from "../view/specials.ts";
+import { loadSpecial, skinOf, type SpecialLights } from "../view/specials.ts";
 import { liveryFont } from "../view/liveries.ts";
 import { studioEnv } from "../view/carPaint.ts";
 import { makeWings, poseWings } from "../view/carWings.ts";
@@ -153,6 +153,14 @@ async function main(): Promise<void> {
     const skin = skinOf(id, livery);
     if (skin) await loadSpecial(skin);
     const s = stand(id, 0, { livery, view, paint, bg });
+    const body = s.car.children[0];
+    const lights = body.userData.lights as SpecialLights | undefined;
+    if (P.has("lit") && lights) {
+      // (a still: both sides of a flasher at once)
+      body.userData.stepped = true;
+      lights.update(0.1, 1.1);
+      lights.k.set(1, 1, lights.k.z);
+    }
     gl.setViewport(0, 0, gl.domElement.width, gl.domElement.height);
     gl.setScissor(0, 0, gl.domElement.width, gl.domElement.height);
     s.cam.aspect = gl.domElement.width / gl.domElement.height;
@@ -163,6 +171,7 @@ async function main(): Promise<void> {
     const s = stand(id, 0, { livery: "none", paint: "white-white-gunmetal", bg: "#5a6470" });
     const body = s.car.children[0] as THREE.Mesh;
     s.car.children.slice(1).forEach((o) => (o.visible = false));
+    body.children.forEach((o) => (o.visible = false));
     s.scene.children.forEach((o) => (o as THREE.Mesh).geometry?.type === "CircleGeometry" && (o.visible = false));
     (body.material as THREE.Material).userData.u.uDbg.value = dbg;
     const { min, max } = bodyBox(id);

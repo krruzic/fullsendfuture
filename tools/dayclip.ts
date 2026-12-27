@@ -6,18 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureUrl, encodeFrames, launchBrowser } from "./lib/capture.ts";
 import { DAY_SECS, PLANS } from "../src/view/day/plan.ts";
+import { VIEW } from "./lib/dayviews.ts";
 
-/** Where each is seen from: position, what it looks at, field of view. */
-export const VIEW: Record<string, number[]> = {
-  stadium: [70, 14, 78, -20, 9, -30, 68],
-  melee: [-92, 9, -60, 30, 5, 30, 68],
-  tundra: [-8, 13, -64, 20, 8, 60, 70],
-  atomic: [40, 15, 100, -10, 6, 0, 66],
-  downtown: [28, 20, 122, -4, 14, 0, 68],
-  plaza: [-80, 9, -80, 20, 9, 20, 68],
-  roadkill: [-80, 11.6, -20, 30, 10, 10, 68],
-  hirise: [40, 28.4, 34, -40, 26, -10, 74],
-};
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const arenas = (argv[0] ?? "all") === "all" ? Object.keys(PLANS) : argv[0].split(",");
@@ -50,7 +40,7 @@ for (const arena of arenas) {
   for (let i = 0; i < n; i++) {
     const mean = (await page.evaluate(`(async () => {
       const rb = window.rb, d = rb.day, { hourAt } = await import("/src/view/day/plan.ts");
-      d.hold = hourAt(${PLANS[arena].start}, ${(i / n) * DAY_SECS});
+      d.hold = hourAt(${PLANS[arena].own}, ${(i / n) * DAY_SECS});
       d.last = -1e9;
       if (${i} % 3 === 0) for (let k = 0; k < 3; k++) rb.renderer.gfx.screen.without(() => { rb.renderer.once.begin(); rb.renderer.probeCam?.step(); });
       rb.advance(${1 / FPS});

@@ -15,7 +15,7 @@ export const MOMENT_U = {
   uPick: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
   uPickC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
   uBoom: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
-  /** Per blast: the lowest and highest it reaches (floors between decks stop it). */
+  /** Per blast: the floor under it and the ceiling over it, for the shader without shadow maps (it fades past them). */
   uBoomY: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(-1e4, 1e4)) },
   /** The arena bake's exposure; the most a key may put on paint (level). */
   uLitK: { value: new THREE.Vector2(1, 2.4) },
@@ -23,7 +23,7 @@ export const MOMENT_U = {
 
 const HEAD = /* glsl */ `
 uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead; uniform vec4 uPick[8]; uniform vec3 uPickC[8];
-uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uLitK;
+uniform vec4 uBoom[4]; uniform vec2 uLitK;
 vec3 litKey(int k, vec3 p, vec3 n, out vec3 L) {
   vec3 e = keyAt(k, p, L) * uLitK.x;
   float l = dot(e, vec3(0.3, 0.5, 0.2));
@@ -55,18 +55,18 @@ ${BEGIN}
       if (j < uKeyN) c = litKey(j, litP, litN, L);
     } else if (j < 6) {
       vec4 b = uBoom[j - 2];
-      vec2 y = uBoomY[j - 2];
-      if (b.w > 0.0 && litP.y > y.x && litP.y < y.y) {
+      if (b.w > 0.0) {
         L = b.xyz - litP;
         float r = length(L);
         c = vec3(1.0, 0.55, 0.22) * min(b.w * 0.9 / (1.0 + r * r * 0.02) * smoothstep(40.0, 4.0, r), 3.0);
+        if (c.r > 0.002) c *= blastVis(j - 2, litN, -L);
       }
     } else if (j < 10) {
       vec4 h = uCar[j - 6];
       L = h.xyz - litP;
       float r = length(L), ca = dot(-L, uCarF[j - 6]) / max(r, 0.01);
       if (h.w > 0.0 && ca > 0.7)
-        c = min(uHead * (smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r) * 0.05), vec3(1.6));
+        c = min(uHead * (smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r) * 0.05), vec3(1.6)) * headVis(j - 6, litP, litN, -L);
     } else {
       vec4 q = uPick[j - 10];
       L = q.xyz - litP;

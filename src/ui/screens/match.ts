@@ -19,6 +19,7 @@ import type { Nav, Screen } from "../screen.ts";
 import { ARENA_IDS, ARENA_INFO, RANDOM, TEAMS, WEAPON_NAMES, matchParams, type PlayerSetup } from "../setup.ts";
 import { setWorldLevel, uiSound } from "../sfx.ts";
 import { settled } from "../../view/limit.ts";
+import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../../view/day/plan.ts";
 import { makeBook } from "./rulebook.ts";
 
 const TIPS = [
@@ -100,6 +101,8 @@ export class LoadingScreen implements Screen {
   private num = h("div", "num");
   private name = h("div", "name");
   private sub = h("div", "sub");
+  /** The hour the battle opens at. */
+  private when = h("div", "when");
   private drivers = h("div", "drivers");
   private tip = h("div", "tip");
   private arms = h("div", "arms");
@@ -118,7 +121,7 @@ export class LoadingScreen implements Screen {
     this.el.append(
       h("div", "k", "Coming up"),
       this.num,
-      h("div", "words", this.name, this.sub, this.muts),
+      h("div", "words", this.name, this.sub, this.when, this.muts),
       this.drivers,
       this.arms,
       this.plan,
@@ -145,6 +148,8 @@ export class LoadingScreen implements Screen {
     fe.game.hud.canvas.style.visibility = "hidden";
     const r = fe.save.rules;
     fe.playing = fe.online.active ? (fe.online.matchParams()?.get("arena") ?? "") : fe.nextArena();
+    this.seed = Math.floor(Math.random() * 1e6);
+    this.hour();
     const acc = fe.arenaAccent(fe.playing);
     fe.setAccent(acc);
     this.el.style.setProperty("--acc", acc);
@@ -188,7 +193,28 @@ export class LoadingScreen implements Screen {
     this.failed = false;
     this.failEl.classList.remove("on");
     this.visit++;
-    this.seed = Math.floor(Math.random() * 1e6);
+  }
+
+  /** What the battle is made from: the room's, or our own. */
+  private params(): URLSearchParams | null {
+    const fe = this.fe;
+    return fe.online.active
+      ? fe.online.matchParams()
+      : matchParams(this.players, { ...fe.save.rules, arena: fe.playing }, fe.save.cheats, this.seed);
+  }
+
+  /** A small clock and a word for it: by the same numbers as the battle's own light (src/view/day). */
+  private hour(): void {
+    const p = this.params();
+    this.when.replaceChildren();
+    if (!p || !PLANS[this.fe.playing]) return;
+    const at = matchHour(this.fe.playing, (p.get("daytime") ?? "cycle") as DayRule, Number(p.get("seed")), 0);
+    const hand = (cls: string, turn: number) => h("i", { class: cls, style: `transform: rotate(${turn}turn)` });
+    this.when.append(
+      h("span", "dial", hand("hh", at / 12), hand("mm", at % 1)),
+      h("b", "", partOf(at)),
+      h("span", "", clockOf(at)),
+    );
   }
 
   /** Which visit to the card a build belongs to. */
@@ -208,9 +234,7 @@ export class LoadingScreen implements Screen {
     m.reset();
     g.mode = "idle";
     const online = fe.online.active;
-    const params = online
-      ? fe.online.matchParams()
-      : matchParams(this.players, { ...fe.save.rules, arena: fe.playing }, fe.save.cheats, this.seed);
+    const params = this.params();
     // (the menus' stage held its own copies of the cars all through the battle)
     fe.cars3d.rest();
     if (params) await g.prepare(params);

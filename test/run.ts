@@ -891,6 +891,43 @@ test("bots: four CPU drivers arm themselves and score kills in the test arena, d
   eq(run().hash, a.hash, "same match twice");
 });
 
+test("bots: two CPU drivers don't circle each other, and shoot (stadium, 90 s x 2 seeds)", () => {
+  let orbit = 0,
+    shots = 0;
+  for (const seed of [1, 2]) {
+    const T = defaultTuning();
+    T.rules.killsToWin = 99;
+    const w = new World({
+      arena: BATTLE_ARENAS.stadium,
+      players: [0, 1].map((i) => ({ team: i, car: CAR_IDS[i * 5 + seed] })),
+      seed,
+      tuning: T,
+    });
+    const bots = w.cars.map((c) => new Bot(c.id, w, seed * 31));
+    let last = 0,
+      round = 0,
+      since = 0;
+    for (let k = 0; k < 90 * 60; k++) {
+      w.step(bots.map((b) => b.command(w)));
+      shots += w.events.filter((e) => e.type === "fire").length;
+      const [a, b] = w.cars.map((c) => c.body);
+      const near =
+        w.cars.every((c) => c.alive && Math.hypot(c.body.vel.x, c.body.vel.z) > 3) &&
+        Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 25;
+      const ang = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
+      let d = ang - last;
+      d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+      last = ang;
+      if (!near || d * round < 0) {
+        if (Math.abs(round) > 2 * Math.PI) orbit += w.time - since;
+        [round, since] = [0, w.time];
+      } else round += d;
+    }
+  }
+  ok(orbit < 4, `${orbit.toFixed(1)} s going round each other`);
+  ok(shots >= 20, `${shots} shots`);
+});
+
 test("bots: pickup swap doesn't trap CPU drivers around pickups (stadium, 2 min)", () => {
   const T = defaultTuning();
   T.rules.killsToWin = 99;

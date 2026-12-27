@@ -83,7 +83,7 @@ const CACHE = process.env.RB_BAKE_CACHE ?? join(homedir(), ".cache/rushbattle/ba
 const SCRIPT = "tools/blender/bake_light.py";
 const sha = (s: string | Buffer) => createHash("sha1").update(s).digest("hex");
 
-await heavy(`bake ${list.join(" ")}${draft ? " (draft)" : ""}${gpu ? " (GPU)" : ""}`, { exclusive: gpu });
+await heavy(`bake ${list.join(" ")}${draft ? " (draft)" : ""}${gpu ? " (GPU)" : ""}`, { machine: gpu });
 
 mkdirSync("runs/bake", { recursive: true });
 mkdirSync(outDir, { recursive: true });

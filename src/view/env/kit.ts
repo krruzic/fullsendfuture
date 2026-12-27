@@ -1,21 +1,19 @@
 // The surroundings kit (src/view/surround.ts): what each outdoor arena's world beyond the walls is built from. Deco
 // only, never collides. Static pieces are vertex-coloured triangles with their light baked at build (a sky / ground
 // hemisphere, the arena's moon or sun, nearby lamps with falloff, a little ground AO), merged into a few sector meshes
-// (so a view culls what is behind it) drawn by one shader that also draws facade windows procedurally (lit / dark
-// per cell, floor bands, storefronts; averaged out when a cell gets small, so no shimmer). Far away: silhouette rings
-// (a band of mountains or skyline whose outline, snow, forest, windows come from the fragment shader), layered at a
-// few radii for parallax. Moving and blinking lights (traffic, gondolas, aviation lamps, warnings) are one instanced
+// (so a view culls what is behind it) drawn by one shader; buildings wear the facade array (facadeTex.ts, towers.ts).
+// Far away: towers on a ring (towers.ts skyline) and mountains (ranges.ts), layered at a few radii for parallax. Moving and blinking lights (traffic, gondolas, aviation lamps, warnings) are one instanced
 // draw of soft sprites on segments; steam and snow one instanced particle draw. Distance fades toward the arena's
 // fog near and the sky's horizon far (atmospheric depth).
 import * as THREE from "three";
 import { airFollows, DAY_GLSL, DAY_U, DAYLIGHT } from "../day/relight.ts";
 import { GLOW } from "../glow.ts";
 import { dressing, TEX } from "../assets.ts";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import shopData from "../../../data/shops.json" with { type: "json" };
 import { SHOPS } from "../arenaTextures.ts";
 import { SURF_GLSL } from "./surfaces.ts";
 import { as, ENV_GLSL, envL, envUniforms, green, layerFor, tagOf, type EnvLayer } from "./envTex.ts";
+import { cellsOf, FACADE_GLSL, facadeOf, facUniforms } from "./facadeTex.ts";
 
 export type V3 = [number, number, number];
 export const lin = (c: string): V3 => {
@@ -87,6 +85,18 @@ export interface Bake {
   groundFall?: number;
 }
 
+/** A flat picture standing at p, turned to the view. */
+export interface Card {
+  p: V3;
+  h: number;
+  /** u0, v0, u1, v1, width over height. */
+  cell: number[];
+  /** Turned over; a tone; the lamps' light where it stands. */
+  flip: boolean;
+  shade: number;
+  lit: V3;
+}
+
 type Opt = {
   emit?: boolean;
   fac?: [number, number];
@@ -141,9 +151,17 @@ const FLAT = [0, 1, 2, 0, 2, 3],
 
 /** Vertex-coloured, baked triangles in angular sectors (one draw each, culled per view). */
 export class Builder {
-  private sec = Array.from({ length: SECTORS }, () => new Verts());
+  private sec: Verts[];
   tris = 0;
-  constructor(public bake: Bake) {}
+  /** Trees and people to draw as cards (ranges.ts cards()). */
+  cards: Card[] = [];
+  /** sectors: how many draws it is cut into (fewer where there is little to cull). */
+  constructor(
+    public bake: Bake,
+    sectors = SECTORS,
+  ) {
+    this.sec = Array.from({ length: sectors }, () => new Verts());
+  }
 
   // the bake's lamps binned on a 48 m grid by their reach (a lamp list of hundreds, a light() call a vertex):
   // lamps pushed to bake.lamps later are binned as they come, in order, so the sums are the same as a plain loop
@@ -224,7 +242,7 @@ export class Builder {
   /** The sector a triangle goes to, by the angle of its centre (the sums of its corners' x and z). */
   private sector(sx: number, sz: number): Verts {
     const a = Math.atan2(sz / 3, sx / 3);
-    const v = this.sec[Math.min(SECTORS - 1, Math.floor(((a + Math.PI) / (Math.PI * 2)) * SECTORS))];
+    const v = this.sec[Math.min(this.sec.length - 1, Math.floor(((a + Math.PI) / (Math.PI * 2)) * this.sec.length))];
     v.room(3);
     this.tris++;
     return v;
@@ -242,9 +260,12 @@ export class Builder {
     k: number,
   ): void {
     const i = v.n * 4;
-    v.alb[i] = rt(r);
-    v.alb[i + 1] = rt(g);
-    v.alb[i + 2] = rt(b);
+    // (nothing real is as black as a dark hex decoded twice, which is what many of the older pieces' colours are: by
+    // night nobody saw it, in daylight they were holes in the picture)
+    const f = k > 0 ? 0.042 * Math.max(0, 1 - (r + g + b) / 0.2) : 0;
+    v.alb[i] = rt(r + f);
+    v.alb[i + 1] = rt(g + f);
+    v.alb[i + 2] = rt(b + f * 1.05);
     v.alb[i + 3] = rt(open);
     v.nor[i] = Math.round(n[0] * 127);
     v.nor[i + 1] = Math.round(n[1] * 127);
@@ -269,6 +290,9 @@ export class Builder {
   /** A quad a b c d facing `want` (flipped if needed), subdivided so the vertex light has resolution. Facade
    * windows: fac = [style, seed]; u runs a -> b (m), v up from a's height. */
   quad(a: V3, b: V3, c: V3, d: V3, alb: V3, want: V3 | null, o: Opt = {}): void {
+    // a building's face: its wall from the facade array, whole bays and storeys of it (facadeTex.ts)
+    const fc = o.fac && !o.emit ? facadeOf(o.fac[0], o.fac[1], alb) : null;
+    if (fc) alb = fc.tint;
     const u: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
       v: V3 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -287,14 +311,19 @@ export class Builder {
     const ao = o.ao;
     const lu = Math.hypot(u[0], u[2]) > 0.01 ? hu : 0;
     // shops carry the face's length (dm) and seed packed in w, so the fronts fit the face
-    const fac = o.fac;
+    const fac: [number, number] | undefined = fc ? [fc.k, o.fac![1]] : o.fac;
+    const cells = fc ? cellsOf(fc.m, hu, hv) : null;
     const fw = fac ? (fac[0] === Win.Shops ? Math.round(lu * 10) * 1000 + shopSeed(fac[1]) : fac[1]) : 0;
     const flat = Math.abs(n[1]) > 0.7;
     const [nx, ny, nz] = n;
     // the material: its layer goes in the colour's w (+ 1; 0 = none), its coordinates in the facade's x, y (walls: along
     // the face and up; flat faces: the plan), carried on from face to face where they lie in one plane
     const lay =
-      o.emit && !o.tex ? -1 : o.tex ? envL(o.tex) : layerFor(alb, fac ? fac[0] : 0, fac ? fac[1] : 0, hu, hv, flat);
+      fc || (o.emit && !o.tex)
+        ? -1
+        : o.tex
+          ? envL(o.tex)
+          : layerFor(alb, fac ? fac[0] : 0, fac ? fac[1] : 0, hu, hv, flat);
     const hl = Math.hypot(nx, nz) || 1;
     const tx = flat ? 1 : nz / hl,
       tz = flat ? 0 : -nx / hl;
@@ -302,8 +331,10 @@ export class Builder {
       wy = flat ? 0 : hl,
       wz = flat ? 1 : -ny * tx;
     const uv0 = o.uv0;
-    const day = DAYLIGHT.on,
-      lamp = o.emit && Math.max(alb[0], alb[1], alb[2]) > 0.55;
+    const day = DAYLIGHT.on;
+    // (thin steel was given a light of its own to save its bake: with a day it takes the hour's like the rest)
+    if (day && o.emit && o.tex && Math.max(alb[0], alb[1], alb[2]) <= 0.55) o = { ...o, emit: false };
+    const lamp = o.emit && Math.max(alb[0], alb[1], alb[2]) > 0.55;
     let at = 0;
     for (let j = 0; j <= nv; j++)
       for (let i = 0; i <= nu; i++, at += 12) {
@@ -325,14 +356,22 @@ export class Builder {
         }
         GRID[at + 6] = lay + 1;
         // facade coordinates: along a -> b and up for walls; along a -> b and a -> d for flat faces
-        GRID[at + 7] = fac ? s * (lu || hu) : uv0 ? uv0[0] + s * hu : GRID[at] * tx + GRID[at + 2] * tz;
-        GRID[at + 8] = fac
-          ? flat
-            ? t * hv
-            : GRID[at + 1] - a[1]
-          : uv0
-            ? uv0[1] + t * hv
-            : GRID[at] * wx + GRID[at + 1] * wy + GRID[at + 2] * wz;
+        GRID[at + 7] = cells
+          ? s * cells[0]
+          : fac
+            ? s * (lu || hu)
+            : uv0
+              ? uv0[0] + s * hu
+              : GRID[at] * tx + GRID[at + 2] * tz;
+        GRID[at + 8] = cells
+          ? t * cells[1]
+          : fac
+            ? flat
+              ? t * hv
+              : GRID[at + 1] - a[1]
+            : uv0
+              ? uv0[1] + t * hv
+              : GRID[at] * wx + GRID[at + 1] * wy + GRID[at + 2] * wz;
         GRID[at + 9] = fac ? fac[0] : 0;
         GRID[at + 10] = fw;
       }
@@ -743,23 +782,53 @@ float vn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
+/** The hour's light on what a Builder made (vertex shader): `vec4 relitCol(vec4 aCol)`. Its uniforms: relitUniforms(),
+ * filled by Builder.meshes. */
+export const RELIT_VERT = /* glsl */ `
+#ifdef DAY
+${DAY_GLSL}
+attribute vec4 aAlb; attribute vec4 aNor;
+uniform vec3 bkSky; uniform vec3 bkGround; uniform vec3 bkKey; uniform vec3 bkDir; uniform vec3 bkFill; uniform float bkLamp;
+#endif
+vec4 relitCol(vec4 col) {
+  vec4 c = col;
+  #ifdef DAY
+  if (aNor.w > 0.0) {
+    // the hour's sky, ground and sun (or moon) on the bare colour; at the designed look its own
+    vec3 n = normalize(aNor.xyz);
+    vec4 q = aAlb * aAlb;
+    float up = 0.5 + 0.5 * n.y, s = dyKey.w;
+    vec3 l = mix(dySky, bkSky, s) * up + mix(dyGround, bkGround, s) * (1.0 - up) * aNor.w;
+    l += mix(dyKey.rgb * max(dot(n, dyDir), 0.0), bkKey * max(dot(n, bkDir), 0.0), s);
+    c.rgb = col.rgb * max(dyLamp.x, bkLamp - 0.12) + q.rgb * (l * q.a + mix(dySky * 0.06, bkFill, s));
+  } else c.rgb = col.rgb * (aNor.w < -0.8 ? vec3(mix(bkLamp, 1.0, dyLamp.x)) : dyLit);
+  #endif
+  return c;
+}`;
+export const relitUniforms = () => {
+  const v3 = () => ({ value: new THREE.Vector3() });
+  return {
+    ...DAY_U,
+    // (the light the pieces were made for)
+    bkSky: v3(),
+    bkGround: v3(),
+    bkKey: v3(),
+    bkDir: v3(),
+    bkFill: v3(),
+    // what its lamps keep by day
+    bkLamp: { value: 0.12 },
+  };
+};
+
 /** The static pieces' shader: baked vertex colour (or emissive), procedural facade windows, air. */
 export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMaterial {
-  const v3 = () => ({ value: new THREE.Vector3() });
   return new THREE.ShaderMaterial({
-    defines: DAYLIGHT.on ? { DAY: "" } : {},
+    defines: { ...(DAYLIGHT.on ? { DAY: "" } : {}), ...(TEX.lite ? { LITE: "" } : {}) },
     uniforms: {
-      ...DAY_U,
-      // (the light the pieces were made for: Builder.meshes)
-      bkSky: v3(),
-      bkGround: v3(),
-      bkKey: v3(),
-      bkDir: v3(),
-      bkFill: v3(),
-      // what its lamps keep by day
-      bkLamp: { value: 0.12 },
+      ...relitUniforms(),
       ...airUniforms(a),
       ...envUniforms(),
+      ...facUniforms(),
       time,
       // brightness of the lit rooms of the close-up facades (OfficeHi / FlatsHi); an arena sets it on its material
       hiGain: { value: 1 },
@@ -783,24 +852,9 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec4 aFac;
       varying vec4 vCol; varying vec4 vFac; varying vec3 vW;
-      #ifdef DAY
-      ${DAY_GLSL}
-      attribute vec4 aAlb; attribute vec4 aNor;
-      uniform vec3 bkSky; uniform vec3 bkGround; uniform vec3 bkKey; uniform vec3 bkDir; uniform vec3 bkFill; uniform float bkLamp;
-      #endif
+      ${RELIT_VERT}
       void main() {
-        vCol = aCol; vFac = aFac;
-        #ifdef DAY
-        if (aNor.w > 0.0) {
-          // the hour's sky, ground and sun (or moon) on the bare colour; at the designed look its own
-          vec3 n = normalize(aNor.xyz);
-          vec4 q = aAlb * aAlb;
-          float up = 0.5 + 0.5 * n.y, s = dyKey.w;
-          vec3 l = mix(dySky, bkSky, s) * up + mix(dyGround, bkGround, s) * (1.0 - up) * aNor.w;
-          l += mix(dyKey.rgb * max(dot(n, dyDir), 0.0), bkKey * max(dot(n, bkDir), 0.0), s);
-          vCol.rgb = aCol.rgb * max(dyLamp.x, bkLamp - 0.12) + q.rgb * (l * q.a + mix(dySky * 0.06, bkFill, s));
-        } else vCol.rgb = aCol.rgb * (aNor.w < -0.8 ? vec3(mix(bkLamp, 1.0, dyLamp.x)) : dyLit);
-        #endif
+        vCol = relitCol(aCol); vFac = aFac;
         vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -813,6 +867,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
       ${DAY_GLSL}
       ${ENV_GLSL}
       ${SURF_GLSL}
+      ${FACADE_GLSL}
       float near0(float px) { return 1.0 - smoothstep(0.1, 0.3, px); }
       void main() {
         vec3 grain = envTex(vCol.a - 1.0, vFac.xy);
@@ -822,7 +877,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
         if (envOn > 0.5 && vCol.a > 0.5 && (k == 10 || k == 11 || k == 20 || k == 23 || k == 24 || k == 25 || k == 26)) k = 0;
         // what a pane of dark glass on this face shows of the dusk sky (walls only; nothing unless the arena sets it)
         vec3 sky = vec3(0.0);
-        if (k > 0 && k < 10 && duskCol.r + zenCol.b > 0.0) {
+        if (((k > 0 && k < 10) || k >= 40) && duskCol.r + zenCol.b > 0.0) {
           vec3 gn = cross(dFdx(vW), dFdy(vW));
           float gl = length(gn);
           if (gl > 1e-12) {
@@ -832,7 +887,10 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
             sky = dyKey.w * duskCol * f * f * (0.55 + 0.45 * smoothstep(10.0, 90.0, vW.y)) + mix(dySky * 0.35, zenCol, dyKey.w) * (0.6 + 0.4 * gn.y);
           }
         }
-        if (k >= 20) c = surf(k, c, vFac, vW, time);
+        vec2 fx = dFdx(vFac.xy), fy = dFdy(vFac.xy);
+        vec3 Wx = dFdx(vW), Wy = dFdy(vW);
+        if (k >= 40) c = facade(k, c, vFac.xy, vFac.w, fx, fy, Wx, Wy, vW, sky);
+        else if (k >= 20) c = surf(k, c, vFac, vW, time);
         else if (k == 3 && shopOn > 0.5) {
           // shopfronts from the atlas: whole fronts across the face, one row; the wall above them plain
           float len = floor(vFac.w / 1000.0) / 10.0, sd = mod(vFac.w, 1000.0);
@@ -875,198 +933,6 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
             float st = 1.0 - smoothstep(0.0, 0.12 + fwidth(q.y), abs(fract(q.y / 3.0) - 0.5) * 3.0 - 1.3);
             c *= 1.0 + 0.35 * st;
           }
-        } else if (k == 7 || k == 8) {
-          // close-up facades (HIRISE's neighbours, 15-40 m away): real bays with frames, and rooms behind the glass
-          // by interior mapping (the view ray carried on into a box per room: ceiling lights, back wall, furniture)
-          vec2 q = vFac.xy;
-          vec3 Wx = dFdx(vW), Wy = dFdy(vW);
-          // (a face seen so edge-on that its derivatives vanish must not normalise a zero: one NaN pixel in the HDR
-          // target comes out of the bloom as a black square)
-          vec3 N = cross(Wx, Wy);
-          N = dot(N, N) > 1e-20 ? normalize(N) : vec3(0.0, 0.0, 1.0);
-          vec3 V = normalize(vW - cameraPosition);
-          if (dot(N, V) > 0.0) N = -N;
-          float det = dFdx(q.x) * dFdy(q.y) - dFdy(q.x) * dFdx(q.y);
-          vec3 T = (Wx * dFdy(q.y) - Wy * dFdx(q.y)) * (det < 0.0 ? -1.0 : 1.0);
-          T = dot(T, T) > 1e-20 ? normalize(T) : vec3(1.0, 0.0, 0.0);
-          vec3 d = vec3(dot(V, T), V.y, clamp(dot(V, -N), 0.02, 1.0));
-          float seed = vFac.w * 131.7;
-          bool office = k == 7;
-          vec2 cell = office ? vec2(${HI.officeBay.toFixed(2)}, ${HI.officeStorey.toFixed(2)}) : vec2(${HI.flatBay.toFixed(2)}, ${HI.flatStorey.toFixed(2)});
-          vec2 uv = q / cell;
-          vec2 id = floor(uv), f = fract(uv);
-          vec2 fwc = fwidth(uv);
-          float px = max(fwc.x, fwc.y);
-          vec2 m = f * cell;                       // metres inside the cell
-          float aa = max(fwidth(q.x), fwidth(q.y));
-          vec3 wall = c;
-          // the glazed opening inside the cell (x0, y0, x1, y1 in m), its room (width in bays, depth)
-          vec4 op; float bays; float depth; float litP;
-          float door = 0.0;
-          if (office) { op = vec4(0.04, 1.0, cell.x - 0.04, cell.y - 0.1); bays = 4.0; depth = 9.0; litP = 0.42; }
-          else {
-            door = step(abs(mod(id.x, 3.0) - 1.0), 0.5);
-            op = door > 0.5 ? vec4(0.8, 0.12, 2.8, 2.35) : vec4(1.0, 0.95, 2.6, 2.35);
-            bays = 1.0; depth = 4.6; litP = 0.4;
-          }
-          vec2 o0 = op.xy, o1 = op.zw;
-          vec2 inb = smoothstep(o0 - aa, o0 + aa, m) * (1.0 - smoothstep(o1 - aa, o1 + aa, m));
-          float glassM = inb.x * inb.y;
-          // the room this pane looks into
-          vec2 rid = vec2(floor(id.x / bays), id.y);
-          float rh = h21(rid + seed);
-          litP *= dyLamp.y;
-          float lit = step(h21(rid + seed * 1.37 + 7.0), litP * (0.7 + 0.6 * h11(vFac.w * 3.1 + id.y * 0.07)));
-          vec3 tone = (rh < 0.55 ? vec3(1.0, 0.86, 0.66) : rh < 0.85 ? vec3(0.82, 0.92, 1.0) : vec3(1.0, 0.7, 0.42)) * hiTint;
-          float bright = (office ? 1.25 : 0.85) * (0.6 + 0.7 * h21(rid + seed + 3.0)) * hiGain;
-          // room space: x across the room, y up from its floor, z into it
-          float rw = bays * cell.x;
-          vec3 p = vec3(mod(q.x, rw), m.y - (office ? 0.0 : 0.1), 0.0);
-          float ceilY = office ? cell.y - 0.25 : cell.y - 0.3;
-          vec3 tA = vec3(d.x > 0.0 ? (rw - p.x) / d.x : -p.x / min(d.x, -1e-4),
-                         d.y > 0.0 ? (ceilY - p.y) / d.y : -p.y / min(d.y, -1e-4),
-                         depth / d.z);
-          float t = min(tA.x, min(tA.y, tA.z));
-          vec3 hp = p + d * t;
-          vec3 room;
-          float fall = exp(-hp.z * (office ? 0.1 : 0.16));
-          if (t == tA.y && d.y > 0.0) {
-            // ceiling: office light panels in a grid, a single lamp glow in a flat
-            if (office) {
-              vec2 g = fract(vec2(hp.x / 1.5, hp.z / 2.4)) - 0.5;
-              float panel = step(abs(g.x), 0.2) * step(abs(g.y), 0.25);
-              room = mix(vec3(0.5), vec3(3.2), panel) * tone;
-            } else {
-              float lamp = exp(-dot(hp.xz - vec2(rw * 0.5, depth * 0.45), hp.xz - vec2(rw * 0.5, depth * 0.45)) * 2.5);
-              room = (vec3(0.55) + vec3(3.0) * lamp) * tone;
-            }
-          } else if (t == tA.y) {
-            // floor: carpet / boards
-            room = (office ? vec3(0.16, 0.17, 0.2) : vec3(0.3, 0.22, 0.15)) * tone * fall * 1.4;
-          } else if (t == tA.z) {
-            // back wall: doors and boards in an office, a picture and a shelf in a flat
-            vec2 w = vec2(hp.x, hp.y);
-            float thing = office
-              ? step(fract(w.x / 3.0 + rh), 0.3) * step(w.y, 2.1)
-              : step(abs(w.x - rw * (0.3 + 0.4 * rh)), 0.45) * step(abs(w.y - 1.6), 0.32);
-            vec3 back = mix(vec3(0.62, 0.6, 0.56), office ? vec3(0.3, 0.24, 0.2) : vec3(0.18, 0.3, 0.4) + 0.3 * rh, thing);
-            if (!office) back = mix(back, vec3(0.5 + 0.4 * rh, 0.45, 0.4), step(w.y, 0.9) * step(fract(w.x * 0.7 + rh), 0.5) * 0.7);
-            room = back * tone * (0.75 + 0.25 * w.y / ceilY) * 0.9;
-          } else {
-            // side walls / partitions
-            room = vec3(0.5, 0.49, 0.46) * tone * fall * 0.9;
-          }
-          // furniture between the glass and the back wall: desks and screens (office), a sofa and a lamp (flat)
-          float zf = office ? 2.6 : 2.2;
-          vec3 fp = p + d * (zf / d.z);
-          if (zf / d.z < t && fp.y > 0.0) {
-            float hx = h11(floor(fp.x / 1.5) + rid.x * 7.0 + rid.y * 3.0 + seed);
-            float sil = office
-              ? step(fp.y, 0.75) * step(0.12, fract(fp.x / 1.5)) + step(abs(fp.y - 1.05), 0.2) * step(abs(fract(fp.x / 1.5) - 0.5), 0.2) * step(0.35, hx)
-              : step(fp.y, 0.85) * step(abs(fp.x - rw * 0.55), 1.0);
-            vec3 fc = office ? vec3(0.1, 0.11, 0.13) : vec3(0.22 + 0.3 * rh, 0.16, 0.14 + 0.2 * hx);
-            float scr = office ? step(abs(fp.y - 1.05), 0.16) * step(abs(fract(fp.x / 1.5) - 0.5), 0.17) * step(0.55, hx) : 0.0;
-            room = mix(room, fc * tone * 0.5 + vec3(0.5, 0.7, 1.0) * scr * 1.5, clamp(sil, 0.0, 1.0));
-          }
-          room *= bright;
-          // a TV's flicker in some flats
-          if (!office && rh > 0.8) room = mix(room, vec3(0.35, 0.5, 1.0) * (0.5 + 0.5 * vn(time * 6.0 + rh * 40.0)), 0.55);
-          // dark rooms: just the glass
-          vec3 refl = hazeCol * (0.55 + 0.5 * f.y) + wall * 0.15 + sky * 2.0;
-          float fres = 0.08 + 0.5 * pow(1.0 - d.z, 3.0);
-          vec3 pane = mix(lit > 0.5 ? room : vec3(0.012, 0.014, 0.02), refl, fres);
-          // blinds / curtains: per bay (office: slats part-way down) or per flat (curtains at the sides, some drawn)
-          vec2 gf = (m - o0) / (o1 - o0);
-          float bh = h21(id + seed + 9.0);
-          if (office) {
-            float drop = step(0.55, bh) * step(1.0 - (0.25 + 0.6 * h21(id + seed + 4.0)), gf.y);
-            float slat = 0.75 + 0.25 * step(0.5, fract(m.y / 0.06));
-            pane = mix(pane, (lit > 0.5 ? tone * bright * 0.55 : vec3(0.06)) * slat * (1.0 - smoothstep(0.2, 0.6, fwidth(m.y / 0.06)) * 0.2), drop);
-          } else {
-            float drawn = step(0.72, bh);
-            float cur = max(step(gf.x, 0.16), step(0.84, gf.x));
-            cur = max(cur, drawn);
-            vec3 cc = (0.35 + 0.4 * vec3(h11(rh * 91.0), h11(rh * 37.0), h11(rh * 53.0))) * (0.8 + 0.2 * sin(m.x * 28.0));
-            pane = mix(pane, cc * (lit > 0.5 ? tone * bright * 0.7 : vec3(0.05)), cur * 0.92);
-          }
-          // frames: office mullions and a transom; a flat's window frame, a centre bar, a sill
-          float frame = 0.0;
-          if (office) {
-            frame = max(1.0 - smoothstep(0.03, 0.03 + aa, min(m.x, cell.x - m.x)), 1.0 - smoothstep(0.03, 0.03 + aa, abs(m.y - 1.0)));
-            // the spandrel under the glass: back-painted panel and the slab edge
-            float sp = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, m.y);
-            vec3 spc = wall * 0.55 + hazeCol * 0.12 * (1.0 - d.z);
-            spc *= 1.0 - 0.5 * step(m.y, 0.22);
-            c = mix(pane, spc, max(sp, 1.0 - step(m.y, cell.y - 0.1)));
-            c = mix(c, vec3(0.05, 0.055, 0.06) + wall * 0.25, frame);
-          } else {
-            vec2 dg = min(m - o0, o1 - m);
-            float edge = (1.0 - smoothstep(0.05, 0.05 + aa, min(dg.x, dg.y))) * glassM;
-            float bar = (1.0 - smoothstep(0.025, 0.025 + aa, abs(m.x - (o0.x + o1.x) * 0.5))) * glassM;
-            // wall: courses, a slab band at each floor, soot under the sills, a darker reveal round the opening
-            float course = 1.0 - 0.07 * step(0.92, fract(m.y / 0.3)) * near0(px * 4.0);
-            vec3 wc2 = wall * course * (0.86 + 0.2 * n2(q * vec2(0.4, 0.15) + seed));
-            wc2 *= 1.0 - 0.3 * step(m.y, 0.1);
-            float sill = step(abs(m.y - (o0.y - 0.06)), 0.06) * step(o0.x - 0.12, m.x) * step(m.x, o1.x + 0.12) * (1.0 - door);
-            wc2 = mix(wc2, wall * 1.25, sill);
-            wc2 *= 1.0 - 0.25 * smoothstep(0.5, 0.0, o0.y - m.y) * step(m.y, o0.y) * step(o0.x, m.x) * step(m.x, o1.x) * (1.0 - door);
-            c = mix(wc2, pane, glassM);
-            c = mix(c, vec3(0.75, 0.74, 0.7) * (wall * 0.6 + 0.12), max(edge, bar));
-            // light spilling from a lit room onto its balcony / reveal
-            c += wall * tone * bright * 0.18 * lit * (1.0 - glassM) * smoothstep(1.2, 0.0, length(max(max(o0 - m, m - o1), 0.0)));
-          }
-          // mid distance (bays under a pixel, rooms and storeys still several): each room one flat pane, lit or
-          // dark, between the storeys' spandrel bands and the piers at the room lines; far away the mean, no shimmer
-          vec3 dark = vec3(0.03) + hazeCol * 0.2;
-          float gl = office ? 0.72 : 0.3;
-          float band = office ? step(m.y, 1.0) : step(m.y, 0.9);
-          vec3 midc = mix(mix(wall * 0.8, lit > 0.5 ? tone * bright * 0.75 : dark, gl), wall * 0.55, band * (office ? 1.0 : 0.0));
-          float rpx = max(fwidth(q.x / rw), fwc.y);
-          c = mix(c, midc, smoothstep(0.3, 0.75, px));
-          dark += sky * 0.5;
-          vec3 avg = mix(wall * 0.75, mix(dark, tone * bright * 0.7, litP * 0.8), gl * 0.95);
-          c = mix(c, avg, smoothstep(0.3, 0.7, rpx));
-        } else if (k == 9) {
-          // a tower at a distance: bays 1.6 or 3.2 m by 3.9 m storeys; one of three walls by the building's seed
-          // (ribbon windows between spandrel bands, stone piers with a window a bay, an all-glass grid); the lights
-          // are on by tenancy (a run of bays on a floor), whole floors dark, a floor or two blazing; dark glass
-          // shows the sky. Bays average out to the tenancy's pane, then storeys to the building's mean.
-          float sd = vFac.w * 131.7;
-          float ha = h11(vFac.w * 5.7 + 0.3), hb = h11(vFac.w * 9.1 + 2.0);
-          vec2 cell = vec2(ha < 0.5 ? 1.6 : 3.2, 3.9);
-          vec2 uv = vFac.xy / cell;
-          vec2 id = floor(uv), f = fract(uv);
-          vec2 fw = fwidth(uv);
-          int ty = hb < 0.38 ? 0 : hb < 0.72 ? 1 : 2;
-          float runLen = 3.0 + floor(h11(id.y * 3.7 + sd) * 9.0);
-          float ten = floor(id.x / runLen + h11(id.y + sd) * 5.0);
-          float floorH = h11(id.y * 1.31 + sd * 0.7);
-          float litP = (0.2 + 0.3 * h11(vFac.w * 3.1 + 1.0)) * (floorH < 0.14 ? 0.0 : floorH > 0.93 ? 3.0 : 1.0);
-          litP *= dyLamp.y;
-          float lit = step(h21(vec2(ten, id.y) + sd), litP);
-          float th = h21(vec2(ten, id.y) + sd + 5.0);
-          vec3 tone = th < 0.6 ? vec3(1.0, 0.8, 0.52) : th < 0.9 ? vec3(0.8, 0.9, 1.0) : vec3(1.0, 0.62, 0.3);
-          float bright = (0.55 + 0.6 * h21(vec2(ten, id.y) + sd + 3.0)) * hiGain;
-          // the glass in the cell
-          vec2 g0 = ty == 0 ? vec2(0.0, 0.34) : ty == 1 ? vec2(0.26, 0.2) : vec2(0.03, 0.1);
-          vec2 g1 = ty == 0 ? vec2(1.0, 0.94) : ty == 1 ? vec2(0.74, 0.84) : vec2(0.97, 0.97);
-          vec2 m2 = smoothstep(g0 - fw, g0 + fw, f) * (1.0 - smoothstep(g1 - fw, g1 + fw, f));
-          float inWin = ty == 0 ? m2.y : m2.x * m2.y;
-          float share = ty == 0 ? 0.6 : ty == 1 ? 0.31 : 0.82;
-          vec3 wall = ty == 2 ? c * 0.45 + sky * 0.25 : c * (ty == 1 ? 1.0 + 0.12 * step(abs(f.x - 0.5), 0.24) : 0.92);
-          // (stone piers catch the afterglow too)
-          vec3 dark = c * 0.12 + hazeCol * 0.16 + sky;
-          // a lit pane: brighter under its ceiling lights, a blind part-way down now and then, a mullion a bay
-          float blind = step(0.62, h21(id + sd + 9.0)) * step(1.0 - 0.5 * h21(id + sd + 4.0), (f.y - g0.y) / (g1.y - g0.y));
-          vec3 room = tone * bright * (0.75 + 0.5 * (f.y - g0.y)) * (1.0 - 0.5 * blind) * (0.85 + 0.3 * h21(id + sd));
-          float mull = ty == 1 ? 0.0 : (1.0 - smoothstep(0.02, 0.02 + fw.x, min(f.x, 1.0 - f.x))) * (1.0 - smoothstep(0.25, 0.6, fw.x));
-          vec3 pane = mix(mix(dark * (0.8 + 0.4 * f.y), room, lit), wall * 0.6, mull);
-          vec3 near = mix(wall, pane, inWin);
-          vec3 mid = mix(wall, mix(dark, tone * bright * 0.9, lit), share);
-          vec3 far = mix(wall, mix(dark, tone * 0.85 * hiGain, min(litP, 1.0) * 0.9), share);
-          float runPx = max(fw.x / runLen, fw.y);
-          c = mix(near, mid, smoothstep(0.25, 0.6, max(fw.x, fw.y * 0.6)));
-          c = mix(c, far, smoothstep(0.35, 0.8, runPx));
         } else if (k > 0) {
           // window grid: cell (bay x storey), window inside it; style picks sizes, lit share and colours
           vec2 cell = k == 3 ? vec2(6.0, 4.5) : k == 4 ? vec2(9.0, 7.0) : k == 6 ? vec2(1.6, 3.6) : k == 5 ? vec2(3.0, 3.2) : vec2(3.2, 3.5);
@@ -1127,7 +993,9 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           float g = envGloss(vCol.a - 1.0, grain, d);
           vec3 r = reflect(v, normalize(gN + (grain - 1.0) * 0.12));
           float fr = 0.08 + 0.92 * pow(1.0 - max(dot(-v, gN), 0.0), 4.0);
-          float ks = pow(max(dot(r, dyKey.w > 0.5 ? glKey : dyDir), 0.0), mix(12.0, 90.0, g));
+          vec2 kd = max(vec2(dot(r, dyDir), dot(r, glKey)), 0.0);
+          kd = pow(kd, vec2(mix(12.0, 90.0, g)));
+          float ks = mix(kd.x, kd.y, dyKey.w);
           c += g * (fr * mix(hazeCol, mix(dySky, glSky, dyKey.w), smoothstep(-0.05, 0.6, r.y)) * 0.9 + mix(dyKey.rgb, glKeyCol, dyKey.w) * ks * (0.25 + fr) + vCol.rgb * fr * 1.6);
         }
         gl_FragColor = vec4(air(c, d), 1.0);
@@ -1313,166 +1181,6 @@ export function puffs(
   return m;
 }
 
-/** A far silhouette ring: layers of bands at radius r (m), bottom y0, up to y0 + h, whose outline and fill come from
- * the fragment shader: "ridge" (mountains: noise ridgeline, snow above a noisy line, forest teeth at the foot) or
- * "city" (blocks of stepped towers with lit windows, a few spires with aviation lamps) or "works" (low sheds, stacks,
- * flare towers). Nearer layers are darker; farther ones take more of the haze. */
-export interface Ring {
-  r: number;
-  y0: number;
-  h: number;
-  style: "ridge" | "city" | "works";
-  seed: number;
-  /** Silhouette colour (lit side), and how much haze it takes (0 near .. 1 far). */
-  col: V3;
-  haze: number;
-  /** Arc to draw (rad); default the full ring. */
-  a0?: number;
-  a1?: number;
-  /** Snow / window / lamp colour. */
-  acc?: V3;
-}
-export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): THREE.Mesh {
-  const geos: THREE.BufferGeometry[] = [];
-  for (const R of list) {
-    const a0 = R.a0 ?? 0,
-      a1 = R.a1 ?? Math.PI * 2;
-    const seg = Math.max(8, Math.ceil(((a1 - a0) * R.r) / 40));
-    const pos: number[] = [],
-      prm: number[] = [];
-    const style = R.style === "ridge" ? 0 : R.style === "city" ? 1 : 2;
-    for (let i = 0; i < seg; i++) {
-      const b0 = a0 + ((a1 - a0) * i) / seg,
-        b1 = a0 + ((a1 - a0) * (i + 1)) / seg;
-      const q = [
-        [b0, 0],
-        [b1, 0],
-        [b1, 1],
-        [b0, 0],
-        [b1, 1],
-        [b0, 1],
-      ];
-      for (const [b, t] of q) {
-        pos.push(Math.cos(b) * R.r, R.y0 + t * R.h, Math.sin(b) * R.r);
-        prm.push(b * R.r, t, style, R.seed, ...R.col, R.haze, ...(R.acc ?? [1, 1, 1]), R.h, Math.PI * 2 * R.r);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    const ib = new THREE.InterleavedBuffer(new Float32Array(prm), 13);
-    g.setAttribute("aS", new THREE.InterleavedBufferAttribute(ib, 4, 0));
-    g.setAttribute("aCol", new THREE.InterleavedBufferAttribute(ib, 4, 4));
-    g.setAttribute("aAcc", new THREE.InterleavedBufferAttribute(ib, 4, 8));
-    g.setAttribute("aLen", new THREE.InterleavedBufferAttribute(ib, 1, 12));
-    geos.push(g);
-  }
-  // nearest first (fewer overdrawn pixels: the farther bands are depth-tested behind them)
-  const g = mergeGeometries(geos.reverse())!;
-  g.computeBoundingSphere();
-  const m = new THREE.Mesh(
-    g,
-    new THREE.ShaderMaterial({
-      uniforms: {
-        ...airUniforms(a),
-        ...envUniforms(),
-        ...DAY_U,
-        time,
-        key: { value: new THREE.Vector3(...(key ?? [0, 1, 0])) },
-      },
-      side: THREE.DoubleSide,
-      vertexShader: /* glsl */ `
-        attribute vec4 aS; attribute vec4 aCol; attribute vec4 aAcc; attribute float aLen;
-        varying vec4 vS; varying vec4 vCol; varying vec4 vAcc; varying vec3 vW; varying float vLen;
-        void main() {
-          vS = aS; vCol = aCol; vAcc = aAcc; vLen = aLen;
-          vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }`,
-      fragmentShader: /* glsl */ `
-        ${FOG_GLSL}
-        ${HASH_GLSL}
-        ${ENV_GLSL}
-        ${DAY_GLSL}
-        uniform float time; uniform vec3 key;
-        varying vec4 vS; varying vec4 vCol; varying vec4 vAcc; varying vec3 vW; varying float vLen;
-        float fbm(float x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(x); x = x * 2.03 + 17.0; a *= 0.5; } return s; }
-        // ridged: sharp peaks
-        float ridge(float x) { float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(vn(x) * 2.0 - 1.0)); x = x * 2.1 + 5.0; a *= 0.45; } return s; }
-        void main() {
-          float u = vS.x, t = vS.y, H = vAcc.w; int st = int(vS.z + 0.5); float sd = vS.w;
-          float y = t * H; // metres above the band's foot
-          vec3 c = vCol.rgb;
-          float px = fwidth(y);
-          // cliffs and snowfields at the scale of a mountainside (a repeat of 150 m and 90 m)
-          vec3 gRock = envTex(${envL("rock")}.0, vec2(u, y) / 6.0), gSnow = envTex(${envL("snow")}.0, vec2(u, y) / 10.0);
-          gRock = mix(vec3(1.0), gRock, 0.85);
-          if (st == 0) {
-            float wrap = smoothstep(0.85, 1.0, u / vLen);
-            // (every noise below is left out where what it feeds is multiplied by zero: this band is the dearest
-            // thing in the surroundings)
-            float rd = ridge(u / 520.0 + sd);
-            if (wrap > 0.0) rd = mix(rd, ridge((u - vLen) / 520.0 + sd), wrap);
-            float top = H * (0.25 + 0.75 * rd * 0.95);
-            if (y > top + px) discard;
-            // shading: faces turned to the key by the ridge's slope plus 2D facets; snow lies above a noisy line and
-            // in streaks down the gullies; forest teeth at the foot
-            float sl = (ridge((u + 8.0) / 520.0 + sd) - ridge((u - 8.0) / 520.0 + sd));
-            float facet = n2(vec2(u / 70.0, y / 55.0) + sd) * 0.6 + n2(vec2(u / 22.0, y / 18.0) - sd) * 0.4;
-            float lit = 0.7 + 0.45 * clamp(sl * 30.0 * sign(dyDir.x + dyDir.z + 0.001), -0.6, 0.6) + 0.5 * (facet - 0.5);
-            // (the fbms and noises are 0..1: no snow under the lowest line they can make, no trees over the tallest)
-            float snow = 0.0;
-            if (y > top - H * 0.75) {
-              float snowLine = top - H * (0.22 + 0.3 * fbm(u / 110.0 + sd * 2.0));
-              float streak = n2(vec2(u / 9.0, y / 70.0) + sd * 4.0);
-              float sn = (y - snowLine) / (H * 0.12) + (streak - 0.5) * 1.6 + (facet - 0.5) * 1.2;
-              snow = smoothstep(-0.2, 0.25, sn);
-            }
-            // (the rock breaks through where it stands proud: its own light and dark set the snow's edge)
-            snow = clamp(snow * smoothstep(0.35, 0.95, gRock.g + snow * 0.75), 0.0, 1.0);
-            c = mix(c * lit * gRock, vAcc.rgb * (0.75 + 0.4 * facet) * mix(0.8, 1.15, lit - 0.5) * gSnow, snow);
-            if (y < H * 0.151 + 3.1 + px) {
-              float tree = H * 0.1 * (0.5 + fbm(u / 40.0 + sd)) + 6.0 * abs(fract(u / 7.0) - 0.5);
-              c = mix(c, c * 0.35, (1.0 - smoothstep(tree - px, tree + px, y)) * step(0.3, fbm(u / 160.0 + sd * 5.0)));
-            }
-            c *= dyLit;
-          } else {
-            // stepped blocks: a building every 18-40 m with its own height, setbacks, a spire now and then
-            float w = 24.0;
-            float id = floor(u / w), f = fract(u / w);
-            float hb = h11(id * 1.7 + sd);
-            float top = H * (st == 1 ? 0.2 + 0.8 * pow(hb, 2.2) : 0.12 + 0.18 * hb);
-            float wide = 0.15 + 0.5 * h11(id + sd * 3.0);
-            bool tower = st == 1 && hb > 0.82;
-            float set = tower ? top * (1.0 + 0.12 * step(abs(f - 0.5), 0.18)) : top;
-            if (tower && abs(f - 0.5) < 0.02) set = top * 1.3;
-            // works: stacks and flare towers
-            if (st == 2 && h11(id + 4.0 + sd) > 0.7 && abs(f - 0.5) < 0.06) set = H * (0.6 + 0.4 * h11(id + 9.0));
-            bool gap = st == 1 && f < wide * 0.25;
-            if (gap) set = top * 0.55;
-            if (y > set + px) discard;
-            // windows (city) / sparse lamps (works)
-            vec2 cell = st == 1 ? vec2(3.6, 3.6) : vec2(11.0, 8.0);
-            vec2 q = vec2(u, y) / cell;
-            vec2 qi = floor(q), qf = fract(q);
-            float on = step(h21(qi + sd + id * 3.1), st == 1 ? 0.3 : 0.08) * step(abs(qf.x - 0.5), 0.25) * step(abs(qf.y - 0.5), 0.2);
-            float fade = 1.0 - smoothstep(0.25, 0.5, fwidth(q.x));
-            float glow = on * fade + (st == 1 ? 0.1 : 0.03) * (1.0 - fade);
-            c = mix(c * dyLit * (0.8 + 0.3 * hb), vAcc.rgb * (0.6 + 0.8 * h21(qi + 2.0)), glow * dyLamp.y);
-            // aviation lamps on the tallest tops (blinking) and flare tips
-            if (tower && y > set - 2.5 && abs(f - 0.5) < 0.03) c += vec3(3.0, 0.2, 0.1) * step(fract(time * 0.5 + id * 0.37), 0.3);
-          }
-          float d = length(vW - cameraPosition);
-          // the band's own haze on top of the distance fog
-          c = mix(c, hazeCol, vCol.a * (1.0 - t * 0.4));
-          gl_FragColor = vec4(air(c, d), 1.0);
-        }`,
-    }),
-  );
-  // behind everything else out there: after it, so only what shows of it is worked out
-  m.renderOrder = 900;
-  return m;
-}
-
 /** A catenary between two points (n segments) as thin bars: power lines, ski-lift cables. */
 export function wire(b: Builder, p: V3, q: V3, sag: number, w: number, alb: V3, n = 8): V3[] {
   const pts: V3[] = [];
@@ -1627,6 +1335,8 @@ export interface Label {
   draw: (g: CanvasRenderingContext2D, w: number, h: number) => void;
   lit: V3;
   emit?: number;
+  /** Lying face up, centred on p, its top away from `yaw`. */
+  flat?: boolean;
   /** Pixels a metre in the atlas (default 48; far signs need fewer). */
   px?: number;
 }
@@ -1709,6 +1419,9 @@ export function sheetLite(list: Pick<Label, "w" | "h" | "px">[]): Sheet {
   }
 }
 
+/** How far a label stands off what it is written on (m): 3 cm fought with the wall behind it from 200 m off. */
+const LIFT = 0.09;
+
 export function labels(list: Label[], a: Air): THREE.Mesh {
   const { W, H, k, cells } = TEX.lite ? sheetLite(list) : sheet(list);
   const pos: number[] = [],
@@ -1719,11 +1432,14 @@ export function labels(list: Label[], a: Air): THREE.Mesh {
     const an = (l.yaw * Math.PI) / 180;
     const n: V3 = [Math.sin(an), 0, Math.cos(an)],
       r: V3 = [Math.cos(an), 0, -Math.sin(an)];
-    const P = (s: number, t: number): V3 => [
-      l.p[0] + r[0] * (l.w / 2) * s + n[0] * 0.03,
-      l.p[1] + l.h * t,
-      l.p[2] + r[2] * (l.w / 2) * s + n[2] * 0.03,
-    ];
+    const P = (s: number, t: number): V3 =>
+      l.flat
+        ? [
+            l.p[0] + r[0] * (l.w / 2) * s + n[0] * (0.5 - t) * l.h,
+            l.p[1],
+            l.p[2] + r[2] * (l.w / 2) * s + n[2] * (0.5 - t) * l.h,
+          ]
+        : [l.p[0] + r[0] * (l.w / 2) * s + n[0] * LIFT, l.p[1] + l.h * t, l.p[2] + r[2] * (l.w / 2) * s + n[2] * LIFT];
     const u0 = c.x / W,
       u1 = (c.x + c.w) / W,
       v0 = 1 - (c.y + c.h) / H,

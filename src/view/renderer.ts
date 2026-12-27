@@ -181,8 +181,9 @@ export class Renderer {
     // (the picture's level is in the light by day, in the exposure by night: these two are only fills)
     this.sun.color.set(th.sun);
     this.sun.intensity = th.sunIntensity * (1 + k * (Math.min(3.2, Math.max(0.5, lit)) - 1));
-    this.sun.position.copy(S.key.dir).multiplyScalar(100);
-    if (!k && !th.sunDir) this.sun.position.set(-40, 80, -45);
+    // (from straight above while the light changes sides)
+    this.sun.position.set(0, 100, 0).lerp(this.tmpV.copy(S.key.dir).multiplyScalar(100), S.turn);
+    if (!th.sunDir) this.sun.position.lerp(this.tmpV.set(-40, 80, -45), S.sig);
     this.hemi.color
       .set(th.hemiSky)
       .lerp(this.tmpC.copy(S.sky).multiplyScalar(1 / Math.max(S.sky.r, S.sky.g, S.sky.b, 1e-4)), k);
@@ -193,6 +194,7 @@ export class Renderer {
     this.post.daily(S);
   }
   private tmpC = new THREE.Color();
+  private tmpV = new THREE.Vector3();
 
   /** The player's BRIGHTNESS (src/ui/setup.ts): stops round the arenas' own level, on the battle's picture only. */
   setBrightness(stops: number): void {
@@ -430,12 +432,15 @@ export class Renderer {
   /** Where the light changes: the reflections again, a piece of them every few frames. */
   private reflect(): void {
     const every = this.day?.cost.probes ?? 0;
-    if (!every || !this.probeCam || ++this.turn % every) return;
+    if (!every || !this.probeCam) return;
+    const take = ++this.turn % every === 0;
+    if (!take && !this.probeCam.fading) return;
     // (no view of its own: nothing of the screen's in it, and the shaders' numbers sent again after it)
     this.gfx.screen.without(() => {
       this.once.begin();
       this.view = 0;
-      this.probeCam!.step();
+      this.probeCam!.fade();
+      if (take) this.probeCam!.step();
     });
   }
 }

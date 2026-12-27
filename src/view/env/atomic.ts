@@ -26,12 +26,16 @@ import {
   Builder,
   cones,
   envGroup,
+  envMaterial,
   FOG_GLSL,
+  labels,
+  RELIT_VERT,
+  relitUniforms,
+  type Label,
   HASH_GLSL,
   lin,
   mul,
   puffs,
-  rings,
   rng,
   sparks,
   wire,
@@ -42,6 +46,10 @@ import {
   type V3,
 } from "./kit.ts";
 import { ENV_GLSL, envUniforms } from "./envTex.ts";
+import { ranges } from "./ranges.ts";
+import { DAY_GLSL, DAY_U, DAYLIGHT } from "../day/relight.ts";
+import { skyline, works } from "./towers.ts";
+import { turbineHall } from "./turbineHall.ts";
 
 const TOWERS: [number, number, number][] = [
   [-250, 330, 1],
@@ -71,19 +79,21 @@ const SPURS: [number, number, number, number][] = [
 
 function gnd(x: number, z: number): number {
   const r = Math.hypot(x, z);
-  return r < 420 ? 0 : ((r - 420) / 200) ** 2 * 20 * (0.6 + 0.4 * Math.sin(Math.atan2(z, x) * 3));
+  return r < 420 ? 0 : ((r - 420) / 200) ** 2 * 3 * (0.6 + 0.4 * Math.sin(Math.atan2(z, x) * 3));
 }
 
 /** The static pieces' shader: baked vertex light times a layer of the arena's texture array, projected in world
  * space (tops from above, walls from the side, blended round curves); aLay = layer (-1: plain colour), metres. */
 function yardMaterial(a: Air): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...airUniforms(a), ...envUniforms(), tAlb: { value: null }, ready: { value: 0 } },
+    defines: DAYLIGHT.on ? { DAY: "" } : {},
+    uniforms: { ...relitUniforms(), ...airUniforms(a), ...envUniforms(), tAlb: { value: null }, ready: { value: 0 } },
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec2 aLay; attribute vec4 aFac;
       varying vec4 vCol; varying vec2 vLay; varying vec3 vW; varying vec2 vQ;
+      ${RELIT_VERT}
       void main() {
-        vCol = aCol; vLay = aLay; vQ = aFac.xy;
+        vCol = relitCol(aCol); vLay = aLay; vQ = aFac.xy;
         vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -92,6 +102,7 @@ function yardMaterial(a: Air): THREE.ShaderMaterial {
       ${FOG_GLSL}
       ${HASH_GLSL}
       ${ENV_GLSL}
+      ${DAY_GLSL}
       uniform sampler2DArray tAlb; uniform float ready;
       varying vec4 vCol; varying vec2 vLay; varying vec3 vW; varying vec2 vQ;
       void main() {
@@ -174,6 +185,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
     new THREE.ShaderMaterial({
       uniforms: {
         ...airUniforms(a),
+        ...DAY_U,
         tAlb: { value: null },
         ready: { value: 0 },
         LAY: { value: new THREE.Vector4(L("asphalt"), L("gravel"), L("floor"), L("scrub")) },
@@ -202,6 +214,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
         precision highp sampler2DArray;
         ${FOG_GLSL}
         ${HASH_GLSL}
+        ${DAY_GLSL}
         uniform sampler2DArray tAlb; uniform float ready; uniform vec4 LAY;
         uniform vec4 SPUR[${SPURS.length}]; uniform vec4 FLOOD[16]; uniform vec3 FLOODC[16];
         uniform vec3 PAD[4]; uniform vec4 RECT[3]; uniform vec4 YARDR;
@@ -268,7 +281,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
           c = mix(c, cS * vec3(0.5, 0.6, 0.45), smoothstep(380.0, 470.0, r));
           c *= 0.75 + 0.5 * nA;
           // light: the night sky, the road's sodium lamps (their heads sit over the kerb), the works' floods
-          vec3 L = vec3(0.075, 0.095, 0.1);
+          vec3 L = vec3(0.0);
           float st = ${((Math.PI * 2) / N_LAMPS).toFixed(6)};
           float la = (floor(th / st) + 0.5) * st;
           vec2 lp = vec2(cos(la), sin(la)) * 155.2;
@@ -282,6 +295,8 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
           // contact shade at the wall's foot and under the towers' shells
           float ao = smoothstep(0.0, 5.0, r - ${R_IN.toFixed(1)});
           for (int i = 0; i < 3; i++) ao *= 0.35 + 0.65 * smoothstep(-8.0, 3.0, length(p - PAD[i].xy) - PAD[i].z + 8.0);
+          // (the lamps burn from dusk; by day the sky and the sun)
+          L = L * dyLamp.x + mix((dySky + dyKey.rgb * max(dyDir.y, 0.0)) / 3.2, vec3(0.075, 0.095, 0.1), dyKey.w);
           c *= L * (0.45 + 0.55 * ao) * 2.6;
           // the road's lamps in the damp asphalt and on the slabs
           {
@@ -293,7 +308,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
             vec2 md = m - vec2(cos(ma), sin(ma)) * 155.2;
             float s2 = pow(0.8 + 0.1 * t, 2.0);
             float gl = max(road, conc * 0.5) * (0.35 + 0.65 * nB) * (1.0 - smoothstep(120.0, 220.0, dist));
-            c += gl * vec3(1.0, 0.36, 0.05) * 5.0 * exp(-dot(md, md) / s2) * min(1.0, 2.5 / s2 + 0.12) * (0.12 + pow(1.0 - max(-vd.y, 0.0), 4.0));
+            c += dyLamp.x * gl * vec3(1.0, 0.36, 0.05) * 5.0 * exp(-dot(md, md) / s2) * min(1.0, 2.5 / s2 + 0.12) * (0.12 + pow(1.0 - max(-vd.y, 0.0), 4.0));
           }
           gl_FragColor = vec4(air(c, length(vW - cameraPosition)), 1.0);
         }`,
@@ -481,70 +496,11 @@ export function atomic(c: EnvCtx): Surround {
   }
   lights.push({ p0: [-5.2, 3.9, -187.2], col: [3, 1.6, 0.2], size: 0.5, blink: 0.8, duty: 0.5 });
 
-  // turbine hall: a concrete plinth, profiled cladding above, a lit ribbon of glazing between piers, roller doors,
-  // a clerestory along the ridge, roof vents; the lower annexe (offices: lit windows) at its west end
-  const hallC = lin("#a8b0a0");
+  // the turbine hall (turbineHall.ts), in the surroundings' own materials
+  const hb = new Builder(bake, 3);
+  const signs: Label[] = [];
   const z0 = HALL.z + HALL.d / 2;
-  conc.box(HALL.x, 0, HALL.z, HALL.w, 6, HALL.d, 0, lin("#b0b0a4"), { faces: "xXzZ" });
-  clad.box(HALL.x, 6, HALL.z, HALL.w, HALL.h - 6, HALL.d, 0, hallC, { top: mul(hallC, 0.45) });
-  b.box(HALL.x, HALL.h, HALL.z, HALL.w + 1.2, 0.8, HALL.d + 1.2, 0, mul(steel, 0.6));
-  const glow = mul(lin("#ffd8a0"), 0.5),
-    glowC = mul(lin("#d8e8d0"), 0.45);
-  const bays = 16,
-    bw = HALL.w / bays;
-  for (let i = 0; i < bays; i++) {
-    const x = HALL.x - HALL.w / 2 + (i + 0.5) * bw;
-    // piers between the bays, the glazing set back between them; some bays dimmer (machines in front of the glass)
-    conc.box(x - bw / 2, 0, z0 + 0.4, 1.4, HALL.h - 1, 0.8, 0, lin("#b0b0a4"), { faces: "xXZ" });
-    const k = 0.55 + 0.45 * R();
-    b.box(x, 15, z0 + 0.06, bw - 1.6, 13, 0.1, 0, mul(i % 5 === 2 ? glowC : glow, k), { emit: true, faces: "Z" });
-    for (const y of [18.2, 21.5, 24.8])
-      b.box(x, y, z0 + 0.14, bw - 1.6, 0.22, 0.1, 0, dark, { emit: true, faces: "Z" });
-    for (const dx of [-0.25, 0.25])
-      b.box(x + dx * bw, 15, z0 + 0.14, 0.2, 13, 0.1, 0, dark, { emit: true, faces: "Z" });
-    // roller doors in a few bays (hazard plate), a lamp over each
-    if (i % 4 === 1) {
-      plate.box(x, 0, z0 + 0.12, bw - 3, 9, 0.2, 0, mul(wht, 0.8), { faces: "Z" });
-      lights.push({ p0: [x, 10.2, z0 + 1.2], col: mul(sodium, 2.2), size: 0.9 });
-    }
-  }
-  conc.box(HALL.x + HALL.w / 2, 0, z0 + 0.4, 1.4, HALL.h - 1, 0.8, 0, lin("#b0b0a4"), { faces: "xXZ" });
-  clad.box(HALL.x, HALL.h + 0.8, HALL.z, HALL.w - 24, 5, 12, 0, mul(hallC, 0.8), { top: mul(hallC, 0.4) });
-  b.box(HALL.x, HALL.h + 2.2, HALL.z + 6.06, HALL.w - 28, 2.4, 0.1, 0, mul(glowC, 0.8), { emit: true, faces: "Z" });
-  for (let i = 0; i < 20; i++)
-    b.box(HALL.x - (HALL.w - 28) / 2 + ((HALL.w - 28) * i) / 19, HALL.h + 2.2, HALL.z + 6.12, 0.3, 2.4, 0.1, 0, dark, {
-      emit: true,
-      faces: "Z",
-    });
-  for (let i = 0; i < 7; i++) {
-    const x = HALL.x - 78 + i * 26;
-    b.lathe(
-      x,
-      HALL.z - 14,
-      [
-        [1.6, HALL.h],
-        [1.6, HALL.h + 4],
-        [2.4, HALL.h + 4.6],
-        [2.4, HALL.h + 5.6],
-      ],
-      10,
-      mul(steel, 1.4),
-      { top: dark },
-    );
-  }
-  const ax = HALL.x - HALL.w / 2 - 16;
-  conc.box(ax, 0, HALL.z + 8, 32, 20, 38, 0, lin("#b8b8ac"), { top: lin("#4a4a44") });
-  for (let fl = 0; fl < 4; fl++)
-    for (let i = 0; i < 7; i++) {
-      const lit = R() < 0.55;
-      const col = lit ? mul(R() < 0.7 ? glow : glowC, 0.5 + 0.5 * R()) : mul(lin("#141a1c"), 1);
-      b.box(ax - 12.6 + i * 4.2, 3.2 + fl * 4.4, HALL.z + 27.06, 3.2, 1.9, 0.1, 0, col, { emit: true, faces: "Z" });
-      if (i < 6)
-        b.box(ax + 16.06, 3.2 + fl * 4.4, HALL.z - 6 + i * 5.4, 0.1, 1.9, 3.6, 0, lit ? mul(glow, 0.6) : dark, {
-          emit: true,
-          faces: "X",
-        });
-    }
+  turbineHall(hb, { ...HALL, stack: STACK, dome: DOME }, { lights, lamps, signs, lite: c.lite });
   for (const sx of [-1, 1])
     lights.push({
       p0: [HALL.x + (sx * HALL.w) / 2, HALL.h + 1.6, z0],
@@ -601,7 +557,9 @@ export function atomic(c: EnvCtx): Surround {
     const t = Math.PI / 4;
     const hx = DOME.x + Math.cos(t) * (DOME.r + 0.3),
       hz = DOME.z + Math.sin(t) * (DOME.r + 0.3);
-    plate.box(hx, 8, hz, 9, 9, 1.2, -t + Math.PI / 2, mul(wht, 0.8));
+    clad.box(hx, 8, hz, 9, 9, 1.2, -t + Math.PI / 2, [0.3, 0.33, 0.33]);
+    conc.box(hx, 7.2, hz, 11, 0.8, 1.9, -t + Math.PI / 2, mul(domeC, 0.8));
+    conc.box(hx, 17, hz, 11, 0.8, 1.9, -t + Math.PI / 2, mul(domeC, 0.8));
     b.box(hx + 7 * Math.sin(t), 0, hz - 7 * Math.cos(t), 2.2, 3, 1.0, -t + Math.PI / 2, mul(sodium, 1.3), {
       emit: true,
     });
@@ -1084,41 +1042,23 @@ export function atomic(c: EnvCtx): Surround {
       m.uniforms.ready.value = 1;
     }
   });
+  // the town and the other works on the horizon
+  skyline(hb, { n: c.lite ? 24 : 46, r0: 600, r1: 730, g: 2, h: [14, 74], seed: 5, a0: 1.9, a1: 3.9 }, lights);
+  works(hb, { n: c.lite ? 14 : 26, r0: 590, r1: 720, seed: 9, a0: 3.9, a1: 8.2 }, lights);
+  root.add(...hb.meshes(envMaterial(c.air, c.time)));
+  root.add(labels(signs, c.air));
   root.add(sparks(lights, c.air, c.time));
   if (coneList.length) root.add(cones(coneList, c.air));
   if (c.th.beacons && !c.lite) root.add(beaconBeams(beams, c.th.beacons.rate, [0.3, 0.014, 0.005], 18, c.air, c.time));
   root.add(puffs("steam", steamSrc, c.air, c.time));
   root.add(
-    rings(
+    ranges(
       [
-        {
-          r: 640,
-          y0: 0,
-          h: 70,
-          style: "city",
-          seed: 5,
-          col: lin("#0c100c"),
-          haze: 0.25,
-          acc: mul(lin("#ffb870"), 0.9),
-          a0: 1.9,
-          a1: 3.9,
-        },
-        {
-          r: 700,
-          y0: 0,
-          h: 90,
-          style: "works",
-          seed: 9,
-          col: lin("#0e120e"),
-          haze: 0.35,
-          acc: mul(lin("#ffa040"), 1.2),
-          a0: 3.9,
-          a1: 8.2,
-        },
-        { r: 820, y0: -5, h: 120, style: "ridge", seed: 2, col: lin("#0a0e0c"), haze: 0.6, acc: lin("#141a16") },
+        { r: 830, y0: -16, h: 120, len: 1100, off: 0.2, haze: 0.15 },
+        { r: 900, y0: 0, h: 175, len: 1500, off: 0.62, haze: 0.4 },
       ],
       c.air,
-      c.time,
+      { light: [0.02, 0.026, 0.026] },
     ),
   );
   return { root };

@@ -57,7 +57,7 @@
       "type": "enum",
       "default": "cycle",
       "options": [
-        { "value": "cycle", "label": "CYCLE", "desc": "The day goes by during the match, from the arena's own hour." },
+        { "value": "cycle", "label": "CYCLE", "desc": "The day goes by during the match, from any hour: a new one every match." },
         { "value": "dawn", "label": "DAWN", "desc": "The sun just up." },
         { "value": "day", "label": "DAY", "desc": "Early afternoon." },
         { "value": "dusk", "label": "DUSK", "desc": "The last of the light, the lamps coming on." },

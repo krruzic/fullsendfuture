@@ -1,0 +1,6 @@
+A texture sheet for a video game: FOUR horizontal strips stacked one above the other, all of exactly the same height, each running the full width of the image and filling it edge to edge, no gaps, no borders. Each strip is a perfectly flat orthographic SIDE elevation of the cargo body of a truck, photographed dead-on, zero perspective: only the rectangular cargo box fills the strip completely from its bottom rail to its roof rail; no wheels, no cab, no ground, no sky.
+Strip 1 (top): a plain white dry-van semi trailer side: riveted aluminium panels with vertical posts, a lower rail with red and white reflective tape and small amber marker lamps, light road grime.
+Strip 2: a corrugated steel shipping container side in weathered deep blue with corner posts and castings, small rust scars.
+Strip 3: a curtain-side trailer: faded dark green tarpaulin with a row of vertical straps and buckles, slight sag and folds, a lower steel rail.
+Strip 4 (bottom): a refrigerated trailer side: smooth cream panels with one broad burnt-orange horizontal stripe, stainless lower skirt, rivet lines, dirt streaks.
+Photorealistic, flat even overcast light, no shadows, absolutely no text, letters, numbers or logos.

@@ -19,3 +19,32 @@ In order. All three deploys below are approved in advance by the owner; each sti
    most of the remaining stuck time (HIRISE), bots rarely use boost ramps, never go for Stadium's hoop, fall off
    Tundra's open bridge/tower edges, barely use Atomic's bowl.
 5. **Deploy and push to GitHub again.**
+
+## Added 2026-12-27: runs alongside the CPU behaviour agent (after the day/night deploy)
+
+**Out-of-bounds texturing agent.** Owner: "Please, finally properly texture everything that's OOB. The tall buildings
+in the background of Downtown and Plaza (and one literally in the Plaza map). The big warehouse in the background of
+Atomic. And remove the awnings and shop signs around the boost ramps that are on Downtown. I don't know why those were
+added, it looks really stupid."
+Their screenshot (Downtown, a middle-roof boost ramp seen from behind): at the ramp's lip stand a big dark fascia with
+a neon IRON ROSE TATTOO sign, a yellow taco sign on its end, a striped red/orange awning and a black scalloped awning
+strip, i.e. shop-front dressing sitting on a roof beside the ramp, in the flight path's view, attached to nothing.
+Remove all of that around all five Downtown boost ramps. Background towers behind are flat grids of lit windows.
+
+Also small UI oddities from the 2669704 deploy screenshots (any agent in the menu lane): the car select's "Pick tag"
+hint is drawn over tall cars; on phones the enemy direction arrows can sit under the FIRE button.
+
+**Day/night tweak** (owner, same day; starts when the day/night deploy reports, so its bakes don't disturb the deploy's
+frame-rate runs): "Make the day/night cycle only 7 minutes long and make it start at a random time of day when on
+cycle."
+
+**OOB budget** (owner): "The budget will cover everything: we have textures we can use that we already use other
+places, and if not I'm pretty sure the $4 left in fal will be enough. If not, tell the agent to report back that more
+money is needed." So: reuse existing textures first, fal within the cap, no cap raise; report if short.
+
+**Landing page re-shoot** (owner: "the website also needs to be reshot"). Runs after the OOB texturing, the day/night
+tweak and the CPU work have merged (so it is shot once, on the final look), and before the last deploy so it ships
+with it. All clips and stills on the landing page predate: the lighting/AA/shadows build, the map rework (Stadium's new
+hoop and run: see docs/handoff/map3-stadium.md, `pnpm site:shots --only=hero,wings`, `--only=arenas --arenas=stadium`),
+the new liveries, pickup halos, the results screen, the phone layout, day/night. Also the arena-select loops/posters if
+OOB texturing changes what they show.

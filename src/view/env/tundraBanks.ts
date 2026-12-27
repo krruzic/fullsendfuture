@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ArenaDef } from "../../sim/arena.ts";
 import { HASH_GLSL } from "./kit.ts";
 import { ENV_GLSL, envL, envMat, envUniforms } from "./envTex.ts";
+import { DAY_GLSL, DAY_U } from "../day/relight.ts";
 
 export function tundraLightBanks(def: ArenaDef): THREE.Group {
   const g = new THREE.Group();
@@ -23,7 +24,7 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
     ROWS = 3;
   const lamp = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: envUniforms(),
+    uniforms: { ...envUniforms(), ...DAY_U },
     vertexShader: /* glsl */ `
       attribute vec2 aCell; varying vec2 vCell;
       void main() { vCell = aCell; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -31,10 +32,11 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
       varying vec2 vCell;
       ${HASH_GLSL}
       ${ENV_GLSL}
+      ${DAY_GLSL}
       void main() {
         // (the back: profiled sheet over the lamps' housings)
         vec3 back = envTex(${envL("clad")}.0, vCell * 1.5);
-        if (!gl_FrontFacing) { gl_FragColor = vec4(vec3(0.03, 0.038, 0.055) * back, 1.0); return; }
+        if (!gl_FrontFacing) { gl_FragColor = vec4(vec3(0.03, 0.038, 0.055) * back * dyLit, 1.0); return; }
         vec2 id = floor(vCell), f = fract(vCell);
         vec2 px = fwidth(vCell);
         float far = smoothstep(0.12, 0.45, max(px.x, px.y));
@@ -54,7 +56,10 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
         // frost creeping over the lower corners of each cell
         float frost = (1.0 - smoothstep(0.0, 0.35, f.y + (h21(floor(vCell * 9.0)) - 0.5) * 0.25)) * (1.0 - far);
         v = mix(v, 0.34, frost * 0.45);
-        gl_FragColor = vec4(tintc * v * 1.32, 1.0);
+        // (off by day: grey reflectors and dead tubes behind wired glass, the sky in it, snow along the sills)
+        float glassy = 0.05 + 0.1 * tube * (1.0 - far) + 0.05 * far + 0.035 * h21(id + 3.0);
+        vec3 off = (vec3(0.8, 0.95, 1.1) * glassy * mix(0.35, 1.0, rim) + 0.5 * smoothstep(0.16, 0.05, f.y + 0.05 * h21(floor(vCell * 7.0))) * (1.0 - far * 0.7)) * (dySky + dyKey.rgb * 0.45);
+        gl_FragColor = vec4(tintc * v * 1.32 * dyLamp.x + off * (1.0 - dyKey.w), 1.0);
       }`,
   });
   const steelMat = envMat(new THREE.MeshBasicMaterial({ vertexColors: true }), "steel", HASH_GLSL);

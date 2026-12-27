@@ -64,7 +64,7 @@ await menu.addInitScript(`
     buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false, touched: false })) }));
   navigator.getGamepads = () => window.__pads;`);
 await menu.goto(`${base}/?menu=cars`);
-await menu.waitForFunction("window.fe?.screens?.cars", null, { timeout: 60000 });
+await menu.waitForFunction("window.fe?.screens?.cars?.state", null, { timeout: 60000 });
 await menu.waitForTimeout(3000);
 for (const b of [1, 0])
   for (let i = 0; i < 4; i++) {

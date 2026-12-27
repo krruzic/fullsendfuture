@@ -108,6 +108,10 @@ void main() {
   gl_FragColor = vec4(sum / max(w, 1e-4), 1.0);
 }`;
 
+const copyFrag = `uniform sampler2D tFrom; uniform float k; uniform int row; void main() { gl_FragColor = vec4(texelFetch(tFrom, ivec2(gl_FragCoord.xy) - ivec2(0, row), 0).rgb, k); }`;
+/** Frames in which a probe taken again takes the old one's place. */
+const FADE = 40;
+
 /** Takes the probes: all at once when an arena has loaded, and again a piece at a time (`step`) where the light changes. */
 export class ProbeCam {
   readonly set: ProbeSet;
@@ -120,6 +124,11 @@ export class ProbeCam {
   private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private pm: THREE.PMREMGenerator;
   private carRt: THREE.WebGLRenderTarget | null = null;
+  /** Where a probe is taken again: what is seen fades to it. */
+  private next: THREE.WebGLRenderTarget;
+  private carNext: THREE.WebGLRenderTarget | null = null;
+  private copy: THREE.ShaderMaterial;
+  fading: { i: number; left: number; mean: number } | null = null;
   private px = new Uint16Array(TILE * TILE * 4);
   private at = 0;
   private gone = false;
@@ -143,6 +152,16 @@ export class ProbeCam {
     this.atlas = new THREE.WebGLRenderTarget(TILE * LEVELS, TILE * MAX_PROBES, {
       type: THREE.HalfFloatType,
       depthBuffer: false,
+    });
+    this.next = new THREE.WebGLRenderTarget(TILE * LEVELS, TILE, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.copy = new THREE.ShaderMaterial({
+      vertexShader: quad,
+      fragmentShader: copyFrag,
+      uniforms: { tFrom: { value: null }, k: { value: 1 }, row: { value: 0 } },
+      blending: THREE.NormalBlending,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
     });
     this.mat = new THREE.ShaderMaterial({
       vertexShader: quad,
@@ -194,15 +213,17 @@ export class ProbeCam {
     else if (k === 6) {
       if (i === 0) {
         gl.autoClear = false;
-        this.carRt = this.pm.fromCubemap(this.cube.texture, this.carRt);
+        this.carNext = this.pm.fromCubemap(this.cube.texture, this.carNext);
+        // (the first time: its twin, to be seen)
+        this.carRt ??= this.pm.fromCubemap(this.cube.texture);
         this.set.car = this.carRt.texture;
       }
     } else if (k < 7 + LEVELS) {
       const l = k - 7;
       gl.autoClear = false;
       this.mat.uniforms.rough.value = ROUGH[l];
-      this.atlas.viewport.set(l * TILE, i * TILE, TILE, TILE);
-      gl.setRenderTarget(this.atlas);
+      this.next.viewport.set(l * TILE, 0, TILE, TILE);
+      gl.setRenderTarget(this.next);
       gl.render(this.fs, this.ortho);
     } else {
       const mean = () => {
@@ -213,15 +234,16 @@ export class ProbeCam {
             0.3 * THREE.DataUtils.fromHalfFloat(px[q]) +
             0.5 * THREE.DataUtils.fromHalfFloat(px[q + 1]) +
             0.2 * THREE.DataUtils.fromHalfFloat(px[q + 2]);
-        this.set.lo[i].w = Math.max(0.005, sum / (px.length / 64));
+        this.fading = { i, left: now ? 1 : FADE, mean: Math.max(0.005, sum / (px.length / 64)) };
       };
-      const at = [(LEVELS - 1) * TILE, i * TILE, TILE, TILE] as const;
+      const at = [(LEVELS - 1) * TILE, 0, TILE, TILE] as const;
       if (now) {
-        gl.readRenderTargetPixels(this.atlas, ...at, this.px);
+        gl.readRenderTargetPixels(this.next, ...at, this.px);
         mean();
+        this.fade();
       } else
         void gl
-          .readRenderTargetPixelsAsync(this.atlas, ...at, this.px)
+          .readRenderTargetPixelsAsync(this.next, ...at, this.px)
           .then(() => !this.gone && mean())
           .catch(() => undefined);
     }
@@ -229,6 +251,41 @@ export class ProbeCam {
     gl.autoClear = clear;
   }
 
+  /** Every frame: a little more of the probe that was last taken. False: nothing to do. */
+  fade(): boolean {
+    const F = this.fading;
+    if (!F || this.gone) return false;
+    const { gl } = this,
+      k = 1 / F.left,
+      clear = gl.autoClear,
+      target = gl.getRenderTarget();
+    gl.autoClear = false;
+    this.tri.material = this.copy;
+    this.copy.uniforms.k.value = k;
+    const over = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) => {
+      this.copy.uniforms.tFrom.value = from.texture;
+      gl.setRenderTarget(to);
+      gl.render(this.fs, this.ortho);
+    };
+    this.atlas.viewport.set(0, F.i * TILE, TILE * LEVELS, TILE);
+    this.copy.uniforms.row.value = F.i * TILE;
+    over(this.next, this.atlas);
+    this.copy.uniforms.row.value = 0;
+    if (F.i === 0 && this.carNext && this.carRt) {
+      this.carRt.viewport.set(0, 0, this.carRt.width, this.carRt.height);
+      this.carRt.scissorTest = false;
+      over(this.carNext, this.carRt);
+    }
+    this.tri.material = this.mat;
+    gl.setRenderTarget(target);
+    gl.autoClear = clear;
+    const lo = this.set.lo[F.i];
+    lo.w += (F.mean - lo.w) * k;
+    if (--F.left <= 0) this.fading = null;
+    return true;
+  }
+
+  private home = new THREE.Vector3();
   private face(i: number, k: number): void {
     const { gl, cam, sky } = this,
       P = this.probes[i];
@@ -237,6 +294,8 @@ export class ProbeCam {
     gl.autoClear = true;
     gl.setScissorTest(false);
     cam.position.set(...P.p);
+    // (and back again after: its matrix is only made anew where the camera has moved, src/view/submit.ts)
+    this.home.copy(sky.position);
     sky.position.set(...P.p);
     sky.updateMatrixWorld(true);
     cam.updateMatrixWorld(true);
@@ -245,6 +304,8 @@ export class ProbeCam {
     gl.setRenderTarget(this.cube, k);
     gl.render(this.scene, cam.children[k] as THREE.PerspectiveCamera);
     this.cube.texture.generateMipmaps = true;
+    sky.position.copy(this.home);
+    sky.updateMatrixWorld(true);
     this.hide.forEach((o, j) => (o.visible = was[j]));
   }
 
@@ -252,6 +313,9 @@ export class ProbeCam {
   done(): void {
     this.cube.dispose();
     this.mat.dispose();
+    this.copy.dispose();
+    this.next.dispose();
+    this.carNext?.dispose();
     this.tri.geometry.dispose();
     this.pm.dispose();
   }

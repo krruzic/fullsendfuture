@@ -7,6 +7,7 @@ import type { CarViews } from "../cars.ts";
 import type { Culler } from "../cull.ts";
 import { Casters } from "./casters.ts";
 import { ScreenPasses, type ScreenView } from "./screen.ts";
+import { MOMENT_U } from "./lit.ts";
 import { GFX } from "./settings.ts";
 import { Shadows } from "./shadows.ts";
 
@@ -60,7 +61,7 @@ export class SceneGfx {
     const N = this.now;
     if (!N) return;
     this.casters.sync(N.world, N.cars, N.fx);
-    this.shadows.update(N.cars, N.dt);
+    this.shadows.update(N.cars, N.dt, MOMENT_U);
     this.screen.begin(
       N.cars.views.map((v) => v.root),
       scene,

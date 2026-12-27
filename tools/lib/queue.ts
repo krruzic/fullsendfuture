@@ -12,7 +12,14 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { basename } from "node:path";
 
 const DIR = process.env.RB_HEAVY_DIR ?? "/tmp/opencode/locks";
-const SLOTS = Math.max(1, Number(process.env.RB_HEAVY_SLOTS ?? 2));
+// Three lanes (2026-12-27, after an audit found agents spending most of their time queued):
+//   gpu      headless-browser captures: heavy-0..3, four at once (RB_HEAVY_SLOTS); they wait while a bake runs
+//   cpu      sim tools and anything else that never touches the graphics card: cpu-0..5, six at once
+//            (RB_CPU_SLOTS); a bake does not hold them up
+//   machine  GPU bakes only: the `exclusive` lock plus every gpu slot (two bakes at once reset the card)
+// Frame-rate tools no longer take the machine: `exclusive` from anything but a bake is an ordinary slot.
+const SLOTS = Math.max(1, Number(process.env.RB_HEAVY_SLOTS ?? 4));
+const CPU_SLOTS = Math.max(1, Number(process.env.RB_CPU_SLOTS ?? 6));
 type Lock = { pid: number; label: string; since: number; cwd: string };
 
 const file = (name: string) => `${DIR}/${name}.lock`;
@@ -71,7 +78,11 @@ const who = (l: Lock) =>
 
 export function status(): { slot: string; lock: Lock }[] {
   mkdirSync(DIR, { recursive: true });
-  const names = [...Array.from({ length: SLOTS }, (_, i) => `heavy-${i}`), "exclusive"];
+  const names = [
+    ...Array.from({ length: SLOTS }, (_, i) => `heavy-${i}`),
+    ...Array.from({ length: CPU_SLOTS }, (_, i) => `cpu-${i}`),
+    "exclusive",
+  ];
   return names.flatMap((n) => {
     const l = holder(n);
     return l ? [{ slot: n, lock: l }] : [];
@@ -79,10 +90,14 @@ export function status(): { slot: string; lock: Lock }[] {
 }
 
 /**
- * Wait for a heavy-job slot (all of them when `exclusive`) and hold it until the process exits. Prints who holds the
- * slots while waiting and how long the wait was.
+ * Wait for a slot in this job's lane and hold it until the process exits: `gpu` for browser captures, `machine` for
+ * a GPU bake (every gpu slot), the cpu lane otherwise. Prints who holds the slots while waiting and how long the wait
+ * was. `exclusive` is the old name: it no longer takes the machine.
  */
-export async function heavy(label: string, opts: { exclusive?: boolean } = {}): Promise<void> {
+export async function heavy(
+  label: string,
+  opts: { exclusive?: boolean; gpu?: boolean; machine?: boolean } = {},
+): Promise<void> {
   if (process.env.RB_HEAVY === "0" || mine.size) return;
   // a tool run by a slot holder rides on its slot
   const parent = Number(process.env.RB_HEAVY_HELD ?? 0);
@@ -104,13 +119,24 @@ export async function heavy(label: string, opts: { exclusive?: boolean } = {}): 
       release();
       process.exit(130);
     });
-  if (opts.exclusive) {
+  if (opts.machine) {
     // announce first (new jobs then stay out), then collect every slot as it frees up
     while (!take("exclusive", label)) (waitMsg(), await sleep(500));
     mine.add("exclusive");
     for (let i = 0; i < SLOTS; i++) {
       while (!take(`heavy-${i}`, label)) (waitMsg(), await sleep(500));
       mine.add(`heavy-${i}`);
+    }
+  } else if (!opts.gpu) {
+    for (;;) {
+      let got = "";
+      for (let i = 0; i < CPU_SLOTS && !got; i++) if (take(`cpu-${i}`, label)) got = `cpu-${i}`;
+      if (got) {
+        mine.add(got);
+        break;
+      }
+      waitMsg();
+      await sleep(500);
     }
   } else {
     for (;;) {
@@ -133,14 +159,18 @@ export async function heavy(label: string, opts: { exclusive?: boolean } = {}): 
   process.env.RB_HEAVY_HELD = String(process.pid);
   const waited = (Date.now() - t0) / 1000;
   if (waited > 1)
-    console.error(`[queue] ${label}: got ${opts.exclusive ? "every slot" : "a slot"} after ${waited.toFixed(0)} s`);
+    console.error(`[queue] ${label}: got ${opts.machine ? "every slot" : "a slot"} after ${waited.toFixed(0)} s`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2);
   if (a[0] === "status" || !a.length) {
     const s = status();
-    console.log(s.length ? s.map((x) => `${x.slot}: ${who(x.lock)}`).join("\n") : `idle (${SLOTS} slots)`);
+    console.log(
+      s.length
+        ? s.map((x) => `${x.slot}: ${who(x.lock)}`).join("\n")
+        : `idle (${SLOTS} capture slots, ${CPU_SLOTS} sim slots)`,
+    );
   } else {
     const exclusive = a[0] === "--exclusive";
     const rest = exclusive ? a.slice(1) : a;
@@ -149,7 +179,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.error("usage: node tools/lib/queue.ts [--exclusive] <label> -- <command ...> | status");
       process.exit(2);
     }
-    await heavy(rest.slice(0, dd).join(" "), { exclusive });
+    await heavy(rest.slice(0, dd).join(" "), { machine: exclusive });
     const r = spawnSync(rest[dd + 1], rest.slice(dd + 2), { stdio: "inherit" });
     process.exit(r.status ?? 1);
   }

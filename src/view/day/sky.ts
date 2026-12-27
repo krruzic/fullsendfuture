@@ -345,6 +345,8 @@ export class SkyDome {
     /** The cloud map's size: 512 (MOBILE) to 1280. */
     size: number,
     float: boolean,
+    /** Frames between two drawings of the sky's own light. */
+    private every: number,
   ) {
     this.axis = { p: path };
     this.strips = size > 1000 ? 80 : size > 600 ? 60 : 40;
@@ -518,7 +520,7 @@ export class SkyDome {
       A = this.airMat.uniforms,
       C = this.cloudMat.uniforms,
       D = this.dome.uniforms;
-    if (whole || this.frame++ % 6 === 0) {
+    if (whole || this.frame++ % this.every === 0) {
       A.sun.value.copy(S.sun);
       A.day.value = O.day;
       A.dusk.value = O.dusk;

@@ -88,7 +88,9 @@ export function shopBays(arena: Arena, spans = sideSpans(arena), bay = shopsJson
   const out: ShopBay[] = [];
   const seen = new Set<string>();
   tris.forEach((t, i) => {
-    if (t.hidden || t.mat !== Mat.Metal || t.ns || t.lm) return;
+    // (only bare building walls are shops: a set piece of the same material, like a boost ramp's skirts and back, has
+    // a skin of its own and no shop on it, so no sign, awning or shop light either)
+    if (t.hidden || t.mat !== Mat.Metal || t.ns || t.lm || t.part?.some(Boolean)) return;
     const lo = spans[i * 6],
       hi = spans[i * 6 + 1];
     if (!(hi > lo)) return;

@@ -44,7 +44,7 @@ export function layerFor(c: Col, style: number, seed: number, hu: number, hv: nu
     case 4:
       return envL(warm(c) ? "brick" : "clad");
     case 20:
-      return envL("felt");
+      return envL("membrane");
     case 22:
     case 24:
       return envL("concrete");
@@ -68,7 +68,7 @@ export function layerFor(c: Col, style: number, seed: number, hu: number, hv: nu
   if (green(c)) return envL(flat && Math.min(hu, hv) > 3 ? "grass" : "leaf");
   const small = Math.min(hu, hv) < 0.75 || Math.max(hu, hv) < 1.3;
   if (small) return envL("steel");
-  if (flat && Math.min(hu, hv) > 5) return envL("felt");
+  if (flat && Math.min(hu, hv) > 5) return envL("membrane");
   return envL("concrete");
 }
 

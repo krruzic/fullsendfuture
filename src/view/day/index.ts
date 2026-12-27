@@ -14,19 +14,21 @@ import { SkyDome } from "./sky.ts";
 export const hasDay = (def: ArenaDef): boolean => def.name in PLANS;
 
 /** How often things are done, by what the machine is for: the cloud map's size, strips of the light a frame, frames
- * between two drawings of the still shadows, frames between two pieces of a reflection. */
+ * between two drawings of the still shadows, frames between two pieces of a reflection, frames between two looks at the
+ * hour (the sky's own light is drawn anew with every one, on a phone with every other one). */
 export interface DayCost {
   clouds: number;
   strips: number;
   shadows: number;
   probes: number;
+  hour: number;
 }
 export const DAY_COST: Record<string, DayCost> = {
-  mobile: { clouds: 512, strips: 1, shadows: 20, probes: 30 },
-  low: { clouds: 512, strips: 1, shadows: 14, probes: 24 },
-  medium: { clouds: 768, strips: 1, shadows: 8, probes: 16 },
-  high: { clouds: 1280, strips: 1, shadows: 6, probes: 10 },
-  ultra: { clouds: 1280, strips: 1, shadows: 4, probes: 8 },
+  mobile: { clouds: 512, strips: 1, shadows: 14, probes: 30, hour: 3 },
+  low: { clouds: 512, strips: 1, shadows: 10, probes: 24, hour: 3 },
+  medium: { clouds: 768, strips: 1, shadows: 6, probes: 16, hour: 2 },
+  high: { clouds: 1280, strips: 1, shadows: 4, probes: 10, hour: 2 },
+  ultra: { clouds: 1280, strips: 1, shadows: 3, probes: 8, hour: 1 },
 };
 
 export class Day {
@@ -47,21 +49,25 @@ export class Day {
     readonly def: ArenaDef,
     readonly th: Theme,
     readonly rule: DayRule,
+    /** The world's: where on the clock a CYCLE match starts. */
+    readonly seed: number,
     readonly cost: DayCost,
     float: boolean,
   ) {
-    const q = Number(new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("hour") ?? NaN);
+    // (?hour=17.5, or ?hour=own: the hour of the designed look)
+    const at = new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("hour");
+    const q = at === "own" ? PLANS[def.name].own : Number(at ?? NaN);
     if (Number.isFinite(q)) this.hold = q;
     this.scale = envScale(def, th);
     this.round = roundScale(def);
-    this.sky = new SkyDome(gl, th, pathOf(def.name), cost.clouds, float);
+    this.sky = new SkyDome(gl, th, pathOf(def.name), cost.clouds, float, cost.hour * (cost.hour > 2 ? 2 : 1));
     stateAt(def, th, this.hour(0), this.S);
     relit(this.S, this.scale * this.round);
     this.sky.update(this.S, 0, true);
   }
 
   hour(t: number): number {
-    return this.hold ?? matchHour(this.def.name, this.rule, t);
+    return this.hold ?? matchHour(this.def.name, this.rule, this.seed, t);
   }
 
   /** The shadows are set up for another match or other settings: the key goes in anew. */
@@ -94,7 +100,7 @@ export class Day {
     this.frame++;
     if (paused && !jump) return false;
     this.last = t;
-    if (jump || this.frame % 3 === 0) {
+    if (jump || this.frame % this.cost.hour === 0) {
       stateAt(this.def, this.th, h, S);
       relit(S, this.scale * this.round);
     }

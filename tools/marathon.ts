@@ -246,7 +246,7 @@ function plan(n: number, most: number): Plan[] {
 const FIREFOX = process.argv.includes("--firefox");
 /** The installed Firefox, over WebDriver BiDi. */
 async function launchFirefox(): Promise<Browser> {
-  await heavy("marathon --firefox");
+  await heavy("marathon --firefox", { gpu: true });
   return firefox.launch({
     channel: "moz-firefox",
     executablePath: process.env.FIREFOX ?? "/usr/bin/firefox",

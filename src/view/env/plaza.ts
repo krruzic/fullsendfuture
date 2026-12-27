@@ -22,7 +22,6 @@ import {
   lin,
   mul,
   puffs,
-  rings,
   rng,
   shopRow,
   SHOP_H,
@@ -35,6 +34,9 @@ import {
   type V3,
   HASH_GLSL,
 } from "./kit.ts";
+import { skyline } from "./towers.ts";
+import { cards, guest, treeCard } from "./ranges.ts";
+import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 
 /** Street grid: centre lines at C0 + PITCH * k on both axes (mirrored), carriageway half width RW, pavement to SW. */
@@ -103,7 +105,7 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
   return new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a), ...envUniforms(), tNoise: { value: noiseTexture() } },
+      uniforms: { ...airUniforms(a), ...envUniforms(), ...DAY_U, tNoise: { value: noiseTexture() } },
       defines: lite ? { LITE: "" } : {},
       vertexShader: /* glsl */ `
         varying vec3 vW;
@@ -114,6 +116,7 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
         varying vec3 vW;
         ${HASH_GLSL}
         ${ENV_GLSL}
+        ${DAY_GLSL}
         const float C0 = ${C0.toFixed(1)}, PITCH = ${PITCH.toFixed(1)}, RW = ${RW.toFixed(1)}, SW = ${SW.toFixed(1)};
         float nearC(float a) { return C0 + PITCH * max(0.0, floor((a - C0) / PITCH + 0.5)); }
         // a painted line of half width w at distance d, box filtered over aa (m a pixel): thin lines fade, never alias
@@ -183,22 +186,22 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
               float has = step(0.42, h21(floor(bc))) * smoothstep(SW + 5.0, SW + 7.0, d) * step(${(GROUND0 + 12).toFixed(1)}, max(q.x, q.y));
               float baa = max(fw.x, fw.y) / 26.0;
               col = mix(col, vec3(0.3, 0.29, 0.28), has * smoothstep(-0.012 - baa, -0.012, bd) * (1.0 - smoothstep(0.0, baa, bd)));
-              col = mix(col, vec3(0.04, 0.085, 0.04) * (0.75 + 0.5 * n1.g) * (0.85 + 0.3 * n0.r) * gLawn, has * smoothstep(0.0, baa, bd));
+              col = mix(col, vec3(0.07, 0.1, 0.028) * (0.75 + 0.5 * n1.g) * (0.85 + 0.3 * n0.r) * gLawn, has * smoothstep(0.0, baa, bd));
             }
           }
           // the forecourt west of the plaza: rings of pale stone round the fountain, its water light
           float fr = length(vW.xz - vec2(${FOUNTAIN.x.toFixed(1)}, ${FOUNTAIN.z.toFixed(1)}));
-          vec3 light = vec3(0.3, 0.31, 0.46);
+          vec3 light = mix(dySky + dyKey.rgb * max(dyDir.y, 0.0), vec3(0.3, 0.31, 0.46), dyKey.w);
           if (fr < 44.0 && !onX && !onZ) {
             float ring = abs(fract(fr / 6.0) - 0.5);
             float spoke = abs(fract(atan(vW.z - ${FOUNTAIN.z.toFixed(1)}, vW.x - ${FOUNTAIN.x.toFixed(1)}) * 3.8197) - 0.5);
             float j = min(smoothstep(0.0, 0.03 + aa * 0.2, ring), smoothstep(0.0, 0.02 + aa * 0.1, spoke));
             col = mix(vec3(0.24, 0.235, 0.23), vec3(0.17, 0.17, 0.18), step(0.5, fract(fr / 12.0))) * (0.8 + 0.3 * n1.r) * (0.7 + 0.3 * j) * gPave;
-            light += vec3(0.25, 0.9, 1.1) * 1.4 / (1.0 + fr * fr / 150.0);
+            light += dyLamp.x * vec3(0.25, 0.9, 1.1) * 1.4 / (1.0 + fr * fr / 150.0);
           }
           // light: the evening sky, the lamps' pools along both streets, shop light off the frontages
           float L = pool(lx, q.y) * step(ax, 45.0) + pool(lz, q.x) * step(az, 45.0);
-          light += vec3(1.25, 1.36, 1.6) * L;
+          light += vec3(1.25, 1.36, 1.6) * L * dyLamp.x;
           col *= light;
           // damp paving: the lamps mirrored in it, the evening sky at a slant
           {
@@ -209,7 +212,7 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
             float fr = 0.05 + 0.95 * pow(1.0 - max(-vd.y, 0.0), 4.0);
             vec2 m = abs(vW.xz + rd.xz * ${LAMP_H.toFixed(1)} / max(rd.y, 0.03));
             float mx = pool(m.x - nearC(m.x), m.y), mz = pool(m.y - nearC(m.y), m.x);
-            col += gl * (vec3(1.25, 1.36, 1.6) * (pow(mx, 6.0) + pow(mz, 6.0)) * (0.12 + fr) * 1.6 + hazeCol * fr * 0.9);
+            col += gl * (vec3(1.25, 1.36, 1.6) * (pow(mx, 6.0) + pow(mz, 6.0)) * (0.12 + fr) * 1.6 * dyLamp.x + hazeCol * fr * mix(0.35, 0.9, dyKey.w));
           }
           gl_FragColor = vec4(air(col, length(vW - cameraPosition)), 1.0);
         }`,
@@ -320,11 +323,11 @@ function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mesh {
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a), time },
+      uniforms: { ...airUniforms(a), ...DAY_U, time },
       vertexShader: /* glsl */ `
         attribute float aPart; attribute vec3 aP0; attribute vec3 aP1; attribute vec4 aA; attribute vec3 aC;
         uniform float time;
-        varying vec3 vC; varying vec3 vW; varying float vE;
+        varying vec3 vC; varying vec3 vW; varying float vE; varying vec3 vA; varying vec3 vN;
         void main() {
           float t = aA.x != 0.0 ? fract(time * aA.x + aA.y) : 0.0;
           vec3 o = mix(aP0, aP1, t);
@@ -338,7 +341,8 @@ function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mesh {
           vec3 n = r * normal.x + vec3(0.0, normal.y, 0.0) + f * normal.z;
           float sh = 0.42 + 0.58 * max(n.y, 0.0) + 0.16 * abs(n.x + n.z);
           vec3 lightC = vec3(0.5, 0.54, 0.74);
-          vE = 0.0;
+          vE = 0.0; vN = n;
+          vA = aPart < 0.5 ? aC + 0.03 : aPart < 1.5 ? vec3(0.05, 0.06, 0.07) : vec3(0.02);
           if (aPart < 0.5) vC = aC * lightC * sh;
           else if (aPart < 1.5) vC = vec3(0.03, 0.04, 0.055) + vec3(0.1, 0.12, 0.18) * max(n.y, 0.0) * 0.6;
           else if (aPart < 2.5) vC = vec3(0.012);
@@ -349,8 +353,13 @@ function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mesh {
         }`,
       fragmentShader: /* glsl */ `
         ${FOG_GLSL}
-        varying vec3 vC; varying vec3 vW; varying float vE;
-        void main() { gl_FragColor = vec4(air(vC, length(vW - cameraPosition)), 1.0); }`,
+        varying vec3 vC; varying vec3 vW; varying float vE; varying vec3 vA; varying vec3 vN;
+        ${DAY_GLSL}
+        ${DAY_ON_GLSL}
+        void main() {
+          vec3 c = vE > 0.5 ? vC * mix(0.12, 1.0, dyLamp.x) : mix(vA * dayOn(normalize(vN)), vC, dyKey.w);
+          gl_FragColor = vec4(air(c, length(vW - cameraPosition)), 1.0);
+        }`,
     }),
   );
   m.frustumCulled = false;
@@ -486,52 +495,12 @@ export function plaza(c: EnvCtx): Surround {
       }
 
   // ---- palms and stone planters on the boulevard's outer pavement, clipped hedges between
-  const trunk = lin("#8a7660"),
-    frond = lin("#6ea05e"),
-    frondDark = lin("#4c7c48");
   const palm = (x: number, z: number) => {
-    b.box(x, 0, z, 2.6, 0.8, 2.6, 0, lin("#8e8a84"), { sub: 1e3 });
-    b.box(x, 0.8, z, 2.2, 0.12, 2.2, 0, lin("#2a2620"), { faces: "Y", sub: 1e3 });
-    const h = 10 + R() * 4.5;
-    const lx = (R() - 0.5) * 1.6,
-      lz = (R() - 0.5) * 1.6;
-    // a trunk that leans and tapers
-    b.bar([x, 0.8, z], [x + lx * 0.45, h * 0.55, z + lz * 0.45], 0.24, trunk);
-    b.bar([x + lx * 0.45, h * 0.55, z + lz * 0.45], [x + lx, h, z + lz], 0.17, trunk);
-    const tx = x + lx,
-      tz = z + lz;
-    const n = 9;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + R();
-      const len = 3.6 + R() * 1.4;
-      const ca = Math.cos(a),
-        sa = Math.sin(a);
-      const sd: V3 = [-sa, 0, ca];
-      const up = k % 2 ? 0.9 : 0.2;
-      // two segments: rising from the crown, then drooping to the tip
-      const m: V3 = [tx + ca * len * 0.5, h + up, tz + sa * len * 0.5];
-      const t: V3 = [tx + ca * len, h + up - 1.5 - R(), tz + sa * len];
-      const w0 = 0.22,
-        w1 = 0.75;
-      b.quad(
-        [tx - sd[0] * w0, h + 0.2, tz - sd[2] * w0],
-        [tx + sd[0] * w0, h + 0.2, tz + sd[2] * w0],
-        [m[0] + sd[0] * w1, m[1], m[2] + sd[2] * w1],
-        [m[0] - sd[0] * w1, m[1], m[2] - sd[2] * w1],
-        k % 2 ? frond : frondDark,
-        [0, 1, 0],
-        { sub: 1e3 },
-      );
-      b.quad(
-        [m[0] - sd[0] * w1, m[1], m[2] - sd[2] * w1],
-        [m[0] + sd[0] * w1, m[1], m[2] + sd[2] * w1],
-        [t[0] + sd[0] * 0.08, t[1], t[2] + sd[2] * 0.08],
-        [t[0] - sd[0] * 0.08, t[1], t[2] - sd[2] * 0.08],
-        k % 2 ? frondDark : frond,
-        [ca * 0.5, 1, sa * 0.5],
-        { sub: 1e3 },
-      );
-    }
+    b.box(x, 0, z, 2.6, 0.7, 2.6, 0, as("ashlar", [0.46, 0.44, 0.4]), { sub: 1e3 });
+    b.box(x, 0.7, z, 2.9, 0.14, 2.9, 0, as("concrete", [0.52, 0.5, 0.46]), { sub: 1e3 });
+    b.box(x, 0.84, z, 2.1, 0.16, 2.1, 0, as("leaf", [0.08, 0.12, 0.045]), { sub: 1e3 });
+    const fan = R() < 0.6;
+    b.cards.push(treeCard([x, 0.8, z], fan ? 12 + R() * 4 : 8.5 + R() * 2, fan ? 0 : 1, R, [0.12, 0.13, 0.15]));
   };
   const PL = C0 + RW + 3.6;
   for (let i = 0; i < 4; i++)
@@ -544,8 +513,8 @@ export function plaza(c: EnvCtx): Surround {
         const [hx2, hz2] =
           i === 0 ? [along + 17, -PL] : i === 1 ? [PL, along + 17] : i === 2 ? [along + 17, PL] : [-PL, along + 17];
         const yaw = i % 2 ? Math.PI / 2 : 0;
-        b.box(hx2, 0, hz2, 9, 0.6, 1.5, yaw, lin("#8e8a84"), { sub: 1e3 });
-        b.box(hx2, 0.6, hz2, 8.6, 0.8, 1.1, yaw, lin("#2c5230"), { sub: 1e3 });
+        b.box(hx2, 0, hz2, 9, 0.6, 1.5, yaw, as("ashlar", [0.46, 0.44, 0.4]), { sub: 1e3 });
+        b.box(hx2, 0.6, hz2, 8.6, 0.8, 1.1, yaw, as("leaf", [0.08, 0.13, 0.045]), { sub: 1e3 });
       }
     }
 
@@ -729,10 +698,7 @@ export function plaza(c: EnvCtx): Surround {
     for (let k = 0; k < 6; k++) b.box(x0 + 14 + k * 36, h + 3, zb + d - gal - 8, 7, 2.4, 4, 0, lin("#6a6c70"));
   }
   const person = (x: number, z: number, y = 0) => {
-    const h = 1.6 + R() * 0.25;
-    const coat = lin(["#1a1a22", "#2a2430", "#3a2a24", "#24303a", "#40383a"][Math.floor(R() * 5)]);
-    b.box(x, y, z, 0.5, h * 0.82, 0.3, R() * 3, coat, { sub: 1e3 });
-    b.box(x, y + h * 0.82, z, 0.24, h * 0.18, 0.24, 0, lin("#3a3028"), { sub: 1e3 });
+    b.cards.push(guest([x, y, z], R, Math.floor(R() * 7), [0.6, 0.52, 0.42]));
   };
   for (let i = 0; i < (c.lite ? 30 : 110); i++) {
     const k = i % 4;
@@ -902,7 +868,8 @@ export function plaza(c: EnvCtx): Surround {
   );
   b.disc(FOUNTAIN.x, FOUNTAIN.z, 15.3, 15.3, 0.5, (x, z) => {
     const r = Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z);
-    return mul(lin("#60d0ff"), 0.35 + 0.5 * Math.exp(-r * r * 0.012));
+    // (water over dark tiles, paler under the jet: the sky lies on it by itself)
+    return mul(as("galv", [0.035, 0.11, 0.125]), 1 + 1.6 * Math.exp(-r * r * 0.02));
   });
   b.lathe(
     FOUNTAIN.x,
@@ -1014,7 +981,8 @@ export function plaza(c: EnvCtx): Surround {
   blocks.push({ x: -60, z: -236, w: 70, d: 50, h: 58, g: 0, seed: seed++ });
   blocks.push({ x: 46, z: -240, w: 60, d: 60, h: 84, g: 0, seed: seed++ });
   const HOTEL = { x: -196, z: -200, w: 56, d: 38, h: 78 };
-  blocks.push({ ...HOTEL, g: 0, seed: seed++, style: Win.FlatsHi, col: lin("#b0a898") });
+  const hotel: Bldg = { ...HOTEL, g: 0, seed: seed++, wall: "deco" };
+  blocks.push(hotel);
   blocks.push({ x: -258, z: -246, w: 40, d: 60, h: 30, g: 0, seed: seed++, style: Win.FlatsHi });
   blocks.push({ x: -250, z: 250, w: 50, d: 44, h: 44, g: 0, seed: seed++ });
   blocks.push({ x: 60, z: 252, w: 90, d: 50, h: 52, g: 0, seed: seed++ });
@@ -1077,11 +1045,35 @@ export function plaza(c: EnvCtx): Surround {
         });
       }
     }
-  // (lighter than Downtown's brick: pale stone, concrete and glass that still read under the evening sky)
-  const WALLS = ["#b4aca0", "#9aa0aa", "#c0b8a8", "#8c96a4", "#a8a098", "#b8b4b0"].map((k) => lin(k));
+  const SIGNED: [number, string, string, "n" | "s" | "e" | "w"][] = [
+    [2, "PULSE", "#ff5ad0", "w"],
+    [3, "HELIONEX", "#ffe04a", "w"],
+    [5, "NOVA COLA", "#ff4a3a", "n"],
+    [7, "IGNIQ", "#4ab8ff", "n"],
+    [10, "ZEPHYR OIL", "#8ad8ff", "n"],
+    [13, "LUMENX", "#e8f6ff", "e"],
+    [15, "AEROVANCE", "#bfe4ff", "s"],
+    [16, "SLIPSTREAM", "#6ae8ff", "s"],
+    [17, "TURBOLUX", "#ffc84a", "w"],
+  ];
   for (const o of blocks) {
-    o.col ??= WALLS[o.seed % WALLS.length];
-    building(b, o, R, lights, { signs: false, tanks: false, shops: o.h < 90 });
+    building(b, o, R, lights, { shops: o.h < 90, flat: o === hotel || SIGNED.some(([i]) => blocks[i] === o) });
+  }
+  // trees on the lawns and the paved squares of the blocks
+  for (let i = 0, n = 0; i < 1500 && n < (c.lite ? 90 : 260); i++) {
+    const x = (R() - 0.5) * 860,
+      z = (R() - 0.5) * 860;
+    const off = (v: number) =>
+      Math.abs(Math.abs(v) - (C0 + PITCH * Math.max(0, Math.round((Math.abs(v) - C0) / PITCH))));
+    if (Math.max(Math.abs(x), Math.abs(z)) < C0 + SW || Math.min(off(x), off(z)) < SW + 2.5) continue;
+    const hit = (ox: number, oz: number, w: number, d: number) =>
+      Math.abs(x - ox) < w / 2 + 4 && Math.abs(z - oz) < d / 2 + 4;
+    if (blocks.some((o) => hit(o.x, o.z, o.w, o.d)) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < 27) continue;
+    if (hit(MALL.x, MALL.z0 + MALL.d / 2, MALL.w, MALL.d + 16) || hit(STORE.x, STORE.z, STORE.w, STORE.d)) continue;
+    if (hit(CAMPUS.x, CAMPUS.z, CAMPUS.w, CAMPUS.d) || hit(CARPARK.x, CARPARK.z, CARPARK.w + 16, CARPARK.d)) continue;
+    if (Math.abs(x - BRIDGE.x) < 9 && Math.abs(z) < 175) continue;
+    n++;
+    b.cards.push(treeCard([x, -0.05, z], 7.5 + R() * 4.5, R() < 0.65 ? 2 : 3, R, [0.05, 0.05, 0.06]));
   }
   // rooftop signs: channel letters on a steel frame, made-up sponsors (brands.md), toward the plaza
   const roofSign = (o: Bldg, text: string, colour: string, face: "n" | "s" | "e" | "w") => {
@@ -1127,17 +1119,6 @@ export function plaza(c: EnvCtx): Surround {
       b.bar(e0, e1, 0.07, steel, true);
     }
   };
-  const SIGNED: [number, string, string, "n" | "s" | "e" | "w"][] = [
-    [2, "PULSE", "#ff5ad0", "w"],
-    [3, "HELIONEX", "#ffe04a", "w"],
-    [5, "NOVA COLA", "#ff4a3a", "n"],
-    [7, "IGNIQ", "#4ab8ff", "n"],
-    [10, "ZEPHYR OIL", "#8ad8ff", "n"],
-    [13, "LUMENX", "#e8f6ff", "e"],
-    [15, "AEROVANCE", "#bfe4ff", "s"],
-    [16, "SLIPSTREAM", "#6ae8ff", "s"],
-    [17, "TURBOLUX", "#ffc84a", "w"],
-  ];
   for (const [i, text, colour, face] of SIGNED) if (blocks[i]) roofSign(blocks[i], text, colour, face);
 
   // ---- traffic: cars round the boulevard (both ways, two lanes) and along the grid's streets, parked cars at the
@@ -1221,10 +1202,12 @@ export function plaza(c: EnvCtx): Surround {
       }
   }
 
+  skyline(b, { n: c.lite ? 50 : 100, r0: 560, r1: 780, h: [36, 200], seed: 17 }, lights);
   const mat = envMaterial(c.air, c.time);
   root.add(streets(c.air, c.lite));
   root.add(...b.meshes(mat));
   root.add(carMesh(cars, c.air, c.time));
+  root.add(cards(b.cards, c.air, { sky: [0.2, 0.26, 0.42], key: [0.1, 0.12, 0.16], dir: [-0.82, 0.38, 0.42] }));
   root.add(labels(signs, c.air));
   if (panes.length) root.add(glazing(panes, c.air, [0.01, 0.014, 0.02], [0.05, 0.06, 0.09]));
   root.add(sparks(lights, c.air, c.time));
@@ -1239,25 +1222,6 @@ export function plaza(c: EnvCtx): Surround {
           n: 18,
           col: mul(lin("#d0e8ff"), 0.25),
           lit: mul(lin("#a0e8ff"), 0.45),
-        },
-      ],
-      c.air,
-      c.time,
-    ),
-  );
-  root.add(
-    rings(
-      [
-        { r: 640, y0: 0, h: 200, style: "city", seed: 17, col: lin("#262f48"), haze: 0.3, acc: lin("#e0e8ff") },
-        {
-          r: 790,
-          y0: 0,
-          h: 150,
-          style: "city",
-          seed: 19,
-          col: lin("#2f3b5a"),
-          haze: 0.55,
-          acc: mul(lin("#ffd8a8"), 0.8),
         },
       ],
       c.air,

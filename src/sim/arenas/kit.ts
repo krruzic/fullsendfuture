@@ -445,6 +445,8 @@ export interface DeckOpts {
   span?: number;
   /** Base height. */
   y?: number;
+  /** The edges with a lip (default all): leave out the ones a road runs across, the lip stands 6 cm over it. */
+  lips?: ("n" | "s" | "e" | "w")[];
   /** Edges against a wall: their legs are drawn but don't collide (no slot between leg and wall to snag a car). */
   against?: ("n" | "s" | "e" | "w")[];
 }
@@ -535,26 +537,34 @@ export function deck(x: number, z: number, w: number, d: number, h: number, o: D
     });
   }
   // a fascia lip round the slab top
-  out.push({
+  const ring = inward([
+    [-w / 2, h, -d / 2],
+    [w / 2, h, -d / 2],
+    [w / 2, h, d / 2],
+    [-w / 2, h, d / 2],
+  ]);
+  const lip = (path: P3[], closed: boolean): Prim => ({
     t: "sweep",
-    path: inward([
-      [-w / 2, h, -d / 2],
-      [w / 2, h, -d / 2],
-      [w / 2, h, d / 2],
-      [-w / 2, h, d / 2],
-    ]),
+    path,
     prof: [
       [0.02, 0.06],
       [-0.12, 0.06],
       [-0.12, -0.45],
       [0, -0.5],
     ],
-    closed: true,
+    closed,
     shut: false,
     skin: "fascia",
     mat: Mat.Trim,
     deco: true,
   });
+  if (!o.lips) out.push(lip(ring, true));
+  else
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % 4];
+      const side = p[0] === q[0] ? (p[0] > 0 ? "e" : "w") : p[2] > 0 ? "n" : "s";
+      if (o.lips!.includes(side)) out.push(lip([p, q], false));
+    });
   for (const r of o.rails ?? []) {
     const [side, f0, f1] = typeof r === "string" ? [r, 0, 1] : r;
     const c: Record<string, [P2, P2]> = {

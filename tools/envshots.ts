@@ -33,7 +33,7 @@ async function open(page: Page, url: string) {
     );
     await route.fulfill({ response: res, body });
   });
-  await page.goto(`${RB}/${url}`);
+  await page.goto(`${RB}/${url}&hour=own`);
   await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
     timeout: 60000,
   });

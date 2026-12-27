@@ -36,10 +36,10 @@ const base = await captureUrl();
 const browser = await launchBrowser({ executablePath: "/usr/bin/chromium", headless: true });
 const errors = new Set<string>();
 for (const arena of arenas) {
-  const start = PLANS[arena].start;
+  const start = PLANS[arena].own;
   const hours = opt("hours", `${start},6.6,12.5,17.8,20,0.5`)
     .split(",")
-    .map((h) => (h === "start" ? start : Number(h)));
+    .map((h) => (h === "own" ? start : Number(h)));
   for (const cam of [...cams, ...free]) {
     const [name, nums] = cam.split(":");
     const v = nums ? nums.split(",").map(Number) : CAMS[arena][name];

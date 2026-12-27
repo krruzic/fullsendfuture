@@ -16,6 +16,17 @@ import { mkdirSync, rmSync } from "node:fs";
 const RB = await captureUrl();
 
 const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+/** The hour each is shown at: a match starts at any (docs/handoff/daynight.md), these show the place and what is round it. */
+const HOURS: Record<string, number> = {
+  stadium: 18.1,
+  melee: 13,
+  tundra: 13.5,
+  atomic: 12,
+  downtown: 17.1,
+  plaza: 10,
+  roadkill: 6.9,
+  hirise: 18.5,
+};
 const only = process.argv.slice(2);
 const W = 1320,
   H = 600,
@@ -44,7 +55,7 @@ for (const id of ARENAS.filter((a) => !only.length || only.includes(a))) {
   });
   const cars = ["vortex", "brawler", "glider", "inferno"].join(",");
   await page.goto(
-    `${RB}/?arena=${id}&players=1&field=4&kills=999&seed=29&cars=${cars}` +
+    `${RB}/?arena=${id}&players=1&field=4&kills=999&seed=29&hour=${HOURS[id] ?? "own"}&quality=ultra&cars=${cars}` +
       `&paint=orange-black-gunmetal,blue-white-black,yellow-black-gunmetal,green-white-black`,
   );
   await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {

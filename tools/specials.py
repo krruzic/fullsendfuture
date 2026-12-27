@@ -1,5 +1,5 @@
-"""The special skins, two per car (docs/cars.md "Special liveries"): full-body sheets painted on each car's own square-on
-views. A car's first goes by its id, its second by its id and a 2 (pip2); its
+"""The special skins, three per car (docs/cars.md "Special liveries"): full-body sheets painted on each car's own square-on
+views. A car's first goes by its id, the others by its id and a 2 or 3 (pip2); its
 words and marks are in tools/specials2.py.
 
 python3 tools/specials.py refs [skin...]    runs/liveries/gen/<car>-ref.png (the paint job's canvas) from tools/liveryortho.ts
@@ -64,13 +64,39 @@ LOOK2 = {
 PROMPT2 = """This image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the right) under it, then the front face and the rear face.
 Repaint it as {look}.
 Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine and grey background EXACTLY where they are, pixel for pixel. Only change the painted panels (white, light grey, black and dark blue-grey painted metal); leave glass, lights, engines, jets and chrome alone. The four views must agree where they meet. The top view is symmetrical left to right. FLAT, evenly lit saturated paint colours: no reflections, no highlights, no shadows, no gradients from lighting. NO letters, NO numbers, NO words, NO logos and NO badges anywhere. Crisp edges, bold shapes that read from far away."""
+# the thirds: one design each
+LOOK3 = {
+    "vortex": "a giant high-top TRAINER (sneaker) somebody put wheels on: creamy white grained-leather body panels with rows of visible double stitching along the panel seams, layered overlay panels in hot coral, mint and electric cobalt sweeping along the flanks from the toe to the heel like shoe side panels, small rows of punched ventilation holes; the whole lowest band of the flanks and both bumpers is a chunky white rubber MIDSOLE with a thin coral line round it, a speckled grip pattern and visible air-bubble windows in cobalt behind the front wheel; the bonnet centre is a padded mint tongue with a row of coral lace eyelets down each side (NO laces drawn, they are added later), the nose is a rounded white rubber toe cap with ribbed texture, the rear is the heel counter in cobalt with a coral pull-tab, the big rear wing mint",
+    "brawler": "a masked LUCHA WRESTLER as a muscle car: shiny royal turquoise and hot magenta wrestling-costume body with gold trim; the front face and the front half of the bonnet are the MASK: huge flame-edged eye openings in white and gold sweeping back around the headlights, a stitched mouth outline round the grille, lacing up the middle of the bonnet's rear; bold gold lightning and star shapes along the flanks like wrestling tights, sequin dot texture inside the magenta areas; a wide magenta cape with a gold star-scalloped edge flowing over the roof and boot and the rear quarters; magenta lower flanks with gold tassel fringe painted along the bottom; the middle of the door, the boot lid centre and the rear face centre are calm single-colour areas",
+    "pip": "a 1950s kitchen TOASTER on wheels: glossy pastel mint enamel body with rounded chrome-look trim bands (flat light silver with thin dark lines) framing the flanks, a wide panel of vertical ribbed fluting along the doors, a black bakelite base band along the sills and bumpers; behind the front wheel a round cream browning dial with a red pointer (no numbers), a black lever slot with a red knob drawn on the rear quarter; the roof is chrome-silver with two long dark bread slots running front to back, left and right of the middle, glowing hot orange inside with thin red-hot heating wires; warm orange glow lines in the bonnet vents; a scatter of golden-brown toast crumbs on the bonnet and boot edges; a plain mint field on the bonnet centre and on the rear face between the lights",
+    "interceptor": "a police car badly DISGUISED AS A HEDGE: the whole body covered in a dense lush box-hedge leaf pattern, layered stylised leaves in fresh green, deep green and lime with crisp edges, dotted with small white daisies, pink roses and a few red ladybirds; the hedge is clipped along the top of the flanks in a neat scalloped topiary line; through ragged gaps in the leaves the car's real paint shows: patches of gloss black and white with a blue stripe on the door and front wing; the lowest band along the sills and bumpers is a white picket fence with green grass tufts in front of it; two pairs of cartoon binoculars-shaped peep holes with suspicious eyes looking out of the leaves on the bonnet's front edge; one plain wooden garden-sign board shape (blank) in the middle of the door and one blank on the rear face",
+    "hauler": "a well-kept classic RANCH TRUCK, simple, calm and good-looking, a paint job somebody is proud of: an elegant factory-style two-tone, slate blue on the bonnet, roof, upper flanks and tailgate, and warm ivory cream in one long clean sweep along the middle of the flanks from the front wing to the bed and across the middle of the tailgate; the two colours meet along a crisp line that follows the body's own crease, traced by one thin burgundy pinstripe with a second hairline beside it; the pinstripe finishes in a small tasteful flick behind the front wheel; the bonnet has one pair of thin ivory pinstripes along its raised centre; the inside of the bed plain slate blue; lightly sun-faded paint on the upper surfaces, a little honest pale dust along the sills and wheel arches, two or three tiny stone chips; nothing else at all, no patterns, no pictures; the door a plain calm ivory area",
+    "stomper": "grandma's floral SOFA turned into a monster truck: every body panel upholstered in cream chintz fabric with a big cheerful pattern of old-fashioned pink and red cabbage roses, green leaves and small blue flowers; deep diamond button-tufting with fabric buttons on the bonnet sides, doors and the wide rear deck edges; thick rolled dusty-rose piping cord along every panel edge, a pleated skirt with a fringe of tassels along the lowest edge of the flanks and bumpers; the roof and the middle of the rear deck are covered by a white crocheted lace doily with scalloped edges; a patched square of tartan-free yellow gingham sewn on the rear quarter with big stitches; a calm plain cream cushion shape with rose piping in the middle of the door and on the rear face",
+    "glider": "a FLYING CARPET: every upper surface (bonnet, roof, engine cover, the tops and sides of the four wheel pods) is one magnificent oriental rug in rich crimson, midnight blue, saffron gold and ivory: a large ornate central medallion on the bonnet, a second behind the cockpit, dense arabesque flowers and geometric borders of many bands running round each panel's edge, all perfectly symmetrical, crisp woven detail with a fine knotted-wool texture; saffron-gold braided edging along every rim; the lowest edges of the body, the pod fronts and rear are solid gold and deep crimson with a row of knotted ivory fringe painted along the bottom; the fins midnight blue with gold crescent shapes and small stars",
+    "sandstorm": "a VIKING LONGSHIP on wheels: the whole tub built of overlapping horizontal clinker planks in warm honey-brown oak with visible grain and rows of round iron rivets; along the upper flanks a row of big round painted wooden SHIELDS overlapping each other, alternately red-and-cream quartered, blue-and-cream swirled and yellow-and-black segmented, each with an iron boss and rim; a carved and painted border of interlaced knotwork in red and gold along the top edge and across the nose panel; the nose planks curve to the front like a bow, with sea-foam waves in white and turquoise splashing along the lowest edges; the roll cage tubes dark tarred brown bound with cream rope wrapping",
+    "freighter": "an armoured CASH-IN-TRANSIT VAN of a bank's security company, completely serious and realistic, heavy and sturdy: the upper two thirds in plain cool light steel grey, the lower third in dark bottle green, divided by one broad straight horizontal band in bottle green edged with thin gold lines that runs level round the whole vehicle; every body panel is thick bolted ARMOUR PLATE with straight welded seams and neat evenly spaced rows of flush round rivets along every edge; on the big side panel a plain rectangular armoured side door outline with two heavy hinges and a recessed lock plate, two small round steel gun ports with covers, and one narrow horizontal dark vision slit; on the rear face heavy vault-like double doors with a vertical centre seam, wide strap hinges at both outer edges and thick frame plates round the thruster; a neat narrow band of red and white diagonal hazard chevrons along the bottom edge of the rear face only; the roof plain light grey plate with a large empty field; bumpers and sills black-green; very light road dust on the lowest edge; large calm plain areas on the side panel, above the windscreen, on the rear and on the roof",
+    "inferno": "a ONE-MAN BAND: a marching-band hot rod in deep burgundy lacquer with ivory cream and polished gold: ornate gold braid and frogging loops across the long side panels like a bandsman's uniform jacket with rows of big round gold buttons, wide ivory-and-black PIANO KEYS running the whole length of the lowest edge of the long side panels and across the tail's lower edge, a gold f-hole violin cut-out shape on the cab sides, musical notes, treble clefs and flowing five-line staves in gold sweeping over the rear deck and the front wings, the front frame in red-and-ivory drum-shell diamonds with gold rims, the roof ivory; calm burgundy area in the middle of the tail's rear face",
+    "monarch": "COUNT DRACULA'S luxury limousine: gloss black lacquer with deep blood-red and royal purple; long elegant gothic scrollwork in thin silver along the flanks; the tall tail fins are BAT WINGS: purple membrane with black finger bones and scalloped lower edges sweeping forward along the rear quarters; the bonnet has a big stylised bat silhouette with spread wings in blood red, its wing tips reaching the headlights, a blood-red quilted velvet panel with buttons down the middle of the boot and jet housing like a coffin lining, gothic arched window tracery panels along the doors, thick glossy red drips running down from the belt line, the front corners and front bumper in white pointed fangs shapes around the chrome grille, a pale full moon disc on the roof with small bats crossing it",
+    "apex": "a half-peeled BANANA as a racing car: the long nose and front half are ripe bright-yellow banana skin with soft ridges running lengthwise, small natural brown freckles and streaks, the very tip of the nose dark brown with a touch of green; around the cockpit the skin ends in big pointed PEEL edges folded back, pale cream-white fibrous inside showing along their edges; behind the cockpit the engine cover, sidepod tops and tail are creamy ivory peeled fruit with fine fibre strings; the front wing and rear wing are yellow peel with cream undersides and a few brown bruises, wing end plates yellow with green-tinted tips; a blank oval fruit-sticker shape in blue with a white rim on each sidepod and on the nose; lowest edges a slightly darker golden yellow",
+    "cabbie": "a DISCO on wheels: the upper body and roof covered in hundreds of square MIRROR-BALL tiles in shades of silver, ice blue, pink and violet that reflect party lights, laid in neat curved rows; the doors and lower flanks sweep in three bold 1970s stripes of hot orange, magenta and golden yellow that curl up at the rear wheel into big round flower-power swirls over a deep purple base; the bonnet and boot lid are a glowing DANCE FLOOR: a grid of large squares lit in saturated pink, cyan, yellow, lime and violet with thin dark lines between them; star-burst sparkles; platform-shoe and dancer silhouettes in dark purple on the rear quarters; bumpers deep purple; a calm purple area in the middle of the doors and on the rear face between the lights",
+}
+# played straight: the same sheet, another brief
+STRAIGHT = {"freighter", "hauler"}
+PROMPT3S = """The image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the RIGHT) under it, then the front face and the rear face.
+You are an experienced vehicle painter and signwriter with excellent, restrained taste. Paint it as {look}.
+It must look like a real, believable vehicle of its kind, handsome from 80 metres away and beautifully finished up close. The colours and lines follow the car's own body lines and panels.
+Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine, bumper bar and grey background EXACTLY where they are, pixel for pixel; do not add anything that sticks out of the body's outline. Paint ALL painted panels (white, light grey, black and dark blue-grey painted metal); leave glass, lights, engines, jets and chrome alone. The four views are the same car and must agree where they meet. The view from above is symmetrical left to right. FLAT, evenly lit colours like an unlit colour texture: no reflections, no highlights, no cast shadows, no lighting gradients. NO letters, NO numbers, NO words, NO logos, NO badges. Crisp edges."""
+PROMPT3 = """The image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the RIGHT) under it, then the front face and the rear face.
+You are a top vehicle-wrap artist with a great sense of humour. Design a complete, rich, finished livery on it: {look}.
+The joke must be obvious from 80 metres away: large clear shapes and strong colours first, then lovingly crafted detail inside them. The graphics follow the car's own body lines and panels.
+Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine, bumper bar and grey background EXACTLY where they are, pixel for pixel; do not add anything that sticks out of the body's outline. Paint ALL painted panels (white, light grey, black and dark blue-grey painted metal); leave glass, lights, engines, jets and chrome alone. The four views are the same car and must agree where they meet. The view from above is symmetrical left to right. FLAT, evenly lit saturated colours like a printed wrap: no reflections, no highlights, no cast shadows, no lighting gradients. NO letters, NO numbers, NO words, NO logos, NO flags. Crisp edges."""
 PROMPT = """The FIRST image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the right) under it, then the front face and the rear face. The SECOND image is the approved paint design on the same car, front and rear three-quarter views.
 Repaint the first image with that design: {look}. Match the second image's colours, graphics and character as closely as possible and put every graphic on the same panel of the body.
 Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine and grey background EXACTLY where they are, pixel for pixel. Only change the painted panels (white, light grey and dark blue-grey painted metal). The four views must agree where they meet. The top view is symmetrical left to right. FLAT, evenly lit paint colours: no reflections, no highlights, no shadows, no gradients from lighting. NO letters, NO numbers, NO words, NO logos, NO stickers and NO badges anywhere: leave those places as plain paint. Crisp vinyl-cut edges."""
 
 
 def car(skin):
-    return skin.removesuffix("2")
+    return skin.rstrip("23")
 
 
 def plan(cid):
@@ -83,7 +109,9 @@ def plan(cid):
 
 
 def render(cid, v, zones=False):
-    return Image.open(f"{ORTHO}/{car(cid)}-{v}{'-zones' if zones else ''}.png").convert("RGB")
+    # (the thirds were painted after two bodies lost their roof bars: tools/blender/car_unbar.py)
+    d = ORTHO + "3" if cid.endswith("3") and os.path.exists(f"{ORTHO}3/{car(cid)}-{v}.png") else ORTHO
+    return Image.open(f"{d}/{car(cid)}-{v}{'-zones' if zones else ''}.png").convert("RGB")
 
 
 def refs(cid):
@@ -93,7 +121,7 @@ def refs(cid):
     for v, (x, y) in at.items():
         w, h = size[v]
         im.paste(render(cid, v).resize((round(w * k), round(h * k)), Image.Resampling.LANCZOS), (round(x * k), round(y * k)))
-    if cid.endswith("2"):
+    if cid[-1] in "23":
         # (the models' texture keeps traces of its green mock-up: grey, or they come back as paint)
         n = np.asarray(im).astype(np.int16)
         g = np.clip((n[..., 1] - np.maximum(n[..., 0], n[..., 2]) - 3) / 6, 0, 1)[..., None]
@@ -103,7 +131,7 @@ def refs(cid):
 
 
 def prompt(cid):
-    open(f"{GEN}/{cid}.txt", "w").write(PROMPT2.format(look=LOOK2[car(cid)]) if cid.endswith("2") else PROMPT.format(look=LOOK[cid]))
+    open(f"{GEN}/{cid}.txt", "w").write((PROMPT3S if car(cid) in STRAIGHT else PROMPT3).format(look=LOOK3[car(cid)]) if cid.endswith("3") else PROMPT2.format(look=LOOK2[car(cid)]) if cid.endswith("2") else PROMPT.format(look=LOOK[cid]))
 
 
 # ── build ──
@@ -112,6 +140,7 @@ SS = 2  # graphics are drawn at twice the size
 FONTS = os.path.join(ROOT, "assets/fonts")
 # repainted without the render's light (nothing to take out)
 UNLIT = {"interceptor", "pip", "vortex2", "brawler2", "freighter2", "monarch2", "hauler2", "cabbie2", "stomper2", "pip2", "glider2", "apex2"}
+UNLIT |= {f"{c}3" for c in LOOK3}
 
 
 def lin(a):
@@ -188,7 +217,7 @@ def view_art(cid, v, px):
     hard = Image.fromarray(paint)
     inner = hard.filter(ImageFilter.MinFilter(5))
     wt = np.asarray(inner, np.float32) / 255
-    if v == "top" and car(cid) in BARRED:
+    if v == "top" and car(cid) in BARRED and not cid.endswith("3"):
         a, b, x = BARRED[car(cid)]
         z = mn_z(cid) + np.arange(dst[0]) / px
         off = np.abs(np.arange(dst[1]) / px - h / 2) < x
@@ -203,6 +232,9 @@ def view_art(cid, v, px):
         sh = fill(ref[..., None], white)[..., 0]
         sh = np.asarray(Image.fromarray((np.clip(sh, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(px * 0.03)), np.float32) / 255
         c = c * np.clip(0.8 / np.maximum(sh, 0.05), 0.85, 2.6)[..., None]
+    if cid == "hauler3":  # (soft colours go grey in the arenas' cool light)
+        g = c.mean(2, keepdims=True)
+        c = np.clip(g + (c - g) * 1.7, 0, 1) * 1.3
     if cid == "hauler2":  # its reds to full strength
         red = np.clip((c[..., 0] - np.maximum(c[..., 1], c[..., 2])) * 4, 0, 1)[..., None]
         c = c * (1 - red) + red * np.stack([np.clip(c[..., 0] * 1.35, 0, 0.86), c[..., 1] * 0.2, c[..., 2] * 0.3], -1)
@@ -227,7 +259,7 @@ _gen = {}
 
 def GENS(cid):
     if cid not in _gen:
-        raw, kept = f"{GEN}/{cid}.png", f"{ROOT}/assets/cars/{car(cid)}/special{'2' if cid.endswith('2') else ''}.webp"
+        raw, kept = f"{GEN}/{cid}.png", f"{ROOT}/assets/cars/{car(cid)}/special{cid[len(car(cid)):]}.webp"
         if os.path.exists(raw):
             im = Image.open(raw).convert("RGB")
             im.resize((3072, 3072), Image.Resampling.LANCZOS).save(kept, quality=90)
@@ -363,8 +395,8 @@ def dress(cid, a):
         green = "#0b4d2c"
         a.sides(-0.42, 0.45, a.word("AMBULANCE", 0.3, green, wide=1.5))
         a.sides(-1.5, 0.45, medic(a, 0.4))
-        t = a.word("AMBULANCE", 0.13, green, wide=1.1)
-        a.put("front", 0, -0.03, t.transpose(Image.Transpose.FLIP_LEFT_RIGHT))  # reads right in a mirror
+        t = a.word("AMBULANCE", 0.11, green, wide=1.0)
+        a.put("front", 0, -0.095, t.transpose(Image.Transpose.FLIP_LEFT_RIGHT))  # reads right in a mirror
     elif cid == "interceptor":
         a.sides(-0.02, -0.27, a.word("POLICE", 0.25, "#0c0d10", wide=1.06, slant=0.12))
         a.sides(0.82, -0.31, badge(a, 0.17))
@@ -375,14 +407,13 @@ def dress(cid, a):
         a.put("rear", 0, -0.33, a.word("2049", 0.075, "#101012"))
         a.put("rear", 0, -0.17, a.word("TAXI", 0.17, "#101012"))
     elif cid == "hauler":
-        a.sides(0.1, -0.24, a.word("WRECK & ROLL", 0.2, W, wide=1.5, slant=0.06))
+        a.sides(-0.04, -0.27, a.word("WRECK & ROLL", 0.17, W, wide=1.16, slant=0.06))
     elif cid == "pip":
         a.sides(0.05, -0.25, slice_badge(a, 0.5))
         a.put("rear", 0, -0.24, a.word("BIG SLICE", 0.14, "#fff6df", wide=0.8))
     elif cid == "stomper":
         g = a.word("GATORJAW", 0.17, "#e8f08a", slant=0.18, stroke="#0d1a08", wide=1.0, line=0.16)
         a.put("rear", 0, 0.03, g)
-        a.sides(-1.42, 0.315, a.word("GATORJAW", 0.07, "#e8f08a", slant=0.18, stroke="#0d1a08", wide=0.8, line=0.16))
     elif cid == "sandstorm":
         a.sides(0.22, -0.42, a.board("7", 0.27, 0.32))
         a.put("top", 1.28, 0, a.board("7", 0.36, 0.4))
@@ -390,11 +421,10 @@ def dress(cid, a):
     elif cid == "monarch":
         a.sides(-2.13, 0.17, a.word("Moonlite", 0.16, "#ecc46a", name="Lobster.ttf", wide=0.66), 0)
     elif cid == "vortex":
-        a.sides(0.32, -0.41, a.board("88", 0.36, 0.25))
+        a.sides(0.08, -0.43, a.board("88", 0.32, 0.21))
         a.put("top", 1.15, 0, a.board("88", 0.5, 0.42))
-        a.put("top", -1.96, 0, a.word("ZAPRA", 0.32, W, slant=0.16, wide=1.6))
         a.sides(-0.35, -0.5, a.word("ZAPRA", 0.13, W, slant=0.16, stroke="#2a0f52", line=0.2))
-        a.put("rear", 0, -0.42, a.word("ZAPRA", 0.1, W, slant=0.16))
+        a.put("rear", 0, -0.452, a.word("ZAPRA", 0.075, W, slant=0.16))
     elif cid == "brawler":
         o, k = "#f2641a", "#14202c"
         n = lambda h: a.word("49", h, o, slant=0.16, stroke=W, line=0.13)
@@ -403,12 +433,10 @@ def dress(cid, a):
         a.put("top", 1.92, 0, a.word("THUNDERPIPE", 0.2, o, slant=0.12, stroke=W, line=0.18, wide=1.3))
         a.sides(-2.2, -0.27, a.word("THUNDERPIPE", 0.09, W, slant=0.12, stroke=k, line=0.2, wide=0.44))
         a.put("rear", 0, -0.42, a.word("THUNDERPIPE", 0.09, W, slant=0.12))
-        a.sides(0.66, -0.4, stickers(a, [
+        a.sides(0.68, -0.205, stickers(a, [
             [("HYPERGRIP", "#111", "#a6e22e"), ("VULCORE", "#c8161d", "#fff")],
             [("SPARKWELL", "#f28a1a", "#10306a"), ("NITRA", "#0f6b34", "#f0c040")],
-            [("STOPLINE", "#e9e9e6", "#c8161d"), ("PULSE", "#d0208a", "#fff")],
-            [("AXLEWORKS", "#59636d", "#ff8a2a"), ("IGNIQ", "#0b0d12", "#38a8ff")],
-        ], 0.5, 0.34))
+        ], 0.56, 0.16))
     elif cid == "inferno":
         a.sides(-0.68, -0.42, eight(a, 0.24))
         a.put("rear", 0, -0.32, eight(a, 0.26))
@@ -416,7 +444,6 @@ def dress(cid, a):
         n = "#16244e"
         a.sides(-1.32, -0.25, a.word("AEROVANCE", 0.075, n, wide=0.8))
         a.sides(1.45, -0.25, a.word("AEROVANCE", 0.075, n, wide=0.8))
-        a.sides(-1.86, 0.07, a.word("OV-49", 0.09, n, wide=0.32))
         a.put("top", 1.35, 0, a.word("OV-49", 0.2, n))
     elif cid == "apex":
         f = lambda s, h, w: a.word(s, h, W, slant=0.2, wide=w)
@@ -444,7 +471,7 @@ def build(cid):
         n = np.pad(np.asarray(t), ((e, e), (e, e), (0, 0)), mode="edge")
         im.paste(Image.fromarray(n), (x - e, y - e))
     words = Art(cid, im, at, px)
-    if cid.endswith("2"):
+    if cid[-1] in "23":
         import specials2
 
         specials2.dress(cid, words)
@@ -457,6 +484,6 @@ def build(cid):
 
 
 if __name__ == "__main__":
-    what, ids = sys.argv[1], sys.argv[2:] or [*LOOK, *(f"{c}2" for c in LOOK)]
+    what, ids = sys.argv[1], sys.argv[2:] or [f"{c}{n}" for n in ("", 2, 3) for c in LOOK]
     for c in ids:
         {"refs": refs, "prompt": prompt, "build": build}[what](c)

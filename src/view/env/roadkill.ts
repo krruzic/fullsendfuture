@@ -4,24 +4,13 @@
 // distillation columns, tank farms, lit pipe racks and burning flares against the sunset; warehouses and lots fill in
 // between; a smoggy orange sky with clouds, the sun just down in the east-south-east.
 import type { EnvCtx, Surround } from "../surround.ts";
-import {
-  Builder,
-  envGroup,
-  envMaterial,
-  lin,
-  mul,
-  puffs,
-  rings,
-  rng,
-  sparks,
-  Win,
-  type Lamp,
-  type Spark,
-  type V3,
-} from "./kit.ts";
+import { Builder, envGroup, envMaterial, lin, mul, puffs, rng, sparks, type Lamp, type Spark, type V3 } from "./kit.ts";
 import { traffic, type Stream } from "./traffic.ts";
 import { arenaGeo } from "../arenaPrep.ts";
 import { as } from "./envTex.ts";
+import { ranges } from "./ranges.ts";
+import { lampPosts, RoadKind, streetGround, type StreetPlan } from "./street.ts";
+import { shed, skyline, works } from "./towers.ts";
 
 /** sRGB hex to linear (kit.ts `lin` linearises twice: every colour here went dark and red through it). */
 const hex = (c: string): V3 => {
@@ -120,25 +109,76 @@ export function roadkill(c: EnvCtx): Surround {
     lamps,
     fill: mul(hex("#6478cc"), 0.02),
   });
-  // ground: surface streets in a grid, lots between
-  b.terrain(
-    -720,
-    -720,
-    720,
-    720,
-    12,
-    () => 0,
-    (x, z) => {
-      const st = Math.abs(((x + 1000) % 160) - 80) < 9 || Math.abs(((z + 1000) % 160) - 80) < 9;
-      return st
-        ? road
-        : mul(
-            as(Math.sin(x * 0.021 + 2) * Math.sin(z * 0.017) > 0.1 ? "gravel" : "terrace", hex("#5c5856")),
-            0.75 + 0.45 * Math.abs(Math.sin(x * 0.03) * Math.sin(z * 0.025)),
-          );
-    },
-    (x, z) => Math.max(Math.abs(x), Math.abs(z)) > H + 4,
+  // ground: surface streets on a grid (street.ts), the blocks between them yards and lots
+  const GRID = [-560, -400, -240, 240, 400, 560];
+  const plan: StreetPlan = {
+    y: -0.06,
+    roads: GRID.flatMap((v) => [
+      { axis: "x" as const, c: v, t0: -720, t1: 720, hw: 8, kind: RoadKind.Main, gap: 40, off: 20 },
+      { axis: "z" as const, c: v, t0: -720, t1: 720, hw: 8, kind: RoadKind.Main, gap: 40, off: 20 },
+    ]),
+    lampH: 9,
+    lamp: mul(sodium, 1.7),
+    amb: [0.75, 0.66, 0.72],
+    height: undefined,
+  };
+  const I = H + 4;
+  root.add(
+    streetGround(
+      plan,
+      [
+        [-720, -720, -I, 720],
+        [I, -720, 720, 720],
+        [-I, -720, I, -I],
+        [-I, I, I, 720],
+      ],
+      c.air,
+    ),
   );
+  lampPosts(b, plan, lights, c.lite ? 260 : 420);
+  /** A yard's surface: tarmac or crushed stone with a kerb round it. */
+  const lot = (x0: number, z0: number, x1: number, z1: number, stone: boolean, k: number) => {
+    const col = as("yard", mul(stone ? hex("#8a7f70") : hex("#77777a"), k));
+    b.quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], col, [0, 1, 0], { sub: 24 });
+    for (const [cx, cz, w, d] of [
+      [(x0 + x1) / 2, z0, x1 - x0, 0.3],
+      [(x0 + x1) / 2, z1, x1 - x0, 0.3],
+      [x0, (z0 + z1) / 2, 0.3, z1 - z0],
+      [x1, (z0 + z1) / 2, 0.3, z1 - z0],
+    ])
+      b.box(cx, -0.1, cz, w, 0.32, d, 0, mul(conc, 0.9), { sub: 60 });
+  };
+  {
+    // every block between the streets (and the strip between the arena's service road and the first of them)
+    const E = [-560, -400, -240, 240, 400, 560];
+    let n = 0;
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 5; j++) {
+        if (i === 2 && j === 2) continue;
+        const [xa, xb, za, zb] = [E[i] + 14, E[i + 1] - 14, E[j] + 14, E[j + 1] - 14];
+        const cx = i === 2 ? 3 : 1,
+          cz = j === 2 ? 3 : 1;
+        for (let p = 0; p < cx; p++)
+          for (let q = 0; q < cz; q++) {
+            n++;
+            const w = (xb - xa) / cx,
+              d = (zb - za) / cz;
+            lot(
+              xa + p * w + 1,
+              za + q * d + 1,
+              xa + (p + 1) * w - 1,
+              za + (q + 1) * d - 1,
+              (n * 7) % 5 < 2,
+              0.8 + ((n * 13) % 7) * 0.06,
+            );
+          }
+      }
+    for (const s of [-1, 1]) {
+      const [a, z] = [s > 0 ? I + 15 : -226, s > 0 ? 226 : -I - 15];
+      lot(-226, a, 226, z, s > 0, 1);
+      lot(a, -I - 14, z, I + 14, s < 0, 0.95);
+    }
+  }
   // the arena wall from outside (the baked arena has no light out here: the orbit saw a black box): a precast face
   // with buttresses and a plinth, lit like everything else out here; a service road round its foot, lamps on the wall
   for (const [sx, sz] of [
@@ -354,13 +394,77 @@ export function roadkill(c: EnvCtx): Surround {
         });
       }
   }
-  for (const v of [-560, -400, 400, 560])
+  for (const v of [-560, -400, -240, 240, 400, 560])
     for (const s of [-1, 1])
       for (const sd of [-1, 1]) {
         const a: V3 = s > 0 ? [v + sd * 2, 0.1, -700] : [-700, 0.1, v + sd * 2],
           bb: V3 = s > 0 ? [v + sd * 2, 0.1, 700] : [700, 0.1, v + sd * 2];
         streams.push({ a: sd > 0 ? a : bb, b: sd > 0 ? bb : a, n: c.lite ? 4 : 8, speed: 13 + R() * 2, seed: ++lane });
       }
+  // the yards in use: painted bays with trailers and tractors backed into them, rows of parked cars, light masts, barriers
+  const stand = (x: number, z: number, dx: number, dz: number, truck: boolean) =>
+    streams.push({
+      a: [x, 0.05, z],
+      b: [x + dx, 0.05, z + dz],
+      n: 1,
+      speed: 0,
+      seed: ++lane,
+      trucks: truck ? 1 : 0,
+      parked: true,
+    });
+  const paint = as("asphalt", [0.5, 0.49, 0.45]);
+  const bays = (cx: number, cz: number, alongX: boolean, n: number, truck: boolean, face: number) => {
+    const w = truck ? 4.4 : 2.9,
+      len = truck ? 17 : 5.4;
+    for (let i = 0; i <= n; i++) {
+      const u = (i - n / 2) * w;
+      b.box(cx + (alongX ? u : 0), 0, cz + (alongX ? 0 : u), alongX ? 0.18 : len, 0.05, alongX ? len : 0.18, 0, paint, {
+        faces: "Y",
+        sub: 1e3,
+      });
+      if (i === n || R() < 0.32) continue;
+      const v = u + w / 2;
+      stand(cx + (alongX ? v : 0), cz + (alongX ? 0 : v), alongX ? 0 : face, alongX ? face : 0, truck);
+    }
+  };
+  const mast = (x: number, z: number) => {
+    b.box(x, 0, z, 1.1, 0.9, 1.1, 0, conc, { sub: 60 });
+    b.bar([x, 0.9, z], [x, 15, z], 0.17, steel);
+    b.box(x, 15, z, 2.6, 0.3, 0.7, 0, steel, { sub: 60 });
+    lights.push({ p0: [x, 14.8, z], col: mul(sodium, 2.4), size: 1 });
+  };
+  const barriers = (x0: number, z0: number, x1: number, z1: number) => {
+    const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 3.4);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n,
+        ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      const x = x0 + (x1 - x0) * t,
+        z = z0 + (z1 - z0) * t;
+      b.box(x, 0, z, ax ? 3.1 : 0.6, 0.3, ax ? 0.6 : 3.1, 0, conc, { sub: 60 });
+      b.box(x, 0.3, z, ax ? 3.1 : 0.28, 0.6, ax ? 0.28 : 3.1, 0, conc, { sub: 60 });
+    }
+  };
+  for (const s of [-1, 1]) {
+    // between the arena's service road and the freeways
+    bays(-150, s * 212, true, 12, true, -s);
+    bays(20, s * 212, true, 14, true, -s);
+    bays(118, s * 212, true, 16, false, -s);
+    bays(s * 214, -104, false, 12, true, -s);
+    bays(s * 214, 0, false, 18, false, s);
+    bays(s * 214, 104, false, 12, true, -s);
+    for (const u of [-90, 0, 90]) {
+      mast(u + 32, s * 200);
+      mast(s * 202, u + 36);
+    }
+    barriers(-215, s * 224, 215, s * 224);
+    barriers(s * 224, -140, s * 224, 140);
+    // the blocks across the first street
+    for (const u of [-150, 0, 150]) {
+      bays(u, s * 268, true, 14, u === 0, s);
+      bays(s * 268, u + 20, false, 14, u !== 0, s);
+      mast(u + 40, s * 284);
+    }
+  }
   const cars = traffic(streams, c.air, c.time, { sky: mul(hex("#7078b8"), 0.5), lamp: mul(sodium, 0.45) });
   lights.push(...cars.lights);
   root.add(cars.mesh);
@@ -437,29 +541,47 @@ export function roadkill(c: EnvCtx): Surround {
   // warehouses and lots between the freeways and the arena wall, low so the freeways read over them
   let seed = 3;
   const sheds: [number, number, number, number, number][] = [];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 260; i++) {
     const a = R() * Math.PI * 2,
       r = 200 + R() * 420;
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r;
     if (Math.max(Math.abs(x), Math.abs(z)) < H + 50) continue;
     if (x > RX - 20 && x < RX + 220 && z > -300 && z < 140) continue;
+    const w = 30 + R() * 40,
+      d = 22 + R() * 26,
+      m = Math.hypot(w, d) / 2;
+    // (clear of the freeways' piers and the streets; none through another)
     if (
       FW.some(
         (f) =>
           f.pts.length === 2 &&
-          (f.pts[0][0] === f.pts[1][0] ? Math.abs(x - f.pts[0][0]) < f.w : Math.abs(z - f.pts[0][1]) < f.w),
+          Math.abs(f.pts[0][0] === f.pts[1][0] ? x - f.pts[0][0] : z - f.pts[0][1]) < f.w * 0.5 + m * 0.8,
       )
     )
       continue;
-    sheds.push([x, z, 30 + R() * 40, 20 + R() * 30, 7 + R() * 9]);
+    if (GRID.some((g) => Math.min(Math.abs(x - g), Math.abs(z - g)) < 10 + m)) continue;
+    if (sheds.some((o) => Math.hypot(o[0] - x, o[1] - z) < Math.hypot(o[2], o[3]) / 2 + m)) continue;
+    if (Math.hypot(x - 264, z - 274) < 66 + m) continue;
+    sheds.push([x, z, w, d, 8 + R() * 8]);
   }
   for (const [x, z, w, d, h] of sheds) {
     const yaw = Math.round(R()) * Math.PI * 0.5;
-    b.box(x, 0, z, w, h, d, yaw, hex(["#8a6a52", "#9a8a74", "#6e6866", "#a08e78"][seed % 4]), {
-      fac: [Win.Plant, seed++],
-      top: hex("#56524f"),
-    });
+    shed(
+      b,
+      {
+        x,
+        z,
+        w,
+        d,
+        h,
+        yaw,
+        seed: seed++,
+        col: hex(["#7d8a92", "#9a8a6c", "#5f7a74", "#a8a49a", "#8a5a48"][seed % 5]),
+        detail: Math.hypot(x, z) < 330 && !c.lite ? 2 : 0,
+      },
+      R,
+    );
     lights.push({ p0: [x + (w / 2) * Math.cos(yaw), h - 1, z], col: mul(sodium, 1.8), size: 0.8 });
   }
   // the dusk lights of the wider city: dots on the far grid
@@ -468,6 +590,8 @@ export function roadkill(c: EnvCtx): Surround {
       r = 640 + R() * 120;
     lights.push({ p0: [Math.cos(a) * r, 1 + R() * 12, Math.sin(a) * r], col: mul(sodium, 1 + R()), size: 0.9 });
   }
+  skyline(b, { n: c.lite ? 40 : 80, r0: 690, r1: 800, h: [24, 150], seed: 33, a0: 1.0, a1: 5.08 }, lights);
+  works(b, { n: c.lite ? 10 : 18, r0: 660, r1: 760, seed: 31, a0: -1.2, a1: 1.0 }, lights);
   root.add(...b.meshes(envMaterial(c.air, c.time)));
   // the sun's disc, low in the haze on the bearing of the baked key (themes.ts sky.sun)
   // (only at the designed hour: the sky has its own that moves)
@@ -477,37 +601,13 @@ export function roadkill(c: EnvCtx): Surround {
   root.add(sparks(lights, c.air, c.time));
   root.add(puffs("steam", steam, c.air, c.time));
   root.add(
-    rings(
+    ranges(
       [
-        {
-          r: 760,
-          y0: 0,
-          h: 60,
-          style: "works",
-          seed: 31,
-          col: lin("#2a1c22"),
-          haze: 0.3,
-          acc: mul(hex("#ffb060"), 0.8),
-          a0: -1.2,
-          a1: 1.0,
-        },
-        {
-          r: 780,
-          y0: 0,
-          h: 130,
-          style: "city",
-          seed: 33,
-          col: lin("#2a1c26"),
-          haze: 0.35,
-          acc: mul(hex("#ffb878"), 0.7),
-          a0: 1.0,
-          a1: 5.08,
-        },
-        { r: 880, y0: -10, h: 110, style: "ridge", seed: 6, col: lin("#3a2434"), haze: 0.65, acc: lin("#3a2434") },
+        { r: 840, y0: -20, h: 110, len: 1000, off: 0.4, haze: 0.2 },
+        { r: 900, y0: -4, h: 160, len: 1450, off: 0.1, haze: 0.45 },
       ],
       c.air,
-      c.time,
-      sunDir,
+      { light: [0.3, 0.2, 0.2] },
     ),
   );
   return { root };

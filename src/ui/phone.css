@@ -1166,6 +1166,30 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+#fe.phone .loading .when {
+  position: static;
+  gap: 7px;
+  margin-top: 3px;
+}
+#fe.phone .loading .when b {
+  font-size: 20px;
+}
+#fe.phone .loading .when > span:last-child {
+  font-size: 13px;
+}
+#fe.phone .loading .dial {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+#fe.phone .loading .dial i {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 7px;
+}
+#fe.phone .loading .dial .hh {
+  height: 5px;
+}
 #fe.phone .loading .drivers {
   grid-area: drv;
   display: flex;

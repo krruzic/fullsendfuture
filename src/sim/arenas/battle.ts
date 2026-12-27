@@ -1925,7 +1925,7 @@ function roadkill(): ArenaDef {
   // the viaduct (8 m), x -92..92; at each end a platform with ramps down both ways along the wall (an overpass:
   // up either ramp at speed you carry straight on down the other, the viaduct joins from the side)
   const VE = 92;
-  prims.push(...spanDeck(0, 0, VE * 2, 18, 8));
+  prims.push(...spanDeck(0, 0, VE * 2, 18, 8, ["n", "s"]));
   // (four piers on its middle line, clear of the ring road, the middle street, the forecourt and the roof ramp)
   const VP = [-71, -26, 26, 71];
   prims.push(
@@ -1941,15 +1941,15 @@ function roadkill(): ArenaDef {
   );
   for (const x of VP) prims.push(...hammerhead(x, 0, 6.8, 15, 1.3, true));
   for (const sx of [-1, 1]) {
-    prims.push(...deck(sx * (VE + 7.5), 0, 15, 18, 8, { legs: false }));
+    prims.push(...deck(sx * (VE + 7.5), 0, 15, 18, 8, { legs: false, lips: [sx > 0 ? "e" : "w"] }));
     // (no handrails on any ramp: they were drawn only, cars went through them)
     for (const sz of [-1, 1]) prims.push(...ramp(sx * (VE + 7.5), sz * 29, sz > 0 ? 180 : 0, 14, 40, 8));
   }
   // the flyover (14 m), wall to wall in z, with the crossing span over the viaduct and the gap at z 32..46
   const FY = 14,
     FE = H - 15;
-  prims.push(...spanDeck(0, (32 - FE) / 2, 16, FE + 32, FY));
-  prims.push(...spanDeck(0, (FE + 46) / 2, 16, FE - 46, FY));
+  prims.push(...spanDeck(0, (32 - FE) / 2, 16, FE + 32, FY, ["n", "e", "w"]));
+  prims.push(...spanDeck(0, (FE + 46) / 2, 16, FE - 46, FY, ["s", "e", "w"]));
   // two portals with their legs outside the deck's edges, and a pier at each broken end inside the scaffold
   const FP = [-70, -26];
   prims.push(
@@ -1971,7 +1971,7 @@ function roadkill(): ArenaDef {
   prims.push(...pad(0, 82, 180, 10, 12, FY));
   for (const sz of [-1, 1]) {
     // the end decks (solid piers) against the wall with ramps down both ways along it: an overpass
-    prims.push(...deck(0, sz * (FE + 7.5), 16, 15, FY, { legs: false }));
+    prims.push(...deck(0, sz * (FE + 7.5), 16, 15, FY, { legs: false, lips: [] }));
     for (const sx of [-1, 1]) prims.push(...ramp(sx * 33, sz * (FE + 7.5), sx > 0 ? -90 : 90, 15, 50, FY));
   }
   // the construction site under the gap: scaffolding and a crane mast against it (one block, no slots)
@@ -2138,7 +2138,7 @@ function roadkill(): ArenaDef {
   return {
     name: "roadkill",
     size: H * 2 + 10,
-    prims,
+    prims: prims.map((p) => (p.t === "ramp" ? { ...p, strip: true } : p)),
     lights,
     boards: { y: 14, hx: H + 1, hz: H + 1, h: 7 },
     spawns: [

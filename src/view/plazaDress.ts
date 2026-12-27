@@ -1,7 +1,7 @@
 // Plaza's dressing inside the play space that isn't arena geometry (flush surface detail: nothing here collides or
 // is baked):
 //   tower    the office tower's two open faces as a curtain wall (bays, spandrels, blinds, lit rooms with depth by
-//            interior mapping: the surroundings' Win.OfficeHi), 4 cm off the concrete
+//            interior mapping: env/facadeTex.ts), 4 cm off the concrete
 //   packs    a wall-pack fitting over each of the perimeter's baked wall lamps (data/lights.json), so every pool on
 //            the wall has a source
 //   stairs   the car park's stair tower: a strip of lit glass block up each open face, a steel door, its sign
@@ -16,6 +16,7 @@
 //            line, hatching at the kicker, the helipad on the tower's roof; one canvas atlas, blended as
 //            dst x (1 + paint) so it sits in the baked light
 import { RAW } from "./caps.ts";
+import { ground, wall } from "./env/facadeTex.ts";
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
 import LIGHTS from "../../data/lights.json" with { type: "json" };
@@ -30,7 +31,6 @@ import {
   mul,
   puffs,
   sparks,
-  Win,
   type Air,
   type Label,
   type Spark,
@@ -41,7 +41,7 @@ const GLYPHS = ["solid", "arrow", "hatch", "H", "ring", "P", "1", "2", "dash"];
 const CELLS = 3;
 
 function drawAtlas(cv: HTMLCanvasElement, font: string): void {
-  const S = 256;
+  const S = 512;
   cv.width = cv.height = S * CELLS;
   const g = cv.getContext("2d")!;
   g.clearRect(0, 0, cv.width, cv.height);
@@ -256,20 +256,26 @@ export function makePlazaDress(
 
   // ── the tower: 26 bays x 8 storeys on the west and north faces (the other two stand against the walls) ──
   {
-    const glassCol = lin("#6a7078");
     const y0 = -0.1,
       y1 = 31.1,
       e = 0.04;
-    // west face (x = 65), seen from -x: u runs toward -z
-    b.quad([65 - e, y0, -65.5], [65 - e, y0, -104.5], [65 - e, y1, -104.5], [65 - e, y1, -65.5], glassCol, [-1, 0, 0], {
-      fac: [Win.OfficeHi, 5.3],
-      sub: 10,
-    });
-    // north face (z = -65), seen from +z: u runs toward +x
-    b.quad([65.5, y0, -65 + e], [104.5, y0, -65 + e], [104.5, y1, -65 + e], [65.5, y1, -65 + e], glassCol, [0, 0, 1], {
-      fac: [Win.OfficeHi, 8.1],
-      sub: 10,
-    });
+    // a lobby storey under the building's string course (4.6 m), seven storeys of curtain wall over it
+    const white: V3 = [0.95, 0.95, 0.95];
+    for (const [ya, yb, fac] of [
+      [y0, 4.6, [ground("lobby"), 5]],
+      [5.05, y1, [wall("bronze"), 5]],
+    ] as [number, number, [number, number]][]) {
+      // west face (x = 65), seen from -x: u runs toward -z
+      b.quad([65 - e, ya, -65.5], [65 - e, ya, -104.5], [65 - e, yb, -104.5], [65 - e, yb, -65.5], white, [-1, 0, 0], {
+        fac,
+        sub: 10,
+      });
+      // north face (z = -65), seen from +z: u runs toward +x
+      b.quad([65.5, ya, -65 + e], [104.5, ya, -65 + e], [104.5, yb, -65 + e], [65.5, yb, -65 + e], white, [0, 0, 1], {
+        fac: [fac[0], 8],
+        sub: 10,
+      });
+    }
   }
 
   // ── wall packs over the baked wall lamps ──
@@ -507,7 +513,7 @@ export function makePlazaDress(
     }
     // the helipad on the tower's roof
     mark(85, 32, -85, 22, 22, 0, "ring", yellow);
-    mark(85, 32, -85, 10, 10, 0, "H", white);
+    mark(85, 32, -85, 15, 15, 0, "H", white);
     const paintMesh = new THREE.Mesh(
       paint.geometry(),
       new THREE.ShaderMaterial({

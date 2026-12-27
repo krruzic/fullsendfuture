@@ -4,6 +4,7 @@ derived maps -> KTX2 array textures for the arena shader.
 
   python3 tools/textures.py [group ...]      group = shared | <arena> (default: all of data/textures.json)
   python3 tools/textures.py --pack [group ...]  only repack the arrays from assets/textures (after tools/facades.py)
+  python3 tools/textures.py --even <group>/<layer>  take the tile-wide shade out of a source layer, repack its group
 
 Per layer: cut from its quadrant (gutters found by darkness), made seamless by image quilting (the overlapping edge
 strips are joined along the minimum-error cut, so grids and bricks don't ghost), 1024 px. Albedo alpha = emissive
@@ -129,6 +130,28 @@ def normal_rough(img, spec):
     return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGB")
 
 
+def even(path):
+    """Takes the shade out of a source layer that runs across the whole tile (a gradient, darker borders): seamless to
+    the pixel, it still drew a step at every repeat. The grain, the stains' edges and the mean stay."""
+    img = Image.open(path).convert("RGBA")
+    a = np.asarray(img, dtype=np.float32).copy()
+    lum = a[..., :3].mean(axis=2)
+
+    def low(v, sigma):  # a wrapped gaussian
+        for ax in range(v.ndim):
+            n = v.shape[ax]
+            f = np.exp(-2 * (np.pi * np.fft.fftfreq(n) * sigma) ** 2)
+            v = np.fft.ifft(np.fft.fft(v, axis=ax) * f.reshape([-1 if k == ax else 1 for k in range(v.ndim)]), axis=ax).real
+        return v
+
+    flat = lum.copy()
+    flat *= lum.mean() / low(flat.mean(axis=1), 5)[:, None]
+    flat *= lum.mean() / low(flat.mean(axis=0), 5)[None, :]
+    flat *= lum.mean() / low(flat, 70)
+    a[..., :3] = np.clip(a[..., :3] * (flat / np.maximum(lum, 1e-3))[..., None], 0, 255)
+    Image.fromarray(np.round(a).astype(np.uint8)).save(path, quality=92, method=6, exact=True)
+
+
 def group_cfg(name):
     return CFG["shared"] if name == "shared" else CFG["arenas"][name]
 
@@ -189,6 +212,10 @@ def pack(name, layers):
 
 
 if __name__ == "__main__":
+    if "--even" in sys.argv:
+        gname, layer = sys.argv[-1].split("/")
+        even(os.path.join(ROOT, "assets/textures", gname, layer + ".webp"))
+        sys.argv = [sys.argv[0], "--pack", gname]
     only_pack = "--pack" in sys.argv
     groups = [a for a in sys.argv[1:] if not a.startswith("--")] or ["shared", *CFG["arenas"].keys()]
     for gname in groups:

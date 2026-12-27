@@ -9,6 +9,7 @@
 // (tool chests, parts racks, benches, people); the west wall: the flight-ops control room overlooking the floor;
 // the east wall: sliding hangar door leaves pulled apart onto the apron. Signage and livery are lettered from our
 // fonts (kit.ts labels). Light is baked into the vertices at build (the fixtures as downlights, the floor's bounce).
+import { ground, wall } from "./facadeTex.ts";
 import type { Bake, Builder, Label, Lamp, V3 } from "./kit.ts";
 import { FONTS, lin, mul, rng, Steel } from "./kit.ts";
 
@@ -184,7 +185,23 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
           top: mul(cladOut, 0.6),
           sub: 8,
         });
-        b.box(bx, 14.6, zb + s * 0.66, 11, 1.5, 0.1, 0, [1.5, 1.05, 0.55], { emit: true, faces: s > 0 ? "Z" : "z" });
+        // a block dado with its shutters, flashings at the corners and the eaves, a strip of glazing under them
+        b.box(bx, 0, z + s * 3.5, 17.1, 4.6, 6.6, 0, [0.9, 0.9, 0.88], {
+          fac: [ground("service"), Math.abs(bx) + 3],
+          faces: s > 0 ? "xXZ" : "xXz",
+          sub: 8,
+        });
+        for (const y of [4.6, 19.7])
+          b.box(bx, y, z + s * 3.5, 17.4, 0.4, 7, 0, mul(cladOut, 0.45), { faces: s > 0 ? "xXZY" : "xXzY" });
+        for (const e of [-1, 1])
+          b.box(bx + e * 8.2, 4.6, zb + s * 0.62, 0.5, 15.2, 0.3, 0, mul(cladOut, 0.55), {
+            faces: s > 0 ? "xXZ" : "xXz",
+          });
+        b.box(bx, 14, zb + s * 0.6, 13.6, 2.7, 0.2, 0, [0.9, 0.92, 0.92], {
+          fac: [wall("curtain"), Math.abs(bx) + 9],
+          faces: s > 0 ? "Z" : "z",
+        });
+        b.box(bx, 14.6, zb + s * 0.5, 11, 1.5, 0.1, 0, [1.5, 1.05, 0.55], { emit: true, faces: s > 0 ? "Z" : "z" });
         b.box(bx - 6.4, 0, zb + s * 0.66, 1.3, 2.3, 0.1, 0, lin("#3a4446"), { faces: s > 0 ? "Z" : "z" });
         b.box(bx - 6.4, 2.6, zb + s * 0.75, 0.6, 0.16, 0.24, 0, [3, 2.2, 1.2], { emit: true });
       });
@@ -269,7 +286,20 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
         top: mul(cladOut, 0.6),
         sub: 8,
       });
-      b.box(x - OPS.deep - 0.86, 15, 0, 0.1, 1.6, 30, 0, [1.3, 1.1, 0.75], { emit: true, faces: "x" });
+      const dz = OPS.z1 - OPS.z0;
+      b.box(x - OPS.deep / 2 - 0.55, 0, 0, OPS.deep + 0.9, 4.8, dz + 1.5, 0, [0.9, 0.9, 0.88], {
+        fac: [ground("service"), 12],
+        faces: "xzZ",
+        sub: 8,
+      });
+      for (const y of [4.8, 20])
+        b.box(x - OPS.deep / 2 - 0.6, y, 0, OPS.deep + 1.2, 0.45, dz + 1.8, 0, mul(cladOut, 0.45), { faces: "xzZY" });
+      for (const y of [8, 13.6])
+        b.box(x - OPS.deep - 0.86, y, 0, 0.2, 4, dz - 4, 0, [0.9, 0.92, 0.92], {
+          fac: [wall("ribbon"), 12 + y],
+          faces: "x",
+        });
+      b.box(x - OPS.deep - 0.7, 15, 0, 0.1, 1.6, 30, 0, [1.3, 1.1, 0.75], { emit: true, faces: "x" });
     });
     room([9, 8.4, 8.4], () => {
       // the room: 9 m deep, floor, ceiling with lights, a console row with monitors, people

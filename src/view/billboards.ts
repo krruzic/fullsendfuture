@@ -2,6 +2,7 @@
 // per arena (grandstand bands, wall panels, rooftop frames, poles behind the walls; some lit). Boards are one draw,
 // their steel frames / poles another. Where they go: src/view/boardSpots.ts.
 import * as THREE from "three";
+import { DAY_GLSL, DAY_U } from "./day/relight.ts";
 import { HASH_GLSL } from "./env/kit.ts";
 import { envMat } from "./env/envTex.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -63,10 +64,20 @@ export function makeBillboards(
     for (let i = 0; i < 6; i++) lit.push(bd.lit);
     if (bd.frame) {
       const d = bd.frame;
-      const g = new THREE.BoxGeometry(bd.w + 0.5, bd.h + 0.5, d);
-      g.rotateY(a);
-      g.translate(x - fx * d * 0.5, y + bd.h / 2, z - fz * d * 0.5);
-      frames.push(g);
+      // a rim round the art and a panel at the frame's back, nothing close behind the art: with a solid box there the
+      // two were 2 cm apart, less than the depth buffer tells apart past 200 m (near plane 0.12 m), and they flickered
+      const part = (s: number, t: number, w: number, h: number, deep: number, back: number) => {
+        const g = new THREE.BoxGeometry(w, h, deep);
+        g.rotateY(a);
+        g.translate(x + rx * s - fx * back, y + t, z + rz * s - fz * back);
+        frames.push(g);
+      };
+      const thin = Math.min(0.04, d / 2);
+      part(0, bd.h / 2, bd.w + 0.1, bd.h + 0.1, thin, d - thin / 2);
+      for (const s of [-1, 1]) {
+        part(s * (hw + 0.125), bd.h / 2, 0.25, bd.h + 0.5, d + 0.06, d / 2 - 0.03);
+        part(0, bd.h / 2 + s * (bd.h / 2 + 0.125), bd.w, 0.25, d + 0.06, d / 2 - 0.03);
+      }
       if (bd.legs) {
         for (const s of bd.w > 8 ? [-0.3, 0.3] : [0]) {
           const lg = new THREE.BoxGeometry(0.5, bd.legs, 0.5);
@@ -85,17 +96,20 @@ export function makeBillboards(
     ready: { value: 0 },
     fogCol: { value: fog.clone().convertSRGBToLinear() },
     fogDensity: { value: fogDensity },
+    ...DAY_U,
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: `attribute float aLit; varying vec2 vUv; varying float vLit; varying float vD;
       void main(){ vUv = uv; vLit = aLit; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z;
         gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform float ready; uniform vec3 fogCol; uniform float fogDensity;
+    fragmentShader: `${DAY_GLSL}
+      uniform sampler2D map; uniform float ready; uniform vec3 fogCol; uniform float fogDensity;
       varying vec2 vUv; varying float vLit; varying float vD;
       void main(){ vec4 t = ready > 0.5 ? texture2D(map, vUv) : vec4(0.1, 0.12, 0.2, 1.0);
         if (t.a < 0.5) discard;
-        vec3 c = t.rgb * (0.13 + vLit * 0.9);
+        // (a lit board has its lamps from dusk on, however dark the hour is beside the designed look; dySky: not wrapped)
+        vec3 c = t.rgb * (0.13 + vLit * 0.9) * max(dyLit, vec3(vLit > 0.3 ? dyLamp.x : 0.0));
         gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
   });
   root.add(new THREE.Mesh(geo, mat));

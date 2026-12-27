@@ -18,7 +18,6 @@ import {
   lin,
   mul,
   puffs,
-  rings,
   rng,
   shopRow,
   SHOP_H,
@@ -31,6 +30,10 @@ import {
   type V3,
 } from "./kit.ts";
 import { as } from "./envTex.ts";
+import { wall } from "./facadeTex.ts";
+import { skyline } from "./towers.ts";
+import { barRoof } from "./rooftop.ts";
+import { cards } from "./ranges.ts";
 import {
   bakeLamps,
   bits,
@@ -232,7 +235,7 @@ export function hirise(c: EnvCtx): Surround {
     b.box(x0 + t / 2, y, (z0 + z1) / 2, t, h, z1 - z0 - 2 * t, 0, col);
     b.box(x1 - t / 2, y, (z0 + z1) / 2, t, h, z1 - z0 - 2 * t, 0, col);
   };
-  const ROOF: V3 = [0.27, 0.245, 0.2];
+  const ROOF: V3 = [0.17, 0.168, 0.162];
   /** What is on a flat roof you look down on: felt, a parapet, the stair hut with its lamp, louvred plant on plinths,
    * ducts, rows of condensers, rooflights (some lit), a water tank, a mast. */
   const roofscape = (
@@ -585,7 +588,8 @@ export function hirise(c: EnvCtx): Surround {
       });
       b.box(x, y - 1.12, z, 0.98, 0.1, 0.98, 0, lin("#30343c"), { faces: "xXzZ" });
       if (lv < 3) b.box(x, y + 1.5, z, 0.96, 1.2, 0.96, 0, mul(lin(LEVEL_TINT[lv]), 0.55), { faces: "xXzZ" });
-      b.box(x, y + 4.4, z, 0.94, 0.05, 0.94, 0, mul(conc, 0.3), { faces: "xXzZ" });
+      // (not over the roof: the column ends under it, and the joint hung in the air)
+      if (lv < 3) b.box(x, y + 4.4, z, 0.94, 0.05, 0.94, 0, mul(conc, 0.3), { faces: "xXzZ" });
     });
     // the downpipe on the column's flank, a bracket a storey
     const px = x + (nx ? 0 : 0.56),
@@ -814,7 +818,7 @@ export function hirise(c: EnvCtx): Surround {
   );
   {
     // the face toward the decks (-x): u runs from -d/2 to +d/2 along z; a balcony at bays 1, 4, 7...
-    const rail = lin("#22262c"),
+    const rail = as("steel", [0.06, 0.065, 0.07]),
       slabC = lin("#9a968e");
     const nb = Math.round(F.d / HI.flatBay),
       nf = Math.round(fH / HI.flatStorey);
@@ -825,9 +829,17 @@ export function hirise(c: EnvCtx): Surround {
           y = f0 + j * HI.flatStorey;
         if (i % 3 === 1) {
           b.box(fx - 0.7, y - 0.05, z, 1.4, 0.16, 3.1, 0, slabC, { sub: 1e3 });
-          b.box(fx - 1.36, y + 0.11, z, 0.05, 1.0, 3.1, 0, rail, { faces: "xXY", sub: 1e3 });
-          for (const sg of [-1, 1])
-            b.box(fx - 0.7, y + 0.11, z + sg * 1.52, 1.36, 1.0, 0.05, 0, rail, { faces: "zZ", sub: 1e3 });
+          // (a railing you see through: rail, foot rail, bars)
+          for (const h of [0.2, 1.08]) {
+            b.box(fx - 1.36, y + h, z, 0.05, 0.05, 3.1, 0, rail, { faces: "xXYy", sub: 1e3 });
+            for (const sg of [-1, 1])
+              b.box(fx - 0.7, y + h, z + sg * 1.52, 1.36, 0.05, 0.05, 0, rail, { faces: "zZY", sub: 1e3 });
+          }
+          for (let q = 0; q <= (lite ? 4 : 14); q++)
+            b.box(fx - 1.36, y + 0.11, z - 1.5 + (q * 3) / (lite ? 4 : 14), 0.03, 0.98, 0.03, 0, rail, {
+              faces: "xXz",
+              sub: 1e3,
+            });
           // things on some balconies: a plant, a chair, washing
           const k = R();
           if (k < 0.35)
@@ -848,108 +860,9 @@ export function hirise(c: EnvCtx): Surround {
     faces: "xXzZ",
     fac: [Surf.Precast, 31],
   });
-  b.box(P.x, STREET + 8, P.z, pw, pH, pd, 0, lin("#6a6860"), { fac: [Win.OfficeHi, 4], faces: "xXzZ", sub: 30 });
+  b.box(P.x, STREET + 8, P.z, pw, pH, pd, 0, [0.96, 0.95, 0.92], { fac: [wall("ribbon"), 4], faces: "xXzZ", sub: 30 });
   b.box(P.x, padTop - 0.2, P.z, pw + 1, 1.2, pd + 1, 0, lin("#7a7870"), { faces: "xXzZ" });
-  flat(P.x - pw / 2 - 0.5, P.z - pd / 2 - 0.5, P.x + pw / 2 + 0.5, P.z + pd / 2 + 0.5, padTop + 0.01, ROOF, [
-    Surf.Roof,
-    31,
-  ]);
-  parapet(P.x - pw / 2 - 0.5, P.z - pd / 2 - 0.5, P.x + pw / 2 + 0.5, P.z + pd / 2 + 0.5, padTop, 1.0, lin("#7a7870"));
-  for (let k = 0; k < 4; k++) {
-    const ux = P.x - 30 + k * 9,
-      uz = P.z - 20 + (k % 2) * 6;
-    b.box(ux, padTop, uz, 5.4, 0.25, 3.9, 0, lin("#3a3a3c"));
-    b.box(ux, padTop + 0.25, uz, 5, 2.2, 3.5, 0, lin("#7a7e84"), { fac: [Surf.Louvre, k], top: lin("#5a5e64") });
-    b.lathe(
-      ux,
-      uz,
-      [
-        [1.3, padTop + 2.45],
-        [1.3, padTop + 2.7],
-      ],
-      10,
-      lin("#3a3c40"),
-      { top: lin("#141416") },
-    );
-  }
-  b.box(P.x - 16.5, padTop + 0.9, P.z - 17, 22, 0.55, 0.7, 0, lin("#8a8e94"));
-  // (the stair hut and a row of condensers by the bar)
-  b.box(P.x + 36, padTop, P.z - 24, 4.4, 3.0, 3.4, 0, lin("#7a7870"), { fac: [Surf.Precast, 33] });
-  for (let k = 0; k < 6; k++)
-    b.box(P.x + 8 + k * 1.8, padTop + 0.1, P.z - 26, 1.15, 0.95, 1.15, 0, lin("#a0a4a8"), { top: lin("#2a2c30") });
-  // (the pad: a raised disc, its H in paint, green edge lamps, a red beacon)
-  const hx = P.x - 18,
-    hz = P.z + 6;
-  b.lathe(
-    hx,
-    hz,
-    [
-      [11.5, padTop],
-      [11.5, padTop + 1.2],
-    ],
-    28,
-    lin("#4a4a50"),
-  );
-  b.disc(hx, hz, 11.5, 11.5, padTop + 1.2, (x, z) => {
-    const r = Math.hypot(x - hx, z - hz);
-    const dx = Math.abs(x - hx),
-      dz = Math.abs(z - hz);
-    const H = (dx > 2.2 && dx < 3.4 && dz < 4.5) || (dx <= 2.2 && dz < 0.6);
-    return H || (r > 8.6 && r < 9.4) ? lin("#d8d8d0") : r > 10.6 ? lin("#c8a020") : lin("#3a3c44");
-  });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    lights.push({
-      p0: [hx + Math.cos(a) * 11.3, padTop + 1.4, hz + Math.sin(a) * 11.3],
-      col: [0.3, 3, 0.8],
-      size: 0.5,
-    });
-  }
-  lights.push({ p0: [hx, padTop + 1.5, hz], col: [4, 0.3, 0.1], size: 0.9, blink: 1, duty: 0.2 });
-  // (the bar: boards underfoot, a lit counter under a canopy, parasols, string lights, people)
-  const bx = P.x + 24,
-    bz = P.z + 14;
-  flat(bx - 17, bz - 11, bx + 17, bz + 12, padTop + 0.06, lin("#8a6a4a"), [Surf.Timber, 2]);
-  b.box(bx, padTop, bz - 8, 16, 1.1, 2, 0, mul(lin("#ff9a50"), 1.3), { emit: true, faces: "xXZ" });
-  b.box(bx, padTop + 1.1, bz - 8, 16.4, 0.08, 2.4, 0, lin("#2a1c14"));
-  b.box(bx, padTop + 3, bz - 8, 18, 0.3, 5, 0, lin("#3a2a2a"));
-  for (const sx of [-1, 1]) b.box(bx + sx * 8.6, padTop, bz - 6, 0.25, 3, 0.25, 0, lin("#2a2a2a"));
-  for (let i = 0; i < 6; i++) {
-    const px = bx - 12 + (i % 3) * 10 + R() * 2,
-      pz = bz + (i < 3 ? 0 : 7) + R() * 2;
-    b.bar([px, padTop, pz], [px, padTop + 2.5, pz], 0.06, lin("#d0d0d0"), true);
-    b.lathe(
-      px,
-      pz,
-      [
-        [1.9, padTop + 2.3],
-        [0.05, padTop + 2.9],
-      ],
-      8,
-      [lin("#c83a3a"), lin("#e8e0d0"), lin("#2a6ac8")][i % 3],
-    );
-    b.box(px, padTop, pz, 1.0, 0.75, 1.0, 0, lin("#5a4030"));
-  }
-  for (let k = 0; k < 3; k++) {
-    // (the string lights hang from posts)
-    for (const sx of [-16, 16])
-      b.bar([bx + sx, padTop, bz - 5 + k * 7], [bx + sx, padTop + 4.7, bz - 5 + k * 7], 0.05, lin("#2a2a2a"), true);
-    for (let i = 0; i <= 14; i++) {
-      const u = i / 14;
-      lights.push({
-        p0: [bx - 16 + u * 32, padTop + 4.6 - Math.sin(u * Math.PI) * 1.1, bz - 5 + k * 7],
-        col: mul(warm, 1.8),
-        size: 0.32,
-      });
-    }
-  }
-  for (let i = 0; i < 46; i++) {
-    const x = bx - 15 + R() * 30,
-      z = bz - 6 + R() * 17;
-    const h = 1.6 + R() * 0.25;
-    b.box(x, padTop, z, 0.5, h * 0.82, 0.3, R() * 3, lin("#1c1c26"));
-    b.box(x, padTop + h * 0.82, z, 0.24, h * 0.18, 0.24, 0, lin("#3a2e28"));
-  }
+  barRoof(b, { x: P.x, z: P.z, w: pw + 1, d: pd + 1, y: padTop + 0.01 }, { lights, lamps, signs: signsL, R, lite });
 
   // ── buildings ──
   const PAL = ["#7a6a5e", "#5e6672", "#857868", "#565c68", "#6e625a", "#8a8478"];
@@ -957,7 +870,7 @@ export function hirise(c: EnvCtx): Surround {
   /** A tower on a lot: shops at the street, a precast podium with a roof, a shaft with piers at the room lines,
    * maybe a setback and a lit crown, plant on the roof; a sign toward the decks on some. */
   const tower = (x: number, z: number, w0: number, d0: number, h: number, seed: number, near: boolean) => {
-    const col = lin(PAL[seed % 6]);
+    const col = mul(lin(PAL[seed % 6]), 1.8);
     const style = seed % 3 === 0 ? Win.FlatsHi : Win.OfficeHi;
     const office = style === Win.OfficeHi;
     const bay = office ? HI.officeBay * 4 : HI.flatBay;
@@ -1083,12 +996,15 @@ export function hirise(c: EnvCtx): Surround {
       d = Math.max(bay, Math.floor((z1 - z0) / bay) * bay);
     const x = (x0 + x1) / 2,
       z = (z0 + z1) / 2;
-    const col = lin(
-      kind === 0
-        ? ["#8a5e4c", "#7a6a58", "#94705a"][seed % 3]
-        : kind === 1
-          ? ["#6a7078", "#787468"][seed % 2]
-          : ["#5a5e68", "#6e6258"][seed % 2],
+    const col = mul(
+      lin(
+        kind === 0
+          ? ["#8a5e4c", "#7a6a58", "#94705a"][seed % 3]
+          : kind === 1
+            ? ["#6a7078", "#787468"][seed % 2]
+            : ["#5a5e68", "#6e6258"][seed % 2],
+      ),
+      1.7,
     );
     shopRow(b, x, STREET, z, w + 0.4, d + 0.4, 0, mul(col, 0.75), seed, Math.hypot(x, z) > 230);
     plan.rects!.push([x - w / 2 - 0.2, z - d / 2 - 0.2, x + w / 2 + 0.2, z + d / 2 + 0.2]);
@@ -1346,27 +1262,42 @@ export function hirise(c: EnvCtx): Surround {
           }
       }
     }
-  for (const o of far) building(b, o, R, lights, { signs: false, tanks: false, shops: false });
+  for (const o of far) building(b, o, R, lights, { shops: false });
+  skyline(b, { n: lite ? 50 : 100, r0: 640, r1: 860, g: STREET, h: [50, 260], seed: 23 }, lights);
   // landmarks down the west avenue: a stepped spire and a twin tower with a skybridge
   const spire = (x: number, z: number, w: number, h: number, sd: number) => {
     let y = STREET,
       ww = w;
     for (const f of [0.5, 0.25, 0.15]) {
-      b.box(x, y, z, ww, h * f, ww, 0, lin("#6a6478"), { fac: [Win.OfficeHi, sd], top: lin("#2a2a32") });
+      b.box(x, y, z, ww, h * f, ww, 0, [0.95, 0.92, 0.86], { fac: [wall("deco"), sd], top: lin("#2a2a32") });
       y += h * f;
       ww *= 0.72;
     }
-    b.lathe(
-      x,
-      z,
-      [
-        [ww * 0.5, y],
-        [0.4, y + h * 0.16],
-      ],
-      8,
-      mul(lin("#ffd890"), 0.8),
-      { emit: true },
-    );
+    // (a lead-covered spire in two pitches on a base storey, its ribs and a collar)
+    const lead = as("zinc", [0.24, 0.255, 0.27]);
+    b.box(x, y, z, ww * 0.86, 5, ww * 0.86, 0, [0.95, 0.92, 0.86], { fac: [wall("deco"), sd], faces: "xXzZ" });
+    b.box(x, y + 5, z, ww * 0.86 + 1.4, 0.6, ww * 0.86 + 1.4, 0, [0.46, 0.4, 0.31]);
+    for (const [ya, yb, r0, r1] of [
+      [5.6, h * 0.07, 0.6, 0.3],
+      [h * 0.07, h * 0.16, 0.27, 0.02],
+    ])
+      b.lathe(
+        x,
+        z,
+        [
+          [ww * r0, y + ya],
+          [ww * r1, y + yb],
+        ],
+        8,
+        lead,
+      );
+    for (let k = 0; k < 8; k++) {
+      const an = (k / 8) * Math.PI * 2;
+      const P = (r: number, yy: number): V3 => [x + Math.cos(an) * ww * r, y + yy, z + Math.sin(an) * ww * r];
+      b.bar(P(0.6, 5.6), P(0.3, h * 0.07), 0.25, mul(lead, 0.7));
+      b.bar(P(0.27, h * 0.07), P(0.02, h * 0.16), 0.16, mul(lead, 0.7));
+    }
+    b.box(x, y + h * 0.07 - 0.3, z, ww * 0.62, 0.7, ww * 0.62, 0, [0.46, 0.4, 0.31]);
     b.bar([x, y + h * 0.16, z], [x, y + h * 0.26, z], 0.3, lin("#4a4a50"), true);
     lights.push({
       p0: [x, y + h * 0.26 + 0.5, z],
@@ -1595,24 +1526,6 @@ export function hirise(c: EnvCtx): Surround {
       c.time,
     ),
   );
-  root.add(
-    rings(
-      [
-        { r: 700, y0: STREET, h: 260, style: "city", seed: 23, col: lin("#1c1c2a"), haze: 0.3, acc: lin("#e0e8ff") },
-        {
-          r: 860,
-          y0: STREET,
-          h: 220,
-          style: "city",
-          seed: 29,
-          col: lin("#28263a"),
-          haze: 0.55,
-          acc: mul(lin("#ffd8a8"), 0.8),
-        },
-      ],
-      c.air,
-      c.time,
-    ),
-  );
+  root.add(cards(b.cards, c.air, { sky: [0.1, 0.11, 0.16], key: [0.07, 0.075, 0.09], dir: [0.45, 0.5, 0.74] }));
   return { root };
 }

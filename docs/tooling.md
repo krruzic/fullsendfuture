@@ -27,13 +27,14 @@ the job ending / the line appearing. Prefer the shell tool's background mode (yo
 
 ## Heavy-job queue (`tools/lib/queue.ts`)
 
-Two slots machine-wide (lock files in `/tmp/opencode/locks` with pid / label / start; a dead holder's lock is taken
-over). `heavy(label)` is called inside the tools: `pnpm bake`, every browser tool (through `launchBrowser`), flowcheck /
-pickups (when they have work), soak, bots2, camaudit, roundrobin. A waiting job prints
-`[queue] <label>: waiting for a slot (held by ...)` every 30 s and the wait when it gets one. Perf tools (name or
-argument `perf`) and `pnpm soak perf` ask for every slot. A tool started by a slot holder rides on its slot. Shell and
-python jobs: `node tools/lib/queue.ts <label> -- <command>`; `node tools/lib/queue.ts status`. `RB_HEAVY=0` skips it
-(don't), `RB_HEAVY_SLOTS` resizes it.
+Three lanes machine-wide (lock files in `/tmp/opencode/locks` with pid / label / start; a dead holder's lock is taken
+over): browser captures (through `launchBrowser`) four at once; sim tools and other CPU jobs (`heavy(label)`: bots2,
+flowcheck / pickups / hitbox when they have work, soak, camaudit, roundrobin) six at once, never held up by a bake; a
+GPU bake (`pnpm bake`) alone holds every capture slot. Frame-rate tools no longer take the machine: measure on a quiet
+machine if the number matters. A waiting job prints `[queue] <label>: waiting for a slot (held by ...)` every 30 s and
+the wait when it gets one. A tool started by a slot holder rides on its slot. Shell and python jobs:
+`node tools/lib/queue.ts <label> -- <command>` (CPU lane; `--exclusive` for a GPU job that must run alone);
+`node tools/lib/queue.ts status`. `RB_HEAVY=0` skips it (don't), `RB_HEAVY_SLOTS` / `RB_CPU_SLOTS` resize the lanes.
 
 ## Browser tools (`tools/lib/capture.ts`)
 

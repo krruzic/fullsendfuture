@@ -13,11 +13,21 @@ import { loadImage } from "./images.ts";
 /** A lamp's beat: 0 / 1 the sides of a flasher, 2 steady, 3 + phase a place in a chase. */
 interface Rig {
   lamps: { at: number[]; size: number; color: string; beat: number }[];
+  spin?: { at: [number, number, number]; axis: [number, number, number]; rate: number } | null;
   pools: { at: number[]; a: number[]; b: number[]; color: string; beat: number }[];
 }
-interface PropModel {
+interface Parts {
   solid: THREE.BufferGeometry;
   lens: THREE.BufferGeometry | null;
+  /** What turns by itself (rig.spin), about its own middle. */
+  spin: THREE.BufferGeometry | null;
+}
+/** From here on (m) a car's extras are drawn from the distance version: other cars, never one's own. */
+const FAR = 17;
+interface PropModel {
+  /** Close by, and for the distance. */
+  near: Parts;
+  far: Parts | null;
   rig: Rig;
   map: THREE.Texture;
   normal: THREE.Texture;
@@ -40,7 +50,13 @@ export function loadProps(skin: string): Promise<PropModel> {
     p = Promise.all([loadGlb(`${base}.glb`), img("a", true), img("n"), img("m")]).then(([g, map, normal, mat]) => {
       const part = (n: string) => (g.scene.getObjectByName(n) as THREE.Mesh | undefined)?.geometry ?? null;
       const rig = JSON.parse(g.scene.getObjectByName("solid")!.userData.rig as string) as Rig;
-      const m = { solid: part("solid")!, lens: part("lens"), rig, map, normal, mat };
+      const parts = (tag: string): Parts | null => {
+        const solid = part(`solid${tag}`);
+        const spin = part(`spin${tag}`);
+        if (spin && rig.spin) spin.translate(...(rig.spin.at.map((v) => -v) as [number, number, number]));
+        return solid && { solid, lens: part(`lens${tag}`), spin };
+      };
+      const m = { near: parts("")!, far: parts("_far"), rig, map, normal, mat };
       models.set(skin, m);
       return m;
     });
@@ -171,14 +187,44 @@ function lightQuads(rig: Rig, k: THREE.IUniform, run: THREE.IUniform): THREE.Mes
   return mesh;
 }
 
-/** A skin's extras for one car. `k`: how lit the flashers' sides and the steady lamps are; `run`: the chase's place
- * (0..1) and level. */
-export function propMeshes(m: PropModel, body: Shared, k: THREE.Vector3, run: THREE.Vector2): THREE.Object3D[] {
+/** A skin's extras for one car, and how to turn what turns. `k`: how lit the flashers' sides and the steady lamps are;
+ * `run`: the chase's place (0..1) and level. */
+export function propMeshes(
+  m: PropModel,
+  body: Shared,
+  k: THREE.Vector3,
+  run: THREE.Vector2,
+): { parts: THREE.Object3D[]; turn: ((dt: number) => void) | null } {
   const ku = { value: k },
     ru = { value: run };
-  const out: THREE.Object3D[] = [new THREE.Mesh(m.solid, propLight(m.map, m.normal, m.mat, body))];
-  if (m.lens) out.push(new THREE.Mesh(m.lens, lensMaterial(m, ku, ru, body)));
+  const solid = propLight(m.map, m.normal, m.mat, body);
+  const lens = m.near.lens ? lensMaterial(m, ku, ru, body) : null;
+  const spins: THREE.Object3D[] = [];
+  const level = (p: Parts): THREE.Object3D => {
+    const o = new THREE.Group();
+    o.add(new THREE.Mesh(p.solid, solid));
+    if (p.lens && lens) o.add(new THREE.Mesh(p.lens, lens));
+    if (p.spin && m.rig.spin) {
+      const b = new THREE.Mesh(p.spin, solid);
+      b.position.set(...m.rig.spin.at);
+      spins.push(b);
+      o.add(b);
+    }
+    return o;
+  };
+  let all: THREE.Object3D;
+  if (m.far) {
+    const lod = new THREE.LOD();
+    lod.addLevel(level(m.near), 0);
+    lod.addLevel(level(m.far), FAR, 0.1);
+    // (until a camera has looked, and for passes that run before the picture)
+    lod.levels[1].object.visible = false;
+    all = lod;
+  } else all = level(m.near);
+  const parts = [all];
   const q = lightQuads(m.rig, ku, ru);
-  if (q) out.push(q);
-  return out;
+  if (q) parts.push(q);
+  const axis = new THREE.Vector3(...(m.rig.spin?.axis ?? [0, 1, 0]));
+  const rate = (m.rig.spin?.rate ?? 0) * Math.PI * 2;
+  return { parts, turn: spins.length ? (dt) => spins.forEach((b) => b.rotateOnAxis(axis, dt * rate)) : null };
 }

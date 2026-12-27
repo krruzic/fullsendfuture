@@ -11,7 +11,7 @@
 import * as dm from "../dmath.ts";
 import { Mat, type MeshModel, type Prim } from "../arena.ts";
 import LIGHTS from "../../../data/lights.json" with { type: "json" };
-import { column, deck, ngon, named, railing, xf, type P3 } from "./kit.ts";
+import { column, deck, ngon, named, railing, xf, type DeckOpts, type P3 } from "./kit.ts";
 import { crashedCar, rolledCar, tankerTruck } from "./props.ts";
 import { PUMP, SEDAN, TANKER, VAN } from "./models/roadkill.ts";
 
@@ -265,8 +265,8 @@ function prism(prof: P2[], hb: number, alongX: boolean, p: P3, skin: string): Pr
 const octagon = (r: number): P2[] => ngon(8, r / dm.cos(Math.PI / 8), 0.5);
 
 /** An overpass deck without the kit's legs: it spans between the piers below. */
-export const spanDeck = (x: number, z: number, w: number, d: number, h: number): Prim[] =>
-  deck(x, z, w, d, h, { legs: true }).filter((p) => !["leg", "foot", "beam"].includes(p.skin ?? ""));
+export const spanDeck = (x: number, z: number, w: number, d: number, h: number, lips?: DeckOpts["lips"]): Prim[] =>
+  deck(x, z, w, d, h, { legs: true, lips }).filter((p) => !["leg", "foot", "beam"].includes(p.skin ?? ""));
 
 /**
  * Two girders under a soffit (y), `g` deep, `off` either side of the deck's middle line, from a to b along x or z; at

@@ -123,7 +123,7 @@ uniform vec4 uIce; uniform vec4 uGlint; uniform vec4 uGlintC; uniform float uLen
 uniform vec4 uFlare; uniform vec4 uFlareC; // themes.ts flare: toward it + power; colour + the shade level
 uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
 uniform vec4 uPick[8]; uniform vec3 uPickC[8];
-uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8]; uniform vec3 uCarR[4];
+uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8];
 uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions
 uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; uniform vec2 uLowFog; // theme corePulse, beacons, lowFog
 uniform sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
@@ -264,6 +264,12 @@ float bldgS(float shop) {
 // openings, the prim's tint its brick. ty 1 tenement, 2 blind gable, 3 warehouse (its layers follow the tenement's:
 // lit window, dark window, loading door)
 float gOwn = 0.0;
+// a window whose lamps are out: the sheets have the lit room painted in, so by day it is glass with a dim room in it
+void unlit(inout vec4 A) {
+  float off = smoothstep(0.04, 0.3, A.a) * (1.0 - uDay.x);
+  A.rgb = mix(A.rgb, vec3(0.035, 0.045, 0.06) + 0.13 * dot(A.rgb, vec3(0.4, 0.4, 0.2)), off);
+  A.a *= 1.0 - off;
+}
 void building(float L, float ty, float W, vec2 id, vec2 f, float vy, float nV, float ch, float cw, float h, vec2 t, vec2 gx, vec2 gy, out vec4 A, out vec3 N) {
   gOwn = 1.0;
   float rb = h21(vSpan * 0.37 + 3.0);
@@ -285,6 +291,7 @@ void building(float L, float ty, float W, vec2 id, vec2 f, float vy, float nV, f
   float lum = dot(A.rgb, vec3(0.4, 0.4, 0.2));
   A.rgb = mix(A.rgb, lum * sqrt(vTint) * 4.2, 0.92 * (1.0 - smoothstep(0.05, 0.3, A.a)) * (1.0 - open));
   A.a *= k > 5.5 ? 0.35 + 0.65 * h21(id * 1.7 + rb) : 1.0;
+  unlit(A);
   if (gnd && ty < 2.5) {
     // the ground storey: rusticated stone, courses of half a metre, a string course over it
     float row = floor(vy * 2.0);
@@ -403,6 +410,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out vec4 
     }
     A.rgb *= bt * (1.0 - 0.6 * joint);
     A.a *= lit;
+    unlit(A);
     if (corn > 0.0) {
       float dent = step(0.5, fract(f.x * 14.0)) * step(f.y, 0.94);
       A = vec4(mix(A.rgb, vec3(0.5, 0.47, 0.43) * (0.7 + 0.3 * smoothstep(0.9, 1.0, f.y)) * (1.0 - 0.35 * dent), corn), A.a * (1.0 - corn));
@@ -872,10 +880,9 @@ void main() {
     // (a dipped beam: cut off just above level, so it lights the road and what stands on it, not the ceiling)
     float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
     float att = cone / (1.0 + dist * dist * 0.0035) * (1.0 - smoothstep(20.0, ${BEAM.range.toFixed(1)}, dist));
-    // (three rays a car, down the beam's middle and sides, say where a wall stops it: ArenaLighting)
-    float side = dn.x * uCarF[i].z - dn.z * uCarF[i].x;
-    float stop = side < 0.0 ? mix(uCarR[i].y, uCarR[i].x, min(-side * 3.0, 1.0)) : mix(uCarR[i].y, uCarR[i].z, min(side * 3.0, 1.0));
-    att *= 1.0 - smoothstep(stop + 1.0, stop + 5.0, dist);
+    #if SHADOWS
+    if (att > 0.0005) att *= headVis(i, vPos, normalize(vN), d);
+    #endif
     beam += att;
     dyn += uHead * att * (0.3 * smoothstep(0.0, 11.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
@@ -883,17 +890,22 @@ void main() {
     if ((reach & (16 << i)) == 0) continue;
     vec3 d = uPick[i].xyz - vPos;
     float dist = length(d);
-    if (vPos.y < uPickY[i].x || vPos.y > uPickY[i].y) continue;
-    float att = 1.0 - smoothstep(0.0, uPick[i].w, dist);
+    // (what is past the floor under it or the ceiling over it: fades, no line)
+    float past = max(uPickY[i].x - vPos.y, vPos.y - uPickY[i].y);
+    float att = (1.0 - smoothstep(0.0, uPick[i].w, dist)) * smoothstep(2.5, 0.0, past);
     dyn += uPickC[i] * att * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
   }
   for (int i = 0; i < 4; i++) {
     if ((reach & (4096 << i)) == 0) continue;
     vec3 d = uBoom[i].xyz - vPos;
     float dist = length(d);
-    // (floors between decks stop it)
-    if (vPos.y < uBoomY[i].x || vPos.y > uBoomY[i].y) continue;
     float att = uBoom[i].w / (1.0 + dist * dist * 0.02) * smoothstep(${BLAST.toFixed(1)}, 4.0, dist);
+    #if SHADOWS
+    if (att > 0.0005) att *= blastVis(i, normalize(vN), -d);
+    #else
+    // (no maps: floors between decks take it, over most of a storey)
+    att *= smoothstep(7.0, 0.0, max(uBoomY[i].x - vPos.y, vPos.y - uBoomY[i].y));
+    #endif
     dyn += vec3(1.0, 0.55, 0.22) * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
   }
   }
@@ -1234,9 +1246,10 @@ export interface ArenaMesh {
   /** Dynamic lights for this frame: cars' headlights (pos, forward, how far to the wall left / ahead / right), pickups
    * (pos, radius, colour), explosions; `y`: the floor and the ceiling that keep one in. */
   lights(
-    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; on: boolean; stop: THREE.Vector3 }[],
+    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; on: boolean }[],
     picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[],
-    booms: { pos: THREE.Vector3; k: number; y: THREE.Vector2 }[],
+    /** By slot: a blast keeps its own for as long as it burns. */
+    booms: ({ pos: THREE.Vector3; k: number; y: THREE.Vector2 } | undefined)[],
   ): void;
   /** The hour's light into the shader's own numbers (src/view/day). */
   daily(): void;
@@ -1267,7 +1280,6 @@ const LIVE = [
   "uScrC",
   "uCar",
   "uCarF",
-  "uCarR",
   "uPick",
   "uPickC",
   "uPickY",
@@ -1416,7 +1428,6 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     },
     uCar: { value: MOMENT_U.uCar.value },
     uCarF: { value: MOMENT_U.uCarF.value },
-    uCarR: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e3, 1e3, 1e3)) },
     uHead: { value: lin(th.headlights).multiplyScalar(th.headlightPower) },
     uPick: { value: MOMENT_U.uPick.value },
     uPickC: { value: MOMENT_U.uPickC.value },
@@ -1508,7 +1519,6 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
         if (i > 3) return;
         u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on ? 1 : 0);
         u.uCarF.value[i].copy(c.fwd);
-        u.uCarR.value[i].copy(c.stop);
         if (c.on) grid.add(i, c.pos.x, c.pos.z, BEAM.range, c.fwd, BEAM.cone - 0.01);
       });
       for (let i = cars.length; i < 4; i++) u.uCar.value[i].w = 0;

@@ -102,12 +102,14 @@ export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: b
         void main() {
           float box = aC.x, t = time;
           // wind with a slow gust, each flake's own sway (two sines) and fall
-          float gust = 0.6 + 0.4 * sin(t * 0.13 + aC.y) * sin(t * 0.071);
-          vec3 drift = vec3(0.9 * t + 0.6 * sin(t * 0.21), 0.0, 0.35 * t);
+          // (how far a gust of 0.6 + 0.4 sin(0.13 t + a) sin(0.071 t) has carried it: a sum over time, or the snow would
+          // race about more and more the longer the match goes on)
+          float gone = 0.6 * t + 0.2 * (sin(t * 0.059 + aC.y) / 0.059 - sin(t * 0.201 + aC.y) / 0.201);
+          vec3 drift = vec3(0.9 * gone + 0.4 * sin(t * 0.21), 0.0, 0.35 * gone);
           vec3 sway = vec3(sin(t * aB.z + aB.w) * aB.y + sin(t * aB.z * 2.3 + aC.y) * aB.y * 0.35,
                            0.0,
                            cos(t * aB.z * 0.8 + aB.w * 1.7) * aB.y * 0.8);
-          vec3 p0 = aA.xyz * box + drift * gust * (0.7 + 0.6 * aC.w) + sway + vec3(0.0, -aB.x * t, 0.0);
+          vec3 p0 = aA.xyz * box + drift * (0.7 + 0.6 * aC.w) + sway + vec3(0.0, -aB.x * t, 0.0);
           // wrapped round the camera in this layer's box
           vec3 o = mod(p0 - cameraPosition + box * 0.5, box) - box * 0.5;
           vec3 p = cameraPosition + o;
@@ -159,5 +161,6 @@ export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: b
   );
   m.frustumCulled = false;
   m.renderOrder = 2;
+  m.userData.snowfall = true;
   return m;
 }

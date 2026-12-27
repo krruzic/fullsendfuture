@@ -9,6 +9,8 @@ import { buildArena } from "../src/sim/arena.ts";
 import { drawnTris, remaining } from "../src/view/coplanar.ts";
 import { boardFits, layoutOf, type Board } from "../src/view/boardSpots.ts";
 import { arenaGeo } from "../src/view/arenaPrep.ts";
+import { shopBays } from "../src/view/shopBays.ts";
+import { boostPieces } from "../src/sim/arenas/kit.ts";
 
 type T = (name: string, f: () => void) => void;
 type Ok = (c: unknown, msg: string) => void;
@@ -41,6 +43,17 @@ export function surroundTests(test: T, ok: Ok): void {
     // the reported one: a roof frame across Downtown's rooftop run (z ~ -42), cars drove through it
     const run: Board = { p: [-57, 10, -42], yaw: 0, w: 18, h: 4.5, kind: "wide", lit: 0.7, frame: 0.5, legs: 8 };
     ok(!boardFits(run, layoutOf(buildArena(BATTLE_ARENAS.downtown))), "a frame on Downtown's rooftop run fits");
+  });
+  test("shop fronts hang on buildings only: none on a boost ramp or another set piece", () => {
+    const def = BATTLE_ARENAS.downtown;
+    const ramps = boostPieces(def.prims).filter((q) => q.kind === "ramp");
+    ok(ramps.length === 5, `${ramps.length} boost ramps`);
+    for (const b of shopBays(buildArena(def)))
+      for (const r of ramps)
+        ok(
+          Math.hypot(b.o[0] - r.p[0], b.o[2] - r.p[2]) > 4 || Math.abs(b.o[1] - r.p[1]) > 1,
+          `a shop at a ramp: ${b.o}`,
+        );
   });
   for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
     if (!hasSurround(name)) continue;

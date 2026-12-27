@@ -2,7 +2,9 @@
 // - a map of everything that stands still per key light (sun, moon, the Stadium's two towers), fitted to the arena and
 //   drawn once, again only when the key moves; it is also what sharpens the bake's own shadows;
 // - a coarse map per key of the loose moving things (rounds, mines, wreck pieces), and per car two small fine ones:
-//   its shadow from each key, or from the key and the lamp that lights it most. Cleared and drawn once a frame.
+//   its shadow from each key, or from the key and the lamp that lights it most. Cleared and drawn once a frame;
+// - what stands still as each car's headlights see it (two cars a frame, in turn, by night), and as a blast sees it, six
+//   ways, drawn once when it goes off: headVis(), blastVis().
 // The key's direct light is not in the base bake (tools/bake.ts <arena>.b): shaders add it times keyVis(). A lamp's is: it
 // is taken off the baked light where the lamp's map has the car in the way.
 // Where a day goes by (src/view/day) the keys come from outside, by the hour, on every preset: with shadows OFF only the
@@ -27,6 +29,13 @@ const SIZE = [
 /** The widest the filter goes (m on the light's plane): the arena's shadows, a car's. */
 const WIDE = 0.75,
   NARROW = 0.35;
+/** A headlight map: how far to the sides, up and down it looks (tangents, round the beam's middle), from how far behind
+ * the lamps (inside the car: a nose against a wall does not see past it), how near and how far (m). */
+const HEAD = { side: 1.3, up: 0.35, down: 0.6, back: 1, near: 0.3, far: 80 };
+/** One face of a blast's: the tangent it looks to (past 1: room for the filter), how near and how far. */
+const FACE = { wide: 1.12, near: 0.3, far: 45 };
+/** Dressing with more triangles than this is left out of both. */
+const PLAIN = 2000;
 /** Half the width of a car's map (m), wings in and out. */
 const REACH = [3.3, 4.6];
 
@@ -71,6 +80,11 @@ export const SHADOW_U = {
   uLampC: { value: v4(8) },
   uLampA: { value: v4(8) },
   uLampB: { value: v4(8) },
+  /** Each car's headlight map: world -> map; its place in the atlas (x 0: none). */
+  uHeadM: { value: m4s(4) },
+  uHeadR: { value: v4(4) },
+  /** The first of a blast's six faces in the atlas, the others beside it (x 0: none). */
+  uBlastR: { value: v4(4) },
 };
 export const SHADOW_NAMES = Object.keys(SHADOW_U);
 
@@ -124,6 +138,7 @@ uniform int uKeyN; uniform int uTaps[3]; uniform mat4 uKeyM[2]; uniform vec4 uKe
 uniform vec4 uKeyA[6]; uniform vec4 uKeyB[6]; uniform vec4 uStillR[2]; uniform vec4 uLooseR[2];
 uniform vec4 uCarT[8]; uniform vec4 uCarW[8]; uniform float uCarZ[8];
 uniform mat4 uLampM[8]; uniform vec4 uLampP[8]; uniform vec4 uLampC[8]; uniform vec4 uLampA[8]; uniform vec4 uLampB[8];
+uniform mat4 uHeadM[4]; uniform vec4 uHeadR[4]; uniform vec4 uBlastR[4];
 #define TAPS ${level > 1 ? 16 : 5}
 const vec2 DISC[TAPS] = vec2[TAPS](${disc(level > 1 ? 16 : 5)});
 const vec2 RING[6] = vec2[6](${disc(6)});
@@ -222,6 +237,46 @@ vec3 lampShade(vec3 irr, vec3 p, vec3 n, vec3 kd, float kl, float exposure) {
     cut += min(uLampC[i].rgb * e, irr * 0.85) * (1.0 - s) * P.w;
   }
   return max(irr - cut, irr * 0.12);
+}
+// How much of car i's headlights reaches p (normal n; d: from the lamps to p). The point is lifted off its surface the
+// further away it is, as a floor is seen ever flatter; the filter is wide to the sides, where walls end, and thin in height
+float headVis(int i, vec3 p, vec3 n, vec3 d) {
+  vec4 R = uHeadR[i];
+  if (R.x <= 0.0) return 1.0;
+  float r = max(length(d), 0.01);
+  vec4 q = uHeadM[i] * vec4(p + n * (0.12 + 0.012 * r) - d / r * min(0.3 + 0.01 * r, 0.5 * r), 1.0);
+  if (q.w <= ${HEAD.near.toFixed(1)}) return 1.0;
+  q.xyz /= q.w;
+  vec2 m = min(q.xy, 1.0 - q.xy);
+  // (past the map's edge nothing is known: lit, and no line there)
+  float k = smoothstep(0.0, 0.06, min(m.x, m.y));
+  if (k <= 0.0) return 1.0;
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), s = 0.0, sum = 0.0;
+  for (int t = 0; t < uTaps[1]; t++) {
+    float x = (float(t) + j) / float(uTaps[1]) * 2.0 - 1.0, w = 1.0 - 0.8 * x * x;
+    s += w * shadowTap(q.xy + vec2(x * 0.011, 0.0), min(q.z, 1.0), R);
+    sum += w;
+  }
+  return mix(1.0, s / sum, k);
+}
+// The same of blast i (d: from it to p)
+float blastVis(int i, vec3 n, vec3 d) {
+  vec4 R = uBlastR[i];
+  if (R.x <= 0.0) return 1.0;
+  float r = max(length(d), 0.01);
+  vec3 v = d + n * (0.15 + 0.04 * r) - d / r * min(0.25 + 0.02 * r, 0.5 * r), a = abs(v);
+  // (which face: the longest way; shadows.ts face())
+  vec3 c = a.x >= a.y && a.x >= a.z ? vec3(v.z, v.y, v.x) : a.y >= a.z ? vec3(v.x, v.z, v.y) : v;
+  float f = (a.x >= a.y && a.x >= a.z ? 0.0 : a.y >= a.z ? 2.0 : 4.0) + (c.z < 0.0 ? 1.0 : 0.0), m = abs(c.z);
+  if (m <= ${FACE.near.toFixed(1)}) return 1.0;
+  vec2 q = c.xy / m * ${(0.5 / FACE.wide).toFixed(5)} + 0.5, turn = shadowTurn();
+  float z = min(${(FACE.far / (FACE.far - FACE.near)).toFixed(6)} * (1.0 - ${FACE.near.toFixed(1)} / m), 1.0), s = 0.0;
+  R.z += f * R.x;
+  for (int t = 0; t < uTaps[1]; t++) {
+    vec2 e = RING[t];
+    s += shadowTap(q + vec2(e.x * turn.x - e.y * turn.y, e.x * turn.y + e.y * turn.x) * 0.018, z, R);
+  }
+  return s / float(uTaps[1]);
 }`;
 
 /** Which lamp a map of car `car` shows, and how much of its shadow (eased: lamps change as it drives). */
@@ -233,6 +288,31 @@ interface LampSlot {
 const tmp = new THREE.Vector3(),
   at = new THREE.Vector3(),
   box = new THREE.Box3();
+/** World -> clip of face `f` (0..5: +x, -x, +y, -y, +z, -z) of what is seen from `p`, as blastVis() reads it. */
+function face(f: number, p: THREE.Vector3, M: THREE.Matrix4): THREE.Matrix4 {
+  const axis = f >> 1,
+    way = f & 1 ? -1 : 1,
+    e = new Array<number>(16).fill(0);
+  const row = (r: number, a: number, k: number, w = 0) => {
+    e[r * 4 + a] = k;
+    e[r * 4 + 3] = w - k * p.getComponent(a);
+  };
+  const { near: n, far: q, wide } = FACE;
+  row(0, axis === 0 ? 2 : 0, 1 / wide);
+  row(1, axis === 1 ? 2 : 1, 1 / wide);
+  row(2, axis, (way * (q + n)) / (q - n), (-2 * q * n) / (q - n));
+  row(3, axis, way);
+  return M.set(...(e as Parameters<THREE.Matrix4["set"]>));
+}
+
+/** The moment's lights as the arena shader has them (lit.ts MOMENT_U). */
+export interface Moment {
+  uCar: { value: THREE.Vector4[] };
+  uCarF: { value: THREE.Vector3[] };
+  uHead: { value: THREE.Color };
+  uBoom: { value: THREE.Vector4[] };
+}
+
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export class Shadows {
@@ -273,8 +353,20 @@ export class Shadows {
   /** The lamp each map is on its way to. */
   private want: (Lamp | null)[] = new Array(8).fill(null);
   private frame = 0;
-  private rects: { still: THREE.Vector4[]; loose: THREE.Vector4[]; car: THREE.Vector4[]; live: THREE.Vector4 } | null =
-    null;
+  private rects: {
+    still: THREE.Vector4[];
+    loose: THREE.Vector4[];
+    car: THREE.Vector4[];
+    head: THREE.Vector4[];
+    blast: THREE.Vector4[];
+    live: THREE.Vector4;
+  } | null = null;
+  /** The arena and its smaller dressing, for the headlight and blast maps. */
+  private solid = new THREE.Scene();
+  private view = new THREE.Matrix4();
+  private seen = new THREE.Frustum();
+  /** Where the blast was that each slot's faces show (w 0: none). */
+  private blasts = v4(4);
   /** World -> clip of each key. */
   private keyVP = m4s(2);
   private arena: Arena | null = null;
@@ -285,7 +377,8 @@ export class Shadows {
   ) {
     this.cam.matrixAutoUpdate = false;
     this.still.matrixWorldAutoUpdate = false;
-    this.still.overrideMaterial = this.stillMat;
+    this.solid.matrixWorldAutoUpdate = false;
+    this.still.overrideMaterial = this.solid.overrideMaterial = this.stillMat;
   }
 
   get on(): boolean {
@@ -301,6 +394,8 @@ export class Shadows {
     this.arena = arena;
     this.level = level;
     this.still.clear();
+    this.solid.clear();
+    for (const r of [...SHADOW_U.uHeadR.value, ...SHADOW_U.uBlastR.value, ...this.blasts]) r.set(0, 0, 0, 0);
     this.slots.forEach((s) => ((s.lamp = null), (s.k = 0)));
     SHADOW_U.uLampP.value.forEach((p) => (p.w = 0));
     SHADOW_U.uCarT.value.forEach((p) => p.set(0, 0, 0, 0));
@@ -314,10 +409,12 @@ export class Shadows {
       m.matrixAutoUpdate = m.frustumCulled = false;
       if (side) m.matrixWorld.copy(side.matrixWorld);
       this.still.add(m);
+      const tris = (g.index?.count ?? g.attributes.position.count) / 3;
+      if (level && g !== roof && (!side || tris < PLAIN)) this.solid.add(m.clone());
     };
+    const roof = blockersOf(def);
     add(mesh.geometry);
     for (const m of extra) add(m.geometry, m);
-    const roof = blockersOf(def);
     if (roof) add(roof);
     this.box.copy(mesh.geometry.boundingBox!);
     this.lamps = lampsOf(def);
@@ -420,8 +517,9 @@ export class Shadows {
     const Z = SIZE[this.level];
     const still = keys ? Z.still[keys - 1] : 0,
       loose = keys === 1 ? Z.loose : (Z.loose * 3) / 4;
+    // (two rows of cars' maps, and under them one of the same height for the headlights and the blasts)
     const cw = Z.car * 4,
-      ch = Z.car * 2;
+      ch = Z.car * 3;
     const W = Math.max(still * keys, (keys ? loose * keys : 0) + cw),
       H = still + (keys ? Math.max(loose, ch) : ch);
     if (this.rt?.width !== W || this.rt.height !== H) {
@@ -446,6 +544,12 @@ export class Shadows {
       loose: [0, 1].map((i) => R(i * loose, still, loose)),
       car: Array.from({ length: 8 }, (_, i) =>
         R(keys * loose + (i % 4) * Z.car, still + Math.floor(i / 4) * Z.car, Z.car),
+      ),
+      head: [0, 1, 2, 3].map((i) =>
+        R(keys * loose + i * Z.car, still + Z.car * 2, Z.car).multiply(new THREE.Vector4(1, 0.5, 1, 1)),
+      ),
+      blast: [0, 1, 2, 3].map((i) =>
+        R(keys * loose + (i & 1) * 1.5 * Z.car, still + (2.5 + (i >> 1) / 4) * Z.car, Z.car / 4),
       ),
       live: new THREE.Vector4(0, still, W, H - still),
     };
@@ -484,7 +588,8 @@ export class Shadows {
     gl.setRenderTarget(was);
   }
 
-  private into(x: number, y: number, w: number, h: number, draw: () => void): void {
+  private held = false;
+  private into(x: number, y: number, w: number, h: number, draw: (() => void) | null, clear = true): void {
     const { gl } = this,
       rt = this.rt!;
     const was = gl.getRenderTarget(),
@@ -494,28 +599,79 @@ export class Shadows {
     rt.scissorTest = true;
     gl.autoClear = false;
     gl.setRenderTarget(rt);
-    gl.clearDepth();
-    draw();
-    gl.setRenderTarget(was);
+    if (clear) gl.clearDepth();
+    draw?.();
     gl.autoClear = auto;
+    // (a frame's maps go into the atlas in one go: leaving it and coming back costs more than a map)
+    if (!this.held) gl.setRenderTarget(was);
   }
 
   private drawStill(): void {
-    if (!this.rt || !this.rects) return;
-    this.keys.forEach((_, i) => {
-      const R = this.rects!.still[i],
-        { width: W, height: H } = this.rt!;
-      this.stillMat.uniforms.uM.value
-        .copy(
-          new THREE.Matrix4().set(R.x, 0, 0, R.x + 2 * R.z - 1, 0, R.y, 0, R.y + 2 * R.w - 1, 0, 0, 1, 0, 0, 0, 0, 1),
-        )
-        .multiply(this.keyVP[i]);
-      this.into(R.z * W, R.w * H, R.x * W, R.y * H, () => this.gl.render(this.still, this.cam));
-    });
+    if (this.rt && this.rects) this.keys.forEach((_, i) => this.tile(this.still, this.keyVP[i], this.rects!.still[i]));
+  }
+
+  /** What stands still, through `T` (world -> clip), into the atlas at R. */
+  private tile(what: THREE.Scene, T: THREE.Matrix4, R: THREE.Vector4): void {
+    const { width: W, height: H } = this.rt!;
+    this.stillMat.uniforms.uM.value
+      .set(R.x, 0, 0, R.x + 2 * R.z - 1, 0, R.y, 0, R.y + 2 * R.w - 1, 0, 0, 1, 0, 0, 0, 0, 1)
+      .multiply(T);
+    this.into(R.z * W, R.w * H, R.x * W, R.y * H, () => this.gl.render(what, this.cam));
+  }
+
+  /** The solid arena from close by: only the pieces that are in the picture. */
+  private near(T: THREE.Matrix4, R: THREE.Vector4): void {
+    this.seen.setFromProjectionMatrix(T);
+    for (const m of this.solid.children as THREE.Mesh[]) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      m.visible = this.seen.intersectsBox(box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+    }
+    this.tile(this.solid, T, R);
+  }
+
+  /** What the headlights and the blasts can reach (by day the headlights are off, and have no maps). */
+  private moment(M: Moment): void {
+    const U = SHADOW_U,
+      { rects, view, frame } = this,
+      T = new THREE.Matrix4();
+    const c = M.uHead.value,
+      lit = c.r + c.g + c.b > 1e-4;
+    for (let i = 0; i < 4; i++) {
+      const car = M.uCar.value[i],
+        R = U.uHeadR.value[i];
+      if (!lit || car.w <= 0) {
+        R.x = 0;
+        continue;
+      }
+      // (every other frame: the matrix stays with its map, so all that is late is where the lamps are, by a frame)
+      if (R.x > 0 && (frame + i) % 2) continue;
+      const f = M.uCarF.value[i],
+        { side, up, down, back, near, far } = HEAD;
+      const z = tmp.copy(f).negate();
+      const x = (Math.abs(z.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).cross(z).normalize();
+      view
+        .makeBasis(x, at.crossVectors(z, x), z)
+        .setPosition(car.x - f.x * back, car.y - f.y * back, car.z - f.z * back)
+        .invert();
+      T.makePerspective(-side * near, side * near, up * near, -down * near, near, far).multiply(view);
+      this.near(T, rects!.head[i]);
+      U.uHeadM.value[i].multiplyMatrices(BIAS, T);
+      R.copy(rects!.head[i]);
+    }
+    for (let i = 0; i < 4; i++) {
+      const b = M.uBoom.value[i],
+        had = this.blasts[i];
+      if (b.w <= 0 || (had.w > 0 && had.x === b.x && had.y === b.y && had.z === b.z)) continue;
+      had.copy(b);
+      at.set(b.x, b.y, b.z);
+      const R = rects!.blast[i];
+      for (let f = 0; f < 6; f++) this.near(face(f, at, T), new THREE.Vector4(R.x, R.y, R.z + f * R.x, R.w));
+      U.uBlastR.value[i].copy(R);
+    }
   }
 
   /** The frame's moving shadows, before the views (the casters in place). `dt`: game time. */
-  update(cars: CarViews, dt: number): void {
+  update(cars: CarViews, dt: number, moment: Moment): void {
     if (!this.on || !this.rects) return;
     const U = SHADOW_U,
       T = this.mats[0].uniforms.uT.value as THREE.Matrix4[],
@@ -546,8 +702,19 @@ export class Shadows {
     this.frame++;
     this.casters.use(this.mats);
     this.casters.instances(2);
-    const L = this.rects.live;
-    this.into(L.x, L.y, L.z, L.w, () => this.gl.render(this.casters.scene, this.cam));
+    const was = this.gl.getRenderTarget();
+    this.held = true;
+    // (cleared apart: the blasts' maps between them stay)
+    const L = this.rects.live,
+      { width: W, height: H } = this.rt!,
+      [a, b] = [this.rects.loose[Math.max(nk - 1, 0)], this.rects.car[7]],
+      c = this.rects.car[0];
+    if (nk) this.into(0, L.y, (a.x + a.z) * W, a.y * H, null);
+    this.into(c.z * W, c.w * H, (b.z + b.x - c.z) * W, (b.w + b.y - c.w) * H, null);
+    this.into(L.x, L.y, L.z, L.w, () => this.gl.render(this.casters.scene, this.cam), false);
+    this.moment(moment);
+    this.held = false;
+    this.gl.setRenderTarget(was);
   }
 
   /** Car map `id` as a window of key `k`'s map round `p`. */

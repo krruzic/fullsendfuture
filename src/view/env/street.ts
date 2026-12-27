@@ -23,6 +23,7 @@ import {
   type V3,
 } from "./kit.ts";
 import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
+import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 
 export const RoadKind = { Main: 0, Avenue: 1, Alley: 2, Drive: 3 } as const;
 export interface Road {
@@ -254,7 +255,7 @@ export function streetGround(
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(air), ...streetUniforms(plan), ...envUniforms() },
+      uniforms: { ...airUniforms(air), ...streetUniforms(plan), ...envUniforms(), ...DAY_U },
       vertexShader: /* glsl */ `
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -268,6 +269,7 @@ export function streetGround(
         ${ENV_GLSL}
         ${STREET_GLSL}
         ${GLINT_GLSL}
+        ${DAY_GLSL}
         varying vec3 vW;
         // how much of [a, b] a pixel of width w centred on x covers
         float band(float x, float a, float b, float w) { return clamp((min(b, x + 0.5 * w) - max(a, x - 0.5 * w)) / w, 0.0, 1.0); }
@@ -372,7 +374,8 @@ export function streetGround(
             pav *= 1.0 - 0.25 * smoothstep(0.7, 0.9, n2(p * 0.8 + 70.0));
             alb = mix(vec3(0.33, 0.33, 0.32) * (0.85 + 0.3 * n3), pav, band(dr, 0.32, 99.0, aa));
           }
-          vec3 L = stAmb + stLight(vec3(p.x, stY, p.y));
+          // (by day the sky and the sun, the lamps out: scaled up together the pools bleached the road)
+          vec3 L = mix(dySky + dyKey.rgb * max(dyDir.y, 0.0), stAmb, dyKey.w) + stLight(vec3(p.x, stY, p.y)) * dyLamp.x;
           // shopfronts light the pavement in front of them (a patch a front, each its own tone); a dark foot
           for (int i = 0; i < NB; i++) {
             if (i >= stNB) break;
@@ -385,7 +388,7 @@ export function streetGround(
             float hsh = h11(fr * 1.3 + float(i) * 7.7);
             vec3 tone = mix(vec3(1.0, 0.8, 0.55), vec3(0.75, 0.9, 1.0), step(0.7, hsh));
             float gap = 0.55 + 0.45 * smoothstep(0.0, 0.25, abs(fract(along / 6.25) - 0.5) * -1.0 + 0.5);
-            L += stShop * tone * (0.4 + 0.9 * h11(fr * 3.1 + float(i))) * gap * exp(-dOut / 3.2) * step(0.001, dOut);
+            L += dyLamp.x * stShop * tone * (0.4 + 0.9 * h11(fr * 3.1 + float(i))) * gap * exp(-dOut / 3.2) * step(0.001, dOut);
             L *= 0.55 + 0.45 * smoothstep(0.0, 1.2, dOut);
           }
           vec3 c = alb * L;
@@ -396,7 +399,7 @@ export function streetGround(
           vec3 vd = (vW - cameraPosition) / dist;
           vec3 rd = reflect(vd, normalize(vec3((gRoad.r - 1.0) * 0.05, 1.0, (gRoad.b - 1.0) * 0.05)));
           float fr = 0.05 + 0.95 * pow(1.0 - max(-vd.y, 0.0), 4.0);
-          c += gl * (stGlint(vec3(p.x, stY, p.y), rd, 0.1) * (0.12 + fr) * 1.6 + hazeCol * fr * 0.9);
+          c += gl * (stGlint(vec3(p.x, stY, p.y), rd, 0.1) * dyLamp.x * (0.12 + fr) * 1.6 + hazeCol * fr * mix(0.35, 0.9, dyKey.w));
           gl_FragColor = vec4(air(c, dist), 1.0);
         }`,
     }),
@@ -452,26 +455,36 @@ export function tree(b: Builder, x: number, y: number, z: number, R: () => numbe
   b.bar([x, y, z], [x, y + h, z], 0.14 * s, as("timber", lin("#2e261f")), true);
   // the pit's grate
   if (!lod) b.box(x, y, z, 1.3, 0.04, 1.3, 0, lin("#3a3a3c"), { faces: "Y" });
-  const leaf = mul(lin(["#3a6240", "#44703c", "#305a42", "#4c6e36"][Math.floor(R() * 4)]), 0.8 + R() * 0.4);
-  const n = lod ? 2 : 2 + Math.floor(R() * 2);
+  const leaf = mul(
+    (
+      [
+        [0.085, 0.14, 0.045],
+        [0.11, 0.155, 0.045],
+        [0.07, 0.125, 0.055],
+        [0.13, 0.15, 0.05],
+      ] as V3[]
+    )[Math.floor(R() * 4)],
+    0.8 + R() * 0.4,
+  );
+  // a crown of overlapping clumps round a taller middle one, the lower ones in its shade
+  const n = lod ? 2 : 5;
+  const a0 = R() * 6.28;
   for (let k = 0; k < n; k++) {
-    const ox = (R() - 0.5) * 1.6 * s,
-      oz = (R() - 0.5) * 1.6 * s,
-      r = (1.7 + R() * 1.1) * s,
-      y0 = y + h - 1.2 * s + k * 0.9 * s;
-    const prof: [number, number][] = lod
-      ? [
-          [r * 0.5, y0],
-          [r, y0 + r * 0.6],
-          [r * 0.4, y0 + r * 1.4],
-        ]
-      : [
-          [r * 0.45, y0],
-          [r, y0 + r * 0.45],
-          [r * 0.85, y0 + r * 1.0],
-          [r * 0.35, y0 + r * 1.45],
-        ];
-    b.lathe(x + ox, z + oz, prof, lod ? 6 : 7, mul(leaf, 0.8 + 0.25 * k), { top: mul(leaf, 1.4 + 0.3 * k) });
+    const mid = k === n - 1,
+      a = a0 + k * 1.7,
+      out = mid ? 0.15 : 0.85 + R() * 0.4;
+    const r = (mid ? 1.75 : 1.15 + R() * 0.35) * s * (lod ? 1.25 : 1),
+      y0 = y + h - 1.3 * s + (mid ? 0.75 : R() * 0.5) * s;
+    const seg = lod ? 6 : 8,
+      rows = lod ? 3 : 4;
+    const prof: [number, number][] = [];
+    for (let q = 0; q <= rows; q++) {
+      const t = 0.12 + (q / rows) * 0.8;
+      prof.push([r * Math.sin(t * Math.PI) * (0.92 + 0.16 * R()), y0 + r * 0.85 * (1 - Math.cos(t * Math.PI))]);
+    }
+    b.lathe(x + Math.cos(a) * out * s, z + Math.sin(a) * out * s, prof, seg, as("leaf", mul(leaf, mid ? 1.15 : 0.85)), {
+      top: as("leaf", mul(leaf, 1.35)),
+    });
   }
 }
 
@@ -720,7 +733,7 @@ export function vehicles(
   /** GLSL `float envLift(vec3 p)`: the ground's height where a vertex is (vehicles given at y = 0 ride a hillside). */
   lift = "",
 ): THREE.Mesh[] {
-  const uniforms = { ...airUniforms(air), ...streetUniforms(plan), time };
+  const uniforms = { ...airUniforms(air), ...streetUniforms(plan), ...DAY_U, time };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.DoubleSide,
@@ -746,16 +759,19 @@ export function vehicles(
     fragmentShader: /* glsl */ `
       uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
       ${STREET_GLSL}
+      ${DAY_GLSL}
+      ${DAY_ON_GLSL}
       varying vec3 vW; varying vec3 vN; varying vec4 vK; varying vec3 vC; varying float vLift;
       void main() {
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
         vec3 base = vK.a > 0.5 && vK.a < 1.5 ? vC * vK.rgb : vK.rgb;
         vec3 c;
-        if (vK.a > 1.5) c = base;
+        if (vK.a > 1.5) c = mix(base * 0.12, base, dyLamp.x);
         else {
           vec3 lamp = stLight(vec3(vW.x, vW.y - vLift, vW.z));
-          vec3 L = stAmb * (0.55 + 0.45 * n.y) + lamp * (0.22 + 0.78 * max(n.y, 0.0));
+          lamp *= dyLamp.x;
+          vec3 L = mix(dayOn(n), stAmb * (0.55 + 0.45 * n.y), dyKey.w) + lamp * (0.22 + 0.78 * max(n.y, 0.0));
           c = base * L;
           // a little sheen on paint and glass facing up: the lamps and the sky in the clear coat
           float up = max(n.y, 0.0);

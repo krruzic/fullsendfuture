@@ -34,6 +34,7 @@ export interface NavData {
   lips: NavGrid["lips"];
   ramps: NavGrid["ramps"];
   rampOf: Int16Array;
+  leaps: NavGrid["leaps"];
 }
 
 export class NavGrid {
@@ -65,6 +66,8 @@ export class NavGrid {
   readonly lips: { node: number; dir: V3 }[] = [];
   /** Boost ramps: the foot and lip centres, the arrows' direction, the node the launch comes down on. */
   readonly ramps: { foot: V3; lip: V3; dir: V3; land: number }[] = [];
+  /** Jumps over a pit, by lip node: where to, and the speed (m/s) it takes off the lip to get there. */
+  readonly leaps = new Map<number, { to: number; v: number }[]>();
   /** Per node: the boost ramp whose launch edge starts there (-1: none). */
   readonly rampOf: Int16Array;
 
@@ -90,6 +93,7 @@ export class NavGrid {
       this.lips = built.lips;
       this.ramps = built.ramps;
       this.rampOf = built.rampOf;
+      this.leaps = built.leaps;
       return;
     }
     const xs: number[] = [],
@@ -211,7 +215,9 @@ export class NavGrid {
                 // and open above the landing (not a floor under a deck this one is part of)
                 const fall = world.raycast(a1, DOWN, a1.y - this.y[drop] + 1);
                 if (world.clear(a0, a1) && fall && Math.abs(fall.point.y - this.y[drop]) < 0.5)
-                  (from.push(a), to.push(drop), cost.push(this.edgeCost(a, drop, d) + 4));
+                  (from.push(a),
+                    to.push(drop),
+                    cost.push(this.edgeCost(a, drop, d) + (this.pitBeyond(a, drop) ? 44 : 4)));
               }
             }
     // launch edges: off the top of a ramp / kicker whose uphill side drops away, at two speeds (ballistic, gravity
@@ -242,7 +248,12 @@ export class NavGrid {
                 seen.add(b);
                 if (seen.size === 1) this.lips.push({ node: a, dir: { x: ux, y: 0, z: uz } });
                 const fd = dm.hypot(this.x[b] - this.x[a], this.z[b] - this.z[a]);
-                if (fd > CELL * 1.5) (from.push(a), to.push(b), cost.push(fd * 1.2 + 6 + v * 0.2));
+                if (fd > CELL * 1.5) {
+                  // over a pit: only with speed in hand, and worth going round for
+                  const pit = this.overPit(a, b);
+                  if (pit) this.leaps.set(a, [...(this.leaps.get(a) ?? []), { to: b, v: v * 1.15 }]);
+                  (from.push(a), to.push(b), cost.push(fd * 1.2 + 6 + v * 0.2 + (pit ? 45 : 0)));
+                }
               }
             }
             break;
@@ -313,7 +324,7 @@ export class NavGrid {
       for (const a of src) {
         this.rampOf[a] = id;
         const fd = dm.hypot(this.x[land] - this.x[a], this.z[land] - this.z[a]);
-        (from.push(a), to.push(land), cost.push(fd * 0.6 + 2));
+        (from.push(a), to.push(land), cost.push(fd * 0.35 + 2));
       }
     }
     const csr = (key: number[], other: number[]): [Int32Array, Int32Array, Float32Array] => {
@@ -334,6 +345,30 @@ export class NavGrid {
     [this.rStart, this.rFrom, this.rCost] = csr(to, from);
   }
 
+  /** Nothing under some of the straight line from a to b. */
+  private overPit(a: number, b: number): boolean {
+    const top = Math.max(this.y[a], this.y[b]) + 1;
+    for (let t = 0.1; t < 0.95; t += 0.1) {
+      const x = this.x[a] + (this.x[b] - this.x[a]) * t,
+        z = this.z[a] + (this.z[b] - this.z[a]) * t;
+      if (!this.world.raycast({ x, y: top, z }, DOWN, 12 + Math.abs(this.y[a] - this.y[b]))) return true;
+    }
+    return false;
+  }
+
+  /** Dropping from a onto b, a pit within the 16 m a car still rolls that way. */
+  private pitBeyond(a: number, b: number): boolean {
+    const dx = this.x[b] - this.x[a],
+      dz = this.z[b] - this.z[a];
+    const l = dm.hypot(dx, dz) || 1;
+    for (const d of [4, 8, 12, 16]) {
+      const o = { x: this.x[b] + (dx / l) * d, y: this.y[b] + 1, z: this.z[b] + (dz / l) * d };
+      if (!this.world.clear({ x: this.x[b], y: this.y[b] + 1, z: this.z[b] }, o)) return false;
+      if (!this.world.raycast(o, DOWN, 12)) return true;
+    }
+    return false;
+  }
+
   /** This grid for another thread (`built` above). */
   data(): NavData {
     const cellAt = new Int32Array(this.cellNodes.length + 1);
@@ -350,6 +385,7 @@ export class NavGrid {
       lips: this.lips,
       ramps: this.ramps,
       rampOf: this.rampOf,
+      leaps: this.leaps,
     };
   }
 
@@ -403,7 +439,10 @@ export class NavGrid {
 
   private edgeCost(a: number, b: number, d: number): number {
     const f = this.flags[a] | this.flags[b];
-    return d * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1);
+    // (a steep climb needs a run at it, on ice even a gentler one: a car at a crawl slides back down)
+    const up = (this.y[b] - this.y[a]) / d;
+    const steep = up > 0.45 || (up > 0.25 && f & 2) ? 5 : 1;
+    return d * steep * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1);
   }
 
   pos(i: number): V3 {

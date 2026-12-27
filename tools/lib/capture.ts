@@ -59,7 +59,8 @@ export async function launchBrowser(opts: CaptureLaunch = {}): Promise<Browser> 
   const software = soft || args.some((a) => a.includes("swiftshader"));
   if (!software && !args.some((a) => a.startsWith("--use-angle"))) args.unshift(...GPU_ARGS);
   if (!software && !args.includes("--ignore-gpu-blocklist")) args.push("--ignore-gpu-blocklist");
-  await heavy(label ?? `${toolName()} ${process.argv.slice(2).join(" ")}`.trim(), { exclusive });
+  void exclusive; // frame-rate tools no longer take the machine (tools/lib/queue.ts): an ordinary capture slot
+  await heavy(label ?? `${toolName()} ${process.argv.slice(2).join(" ")}`.trim(), { gpu: true });
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
     headless: true,

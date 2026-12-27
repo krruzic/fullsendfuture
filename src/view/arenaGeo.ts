@@ -450,7 +450,68 @@ const crossOf = (t: Tri): RGB => {
 };
 const length = (v: RGB) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 
-/** Per-vertex distances to the face's outer edges (edges no coplanar neighbour shares). */
+/**
+ * Whether a top carries on beyond its edge p -> q: another drawn top, flush (4 cm) and at nearly the same slope, lies
+ * just past at least half of it (a ramp's next segment, the deck or the floor it runs into, a deck's next slab). Such an
+ * edge is a joint in one surface, not an edge: the shader's worn pale rim on it drew a line across the road.
+ */
+function flushBeyond(tris: Tri[]) {
+  const C = 8;
+  const grid = new Map<number, number[]>();
+  const cell = (v: number) => Math.floor(v / C) + 4096;
+  const up = tris.map((t) => {
+    if (t.hidden || t.tex) return 0;
+    const n = crossOf(t);
+    return n[1] / (length(n) || 1);
+  });
+  tris.forEach((t, i) => {
+    if (up[i] < 0.5) return;
+    for (let x = cell(Math.min(t.a.x, t.b.x, t.c.x)); x <= cell(Math.max(t.a.x, t.b.x, t.c.x)); x++)
+      for (let z = cell(Math.min(t.a.z, t.b.z, t.c.z)); z <= cell(Math.max(t.a.z, t.b.z, t.c.z)); z++) {
+        const k = x * 8192 + z;
+        const g = grid.get(k);
+        if (g) g.push(i);
+        else grid.set(k, [i]);
+      }
+  });
+  type P = Tri["a"];
+  return (i: number, p: P, q: P, r: P): boolean => {
+    const dx = q.x - p.x,
+      dz = q.z - p.z,
+      l = Math.hypot(dx, dz);
+    if (up[i] < 0.5 || l < 1) return false;
+    // away from the third corner
+    const side = Math.sign((r.x - p.x) * dz - (r.z - p.z) * dx);
+    const ox = (-dz / l) * side,
+      oz = (dx / l) * side;
+    const n = crossOf(tris[i]),
+      nl = length(n) || 1;
+    let hit = 0;
+    for (let s = 0; s < 8; s++) {
+      const f = (s + 0.5) / 8;
+      const x = p.x + dx * f + ox * 0.05,
+        z = p.z + dz * f + oz * 0.05,
+        y = p.y + (q.y - p.y) * f;
+      for (const j of grid.get(cell(x) * 8192 + cell(z)) ?? []) {
+        if (j === i) continue;
+        const t = tris[j];
+        const det = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z);
+        if (Math.abs(det) < 1e-9) continue;
+        const u = ((x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (z - t.a.z)) / det,
+          v = ((t.b.x - t.a.x) * (z - t.a.z) - (x - t.a.x) * (t.b.z - t.a.z)) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        if (Math.abs(t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y) - y) > 0.04) continue;
+        const m = crossOf(t);
+        if ((m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) / (nl * (length(m) || 1)) < 0.9) continue;
+        hit++;
+        break;
+      }
+    }
+    return hit >= 4;
+  };
+}
+
+/** Per-vertex distances to the face's outer edges (edges no coplanar neighbour shares and no flush top carries on past). */
 function boundaryDistances(tris: Tri[]): Float32Array {
   const out = new Float32Array(tris.length * 9);
   // corners and normals rounded to the centimetre / percent get a number each; an edge is (normal, corner, corner)
@@ -490,9 +551,10 @@ function boundaryDistances(tris: Tri[]): Float32Array {
       count[ei]++;
     }
   }
+  const carriesOn = flushBeyond(tris);
   for (let i = 0; i < tris.length; i++) {
     const t = tris[i];
-    if (t.ns) {
+    if (t.ns && !t.road) {
       out.fill(1000, i * 9, i * 9 + 9);
       continue;
     }
@@ -500,9 +562,9 @@ function boundaryDistances(tris: Tri[]): Float32Array {
     const area2 = length(crossOf(t));
     for (let e = 0; e < 3; e++) {
       // edge e is opposite vertex e
-      const outer = count[edge[i * 3 + e]] === 1;
       const p = P[(e + 1) % 3],
         q = P[(e + 2) % 3];
+      const outer = count[edge[i * 3 + e]] === 1 && !(!t.hidden && carriesOn(i, p, q, P[e]));
       const alt = area2 / Math.max(1e-6, length([p.x - q.x, p.y - q.y, p.z - q.z]));
       for (let k = 0; k < 3; k++) out[i * 9 + k * 3 + e] = outer ? (k === e ? alt : 0) : 1000;
     }

@@ -4,6 +4,7 @@
 // riser pipe down into the roof, and a bulkhead lamp under the tank that lights the stand (pass the bake's lamp list
 // BEFORE building anything it should light).
 import { mul, type Builder, type Lamp, type Spark, type V3 } from "./kit.ts";
+import { as } from "./envTex.ts";
 import { Surf } from "./surfaces.ts";
 
 // (linear albedo, as the Builder multiplies it by its baked light: the surroundings are dark-walled, these sit in them)
@@ -101,7 +102,7 @@ export function waterTower(b: Builder, x: number, y: number, z: number, Q: () =>
     }
 
   // ── the tank ──
-  const col = steel ? PLATE[seed % PLATE.length] : TIMBER[seed % TIMBER.length];
+  const col = steel ? as("tank", PLATE[seed % PLATE.length]) : TIMBER[seed % TIMBER.length];
   const rT = r * (steel ? 1 : 0.95); // staves lean in a little
   const yR = yT + H;
   b.lathe(

@@ -74,6 +74,9 @@ TORQUE BARN is the sponsor brand's own store.
 | TRUE NORTH, 67 | Canadian race team | Hauler (second) |
 | WANDERER | family wagon's name | Monarch (second) |
 | MIDNIGHT EXPRESS, 1049 | night train | Inferno (second) |
+| HOLDFAST SECURE DELIVERY (portcullis and key), H17 | cash in transit | Freighter (third) |
+| DRY CREEK RANCH | ranch | Hauler (third) |
+| FRESH KICKS, SLIPSTREAM, BOOGIE CAB | shoes, bananas, a disco cab | Vortex, Apex, Cabbie (thirds) |
 | DISTRICT 49 | school buses | Stomper (second) |
 
 BIG SLICE, ZAPRA, THUNDERPIPE, AEROVANCE and ZEPHYR OIL are the brands and shops above; FULL SEND is the game's own.

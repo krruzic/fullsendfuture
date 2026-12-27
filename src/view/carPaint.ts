@@ -95,6 +95,8 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
         // (the models' texture keeps traces of its green mock-up at some arches: under a special they are paint)
         if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
+        // (and of its purple on the Apex's side pods)
+        if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.008, 0.03, min(diffuseColor.r, diffuseColor.b) - diffuseColor.g));
         float metW = dot(zw, uMetal);
         float livA = 0.0;
         float livLit = 0.0;

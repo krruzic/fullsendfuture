@@ -18,8 +18,11 @@ Code: `src/view/gfx/`. Stills: `tools/gfxstage.ts <tag> <arena|all> [edge lamp f
   floors, coloured from that view's last frame. All in one texture array. Probes stay underneath as the fallback.
 - **Cars and props** (lit.ts): three.js's lit materials take the key with shadows, blasts, other cars' headlights and
   pickup glows from where they are, and the occlusion.
-- **Through walls**: blasts and pickup glows stop at the floor and ceiling round them; headlights end at the wall ahead
-  (three rays a car, one a frame). A blast still shines through an upright wall.
+- **Through walls** (shadows.ts `moment`, `headVis`, `blastVis`): a small depth map of what stands still per car's headlights
+  (two cars a frame, by night only) and six faces per blast, drawn once when it goes off, all in the shadow atlas. Without
+  live shadows (LOW, MOBILE) headlights are not stopped and a blast fades over 7 m past its floor or ceiling. Pickup glows
+  fade over 2.5 m past theirs; the shader's eight are the nearest to any viewed car, the last ones fading out. No ray or
+  plane tests: three rays a car cut the pool along a straight line. `tools/headsweep.ts` shows a turn as a strip.
 
 ## For IMAGE
 

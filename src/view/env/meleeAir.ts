@@ -193,19 +193,21 @@ function shafts(list: Beam[], a: Air): THREE.Mesh {
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         ${DAY_GLSL}
+        const vec3 OWN = vec3(${MOON.map((v) => (v / ML).toFixed(4))});
         attribute vec4 aT; attribute float aF; attribute vec4 aS; varying vec4 vT; varying float vF; varying vec3 vW;
         void main() {
           vT = aT; vF = aF;
           vec3 p = position;
           if (aS.w < 0.5) vT.yzw *= dyLamp.z;
-          else if (dyKey.w < 1.0) {
+          else if (dyDir.y < 1.0) {
+            // (a match without a day leaves dyDir straight up)
             // down the hour's own light, to the floor or the far wall
             vec3 L = max(dyDir.y, 0.05) == dyDir.y ? dyDir : normalize(vec3(dyDir.x, 0.05, dyDir.z));
             float r = aS.y / L.y;
             if (abs(L.x) > 1e-3) r = min(r, (${(HG.X - 2).toFixed(1)} + sign(L.x) * aS.x) / abs(L.x));
             if (abs(L.z) > 1e-3) r = min(r, (${(HG.Z - 2).toFixed(1)} + sign(L.z) * aS.z) / abs(L.z));
             p = aS.xyz - L * max(r, 0.0) * aT.x;
-            vT.yzw = mix(dyKey.rgb * 0.0042, aT.yzw, dyKey.w) * (aS.w > 1.5 ? 0.7 * smoothstep(0.0, 0.2, L.z) : 1.0);
+            vT.yzw = mix(dyKey.rgb * 0.0042, aT.yzw, dyKey.w) * (aS.w > 1.5 ? mix(0.7 * smoothstep(0.0, 0.2, L.z), 1.0, smoothstep(0.9, 0.995, dot(L, OWN))) : 1.0);
           }
           vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
           gl_Position = projectionMatrix * viewMatrix * w; }`,

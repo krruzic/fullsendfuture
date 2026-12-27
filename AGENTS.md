@@ -1,5 +1,25 @@
 # FULL SEND FUTURE (repo rushbattle): notes for agents
 
+## Speed (owner's rule, 2026-12-27: overrides any brief that asks for more)
+
+The owner: "They don't need to be micro-verifying everything and constantly checking the fps or running tests or sims.
+Progress is so slow. I want it to be fast. Make many, many changes, then verify." An audit of 23 agent sessions found
+59 hours of agent time, of which under a tenth was thinking or editing: the rest was waiting on sims, browser captures,
+marathons, bakes and the queue behind them.
+
+- **Make all your changes first, then verify once.** Do not run a sim, capture, bake or test after each edit. Read the
+  code, reason, edit in large batches; typecheck (`npx tsc --noEmit`, seconds) is the only thing to run as you go.
+- **One verification pass at the end:** `pnpm check --changed`, ONE look at the result (a single capture run covering
+  what you changed), ONE full bake if geometry or lights changed (no draft bakes, no re-bakes for small tweaks: batch
+  them), then `finish`. If that pass finds a fault, fix everything it found and run it once more.
+- **Not your job unless your brief is about exactly that:** frame-rate runs, bot runs (`bots2`, `flowcheck`, `hitbox`,
+  `pickups` sweeps), marathons, online and phone flows, brightness surveys, before/after sheets, multi-size or
+  every-arena sweeps, `pnpm check --release`. The deploy runs the release checks once for everybody.
+- **No "before" captures.** The owner compares against the live game. One "after" picture per item is enough, saved
+  under `runs/<name>/` in the main tree.
+- **Don't build new measuring tools** to prove a change. Use what exists, once.
+- **Short reports:** what changed, what you didn't check. No tables of measurements nobody asked for.
+
 ## Working alongside other agents (read first; details in docs/tooling.md)
 
 - **Your own worktree.** `tools/agent-worktree.sh new <name>` gives you `~/Projects/rushbattle-wt/<name>` on branch
@@ -10,9 +30,8 @@
 - **Never `sleep` to wait for a job.** Start long commands with your shell tool's background mode (you are told when
   they end) and keep working, or `tools/waitfor.sh <pid|pidfile>` / `tools/waitfor.sh <log> <regex>`, which return the
   moment the job ends or prints its line.
-- **Heavy jobs queue by themselves** (bakes, every headless-browser tool, the sim tools): two run at once machine-wide,
-  the rest print `waiting for a slot (held by ...)`. Perf tools take the machine alone. Don't work around it;
-  `node tools/lib/queue.ts status` shows who holds what.
+- **Heavy jobs queue by themselves**: browser captures four at once, sim tools six at once, a GPU bake alone (it
+  holds up captures, not sims). Don't work around it; `node tools/lib/queue.ts status` shows who holds what.
 - **Draft bakes while iterating**: `pnpm bake <arena> --draft` (under a minute, the tests accept it); one full
   `pnpm bake <arena>` at the end. `pnpm check --release` and `pnpm build` refuse a draft.
   Bakes run on the GPU, ONE at a time: a bake holds the whole queue (two at once reset the GPU and killed the
@@ -20,7 +39,7 @@
 - **Check what you changed while iterating**: `pnpm check --changed` (seconds), `pnpm test <pattern>` / `pnpm test
   @<test file>`; the whole `pnpm check` once before `finish`. Browser tools shoot this tree's capture server, never
   :5230; sim tools replay unchanged arenas from their cache.
-- **Evidence only as the brief asks**: no extra surveys, clips or screenshot sweeps "to be safe".
+- **Evidence**: see "Speed" above.
 - **No `git reset` / `stash` / `checkout` / `clean` on files that aren't yours**, in any tree. Handoff notes go in your
   own `docs/handoff/<topic>.md` (`tools/handoff.sh`); `docs/decisions.md` and `SPEND.md` are append-only (add lines at
   the end of a section, never rewrap others').

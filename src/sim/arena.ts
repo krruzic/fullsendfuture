@@ -84,6 +84,9 @@ export type Prim = Look &
         base?: number;
         /** Open underneath from u (0..1 of the rise) on: a slab `slab` m thick there instead of a solid wedge. */
         open?: { u: number; slab: number };
+        /** The road unrolled into one lightmap chart instead of one per segment, so no segment shows an edge of its own
+         * in the baked light (setting it moves the charts: the arena has to be baked again). */
+        strip?: boolean;
       }
     /** Cylinder (pillar): base centre p, radius r, height h. */
     | { t: "cyl"; p: P3; r: number; h: number; seg?: number }
@@ -236,8 +239,10 @@ export interface Tri {
   hidden?: boolean;
   /** Height range of the whole piece (curved / bevelled pieces: wall-foot grime and side textures run across facets). */
   span?: [number, number];
-  /** Smooth normals at a, b, c (curved pieces). */
+  /** Smooth normals at a, b, c (curved pieces, ramps' roads). */
   ns?: [V3, V3, V3];
+  /** A ramp's road: smooth along the ramp, but its outer edges are edges (src/view/arenaGeo.ts boundaryDistances). */
+  road?: boolean;
   /** Lightmap chart key and corner coordinates in metres (curved pieces unroll into one chart). */
   lm?: { k: number; uv: [number, number, number, number, number, number] };
   /** Texture coordinates (m) along a curved piece at a, b, c (a lathe's `wrap`). */
@@ -701,10 +706,40 @@ function addPrim(out: Tri[], p: Prim): void {
   if (topLen > 0) pts.push([z0 + p.d + topLen, pts[pts.length - 1][1]]);
   const zEnd = pts[pts.length - 1][0];
   const from = p.open ? Math.max(1, Math.round(p.open.u * n)) : pts.length;
+  // (drawn as one curved road: the slope at a joint is the mean of the two segments', at an end carried on)
+  const slope = pts.slice(1).map(([z, y], i) => dm.atan2(y - pts[i][1], z - pts[i][0]));
+  const joint = (i: number): V3 => {
+    const m = slope.length - 1;
+    const a =
+      m === 0
+        ? slope[0]
+        : i === 0
+          ? slope[0] - (slope[1] - slope[0]) / 2
+          : i > m
+            ? slope[m] + (slope[m] - slope[m - 1]) / 2
+            : (slope[i - 1] + slope[i]) / 2;
+    return rot(q, { x: 0, y: dm.cos(a), z: -dm.sin(a) });
+  };
+  const chart = p.strip && n > 1 ? CHART++ : -1;
+  let run = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [za, ya] = pts[i],
       [zb, yb] = pts[i + 1];
+    const k = out.length;
     quad(out, T(hw, ya, za), T(-hw, ya, za), T(-hw, yb, zb), T(hw, yb, zb), s, col);
+    if (n > 1 && shape !== "hump") {
+      const na = joint(i),
+        nb = joint(i + 1);
+      out[k].ns = [na, na, nb];
+      out[k + 1].ns = [na, nb, nb];
+      out[k].road = out[k + 1].road = true;
+      const to = run + dm.hypot(zb - za, yb - ya);
+      if (chart >= 0) {
+        out[k].lm = { k: chart, uv: [hw, run, -hw, run, -hw, to] };
+        out[k + 1].lm = { k: chart, uv: [hw, run, -hw, to, hw, to] };
+      }
+      run = to;
+    }
     // side caps (strips to y = 0 of the base, or a slab's edge where it is open underneath)
     const slab = p.open && i >= from ? p.open.slab : 0;
     const la = slab ? ya - slab : 0,

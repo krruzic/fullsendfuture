@@ -485,7 +485,18 @@ export class CarsScreen implements Screen {
         return h("span", "chipv", swatch(PALETTE[id]), h("span", "", locked ? `${id} · team` : id));
       }
       case "livery":
-        return h("span", "chipv", liveryEl(s.livery), h("span", "", liveryName(s.car, s.livery)));
+        return h(
+          "span",
+          "chipv",
+          liveryEl(s.livery),
+          h("span", "", liveryName(s.car, s.livery)),
+          // (where it is among them all: the car's own skins are the last three, one press left of none)
+          h(
+            "span",
+            "lpips",
+            ...LIVERY_OPTIONS.map((l) => h("i", `${isSpecial(l) ? "own" : ""}${l === s.livery ? " on" : ""}`)),
+          ),
+        );
       case "rim": {
         const [d, f] = s.rim.split("-");
         return h("span", "chipv", rimEl(s.rim), h("span", "", `${d} · ${f}`));

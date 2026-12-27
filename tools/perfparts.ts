@@ -25,7 +25,7 @@ const browser = await launchBrowser({
 try {
   for (const arena of arenas) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    await page.goto(`${url}?players=${opt("players", "4")}&watch&perf&arena=${arena}&cartex=4096`);
+    await page.goto(`${url}?players=${opt("players", "4")}&watch&perf&arena=${arena}&cartex=4096&hour=own`);
     await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
       timeout: 120000,
     });

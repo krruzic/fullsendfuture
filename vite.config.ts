@@ -87,13 +87,16 @@ function release(dist: string): void {
       createHash("sha1").update(readFileSync(png)).digest("hex") + (png.endsWith(".d.png") ? `.d${DIR_CODEC}` : "");
     return [join(cache, h + ".webp"), join(cache, h + ".m.webp")];
   };
+  // (the maps without the key light, <arena>.b.*, belong to the live shadows, which MOBILE leaves out)
+  const base = (png: string) => /\.b(\.d)?\.png$/.test(png);
   for (const png of pngs)
-    for (const key of keys(png)) if (!existsSync(key)) todo.push(png.endsWith(".d.png") ? `--dir=${png}` : png, key);
+    for (const key of keys(png).slice(0, base(png) ? 1 : 2))
+      if (!existsSync(key)) todo.push(png.endsWith(".d.png") ? `--dir=${png}` : png, key);
   if (todo.length) execFileSync("python3", ["tools/lightwebp.py", ...todo], { stdio: "inherit" });
   for (const png of pngs) {
     const [full, half] = keys(png);
     copyFileSync(full, png.slice(0, -4) + ".webp");
-    copyFileSync(half, mobileLight(png));
+    if (!base(png)) copyFileSync(half, mobileLight(png));
     rmSync(png);
   }
   // the MOBILE preset's arena textures: each KTX2 without its largest mip (tools/lib/ktxlod.ts: lossless)

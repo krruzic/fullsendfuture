@@ -8,6 +8,7 @@
 // off-road and all-terrain knobs also shape the silhouette. At speed the tread is blurred along the tyre (several
 // taps, a mip bias) and its normals fade, so spinning tyres never strobe (wheelSpin).
 import * as THREE from "three";
+import { carMask } from "./carMask.ts";
 import { loadImage } from "./images.ts";
 
 export const TYRE_KINDS = ["stock", "allterrain", "offroad", "slicks", "proslicks"];
@@ -205,16 +206,19 @@ function patchFragment(sh: Shader, inputs: string): void {
     .replace("#include <common>", `#include <common>\n${inputs}\nuniform sampler2D uTyre;`)
     .replace(
       "#include <lights_fragment_end>",
-      "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * (vColor.g > 0.5 ? vec3(dot(uLocal, vec3(0.3, 0.59, 0.11))) : uLocal);",
+      // (the rim is metal: its highlights take the finish's colour too, or a gold or black rim reads as chrome)
+      "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * (vColor.g > 0.5 && vColor.r < 0.5 ? vec3(dot(uLocal, vec3(0.3, 0.59, 0.11))) : uLocal);\nif (vColor.r > 0.5) { reflectedLight.directSpecular *= uTint; reflectedLight.indirectSpecular *= uTint; }",
     )
     .replace(
       "#include <opaque_fragment>",
       `float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-      if (vColor.g > 0.5) {
+      // (rubber is the green vertices; the rim face is white, so test red too: it was being drained with the rubber,
+      // which is why gold and black rims looked chrome)
+      if (vColor.g > 0.5 && vColor.r < 0.5) {
         // rubber stays near-black and neutral under coloured arena light: a grey rim sheen, the colour mostly drained
         outgoingLight += 0.12 * vec3(dot(uRim, vec3(0.3, 0.59, 0.11))) * fres;
         outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), 0.75);
-      } else outgoingLight += 0.6 * uRim * fres;
+      } else outgoingLight += 0.6 * uRim * fres * (vColor.r > 0.5 ? uTint : vec3(1.0));
       #include <opaque_fragment>`,
     )
     .replace(
@@ -259,11 +263,12 @@ export function tyreMaterial(
     uRim: lights?.uRim ?? { value: new THREE.Color(0, 0, 0) },
   };
   m.userData.u = u;
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
     Object.assign(sh.uniforms, u);
     patchFragment(sh, "uniform vec3 uTint, uLocal, uRim;\nuniform float uBlur;");
   };
-  m.customProgramCacheKey = () => "carwheel2";
+  m.customProgramCacheKey = () => "carwheel3";
   return m;
 }
 
@@ -272,7 +277,8 @@ export function tyreMaterial(
 export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial {
   const m = tyreMaterial(rims, new THREE.Color());
   const flat = "vec3 uTint, uLocal, uRim;\nflat varying float uBlur, uNormal;";
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
     sh.uniforms.uTyre = { value: alb };
     sh.vertexShader = sh.vertexShader
       .replace(
@@ -305,7 +311,7 @@ export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial 
       THREE.ShaderChunk.normal_fragment_maps.replace("normalScale", "vec2(uNormal)"),
     );
   };
-  m.customProgramCacheKey = () => "carwheels";
+  m.customProgramCacheKey = () => "carwheels2";
   return m;
 }
 

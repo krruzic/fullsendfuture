@@ -4,7 +4,7 @@ row of 4 views per item (3/4 front, left side, front, back) for the Nano Banana 
 blender -b --python tools/blender/weapon_greybox.py -- <out_dir> [item ...]
 Writes <out_dir>/<id>/grey_<view>.png. Item frame (the game's): x left, y up, z forward, origin = the bottom centre of
 the mount (it sits on the car's roof); Blender gets (x, -z, y). Each primitive belongs to a named part (base, spin,
-drum, dish, missile_0..2, mine_0..2, coils, ram, tubes, ...) and zone: paint (team colour, red in the sheets),
+drum, dish, missile_0..2, gate, coils, ram, tubes, ...) and zone: paint (team colour, red in the sheets),
 glow (emissive, magenta in the sheets), metal, dark, chrome. Muzzles are named points.
 """
 import math
@@ -32,7 +32,7 @@ POWERS = ["repair", "shield", "invis"]
 WORLD = ["landmine"]
 ITEMS = WEAPONS + POWERS + WORLD
 # greybox / concept only (alternatives that never reach the game's model set)
-CONCEPT_ONLY = ["pea2", "rocket2", "rocket3", "repair2", "repair3"]
+CONCEPT_ONLY = ["pea2", "rocket2", "rocket3", "repair2", "repair3", "mine2", "mine3"]
 
 
 def B(x, y, z):
@@ -53,6 +53,12 @@ def mat(name):
 
 
 AXIS = {"x": Euler((0, math.pi / 2, 0)), "y": Euler((0, 0, 0)), "z": Euler((math.pi / 2, 0, 0))}
+
+
+def rot_tilt(k, c):
+    """A point of the tilted build in the item's frame."""
+    k.point("_", c)
+    return k.points.pop("_")
 
 
 class Kit:
@@ -279,25 +285,43 @@ def sonic(k):
     k.tilt = None
 
 
+MINE_TILT = 22  # degrees the dropper's mines lean back (src/view/weapons.ts MINE_TILT)
+
+
 def mine(k):
-    k.mount(0.86, 0.9, z=-0.05)
-    k.box("base", "paint", (0, 0.32, -0.05), (0.66, 0.36, 0.7), bevel=0.04)
-    k.box("base", "dark", (0, 0.24, -0.5), (0.4, 0.2, 0.3), bevel=0.02, rot=(math.radians(-18), 0, 0))
-    k.box("hatch", "metal", (0, 0.24, -0.66), (0.42, 0.22, 0.04), bevel=0.01)
-    k.box("hatch", "glow", (0, 0.24, -0.685), (0.3, 0.04, 0.01), bevel=0.0)
-    k.cyl("base", "dark", (0, 0.52, 0.02), 0.3, 0.04, axis="y", verts=20)
-    for a in range(4):
-        ang = a * math.pi / 2 + math.pi / 4
-        k.cyl("base", "chrome", (math.cos(ang) * 0.29, 0.72, 0.02 + math.sin(ang) * 0.29), 0.02, 0.42, axis="y", verts=6)
-    k.cyl("base", "dark", (0, 0.94, 0.02), 0.31, 0.03, axis="y", verts=20)
-    for i in range(3):
-        p = f"mine_{i}"
-        y = 0.6 + i * 0.12
-        k.cyl(p, "metal", (0, y, 0.02), 0.25, 0.09, axis="y", verts=16, bevel=0.015)
-        k.cyl(p, "glow", (0, y + 0.05, 0.02), 0.06, 0.02, axis="y", verts=10)
-        k.pivot(p, (0, y, 0.02), axis=(0, 1, 0))
-    k.pivot("hatch", (0, 0.35, -0.66), axis=(1, 0, 0))
-    k.point("muzzle", (0, 0.2, -0.72))
+    """The mine dropper on the rear bumper (not the roof): a hazard-striped back plate leaning over the tail, an open
+    magazine between two side walls and a claw gate at its foot (`gate` swings down to let one go). It carries no
+    mines itself: the game hangs the dropped mine's own model on the seats (0 = the next one, facing back, 1 and 2
+    shingled above it). Origin = the plate's back where the two arms leave it for the bumper, +z into the car."""
+    for sx in (0.3, -0.3):
+        k.box("base", "dark", (sx, -0.06, 0.27), (0.12, 0.14, 0.66), bevel=0.02)
+    k.tilt = ((0, 0, 0), math.radians(MINE_TILT))
+    k.box("base", "hazard", (0, 0.13, -0.045), (1.2, 0.5, 0.03), bevel=0.0)
+    k.box("base", "dark", (0, 0.13, -0.015), (1.26, 0.56, 0.035), bevel=0.01)
+    for y in (0.4, -0.14):
+        k.box("base", "metal", (0, y, -0.035), (1.3, 0.055, 0.075), bevel=0.012)
+    for sx in (0.625, -0.625):
+        k.box("base", "metal", (sx, 0.13, -0.035), (0.055, 0.56, 0.075), bevel=0.012)
+    # the magazine: side walls with an inner guide lip, a floor behind the next mine
+    for sx in (0.375, -0.375):
+        k.box("base", "metal", (sx, -0.03, -0.19), (0.05, 0.76, 0.3), bevel=0.015)
+        k.box("base", "dark", (sx, -0.06, -0.37), (0.07, 0.46, 0.06), bevel=0.012)
+        k.cyl("base", "chrome", (sx * 1.13, -0.14, -0.26), 0.03, 0.34, axis="y", verts=10)
+        k.cyl("base", "dark", (sx * 1.13, 0.0, -0.26), 0.042, 0.2, axis="y", verts=10)
+    k.box("base", "dark", (0, -0.2, -0.14), (0.72, 0.26, 0.2), bevel=0.015)
+    # the gate: a shaft across the foot, two claws hooked over the next mine's lower edge
+    k.cyl("gate", "chrome", (0, -0.37, -0.27), 0.03, 0.86, axis="x", verts=12)
+    for sx in (0.17, -0.17):
+        k.box("gate", "metal", (sx, -0.37, -0.36), (0.09, 0.07, 0.2), bevel=0.012)
+        k.box("gate", "metal", (sx, -0.3, -0.45), (0.09, 0.2, 0.045), bevel=0.012)
+    k.pivot("gate", rot_tilt(k, (0, -0.37, -0.27)), axis=(1, 0, 0))
+    for i, (y, z) in enumerate(((0.0, -0.29), (0.14, -0.175), (0.28, -0.06))):
+        k.point(f"seat_{i}", (0, y, z))
+    k.point("muzzle", (0, 0.0, -0.365))
+    k.tilt = None
+
+
+mine2 = mine3 = mine
 
 
 def plasma(k):
@@ -496,8 +520,10 @@ def render(k, out, size=1024):
     scene.collection.objects.link(cam)
     scene.camera = cam
     d = 20
+    # the mine dropper is looked at from behind
+    q34 = Vector((0.75, 1.0 if k.item.startswith("mine") else -1.0, 0.6))
     views = {
-        "q34": (mid + Vector((0.75, -1.0, 0.6)).normalized() * d, False),
+        "q34": (mid + q34.normalized() * d, False),
         "side": (mid + Vector((d, 0, 0)), True),
         "front": (mid + Vector((0, -d, 0)), True),
         "back": (mid + Vector((0, d, 0)), True),

@@ -464,3 +464,22 @@
 | 2026-12-24T18:09 | google/nano-banana-3/edit | 4K | $0.1433 | tex4: walls height map |
 | 2026-12-24T18:35 | google/nano-banana-3 | 4K | $0.1413 | tex4: leftovers sheet (paint, dado, cold concrete, wall tops) |
 | 2026-12-24T18:37 | google/nano-banana-3/edit | 4K | $0.1437 | tex4: leftovers height map |
+| 2026-12-27T02:58 | google/nano-banana-3/edit | 2K | $0.0676 | livery: special mockups sheet 4 |
+| 2026-12-27T02:58 | google/nano-banana-3/edit | 4K | $0.1426 | livery: special mockups sheet 2 |
+| 2026-12-27T02:58 | google/nano-banana-3/edit | 4K | $0.1446 | livery: special mockups sheet 1 |
+| 2026-12-27T02:58 | google/nano-banana-3/edit | 4K | $0.1458 | livery: special mockups sheet 3 |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1446 | livery: special pip painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1442 | livery: special cabbie painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1448 | livery: special brawler painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1456 | livery: special sandstorm painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1447 | livery: special hauler painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1466 | livery: special stomper painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1449 | livery: special freighter painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1455 | livery: special vortex painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1462 | livery: special apex painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1455 | livery: special inferno painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1447 | livery: special glider painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1458 | livery: special monarch painted on its square-on views |
+| 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1446 | livery: special interceptor painted on its square-on views |
+| 2026-12-27T04:13 | google/nano-banana-3/edit | 4K | $0.1438 | weapon: concept sheet 7 (mine, mine2, mine3) |
+| 2026-12-27T04:15 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | weapon: mine mesh |

@@ -1,5 +1,5 @@
 {
-  "_about": "The 13 cars (docs/cars.md). `tune` overrides data/tuning.json's `car` section for that car (physics frame: +Z forward, +X left, origin = centre of mass); `body` is the visual body box (length, width, height above the floor of the body, i.e. without wheels) the model is fitted to; `mount` is where the roof weapon sits (car frame, the bottom centre of its mount) and its scale, `frontMount` the same for the battering ram on the nose (docs/weapons.md); `zones` names the 3 paint zones; `arms` (exposed-wheel suspension: body anchor half-x and height, front / back) and `wing` (glide wing hinge overrides: y, z, scale) are view-only; `rim` is the default rim design (0-8), `tyreWidth` the tyre width / radius. Battle profile (docs/decisions.md 'Parts and car profiles'): `tune` also sets the car's `hp`, `bash`, `wheelHold`, `wingLift`, `wingControl`, `iceGrip` (and a little `topSpeed` / `driveForce`); `strong` / `weak` are the car select's strength and weakness; `frame` is the weight class (docs only).",
+  "_about": "The 13 cars (docs/cars.md). `tune` overrides data/tuning.json's `car` section for that car (physics frame: +Z forward, +X left, origin = centre of mass); `body` is the visual body box (length, width, height above the floor of the body, i.e. without wheels) the model is fitted to; `mount` is where the roof weapon sits (car frame, the bottom centre of its mount) and its scale, `frontMount` the same for the battering ram on the nose, `rearMount` for the mine dropper on the rear bumper (docs/weapons.md); `zones` names the 3 paint zones; `arms` (exposed-wheel suspension: body anchor half-x and height, front / back) and `wing` (glide wing hinge overrides: y, z, scale) are view-only; `rim` is the default rim design (0-8), `tyreWidth` the tyre width / radius. Battle profile (docs/decisions.md 'Parts and car profiles'): `tune` also sets the car's `hp`, `bash`, `wheelHold`, `wingLift`, `wingControl`, `iceGrip` (and a little `topSpeed` / `driveForce`); `strong` / `weak` are the car select's strength and weakness; `frame` is the weight class (docs only).",
   "cars": [
     {
       "id": "vortex",
@@ -14,6 +14,7 @@
       "body": [4.5, 2.0, 1.05],
       "mount": { "at": [0, 0.3, -0.45], "scale": 1.34 },
       "frontMount": { "at": [0, -0.39, 2.15], "scale": 0.97 },
+      "rearMount": { "at": [0, -0.3, -2.27], "scale": 0.82 },
       "zones": ["body", "stripe / wing", "trim"],
       "tune": { "mass": 1150, "driveForce": 17100, "brakeForce": 31500, "airDrag": 1.137, "length": 4.5, "width": 2.0, "height": 1.05, "wheelX": 0.86, "wheelFront": 1.42, "wheelBack": -1.4, "wheelRadius": 0.37, "grip": 2.68, "hp": 95, "wheelHold": 0.9, "wingLift": 1.1, "wingControl": 1.05, "topSpeed": 104 }
     },
@@ -30,6 +31,7 @@
       "body": [4.7, 2.0, 1.2],
       "mount": { "at": [0, 0.44, -0.62], "scale": 1.34 },
       "frontMount": { "at": [0, -0.4, 2.41], "scale": 0.97 },
+      "rearMount": { "at": [0, -0.32, -2.5], "scale": 0.86 },
       "zones": ["body", "hood / roof", "trim"],
       "tune": { "mass": 1450, "driveForce": 19900, "brakeForce": 38500, "airDrag": 1.322, "length": 4.7, "width": 2.0, "height": 1.2, "wheelX": 0.88, "wheelFront": 1.5, "wheelBack": -1.42, "wheelRadius": 0.39, "rearWheelScale": 1.08, "driveRear": 0.82, "gripRear": 0.94, "inertiaScale": 1.2, "hp": 105, "bash": 1.1, "wingLift": 0.8, "wingControl": 0.9, "iceGrip": 0.85 }
     },
@@ -46,6 +48,7 @@
       "body": [3.6, 1.8, 1.3],
       "mount": { "at": [0, 0.89, -0.7], "scale": 1.15 },
       "frontMount": { "at": [0, -0.4, 1.77], "scale": 0.87 },
+      "rearMount": { "at": [0, -0.24, -1.89], "scale": 0.8 },
       "zones": ["body", "roof / pod", "trim"],
       "tune": { "mass": 980, "driveForce": 15500, "brakeForce": 27500, "airDrag": 1.024, "length": 3.6, "width": 1.8, "height": 1.3, "wheelX": 0.8, "wheelFront": 1.12, "wheelBack": -1.1, "wheelRadius": 0.34, "yawInertiaScale": 0.85, "steerHigh": 11, "driveRear": 0.45, "hp": 90, "bash": 0.9, "wheelHold": 0.85, "wingLift": 1.15, "wingControl": 1.25 }
     },
@@ -62,6 +65,7 @@
       "body": [4.6, 1.95, 1.25],
       "mount": { "at": [0, 0.65, -0.5], "scale": 1.34 },
       "frontMount": { "at": [0, -0.41, 2.35], "scale": 0.95 },
+      "rearMount": { "at": [0, -0.28, -2.34], "scale": 0.86 },
       "zones": ["body", "doors / roof", "trim"],
       "tune": { "mass": 1300, "driveForce": 18600, "brakeForce": 35000, "airDrag": 1.231, "length": 4.6, "width": 1.95, "height": 1.25, "wheelX": 0.86, "wheelFront": 1.45, "wheelBack": -1.38, "wheelRadius": 0.38, "hp": 100, "bash": 1.2, "wingLift": 0.9 }
     },
@@ -78,6 +82,7 @@
       "body": [4.9, 2.05, 1.5],
       "mount": { "at": [0, 0.73, -0.33], "scale": 1.34 },
       "frontMount": { "at": [0, -0.43, 2.53], "scale": 0.99 },
+      "rearMount": { "at": [0, -0.34, -2.55], "scale": 0.86 },
       "zones": ["body", "cab / bed", "trim"],
       "tune": { "mass": 1550, "driveForce": 20800, "brakeForce": 41000, "airDrag": 1.38, "length": 4.9, "width": 2.05, "height": 1.5, "wheelX": 0.9, "wheelFront": 1.6, "wheelBack": -1.45, "wheelRadius": 0.42, "suspRest": 0.66, "springHz": 1.42, "gripRear": 0.96, "inertiaScale": 1.25, "hp": 105, "bash": 1.2, "wheelHold": 1.15, "wingControl": 0.85 }
     },
@@ -96,6 +101,7 @@
       "body": [4.5, 2.2, 1.45],
       "mount": { "at": [0, 1.08, -0.17], "scale": 1.41 },
       "frontMount": { "at": [0, -0.11, 2.18], "scale": 1.07 },
+      "rearMount": { "at": [0, -0.06, -2.26], "scale": 0.95 },
       "zones": ["body", "cage / bed", "trim"],
       "tune": { "mass": 1700, "driveForce": 22100, "brakeForce": 44000, "airDrag": 1.465, "length": 4.5, "width": 2.25, "height": 1.6, "wheelX": 1.02, "wheelFront": 1.45, "wheelBack": -1.4, "wheelRadius": 0.6, "wheelY": 0.05, "suspRest": 0.74, "springHz": 1.3, "damping": 0.4, "grip": 2.5, "steerHigh": 9, "inertiaScale": 1.3, "hp": 115, "bash": 1.05, "wheelHold": 1.6, "wingLift": 0.8, "wingControl": 0.8, "iceGrip": 1.3 }
     },
@@ -112,6 +118,7 @@
       "body": [4.6, 2.1, 0.95],
       "mount": { "at": [0, 0.18, -0.35], "scale": 1.34 },
       "frontMount": { "at": [0, -0.33, 2.11], "scale": 1.02 },
+      "rearMount": { "at": [0, -0.25, -2.42], "scale": 0.86 },
       "zones": ["body", "pods / fins", "trim"],
       "tune": { "mass": 1100, "driveForce": 16700, "brakeForce": 30500, "airDrag": 1.104, "length": 4.6, "width": 2.1, "height": 0.95, "wheelX": 0.86, "wheelFront": 1.45, "wheelBack": -1.42, "wheelRadius": 0.35, "grip": 2.52, "slideGrip": 0.88, "hp": 95, "bash": 0.9, "wheelHold": 0.9, "wingLift": 1.5, "wingControl": 1.25, "iceGrip": 0.85 }
     },
@@ -129,6 +136,7 @@
       "body": [3.9, 1.85, 1.4],
       "mount": { "at": [0, 0.72, -0.13], "scale": 1.28 },
       "frontMount": { "at": [0, -0.41, 1.85], "scale": 0.9 },
+      "rearMount": { "at": [0, -0.38, -1.99], "scale": 0.84 },
       "zones": ["tub", "cage", "trim"],
       "tune": { "mass": 950, "driveForce": 15100, "brakeForce": 27000, "airDrag": 1.004, "length": 3.9, "width": 2.0, "height": 1.35, "wheelX": 0.92, "wheelFront": 1.32, "wheelBack": -1.28, "wheelRadius": 0.45, "suspRest": 0.7, "springHz": 1.35, "damping": 0.38, "slideGrip": 0.9, "grip": 2.5, "hp": 95, "bash": 0.9, "wheelHold": 1.3, "wingLift": 1.15, "wingControl": 1.1, "iceGrip": 1.5 }
     },
@@ -145,6 +153,7 @@
       "body": [4.8, 2.05, 1.85],
       "mount": { "at": [0, 1.09, -0.3], "scale": 1.41 },
       "frontMount": { "at": [0, -0.41, 2.44], "scale": 0.99 },
+      "rearMount": { "at": [0, -0.15, -2.94], "scale": 0.86 },
       "zones": ["body", "side panel", "trim"],
       "tune": { "mass": 1650, "driveForce": 21700, "brakeForce": 43000, "airDrag": 1.437, "length": 4.8, "width": 2.05, "height": 1.85, "wheelX": 0.88, "wheelFront": 1.55, "wheelBack": -1.45, "wheelRadius": 0.39, "springHz": 1.6, "inertiaScale": 1.3, "grip": 2.55, "hp": 115, "wheelHold": 1.2, "wingLift": 0.7, "wingControl": 0.75 }
     },
@@ -161,6 +170,7 @@
       "body": [4.3, 1.85, 1.2],
       "mount": { "at": [0, 0.38, -0.9], "scale": 1.2 },
       "frontMount": { "at": [0, -0.49, 2.07], "scale": 0.9 },
+      "rearMount": { "at": [0, -0.34, -2.35], "scale": 0.86 },
       "zones": ["body", "fenders", "trim"],
       "tune": { "mass": 1200, "driveForce": 19300, "brakeForce": 33000, "airDrag": 1.169, "length": 4.3, "width": 1.9, "height": 1.2, "wheelX": 0.84, "wheelFront": 1.5, "wheelBack": -1.3, "wheelRadius": 0.34, "rearWheelScale": 1.3, "driveRear": 0.9, "gripRear": 0.95, "topSpeed": 96, "hp": 95, "wingLift": 0.9, "wingControl": 0.95, "iceGrip": 0.85 }
     },
@@ -177,6 +187,7 @@
       "body": [5.2, 2.05, 1.2],
       "mount": { "at": [0, 0.49, -0.63], "scale": 1.34 },
       "frontMount": { "at": [0, -0.35, 2.62], "scale": 0.99 },
+      "rearMount": { "at": [0, -0.26, -2.88], "scale": 0.86 },
       "zones": ["body", "roof / fins", "trim"],
       "tune": { "mass": 1600, "driveForce": 21300, "brakeForce": 42000, "airDrag": 1.409, "length": 5.2, "width": 2.05, "height": 1.2, "wheelX": 0.88, "wheelFront": 1.7, "wheelBack": -1.6, "wheelRadius": 0.39, "springHz": 1.38, "damping": 0.38, "grip": 2.52, "yawInertiaScale": 1.1, "hp": 100, "bash": 1.15, "wheelHold": 1.1, "wingControl": 0.85, "topSpeed": 105 }
     },
@@ -194,6 +205,7 @@
       "body": [4.7, 1.5, 0.95],
       "mount": { "at": [0, 0.05, -0.85], "scale": 1.05 },
       "frontMount": { "at": [0, -0.49, 2.39], "scale": 0.73 },
+      "rearMount": { "at": [0, -0.39, -2.44], "scale": 0.72 },
       "zones": ["nose / sidepods", "wings", "trim"],
       "tune": { "mass": 900, "driveForce": 14600, "brakeForce": 25500, "airDrag": 0.969, "length": 4.7, "width": 2.0, "height": 0.95, "wheelX": 0.92, "wheelFront": 1.65, "wheelBack": -1.35, "wheelRadius": 0.37, "rearWheelScale": 1.1, "suspRest": 0.56, "springHz": 1.8, "grip": 2.8, "downforce": 0.4, "hp": 95, "bash": 0.9, "wheelHold": 0.7, "wingControl": 1.15 }
     },
@@ -210,6 +222,7 @@
       "body": [4.5, 1.95, 1.45],
       "mount": { "at": [0, 0.76, 0.1], "scale": 1.25 },
       "frontMount": { "at": [0, -0.33, 2.35], "scale": 0.95 },
+      "rearMount": { "at": [0, -0.28, -2.33], "scale": 0.86 },
       "zones": ["body", "checker band / roof", "trim"],
       "tune": { "mass": 1350, "driveForce": 19000, "brakeForce": 36500, "airDrag": 1.262, "length": 4.5, "width": 1.95, "height": 1.45, "wheelX": 0.86, "wheelFront": 1.45, "wheelBack": -1.38, "wheelRadius": 0.38, "inertiaScale": 1.2, "hp": 105, "bash": 1.1, "wheelHold": 1.1, "wingLift": 0.85, "wingControl": 0.9, "iceGrip": 1.05 }
     }

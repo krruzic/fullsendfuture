@@ -12,6 +12,8 @@ export interface Lightmap {
   tex: THREE.Texture;
   range: number;
   exposure: number;
+  /** The key light's direct part is not in it (src/view/gfx/shadows.ts adds it live). */
+  base: boolean;
   /** Where the light comes from (world direction, rgb) and ambient occlusion (a), at half size; null: not baked. */
   dir: THREE.Texture | null;
   /** Baked light (linear rgb, before exposure) on the surface below p, or null off the map. */
@@ -30,7 +32,7 @@ interface Baked {
 /** The last arena's bake: fetched, decoded and uploaded once however many matches are built on it (the boot game and
  * the title's battle, a rematch); another arena's replaces it. The decoded image (16 MB) is closed once it is on
  * the GPU. The MOBILE preset (TEX.lite) takes the build's half-size map. */
-let baked: { key: string; data: Promise<Baked> } | null = null;
+let baked: { name: string; key: string; data: Promise<Baked> }[] = [];
 
 async function image(file: string): Promise<ImageBitmap> {
   const blob = await (await fetch(assetUrl(file))).blob();
@@ -54,11 +56,16 @@ function dataTex(bmp: ImageBitmap): THREE.Texture {
   return tex;
 }
 
-function bake(name: string, S: number): Promise<Baked> {
+function bake(name: string, S: number, base: boolean): Promise<Baked> {
   const lite = TEX.lite && import.meta.env.PROD;
-  const key = `${name}${lite ? ".m" : ""}`;
-  if (baked?.key === key) return baked.data;
-  void baked?.data.then((b) => (b.tex.dispose(), b.dir?.tex.dispose())).catch(() => undefined);
+  const file0 = base ? `${name}.b` : name;
+  const key = `${file0}${lite && !base ? ".m" : ""}`;
+  const had = baked.find((b) => b.key === key);
+  if (had) return had.data;
+  // (both maps of one arena may be in use: the shadows switched on or off during a battle)
+  for (const old of baked.filter((b) => b.name !== name))
+    void old.data.then((b) => (b.tex.dispose(), b.dir?.tex.dispose())).catch(() => undefined);
+  baked = baked.filter((b) => b.name === name);
   const data = (async () => {
     const dir = image(`light/${key}.d.${import.meta.env.PROD ? "webp" : "png"}`)
       .then(async (b) => {
@@ -69,7 +76,7 @@ function bake(name: string, S: number): Promise<Baked> {
         return { tex: await upload(dataTex(b)), px };
       })
       .catch(() => null);
-    const meta = (await (await fetch(assetUrl(`light/${name}.json`))).json()) as Baked["meta"];
+    const meta = (await (await fetch(assetUrl(`light/${file0}.json`))).json()) as Baked["meta"];
     // the release build ships the bakes as lossless WebP (vite.config.ts), a third smaller than the PNGs
     const file = `light/${key}.${import.meta.env.PROD ? "webp" : "png"}`;
     const bmp = await image(file);
@@ -79,27 +86,28 @@ function bake(name: string, S: number): Promise<Baked> {
     const tex = await upload(dataTex(bmp));
     return { meta, tex, dir: await dir, px: g.getImageData(0, 0, S, S).data };
   })();
-  baked = { key, data };
+  baked.push({ name, key, data });
   data.catch(() => {
-    if (baked?.data === data) baked = null;
+    baked = baked.filter((b) => b.data !== data);
   });
   return data;
 }
 
 /** Starts fetching an arena's light map ahead of the match that uses it (the last arena's goes). */
-export function fetchLightmap(name: string, size: number): void {
-  void bake(name, size >> 1).catch(() => undefined);
+export function fetchLightmap(name: string, size: number, base = false): void {
+  void bake(name, size >> 1, base).catch(() => undefined);
 }
 
-export async function loadLightmap(arena: Arena, geo: ArenaGeo): Promise<Lightmap | null> {
+/** `base`: the map without its key light's direct part; the whole one where there is none that fits. */
+export async function loadLightmap(arena: Arena, geo: ArenaGeo, base = false): Promise<Lightmap | null> {
   const name = arena.def.name;
   try {
     const { layout, probe } = geo;
     const S = layout.size >> 1;
-    const { meta, tex, dir, px } = await bake(name, S);
+    const { meta, tex, dir, px } = await bake(name, S, base);
     if (meta.hash !== geo.hash || meta.size !== layout.size || Math.abs(meta.density - layout.density) > 1e-3) {
-      console.warn(`lightmap for ${name} is stale (pnpm bake ${name})`);
-      return null;
+      console.warn(`lightmap for ${name}${base ? " without its key" : ""} is stale (pnpm bake ${name})`);
+      return base ? loadLightmap(arena, geo) : null;
     }
     const { uv, xyz } = probe;
     const range = meta.range;
@@ -108,6 +116,7 @@ export async function loadLightmap(arena: Arena, geo: ArenaGeo): Promise<Lightma
       dir: dir?.tex ?? null,
       range,
       exposure: meta.exposure ?? 1,
+      base,
       lightAt(p, out, dirOut) {
         const hit = arena.world.raycast({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 30);
         if (!hit) return null;
@@ -163,6 +172,6 @@ export async function loadLightmap(arena: Arena, geo: ArenaGeo): Promise<Lightma
     };
   } catch (e) {
     console.warn(`no lightmap for ${name}`, e);
-    return null;
+    return base ? loadLightmap(arena, geo) : null;
   }
 }

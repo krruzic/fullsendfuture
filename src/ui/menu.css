@@ -436,6 +436,12 @@
   -webkit-mask: url(/ui2/liveries.png) 0 0 / 800% 100% no-repeat;
   mask: url(/ui2/liveries.png) 0 0 / 800% 100% no-repeat;
 }
+#fe .liv.special {
+  -webkit-mask: none;
+  mask: none;
+  width: 28px;
+  clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 96%, 50% 72%, 19% 96%, 31% 58%, 0 36%, 38% 36%);
+}
 #fe .liv.none {
   -webkit-mask: none;
   mask: none;

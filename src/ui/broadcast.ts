@@ -123,6 +123,7 @@ export function planEl(index: number, color?: string, cls = "plan"): HTMLSpanEle
 const LIV_ORDER = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
 /** A livery's shape (or a dash for none). */
 export function liveryEl(id: string | null): HTMLSpanElement {
+  if (id === "special") return h("span", "liv special");
   const i = id ? LIV_ORDER.indexOf(id) : -1;
   if (i < 0) return h("span", "liv none");
   return h("span", {

@@ -44,7 +44,7 @@ KEEP = {
     "grenade": ["drum", "barrel"],
     "missile": ["missile_0", "missile_1", "missile_2"],
     "sonic": ["dish"],
-    "mine": ["mine_0", "mine_1", "mine_2", "hatch"],
+    "mine": ["gate"],
     "plasma": [],
     "rocket": ["tube", "warhead"],
     "landmine": ["spikes"],
@@ -61,7 +61,7 @@ CUT = 0.145
 CUT_AT = {"missile": 0.19}
 # cut a little higher than the drop where the pad's top left a skin over the turret ring (the origin and muzzles stay)
 CUT_EXTRA = {"plasma": 0.025, "sonic": 0.02}
-ROOF = {"pea", "gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket"}
+ROOF = {"pea", "gatling", "grenade", "missile", "sonic", "plasma", "rocket"}
 
 
 def cut_base(o, cut):
@@ -153,6 +153,64 @@ def import_tripo(item):
         bpy.data.objects.remove(e)
     o.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
     return o
+
+
+def open_magazine(o):
+    """Tripo filled the mine dropper's magazine in (its front view shows no depth): cut the block out between the side
+    walls down to the back plate and line the hole with the plate's stripes and dark walls. Coordinates before the
+    greybox's MINE_TILT: x, t up the plate, z out of it (rear = negative)."""
+    X, T0, T1, Z0, Z1 = 0.345, -0.07, 0.385, -0.078, -0.33
+    lean = Matrix.Rotation(math.radians(gb.MINE_TILT), 4, "X")
+    o.data.transform(lean.inverted())
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for co, no in (((X, 0, 0), (1, 0, 0)), ((-X, 0, 0), (1, 0, 0)), ((0, 0, T0), (0, 0, 1)), ((0, -Z0, 0), (0, 1, 0))):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+    inside = [f for f in bm.faces if (c := f.calc_center_median()) and abs(c.x) < X and c.z > T0 and c.y > -Z0]
+    bmesh.ops.delete(bm, geom=inside, context="FACES")
+    uv = bm.loops.layers.uv.active
+    n = 10
+
+    def panel(at, slot):
+        """An n x n grid over (u, v) in 0..1."""
+        vs = [[bm.verts.new(gb.B(*at(i / n, j / n))) for j in range(n + 1)] for i in range(n + 1)]
+        for i in range(n):
+            for j in range(n):
+                f = bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
+                f.material_index = slot
+                for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                    l[uv].uv = (a / n, b / n)
+
+    plate, dark = len(o.data.materials), len(o.data.materials) + 1
+    panel(lambda u, v: (X - 2 * X * u, T0 + (T1 - T0) * v, Z0), plate)
+    panel(lambda u, v: (X - 2 * X * u, T0, Z1 * 0.75 + (Z0 - Z1 * 0.75) * v), dark)
+    panel(lambda u, v: (X, T0 + (T1 - 0.04 - T0) * v, Z1 + (Z0 - Z1) * u), dark)
+    panel(lambda u, v: (-X, T0 + (T1 - 0.04 - T0) * v, Z0 + (Z1 - Z0) * u), dark)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.transform(lean)
+    w, h = 512, 336
+    yy, xx = np.mgrid[0:h, 0:w]
+    band = np.floor(((X - 2 * X * xx / w) + T0 + (T1 - T0) * yy / h) / 0.13) % 2
+    stripes = np.where(band[:, :, None] > 0, (0.75, 0.55, 0.05), (0.13, 0.13, 0.135))
+    for name, px in (("stripes", stripes), ("dark", np.full((8, 8, 3), 0.17))):
+        img = bpy.data.images.new(name, px.shape[1], px.shape[0])
+        img.pixels[:] = np.concatenate([px, np.ones((*px.shape[:2], 1))], 2).astype(np.float32).ravel()
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        t = m.node_tree.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        bsdf = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+        m.node_tree.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        o.data.materials.append(m)
+
+
+def fresh_hazard(px):
+    """Hazard paint that reads from the chase camera: the worn yellow and black stripes pulled apart."""
+    mx, mn = px.max(2), px.min(2)
+    k = smooth(0.35, 0.6, (mx - mn) / np.maximum(mx, 1e-4)) * smooth(0.25, 0.45, mx) * (px[:, :, 0] > px[:, :, 2])
+    yellow = np.array((1.0, 0.74, 0.06), np.float32) * np.clip(mx * 1.35, 0, 1)[:, :, None]
+    return px * (1 - k[:, :, None]) + yellow * k[:, :, None]
 
 
 def push_pull(rgb, valid):
@@ -403,7 +461,11 @@ def build_item(item, cell, atlas, mask, scene_items):
         o = import_tripo(item)
         fit(o, info["mn"], info["mx"])
         if item in REBAKE:
+            if item == "mine":
+                open_magazine(o)
             o, rgb = rebake(item, o)
+            if item == "mine":
+                rgb = fresh_hazard(rgb)
             alb, msk = split_rgb(rgb)
         else:
             tex = next(n for n in o.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")

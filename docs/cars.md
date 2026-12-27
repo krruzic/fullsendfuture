@@ -41,9 +41,23 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   from a 16-colour palette (`PALETTE` in src/view/carModels.ts). The texture keeps a grey shade where the paint goes
   and the mask holds the three zone weights; the shader multiplies the chosen colour by the shade. In a match zone 1
   is the team colour by default (`?paint=red-white-gunmetal,...` per player).
-- **Liveries** (8, any car): flames, stripes, checks, camo, number, split, chevrons, lightning
-  (public/models/cars/liveries.webp, an alpha atlas). Projected in the car's own space, on the sides (length x
-  height) and the top (length x width), drawn over zone 1 in the zone 2 colour (`?livery=flames,none,...`).
+- **Liveries** (8, any car; src/view/liveries.ts): flames, stripes, checks, camo, number, split, chevrons, lightning,
+  in the zone 2 colour (black or white where that would not show; `?livery=flames,none,...`). A car wears a sheet of its
+  five square-on views (left, right, top, front, rear) in metres; the shader projects it back by the way the surface
+  faces. The designs are drawn in canvas to the body's anchors in `data/liveries.json` (door, bonnet, tail, flank band,
+  belt and sill, read off `tools/liveryortho.ts`' views), so they keep their size on every car and both flanks read the
+  right way round. Under a livery zone 2's doors, roofs and side panels join the body colour (`absorb`); wings, fins and
+  pods keep theirs (`keep`). The number is the seat's, in Big Shoulders. Review: `tools/liveryshots.ts <dir> [cars]
+  [liveries]` (car x livery x view grid).
+- **Special liveries** (livery `special`, one per car; src/view/specials.ts, tools/specials.py): a full-body sheet
+  (`special/<id>.webp`) over every paint zone, with its own colours for the wings and weapon mount. Freighter AMBULANCE,
+  Interceptor POLICE, Cabbie TAXI, Hauler WRECK & ROLL, Pip BIG SLICE, Stomper GATORJAW, Sandstorm DUNE RAID 7, Monarch
+  MOONLITE, Vortex ZAPRA GT 88, Brawler THUNDERPIPE 49, Inferno EIGHT BALL, Glider ORBITER OV-49, Apex FULL SEND WORKS.
+  Made by painting the approved mockup onto the car's square-on views with Nano Banana 3 (no lettering), taking the
+  render's light out, and laying words and emblems on from our fonts. Lamps: light bars and beacons flash (faster with a
+  rival close ahead or while firing) and light the ground near them, the taxi's sign goes dark on the wreck. A special
+  hides the player's paint, so its car stands in a glow of the player's or team's colour. About one CPU car in three
+  wears its special. Review: `tools/specialshots.ts`.
 - **Rims**: 9 designs (star, mesh, turbine, tri, steel, wire, blade, honeycomb, smoothie) x 3 finishes (chrome,
   gold, black) = 27 (`?rims=turbine-gold,...`); each car has a default design.
 - **Wheels** (src/view/tyres.ts): one closed lathe mesh per tyre part (stock radials, all-terrain, off-road, slicks,
@@ -104,7 +118,7 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
    wells land on the wheels), close small holes, collapse-decimate to ~11k triangles, hard edges at panel breaks +
    face-weighted normals, new UVs, bake the Tripo colour onto them (Cycles, 16 px margin + every gutter texel filled),
    split into albedo + zone mask, export Draco + webp to public/models/cars/ (`OUT=x` for another folder).
-5. `python3 tools/car_decals.py`: the rim and livery atlases from their Nano Banana sheets
+5. `python3 tools/car_decals.py`: the rim atlas and the menus' livery icons from their Nano Banana sheets
    (`cargen sheet rims|liveries --prompt <file>`).
 6. Review: `node --experimental-transform-types tools/carshots.ts showroom|game|boom` with the dev server running
    (runs/cars/); `carshots close <dir> [ids] [tag]` shoots close-up / front 3/4 / side / rear / top per car

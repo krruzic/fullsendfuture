@@ -180,7 +180,7 @@ function groundTexture(arena: Arena, S: number): [THREE.CanvasTexture, THREE.Can
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.NoColorSpace;
     tex.flipY = false;
-    tex.anisotropy = 8;
+    tex.anisotropy = 16;
     return tex;
   };
   return [asTex(out), asTex(wearMap(S, px, m, foot, arena))];

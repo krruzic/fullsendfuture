@@ -12,125 +12,12 @@ import { captureProbes, type ProbeSet } from "./probes.ts";
 import { prof } from "./prof.ts";
 import { syncMatrices, UniformsOnce } from "./submit.ts";
 import { Culler } from "./cull.ts";
-
-const quadVert = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
-// bloom: bright pass (soft threshold) into a quarter-size target, then a separable 9-tap blur, twice
-const brightFrag = `uniform sampler2D t; uniform vec2 px; uniform float expo; varying vec2 vUv;
-// a pixel that is not a number (seen from this card's driver, a frame in many thousands: tools/culltest.ts) stays one
-// pixel: blurred it would be a black square
-vec3 at(vec2 o) { vec3 c = texture2D(t, vUv + px * o).rgb;
-  return any(equal(floatBitsToUint(c) & 0x7f800000u, uvec3(0x7f800000u))) ? vec3(0.0) : c; }
-void main(){ vec3 c = vec3(0.0);
-  c += at(vec2(-1.0, -1.0)); c += at(vec2(1.0, -1.0));
-  c += at(vec2(-1.0, 1.0)); c += at(vec2(1.0, 1.0));
-  c *= 0.25;
-  // clamp what feeds the bloom (one blown-out pixel cluster must not flood a car), then a soft knee
-  // (levels as exposed: only what is well above a white wall in the light glows)
-  float l = max(c.r, max(c.g, c.b)) * expo;
-  c *= min(1.0, 6.0 / max(l, 1e-4)); l = min(l, 6.0);
-  float k = smoothstep(1.2, 3.2, l);
-  gl_FragColor = vec4(c * k, 1.0); }`;
-const blurFrag = `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
-void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227;
-  c += (texture2D(t, vUv + dir * 1.385).rgb + texture2D(t, vUv - dir * 1.385).rgb) * 0.316;
-  c += (texture2D(t, vUv + dir * 3.231).rgb + texture2D(t, vUv - dir * 3.231).rgb) * 0.07;
-  gl_FragColor = vec4(c, 1.0); }`;
-
-const copyFrag = "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }";
+import { Post, type AA } from "./post.ts";
+import { carMaskOn } from "./carMask.ts";
+import { SceneGfx } from "./gfx/index.ts";
 
 export type RenderCfg = typeof cfg;
 export const RENDER = cfg;
-
-const gradeFrag = /* glsl */ `
-uniform sampler2D tScene;
-uniform sampler2D tDepth;
-uniform sampler2D tBloom;
-uniform sampler2D tWide;
-uniform vec2 bloom;
-uniform float saturation;
-uniform float contrast;
-uniform float vignette;
-uniform vec4 expo;
-uniform vec3 tone; // how far the mids and the deep shade are brought down; the player's brightness
-uniform vec3 lift;
-uniform vec3 gain;
-uniform vec4 views[4];
-uniform int nViews;
-uniform vec4 flash[4];
-uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
-uniform float camFar[4];
-uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // colour + the most it hides; y0, 1 / h, density; sun dir + g; its colour
-varying vec2 vUv;
-// AgX (Troy Sobotka's display transform, Benjamin Wrensch's fit): bright colours run to white the way film does
-// instead of clipping to neon, the toe keeps detail in the shade
-vec3 agx(vec3 c) {
-  c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336,
-    0.0792237451477643, 0.0791661274605434, 0.879142973793104) * max(c, vec3(1e-7));
-  vec3 x = clamp((log2(max(c, vec3(1e-7))) + 12.47393) / 16.5, 0.0, 1.0);
-  vec3 x2 = x * x, x4 = x2 * x2;
-  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
-}
-vec3 agxOut(vec3 c) {
-  c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
-    -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
-  // (AgX's own 2.2 and the sRGB curve in one power; the curve's straight foot, below 0.0727 here, only where it is)
-  c = max(c, vec3(0.0));
-  vec3 s = 1.055 * pow(c, vec3(2.2 / 2.4)) - 0.055;
-  vec3 foot = step(c, vec3(0.07268));
-  return foot == vec3(0.0) ? s : mix(s, pow(c, vec3(2.2)) * 12.92, foot);
-}
-float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-void main() {
-  int vi = 0;
-  vec2 p = vUv;
-  for (int i = 0; i < 4; i++) {
-    if (i >= nViews) break;
-    vec2 q = (vUv - views[i].xy) / views[i].zw;
-    if (q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0) { vi = i; p = q; }
-  }
-  vec3 hdr = texture2D(tScene, vUv).rgb;
-  if (airH.z > 0.0) {
-    // the air: an exponential height haze between the eye and what is there, lit toward the sun / moon
-    float nr = camP[vi].w, fr = camFar[vi];
-    float d = texture2D(tDepth, vUv).r;
-    float z = nr * fr / max(fr - d * (fr - nr), 1e-4);
-    vec3 ray = camF[vi] + camR[vi] * (p.x * 2.0 - 1.0) + camU[vi] * (p.y * 2.0 - 1.0);
-    float len = length(ray);
-    float dist = min(z * len, 700.0);
-    ray /= len;
-    float dy = ray.y * dist * airH.y;
-    float od = airH.z * exp(-max(camP[vi].y - airH.x, 0.0) * airH.y) * (abs(dy) > 1e-3 ? (1.0 - exp(-clamp(dy, -8.0, 40.0))) / dy : 1.0) * max(dist - 24.0, 0.0);
-    float g = airS.w, mu = dot(ray, airS.xyz);
-    float ph = (1.0 - g) * (1.0 - g) * (1.0 - g) / pow(max(1.0 + g * g - 2.0 * g * mu, 1e-3), 1.5);
-    hdr = mix(hdr, airC.rgb + airSC * ph, (1.0 - exp(-od)) * airC.a);
-  }
-  hdr += texture2D(tBloom, vUv).rgb * bloom.x + texture2D(tWide, vUv).rgb * bloom.y;
-  hdr *= expo[vi];
-  // the arena's level: whatever is only lit goes down, the deep shade a little less (shapes stay), what shines (lamps,
-  // signs, fire: well above white) keeps its strength
-  float top = max(hdr.r, max(hdr.g, hdr.b));
-  hdr *= mix(mix(tone.y, tone.x, smoothstep(0.0, 0.12, top)), 1.0, smoothstep(1.2, 5.0, top)) * tone.z;
-  // per-arena grade in linear: highlight tint (gain), a tint in the shade (lift)
-  hdr = hdr * gain + lift * (1.0 - clamp(hdr * 3.0, 0.0, 1.0)) * 0.12;
-  vec2 dv = p - 0.5;
-  hdr *= 1.0 - dot(dv, dv) * vignette;
-  // the look, on AgX's log-ish values: contrast about middle grey, saturation
-  vec3 c = agx(hdr);
-  // (an S about the middle: shade goes down and lights go up; a plain power only pulls everything down, flat)
-  c = clamp(c, 0.0, 1.0);
-  vec3 up = step(0.5, c), bend = 0.5 * pow(mix(2.0 * c, 2.0 - 2.0 * c, up), vec3(contrast));
-  c = mix(bend, 1.0 - bend, up);
-  // (colour goes out of the shade, as it does for an eye at night)
-  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(lum), c, saturation * mix(0.7, 1.0, smoothstep(0.05, 0.4, lum)));
-  c = agxOut(c);
-  // damage flash: a red rim
-  c = mix(c, flash[vi].rgb, flash[vi].a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
-  // (half a step of noise: no bands in dark skies and haze)
-  c += (h12(gl_FragCoord.xy) - 0.5) / 255.0;
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
-}
-`;
 
 export interface ViewRect {
   x: number;
@@ -163,23 +50,13 @@ export class Renderer {
   /** What each view can see of the static scene (Game.newMatch fills it). */
   readonly cull: Culler;
   readonly scene = new THREE.Scene();
+  /** Live shadows, occlusion, reflections: the passes before the picture's own (src/view/gfx). */
+  readonly gfx: SceneGfx;
   readonly sun: THREE.DirectionalLight;
   private target: THREE.WebGLRenderTarget;
-  private gradeScene = new THREE.Scene();
-  private gradeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private gradeU: Record<string, THREE.IUniform>;
+  private post: Post;
   private sky: THREE.Mesh;
   private hemi: THREE.HemisphereLight;
-  private bloomA: THREE.WebGLRenderTarget;
-  private bloomB: THREE.WebGLRenderTarget;
-  private fsScene = new THREE.Scene();
-  private fsQuad: THREE.Mesh;
-  /** The wide glow: the bloom again at a sixteenth. */
-  private wideA: THREE.WebGLRenderTarget;
-  private wideB: THREE.WebGLRenderTarget;
-  private copyMat: THREE.ShaderMaterial;
-  private brightMat: THREE.ShaderMaterial;
-  private blurMat: THREE.ShaderMaterial;
   theme: Theme = THEMES.test;
   private sizeKey = "";
   private once: UniformsOnce;
@@ -188,13 +65,28 @@ export class Renderer {
   /** The graphics driver took the context away at some point: what had left RAM after its upload (the arena, its
    * textures) is gone for good, even if the context came back. Only a reload brings the picture back. */
   lost = false;
+  /** The size the views render at (device px); the canvas may be smaller (supersampling) or larger (`over` under 1). */
   width = 1;
   height = 1;
+  /** The canvas in device pixels, and the presets' cut of it (LOW, MEDIUM, MOBILE's pacing). */
   scale = cfg.renderScale;
+  /** Edge smoothing: "full" multisamples the scene and cleans what that leaves, "fast" only the picture. */
+  aa: AA = "full";
+  /** Pixels rendered per canvas pixel, each way: up to `most` while the graphics card has time to spare, down to
+   * `least` when it has not (pace()); `most` for one view, and for split screen, whose small views need it more. */
+  over = 1;
+  private most: [number, number] = [1, 1];
+  private least = 1;
+  /** The scene is never larger than this (million pixels), whatever the screen. */
+  private cap = Infinity;
+  private viewsNow = 1;
+  private pacer = { t: 0, n: 0, slow: 0, idle: 0, hold: 0 };
 
   constructor(parent: HTMLElement) {
     this.gl = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false });
+    carMaskOn(this.gl);
     this.cull = new Culler(this.gl);
+    this.gfx = new SceneGfx(this.gl);
     this.gl.setPixelRatio(1);
     this.gl.autoClear = false;
     this.once = new UniformsOnce(this.gl);
@@ -212,69 +104,7 @@ export class Renderer {
       depthBuffer: true,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: gradeFrag,
-      uniforms: {
-        tScene: { value: this.target.texture },
-        tDepth: { value: this.target.depthTexture },
-        tBloom: { value: null },
-        tWide: { value: null },
-        bloom: { value: new THREE.Vector2(cfg.bloom, 0.2) },
-        camP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
-        camR: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-        camU: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-        camF: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-        camFar: { value: [1, 1, 1, 1] },
-        airC: { value: new THREE.Vector4() },
-        airH: { value: new THREE.Vector4() },
-        airS: { value: new THREE.Vector4(0, 1, 0, 0) },
-        airSC: { value: new THREE.Vector3() },
-        saturation: { value: cfg.saturation },
-        contrast: { value: cfg.contrast },
-        vignette: { value: cfg.vignette },
-        expo: { value: new THREE.Vector4(1, 1, 1, 1) },
-        tone: { value: new THREE.Vector3(1, 1, 1) },
-        lift: { value: new THREE.Color(0, 0, 0) },
-        gain: { value: new THREE.Color(1, 1, 1) },
-        views: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 1)) },
-        nViews: { value: 1 },
-        flash: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0.8, 0.05, 0.02, 0)) },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.gradeU = mat.uniforms;
-    this.gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
-
-    const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.bloomA = rt();
-    this.bloomB = rt();
-    this.wideA = rt();
-    this.wideB = rt();
-    this.gradeU.tBloom.value = this.bloomA.texture;
-    this.gradeU.tWide.value = this.wideA.texture;
-    this.copyMat = new THREE.ShaderMaterial({
-      vertexShader: quadVert,
-      fragmentShader: copyFrag,
-      uniforms: { t: { value: this.bloomA.texture } },
-      depthTest: false,
-    });
-    this.brightMat = new THREE.ShaderMaterial({
-      vertexShader: quadVert,
-      fragmentShader: brightFrag,
-      uniforms: { t: { value: this.target.texture }, px: { value: new THREE.Vector2() }, expo: { value: 1 } },
-      depthTest: false,
-    });
-    this.blurMat = new THREE.ShaderMaterial({
-      vertexShader: quadVert,
-      fragmentShader: blurFrag,
-      uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } },
-      depthTest: false,
-    });
-    this.fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.brightMat);
-    this.fsQuad.frustumCulled = false;
-    this.fsScene.add(this.fsQuad);
+    this.post = new Post(this.gl, cfg);
     this.scene.fog = new THREE.Fog(cfg.fogColor, 8, 500);
     this.sky = makeSky(this.theme);
     this.scene.add(this.sky);
@@ -307,33 +137,12 @@ export class Renderer {
     this.hemi.intensity = th.hemi;
     // car paint: the arena's reflections and the paint saturation through the grade (src/view/carPaint.ts)
     setGameLook(this.gl, th);
-    this.brightMat.uniforms.expo.value = th.exposure;
-    (this.gradeU.bloom.value as THREE.Vector2).set(...(th.bloom ?? [0.5, 0.35]));
-    const lin3 = (h: string) => new THREE.Color(h);
-    const A = th.air;
-    (this.gradeU.airH.value as THREE.Vector4).set(A?.y0 ?? 0, 1 / (A?.h ?? 1), A?.density ?? 0, 0);
-    if (A) {
-      const c = lin3(A.color);
-      (this.gradeU.airC.value as THREE.Vector4).set(c.r, c.g, c.b, A.max ?? 0.85);
-      const d = new THREE.Vector3(...(A.sun?.dir ?? [0, 1, 0])).normalize();
-      (this.gradeU.airS.value as THREE.Vector4).set(d.x, d.y, d.z, A.sun?.g ?? 0);
-      const sc = lin3(A.sun?.color ?? "#000000");
-      (this.gradeU.airSC.value as THREE.Vector3).set(sc.r, sc.g, sc.b);
-    }
-    // (on AgX's own flat curve: its look needs more of both than a clamped picture did)
-    const stops = th.dim ?? 0;
-    const tone = this.gradeU.tone.value as THREE.Vector3;
-    tone.x = 2 ** -stops;
-    tone.y = 2 ** (-stops * (th.toe ?? 0.55));
-    this.gradeU.saturation.value = th.saturation * 1.32;
-    this.gradeU.contrast.value = th.contrast * 1.4;
-    (this.gradeU.lift.value as THREE.Color).set(th.lift);
-    (this.gradeU.gain.value as THREE.Color).set(th.gain).convertSRGBToLinear();
+    this.post.setTheme(th);
   }
 
   /** The player's BRIGHTNESS (src/ui/setup.ts): stops round the arenas' own level, on the battle's picture only. */
   setBrightness(stops: number): void {
-    (this.gradeU.tone.value as THREE.Vector3).z = 2 ** stops;
+    (this.post.u.tone.value as THREE.Vector4).z = 2 ** stops;
   }
 
   /** Compiles the scene's shaders as render() will use them; resolves when the driver has them. */
@@ -345,22 +154,100 @@ export class Renderer {
     await done;
   }
 
-  /** Canvas and target follow the window (checked every frame). */
-  fit(): void {
+  /** A quality preset's part of the picture (src/ui/setup.ts QUALITY). */
+  setPicture(o: { aa: AA; over?: readonly [number, number]; least?: number; cap?: number }): void {
+    this.aa = o.aa;
+    this.most = [...(o.over ?? [1, 1])];
+    this.least = o.least ?? 1;
+    this.cap = (o.cap ?? Infinity) * 1e6;
+    // (from the top: the first seconds bring it down where the card is slower)
+    this.over = 9;
+    this.pacer.slow = this.pacer.idle = this.pacer.hold = 0;
+  }
+
+  /** Canvas and target follow the window (checked every frame, before the views' rects are made from them). */
+  fit(views = this.viewsNow): void {
+    this.viewsNow = views;
     const dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr) * this.scale;
-    const w = Math.max(1, Math.round(window.innerWidth * dpr));
-    const h = Math.max(1, Math.round(window.innerHeight * dpr));
-    const key = `${w}x${h}`;
+    const cw = Math.max(2, Math.round(window.innerWidth * dpr));
+    const ch = Math.max(2, Math.round(window.innerHeight * dpr));
+    const most = Math.max(this.least, Math.min(this.most[this.viewsNow > 2 ? 1 : 0], Math.sqrt(this.cap / (cw * ch))));
+    const over = (this.over = Math.min(most, Math.max(this.least, this.over)));
+    // (even: split screen's seams fall on whole pixels in every pass)
+    const w = over === 1 ? cw : 2 * Math.round((cw * over) / 2);
+    const h = over === 1 ? ch : 2 * Math.round((ch * over) / 2);
+    this.post.resize({ w, h, cw, ch, aa: this.aa }, this.viewsNow);
+    const samples = this.aa === "full" ? 4 : 0;
+    const key = `${w}x${h} ${cw}x${ch} ${samples}`;
     if (key === this.sizeKey) return;
     this.sizeKey = key;
-    this.gl.setSize(w, h, false);
+    this.gl.setSize(cw, ch, false);
+    if (samples !== this.samples) {
+      this.samples = samples;
+      this.target.samples = samples;
+      this.target.dispose();
+    }
     this.target.setSize(w, h);
-    this.bloomA.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
-    this.bloomB.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
-    this.wideA.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4));
-    this.wideB.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4));
     this.width = w;
     this.height = h;
+  }
+  private samples = 0;
+
+  /**
+   * Holds the frame rate by the resolution (every played frame, `dt` s): less when the graphics card needs most of the
+   * frame, back up when it is idle again. By the card's own time where the browser tells it, else by the frame rate
+   * (and then never above the screen's own pixels: nobody can say whether there is room for more).
+   */
+  pace(dt: number): void {
+    const span = this.most[this.viewsNow > 2 ? 1 : 0] - this.least;
+    prof.timing = span > 0;
+    if (span <= 0) return;
+    const p = this.pacer;
+    p.t += dt;
+    p.n++;
+    if (p.t < 0.75) return;
+    const frame = (p.t / p.n) * 1000,
+      gpu = prof.takeGpu();
+    p.t = p.n = 0;
+    p.hold = Math.max(0, p.hold - 0.75);
+    // (against the frame too: held to 60 Hz the card clocks itself down and every number doubles)
+    const budget = Math.max(7, Math.min(13, frame * 0.8));
+    const STEP = 0.125;
+    const slow = gpu < 0 ? frame > 19 : gpu > budget;
+    if (gpu < 0 && this.over > 1) this.over = 1;
+    const next = ((this.over + STEP) / this.over) ** 2;
+    const idle = gpu < 0 ? frame < 17.5 && this.over < 1 : gpu * next < budget * 0.8;
+    p.slow = slow ? p.slow + 1 : 0;
+    p.idle = idle ? p.idle + 1 : 0;
+    if (p.slow >= 2 && this.over > this.least) {
+      this.over -= STEP;
+      p.slow = 0;
+      // (once down it stays a while: no hunting between two sizes)
+      p.hold = 12;
+    } else if (p.idle >= 4 && p.hold === 0) {
+      this.over += STEP;
+      p.idle = 0;
+    }
+  }
+
+  /** The multisampled scene into its plain colour and depth textures, once a frame. */
+  private resolve(): void {
+    const t = this.target;
+    t.samples = this.samples;
+    const at = this.gl.properties.get(t) as {
+      __webglFramebuffer?: WebGLFramebuffer;
+      __webglMultisampledFramebuffer?: WebGLFramebuffer;
+    };
+    if (!this.samples || !at.__webglMultisampledFramebuffer || !at.__webglFramebuffer) return;
+    const gl = this.gl.getContext() as WebGL2RenderingContext;
+    const S = this.gl.state;
+    S.bindFramebuffer(gl.READ_FRAMEBUFFER, at.__webglMultisampledFramebuffer);
+    S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, at.__webglFramebuffer);
+    const { width: w, height: h } = t;
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    S.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
   /**
@@ -372,20 +259,28 @@ export class Renderer {
     views: { cam: THREE.PerspectiveCamera; rect: ViewRect; flash: number; level?: number }[],
     before?: (i: number) => void,
   ): void {
-    this.fit();
+    this.fit(views.length);
     const gl = this.gl;
     prof.gpuBegin(gl.getContext() as WebGL2RenderingContext);
     syncMatrices(this.scene);
+    // (the target still has the last frame: what the reflections are coloured from)
+    this.gfx.begin(this.target.texture, this.width, this.height, this.over);
     this.once.begin();
+    prof.mark("shadows");
     gl.setRenderTarget(this.target);
+    // (three.js would resolve all of a multisampled target after every view: resolve() does it once, after the last)
+    this.target.samples = 0;
+    const U = this.post.u;
+    if (views.length === 3) {
+      // (the empty quarter)
+      gl.setScissorTest(false);
+      gl.setClearColor(0, 1);
+      gl.clear(true, true, false);
+    }
     gl.setScissorTest(true);
     views.forEach((v, i) => {
       const r = v.rect;
       const y = this.height - r.y - r.h;
-      gl.setViewport(r.x, y, r.w, r.h);
-      gl.setScissor(r.x, y, r.w, r.h);
-      gl.setClearColor(this.theme.fog, 1);
-      gl.clear(true, true, false);
       v.cam.aspect = r.w / r.h;
       v.cam.updateProjectionMatrix();
       this.sky.position.copy(v.cam.position);
@@ -395,17 +290,22 @@ export class Renderer {
       v.cam.updateMatrixWorld();
       this.cull.view(i, v.cam);
       prof.mark("cull");
+      // (its passes bind targets of their own and this one again: which three.js does by its sample count)
+      this.target.samples = this.samples;
+      this.gfx.view(i, { cam: v.cam, x: r.x, y, w: r.w, h: r.h }, this.width, this.height);
+      this.target.samples = 0;
+      prof.mark("screen");
+      // (binding the target again put its own viewport and scissor back)
+      gl.setScissorTest(true);
+      gl.setViewport(r.x, y, r.w, r.h);
+      gl.setScissor(r.x, y, r.w, r.h);
+      gl.setClearColor(this.theme.fog, 1);
+      gl.clear(true, true, false);
       gl.render(this.scene, v.cam);
       this.cull.end();
-      (this.gradeU.views.value as THREE.Vector4[])[i].set(
-        r.x / this.width,
-        y / this.height,
-        r.w / this.width,
-        r.h / this.height,
-      );
-      (this.gradeU.flash.value as THREE.Vector4[])[i].w = v.flash;
+      (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
+      (U.flash.value as THREE.Vector4[])[i].w = v.flash;
       const e = v.cam.matrixWorld.elements;
-      const U = this.gradeU;
       const ty = 1 / v.cam.projectionMatrix.elements[5],
         tx = 1 / v.cam.projectionMatrix.elements[0];
       (U.camP.value as THREE.Vector4[])[i].set(e[12], e[13], e[14], v.cam.near);
@@ -418,37 +318,12 @@ export class Renderer {
       (U.expo.value as THREE.Vector4).setComponent(i, this.theme.exposure * adapt);
       prof.mark(VIEW_MARK[i] ?? "view");
     });
-    this.gradeU.nViews.value = views.length;
+    U.nViews.value = views.length;
     gl.setScissorTest(false);
-    // bloom: the bright pass at a quarter, blurred; that again at a sixteenth for the wide glow
-    (this.brightMat.uniforms.px.value as THREE.Vector2).set(1 / this.width, 1 / this.height);
-    this.pass(this.brightMat, this.bloomA);
-    this.blur(this.bloomA, this.bloomB, 2);
-    this.pass(this.copyMat, this.wideA);
-    this.blur(this.wideA, this.wideB, 3);
-    gl.setRenderTarget(null);
-    gl.setViewport(0, 0, this.width, this.height);
-    gl.render(this.gradeScene, this.gradeCam);
+    this.resolve();
+    this.post.run(this.target);
     prof.gpuEnd();
     prof.mark("post");
-  }
-
-  private pass(mat: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget): void {
-    this.fsQuad.material = mat;
-    this.gl.setRenderTarget(to);
-    this.gl.render(this.fsScene, this.gradeCam);
-  }
-
-  private blur(a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, times: number): void {
-    const u = this.blurMat.uniforms;
-    for (let k = 0; k < times; k++) {
-      u.t.value = a.texture;
-      (u.dir.value as THREE.Vector2).set((1 + k) / a.width, 0);
-      this.pass(this.blurMat, b);
-      u.t.value = b.texture;
-      (u.dir.value as THREE.Vector2).set(0, (1 + k) / a.height);
-      this.pass(this.blurMat, a);
-    }
   }
 
   private probeSet: ProbeSet | null = null;

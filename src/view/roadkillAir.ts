@@ -6,6 +6,7 @@
 //   cones    a soft cone under every bulkhead (sodium), every street lamp head and the station's canopy panels (white)
 // Nothing here is lit geometry; phones get half the curtains.
 import * as THREE from "three";
+import { GLOW } from "./glow.ts";
 import type { Arena } from "../sim/arena.ts";
 import LIGHTS from "../../data/lights.json" with { type: "json" };
 import { SKY_TIME } from "./backdrop.ts";
@@ -76,7 +77,7 @@ export function makeRoadkillAir(arena: Arena, air: Air, lite: boolean): THREE.Gr
           ...airUniforms(air),
           time: SKY_TIME,
           sunDir: { value: S },
-          sunCol: { value: new THREE.Vector3(...mul(sunCol, lite ? 0.3 : 0.2)) },
+          sunCol: { value: new THREE.Vector3(...mul(sunCol, (lite ? 0.3 : 0.2) * 1.4 * GLOW.cone)) },
           fall: { value: fall },
           plane: { value: new THREE.Vector3(-az, 0, ax) },
         },

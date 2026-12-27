@@ -8,14 +8,15 @@
 // "weapon: ..." with a budget stop for this task (WEAPON_BUDGET). FAL_KEY from ../grudge/.env, never printed.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const SPEND = join(root, "SPEND.md");
 const OUT = join(root, "assets/weapons");
-const WEAPON_BUDGET = 9.98;
+const WEAPON_BUDGET = 9;
 /** tools/fal.ts's cap on everything in SPEND.md (shared with the other agents). */
-const TOTAL_CAP = 40;
+const TOTAL_CAP = 64;
 const NB = "google/nano-banana-3/edit";
 const TRIPO = "tripo3d/h3.5/multiview-to-3d";
 
@@ -31,6 +32,8 @@ export const SHEETS = [
   ["rocket", "rocket2", "rocket3"],
   // weapons 5: the repair spanner through the pipeline (was procedural), three takes
   ["repair", "repair2", "repair3"],
+  // the mine dropper on the rear bumper, three takes (was a dispenser on the roof, sheet 2)
+  ["mine", "mine2", "mine3"],
 ];
 const WHAT: Record<string, string> = {
   pea:
@@ -51,7 +54,14 @@ const WHAT: Record<string, string> = {
     "a guided missile pod: an open tray holding three white guided missiles side by side, noses forward, tail fins",
   sonic:
     "a sonic blaster: a tilted parabolic dish emitter on a short mast, a thin antenna with a glowing emitter ball at its focus",
-  mine: "a land mine dispenser: a box with a rear-facing drop chute (the chute points backwards), a caged stack of three disc-shaped mines on top",
+  mine:
+    "an EMPTY land mine dropper that bolts to a car's REAR BUMPER (not a roof weapon): a wide back plate with crisp " +
+    "diagonal yellow and black hazard stripes in a riveted gunmetal frame, leaning back; in front of it an open " +
+    "magazine channel between two thick side walls with guide rails, empty (no mine in it, no discs, nothing round); " +
+    "a hydraulic cylinder on each side wall; at the foot a shaft with two steel claws that hook upwards (the release " +
+    "gate); two short square arms at the back that bolt to the bumper",
+  mine2: "the same empty bumper mine dropper, a second take: heavier armour, more bolts, worn chipped paint",
+  mine3: "the same empty bumper mine dropper, a third take: cleaner, crisp machined detail",
   plasma:
     "a plasma cannon: a barrel wrapped in thick ribbed energy coils, two glowing capacitor cells on a block behind",
   rocket:
@@ -75,8 +85,8 @@ const ASYM = new Set(["gatling"]);
 
 function key(): string {
   if (process.env.FAL_KEY) return process.env.FAL_KEY;
-  const env = join(root, "../grudge/.env");
-  for (const line of existsSync(env) ? readFileSync(env, "utf8").split("\n") : []) {
+  const env = [join(root, "../grudge/.env"), join(homedir(), "Projects/grudge/.env")].find((f) => existsSync(f));
+  for (const line of env ? readFileSync(env, "utf8").split("\n") : []) {
     const m = line.match(/^\s*FAL_KEY\s*=\s*(.*)\s*$/);
     if (m) return m[1].replace(/^["']|["']$/g, "");
   }
@@ -149,10 +159,11 @@ const VIEWS = ["q34", "side", "front", "back"];
 const CELL = 1024;
 mkdirSync(OUT, { recursive: true });
 
+const BUMPER = (items: string[]) => items[0].startsWith("mine");
 const CONCEPT = (items: string[], note: string) =>
-  "This image is a reference sheet of three blocky greybox models of roof-mounted vehicle weapons / pickups for a " +
-  "futuristic arcade car-combat game, one item per row, each row showing the same item from four cameras: " +
-  "column 1 three-quarter front view, column 2 left side view (orthographic, the front points left), column 3 " +
+  `This image is a reference sheet of three blocky greybox models of ${BUMPER(items) ? "a rear-bumper-mounted" : "roof-mounted"} vehicle ` +
+  "weapons / pickups for a futuristic arcade car-combat game, one item per row, each row showing the same item from " +
+  `four cameras: column 1 three-quarter ${BUMPER(items) ? "back" : "front"} view, column 2 left side view (orthographic, the front points left), column 3 ` +
   "front view (orthographic), column 4 back view (orthographic). " +
   items.map((it, i) => `Row ${i + 1}: ${WHAT[it]}.`).join(" ") +
   " Redraw it as a polished, finished video-game asset sheet with exactly the same 3 x 4 grid layout, the same " +

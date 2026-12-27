@@ -2,7 +2,10 @@
 // (src/view/lightmapUV.ts), each face's texture layer (for bounce colour and emission) and the arena's lights
 // (data/lights.json) to runs/bake/<arena>.json, then runs Blender headless (tools/blender/bake_light.py: Cycles,
 // diffuse direct + indirect, no albedo) which writes public/light/<arena>.png (RGBM, range in the meta) and
-// public/light/<arena>.json (geometry hash, so a stale bake is ignored), and <arena>.d.png (light direction + AO). Usage: pnpm bake [arena ...|all] [--samples N]
+// public/light/<arena>.json (geometry hash, so a stale bake is ignored), and <arena>.d.png (light direction + AO).
+// A second run writes <arena>.b.*: the same without the key light's direct part, which the renderer adds live through a
+// shadow map (src/view/gfx/shadows.ts); arenas with no key have none. --base bakes only those, --no-base leaves them out.
+// Usage: pnpm bake [arena ...|all] [--samples N]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -173,6 +176,16 @@ for (const name of list) {
     lights: L,
     samples,
   };
+  const hasKey = !!((L as { key?: unknown }).key ?? (L as { moon?: unknown }).moon);
+  if (!flag("base")) run(name, out, false);
+  if (hasKey && !flag("no-base")) run(name, out, true);
+}
+
+/** One Blender run (or its result from the cache): the whole light, or (base) all but the key's direct part. */
+function run(name: string, input: { files: string[] } & Record<string, unknown>, base: boolean): void {
+  const out = base ? { ...input, base } : input;
+  const { files } = input;
+  const to = `${outDir}/${name}${base ? ".b" : ""}`;
   // same geometry, lights, layer textures, script and quality = same image: any worktree may have baked it already
   const key = sha(
     JSON.stringify({ ...out, name: "", q: quality }) +
@@ -181,18 +194,18 @@ for (const name of list) {
   );
   const cached = join(CACHE, key);
   if (!flag("no-cache") && existsSync(`${cached}.d.png`) && existsSync(`${cached}.json`)) {
-    copyFileSync(`${cached}.png`, `${outDir}/${name}.png`);
-    copyFileSync(`${cached}.d.png`, `${outDir}/${name}.d.png`);
-    copyFileSync(`${cached}.json`, `${outDir}/${name}.json`);
-    console.log(`${name}: unchanged since an earlier bake, copied from the cache (${key.slice(0, 10)})`);
-    continue;
+    copyFileSync(`${cached}.png`, `${to}.png`);
+    copyFileSync(`${cached}.d.png`, `${to}.d.png`);
+    copyFileSync(`${cached}.json`, `${to}.json`);
+    console.log(`${to}: unchanged since an earlier bake, copied from the cache (${key.slice(0, 10)})`);
+    return;
   }
   writeFileSync(
     `runs/bake/${name}.json`,
     JSON.stringify({ ...out, q: { ...quality, device: gpu ? "GPU" : "CPU", threads } }),
   );
   console.log(
-    `${name}: ${tris.length} tris, ${lay.density.toFixed(2)} texels/m, baking (${draft ? "draft, " : ""}${samples} samples${quality.adaptive ? " adaptive" : ""}${quality.denoise ? " + denoise" : ""}, ${gpu ? "GPU" : `CPU x${threads || cpus().length}`})...`,
+    `${name}${base ? " without its key" : ""}: ${(out.density as number).toFixed(2)} texels/m, baking (${draft ? "draft, " : ""}${samples} samples${quality.adaptive ? " adaptive" : ""}${quality.denoise ? " + denoise" : ""}, ${gpu ? "GPU" : `CPU x${threads || cpus().length}`})...`,
   );
   const t0 = Date.now();
   const log = execFileSync(
@@ -218,11 +231,11 @@ for (const name of list) {
   console.log(flag("verbose") ? log : lines.map((l) => `  ${l}`).join("\n"));
   if (!flag("no-cache")) {
     mkdirSync(CACHE, { recursive: true });
-    copyFileSync(`${outDir}/${name}.png`, `${cached}.png`);
-    copyFileSync(`${outDir}/${name}.d.png`, `${cached}.d.png`);
-    copyFileSync(`${outDir}/${name}.json`, `${cached}.json`);
+    copyFileSync(`${to}.png`, `${cached}.png`);
+    copyFileSync(`${to}.d.png`, `${cached}.d.png`);
+    copyFileSync(`${to}.json`, `${cached}.json`);
   }
-  console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${outDir}/${name}.png`);
+  console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${to}.png`);
 }
 
 /** lights.json `shopSpill` (Downtown): every shop bay throws its sign's colour onto the pavement and the street, as a

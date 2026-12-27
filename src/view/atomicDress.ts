@@ -5,6 +5,7 @@
 // One canvas atlas drawn with the game's own typeface (Big Shoulders Display), blended as dst x (1 + paint) so it
 // sits in the baked light, worn through by noise.
 import * as THREE from "three";
+import { GLOW } from "./glow.ts";
 import { dressing } from "./assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
@@ -470,7 +471,11 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
   const col = new THREE.Mesh(
     shells.length > 1 ? mergeGeometries(shells) : shells[0],
     new THREE.ShaderMaterial({
-      uniforms: { time, fogDensity: { value: fogDensity }, uCol: { value: lin("#30f0c8", lite ? 0.26 : 0.14) } },
+      uniforms: {
+        time,
+        fogDensity: { value: fogDensity },
+        uCol: { value: lin("#30f0c8", (lite ? 0.26 : 0.14) * 1.4 * GLOW.cone) },
+      },
       vertexShader: `varying vec3 vW; varying vec3 vN; varying vec2 vUv;
       void main(){ vW = position; vN = normal; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform float time; uniform float fogDensity; uniform vec3 uCol;

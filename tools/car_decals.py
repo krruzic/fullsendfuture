@@ -1,9 +1,9 @@
-"""Rim and livery atlases from the Nano Banana sheets (assets/cars/rims.png, liveries.png; tools/cargen.ts sheet).
+"""Rim atlas and the menus' livery icons (tools/ui2kit.py) from the Nano Banana sheets (assets/cars/rims.png, liveries.png; tools/cargen.ts sheet).
 
 python3 tools/car_decals.py
 - public/models/cars/rims.webp: the 3x3 rim sheet, each cell masked to its circle (outside = white, so the tyre's
   UV corner samples white), 512 px cells
-- public/models/cars/liveries.webp: the 2x4 livery sheet, cell borders trimmed, black shapes -> white in the red
+- assets/cars/liveries_atlas.webp: the 2x4 livery sheet, cell borders trimmed, black shapes -> white in the red
   channel (alpha mask), 512x256 cells
 """
 import os
@@ -50,7 +50,7 @@ def liveries():
         a = 1 - np.asarray(cell, np.float32) / 255
         a = np.clip((a - 0.25) / 0.5, 0, 1)
         atlas[cy * CH : (cy + 1) * CH, cx * CW : (cx + 1) * CW] = (a * 255).astype(np.uint8)
-    Image.fromarray(atlas).convert("RGB").save(os.path.join(OUT, "liveries.webp"), quality=90)
+    Image.fromarray(atlas).convert("RGB").save(os.path.join(SRC, "liveries_atlas.webp"), quality=90)
 
 
 rims()

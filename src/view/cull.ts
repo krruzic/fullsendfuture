@@ -101,6 +101,7 @@ export class Culler {
   /** Things that move, hidden for a view that can't see any of a ball round them (follow). */
   private things: { o: THREE.Object3D; r: number }[] = [];
   private hidden: THREE.Object3D[] = [];
+  private guests: { item: Item; p: THREE.Mesh }[] = [];
   /** The mesh being drawn, between its onBeforeRender and onAfterRender. */
   private now: Item | null = null;
   /** The view being drawn, between view() and end(). */
@@ -185,23 +186,40 @@ export class Culler {
       first: 0,
       count: 0,
     };
-    const info = this.gl.info;
-    for (const p of item.passes) {
-      p.frustumCulled = false;
-      const before = p.onBeforeRender,
-        after = p.onAfterRender;
-      p.onBeforeRender = (...a) => {
-        before.apply(p, a);
-        if (this.cur) this.now = item;
-      };
-      p.onAfterRender = (...a) => {
-        after.apply(p, a);
-        if (this.now) info.render.triangles -= tree.tris - item.count / 3;
-        this.now = null;
-      };
-    }
+    for (const p of item.passes) this.hook(p, item);
     this.items.push(item);
     this.reset();
+  }
+
+  /** `p` draws the item's part of the view's triangles instead of all of its own. */
+  private hook(p: THREE.Mesh, item: Item): void {
+    const info = this.gl.info;
+    p.frustumCulled = false;
+    const before = p.onBeforeRender,
+      after = p.onAfterRender;
+    p.onBeforeRender = (...a) => {
+      before.apply(p, a);
+      if (this.cur) this.now = item;
+    };
+    p.onAfterRender = (...a) => {
+      after.apply(p, a);
+      if (this.now) info.render.triangles -= item.tree.tris - item.count / 3;
+      this.now = null;
+    };
+  }
+
+  /** Another mesh of the same triangles as `m`, drawn in a pass of its own (src/view/gfx/screen.ts), until leave(). */
+  join(m: THREE.Mesh, p: THREE.Mesh): void {
+    const item = this.items.find((i) => i.mesh === m);
+    if (!item) return;
+    this.hook(p, item);
+    item.passes.push(p);
+    this.guests.push({ item, p });
+  }
+
+  leave(): void {
+    for (const { item, p } of this.guests) item.passes = item.passes.filter((q) => q !== p);
+    this.guests = [];
   }
 
   /** Leaves `o` and all under it out of views that can't see the ball of radius r round its origin. */

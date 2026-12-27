@@ -5,6 +5,7 @@
 // on the four columns and the door jambs, amber flashers on the fuel tanks, the crane cab and the store rooms.
 // Additive sprites, no lights: nothing here costs more than its fill.
 import * as THREE from "three";
+import { GLOW } from "../glow.ts";
 import { airUniforms, FOG_GLSL, sparks, type Air, type Spark, type V3 } from "./kit.ts";
 import { HG, JET_SPOTS } from "./hangar.ts";
 
@@ -149,7 +150,7 @@ function shafts(list: Beam[], a: Air): THREE.Mesh {
       const q = [c.top[i], c.top[j], c.bot[j], c.bot[i]];
       for (const k of [0, 1, 2, 0, 2, 3]) {
         pos.push(...q[k]);
-        t.push(k < 2 ? 0 : 1, ...c.col, c.fade);
+        t.push(k < 2 ? 0 : 1, ...c.col.map((x) => x * GLOW.cone), c.fade);
       }
     }
   }

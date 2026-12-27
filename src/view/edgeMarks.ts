@@ -3,6 +3,7 @@
 // collision faces: a top's edge with a drivable floor behind it, nothing beyond it for 2 m down and no kerb or rail on
 // it. One instanced draw; far studs are drawn larger, so a drop's line still shows from across the arena.
 import * as THREE from "three";
+import { GLOW } from "./glow.ts";
 import type { Arena } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
 import { Surface } from "../sim/collide.ts";
@@ -95,7 +96,7 @@ export function makeEdgeMarks(arena: Arena, exposure: number, fogDensity: number
     });
   }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { k: { value: 1 / exposure }, fogDensity: { value: fogDensity } },
+    uniforms: { k: { value: GLOW.stud / exposure }, fogDensity: { value: fogDensity } },
     vertexShader: `varying vec3 vC; varying float vD;
       void main(){ vC = instanceColor;
         float d = length((modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz);

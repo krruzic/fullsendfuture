@@ -85,7 +85,11 @@ export interface Theme {
   };
   /** Eye adaptation per view: the baked level the exposure is set for, and how far it follows (0 none). */
   adapt?: [number, number];
-  /** Bloom strength and the width of its glow (0..1). */
+  /** The one or two hues that carry the arena's colour; every other one keeps `rest` (0.75) of its saturation in the
+   * grade. Cars are left out of it. */
+  accents?: string[];
+  rest?: number;
+  /** Bloom strength and the width of its glow (0..1; src/view/glow.ts BLOOM). */
   bloom?: [number, number];
   /** Strength of the pickup beams (default 1): under a dark sky they outshine the arena's own lighting. */
   beams?: number;
@@ -224,6 +228,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 1: dark asphalt, olive-yellow walls, the orange strip at every wall foot, grandstands, night sky
   stadium: {
     ...base,
+    accents: ["#ff8a2a", "#4a86ff"],
+    rest: 0.72,
     dim: 1.3,
     toe: 0.45,
     headlightPower: 48,
@@ -285,6 +291,8 @@ export const THEMES: Record<string, Theme> = {
   // skylights, the apron's floods through the open doors (data/lights.json melee, tools/meleelights.py)
   melee: {
     ...base,
+    accents: ["#28b8c8", "#ffb040"],
+    rest: 0.7,
     dim: 1.4,
     toe: 0.5,
     headlightPower: 30,
@@ -318,6 +326,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 3: a covered ice hall: pale grey-blue floor, white lattice skylights, dark panel blocks with cyan windows
   tundra: {
     ...base,
+    accents: ["#3a78ff", "#ff9a40"],
+    rest: 0.72,
     dim: 1.6,
     toe: 0.5,
     headlightPower: 17,
@@ -362,6 +372,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 4: mottled olive / blue floor, ornate walls with round emblems lit green, yellow and blue, a domed reactor
   atomic: {
     ...base,
+    accents: ["#20e0a0", "#ff9a3a"],
+    rest: 0.7,
     dim: 1.45,
     toe: 0.45,
     bounce: 0.8,
@@ -405,6 +417,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 5: grey streets with yellow lines, brick buildings, a green-lit tunnel; a lavender dusk
   downtown: {
     ...base,
+    accents: ["#ff9a50", "#8a70ff"],
+    rest: 0.75,
     dim: 1.45,
     toe: 0.35,
     headlightPower: 38,
@@ -461,6 +475,8 @@ export const THEMES: Record<string, Theme> = {
   // glass, the canopy and the deck's strips, an amber tunnel, an aqua fountain, clean white floods
   plaza: {
     ...base,
+    accents: ["#3a78ff", "#ffb050"],
+    rest: 0.72,
     dim: 1.4,
     toe: 0.4,
     skyLevel: 0.75,
@@ -518,6 +534,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 7: night streets with a purple tint under an orange smoggy sky, brick warehouses, yellow centre lines
   roadkill: {
     ...base,
+    accents: ["#ff8a3a", "#6a60d8"],
+    rest: 0.72,
     dim: 1.5,
     toe: 0.35,
     skyLevel: 0.75,
@@ -573,6 +591,8 @@ export const THEMES: Record<string, Theme> = {
   // lanterns and crystals, ice-blue runes; green only out of the chasm
   dungeon: {
     ...base,
+    accents: ["#ffa850", "#7a90ff"],
+    rest: 0.7,
     dim: 1.15,
     toe: 0.4,
     headlightPower: 26,
@@ -605,6 +625,8 @@ export const THEMES: Record<string, Theme> = {
   // pools with blue shade between, the city's sign light raking in through the open sides, a cold moon over the roof
   hirise: {
     ...base,
+    accents: ["#ff9a3a", "#4a70ff"],
+    rest: 0.72,
     dim: 1.4,
     toe: 0.5,
     headlightPower: 9,

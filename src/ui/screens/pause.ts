@@ -17,7 +17,7 @@ import { RulesHud } from "../../app/rulesHud.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { BRIGHTNESS, brightnessName, QUALITY, TEAMS } from "../setup.ts";
+import { aaName, aaStep, BRIGHTNESS, brightnessName, passesOf, QUALITY, TEAMS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { CONFIRM, PauseGate, pauseRows, type PauseRow } from "../pauseGate.ts";
 
@@ -172,10 +172,19 @@ export class PauseScreen implements Screen {
           0,
           q.findIndex((x) => x.id === S().quality),
         );
-        S().quality = q[Math.max(0, Math.min(q.length - 1, i + dx))].id;
+        const id = q[Math.max(0, Math.min(q.length - 1, i + dx))].id;
+        if (id !== S().quality) Object.assign(S(), { quality: id, ...passesOf(id) });
         save();
       },
     });
+    if (!this.phone)
+      rows.push({
+        label: () => "Anti-aliasing",
+        value: () => aaName(S()),
+        change: (dx) => {
+          if (aaStep(S(), dx)) save();
+        },
+      });
     rows.push({
       label: () => "Brightness",
       value: () => brightnessName(S().brightness),

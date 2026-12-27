@@ -7,6 +7,7 @@
 // swept-back-and-drooped to spread with a little overshoot; the anchor is found on each body (cars.json `wing`
 // overrides: y, z, scale).
 import * as THREE from "three";
+import { carMask } from "./carMask.ts";
 import { carDef, carTuning } from "../sim/cars.ts";
 import { defaultTuning } from "../sim/tuning.ts";
 import { bodyGeometry } from "./carModels.ts";
@@ -327,7 +328,8 @@ export function makeWings(zones: THREE.Color[], lights?: Record<string, { value:
     mask = maskTexture();
   }
   const m = new THREE.MeshPhongMaterial({ map: mask, vertexColors: true, shininess: 60, specular: 0x4a4a4a });
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
     sh.uniforms.uZ = { value: zones };
     sh.uniforms.uLocal = lights?.uLocal ?? { value: new THREE.Color(0, 0, 0) };
     sh.uniforms.uRim = lights?.uRim ?? { value: new THREE.Color(0, 0, 0) };

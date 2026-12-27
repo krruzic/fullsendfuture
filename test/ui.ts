@@ -1,6 +1,8 @@
 // Front-end state tests (no DOM): menu cursor navigation, the car select (join, rows, values, ready, back, the
 // all-ready countdown, teams), saved setups (validation, round trip, corrupt saves) and the match params; parts.
 import { CAR_IDS } from "../src/sim/cars.ts";
+import { layoutOf } from "../src/view/liveries.ts";
+import { SPECIALS } from "../src/view/specials.ts";
 import { PARTS, applyParts, carStats, parseParts, partsKey, STOCK_PARTS } from "../src/sim/parts.ts";
 import { defaultTuning } from "../src/sim/tuning.ts";
 import { CarSelectState, COUNTDOWN } from "../src/ui/carSelect.ts";
@@ -127,6 +129,13 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     ok(s.allReady(), "two teams start");
   });
 
+  test("liveries: every car has a layout and a special with its sheet", () => {
+    for (const id of CAR_IDS) {
+      ok(id === "cabbie" || layoutOf(id) !== layoutOf("cabbie"), `${id}: its own layout`);
+      ok(SPECIALS[id] && existsSync(`public/models/cars/special/${id}.webp`), `${id}: a special`);
+    }
+  });
+
   test("saved setups: validated, round trip, corrupt saves fall back", () => {
     const d = defaultSave();
     eq(JSON.stringify(cleanSave(null)), JSON.stringify(d), "nothing -> defaults");
@@ -141,6 +150,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(bad.players[0].parts.engine, "v10", "good part kept");
     eq(bad.players[0].parts.trans, "auto", "bad part -> stock");
     eq(bad.players[0].team, d.players[0].team, "bad team -> default");
+    eq(cleanSave({ players: [{ livery: "special" }] }).players[0].livery, "special", "a special livery is kept");
     eq(bad.rules.arena, "melee", "arena kept");
     eq(bad.rules.kills, 10, "points must be a whole number 0..99");
     eq(bad.rules.neg, true, "neg kept");

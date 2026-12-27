@@ -298,6 +298,8 @@ export type GameEvent =
 const HIT_RADIUS = 1.7;
 const CAR_SPHERES = [1.25, 0, -1.25];
 const CAR_SPHERE_R = 1.0;
+/** Room a mine leaving the dropper keeps to a wall behind the tail (m). */
+const MINE_ROOM = 0.3;
 
 export class World {
   /** The tuning in force this tick (spec.tuning with the rules applied; spec.tuning itself when they change nothing). */
@@ -872,14 +874,15 @@ export class World {
 
   // ── weapons ──
 
-  /** Where a shot leaves: the held weapon's muzzle on the roof (src/sim/mounts.ts); cars without a mount fire
-   * from just ahead of the nose. */
+  /** Where a shot leaves: the held weapon's muzzle on the roof, for mines the dropper on the rear bumper
+   * (src/sim/mounts.ts); cars without a mount fire from just ahead of the nose, mines from just behind the tail. */
   private muzzle(car: Car): { pos: V3; fwd: V3 } {
     const f = fwdOf(car.body.q);
     const m = muzzleLocal(car.model, car.weapon, car.ammo);
     if (m) return { pos: add(car.body.pos, rot(car.body.q, scale(m, this.mods.carScale))), fwd: f };
     const u = upOf(car.body.q);
-    return { pos: add(addScaled(car.body.pos, f, 2.6), scale(u, 0.35)), fwd: f };
+    const mine = car.weapon === "mine";
+    return { pos: add(addScaled(car.body.pos, f, mine ? -2.6 : 2.6), scale(u, mine ? -0.1 : 0.35)), fwd: f };
   }
 
   /** The enemy best inside a cone of half-angle deg around dir (and in sight). */
@@ -1063,16 +1066,18 @@ export class World {
         this.emit({ type: "sonic", pos: { ...car.body.pos }, owner: car.id });
         break;
       case "mine": {
-        const back = addScaled(car.body.pos, fwd, -3.2);
-        this.mines.push({
-          id: this.nextId++,
-          owner: car.id,
-          pos: add(back, v3(0, 0.3, 0)),
-          vel: scale(car.body.vel, 0.25),
-          born: this.time,
-          resting: false,
-        });
-        this.emit({ type: "mine", pos: back, owner: car.id });
+        const at = this.mineOut(car, pos);
+        // kicked out behind, far enough that a parked car doesn't disarm its own; one reversing takes its whole speed
+        // along, so the car doesn't run into it before it is down
+        const M = W.mine;
+        const reach = M.trigger + 0.9 - dot(sub(car.body.pos, pos), fwd);
+        const kick = Math.max(M.eject, reach / 0.25);
+        const v = dot(car.body.vel, fwd);
+        let vel = scale(car.body.vel, 0.25);
+        if (v < 0) vel = addScaled(vel, fwd, 0.75 * v);
+        vel = add(addScaled(vel, fwd, -kick), scale(upOf(car.body.q), M.ejectUp));
+        this.mines.push({ id: this.nextId++, owner: car.id, pos: at, vel, born: this.time, resting: false });
+        this.emit({ type: "mine", pos: { ...at }, owner: car.id });
         break;
       }
     }
@@ -1084,6 +1089,16 @@ export class World {
         this.release(car);
       }
     }
+  }
+
+  /** Where a mine leaves the dropper: its cradle, or short of the wall (or the floor) the tail is pushed into. */
+  private mineOut(car: Car, cradle: V3): V3 {
+    const from = car.body.pos;
+    const d = sub(cradle, from);
+    const l = len(d);
+    const dir = scale(d, 1 / l);
+    const hit = this.arena.world.raycast(from, dir, l + MINE_ROOM);
+    return hit ? addScaled(from, dir, Math.max(0, dist(hit.point, from) - MINE_ROOM)) : { ...cradle };
   }
 
   /** HOMING EVERYTHING: a shot that doesn't normally lock picks a target. */

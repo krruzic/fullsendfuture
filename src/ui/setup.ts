@@ -9,6 +9,7 @@ import { PICKUP_WEAPONS, type WeaponKind } from "../sim/tuning.ts";
 import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS } from "../view/carModels.ts";
 import { CAR_DEFS } from "../sim/cars.ts";
 import type { TouchOpts } from "../app/touchMap.ts";
+import type { Gfx, Level } from "../view/gfx/settings.ts";
 
 export const COLOURS = Object.keys(PALETTE);
 /** URL params the setup itself writes: a mutator can't take these names. */
@@ -142,7 +143,7 @@ export const WEAPON_NAMES: Record<string, string> = {
   rocket: "ROCKETS",
   ram: "RAM",
 };
-export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES];
+export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES, "special"];
 
 export interface PlayerSetup {
   car: string;
@@ -152,6 +153,8 @@ export interface PlayerSetup {
   rim: string;
   /** Team colour index (TEAMS); only used with teams on. */
   team: number;
+  /** The figure the number livery wears (the seat's; not saved). */
+  number?: string;
 }
 
 export interface Rules {
@@ -178,6 +181,12 @@ export interface Cheats {
 export interface Settings {
   quality: "mobile" | "low" | "medium" | "high" | "ultra";
   fullscreen: boolean;
+  /** Edge smoothing: the quality preset's own, or the player's pick (AA_MODES). */
+  aa: AaMode;
+  /** The scene passes (src/view/gfx/settings.ts): 0 off, 1 low, 2 high; QUALITY sets them to its own. */
+  shadows: Level;
+  ao: Level;
+  refl: Level;
   /** Steps round the arenas' own brightness (BRIGHTNESS). */
   brightness: number;
   master: number;
@@ -252,7 +261,9 @@ export function defaultSave(): Save {
     cheats: { bigTyres: false, gravity: 1, startWeapon: "none" },
     settings: {
       quality: "high",
+      aa: "auto",
       fullscreen: false,
+      ...passesOf("high"),
       brightness: 0,
       master: 0.8,
       sfx: 0.8,
@@ -327,9 +338,13 @@ export function cleanSave(raw: unknown): Save {
     startWeapon: pick(rc.startWeapon, isIn(["none", ...PICKUP_WEAPONS]), "none"),
   };
   const rs = (r.settings ?? {}) as Partial<Settings>;
+  const quality = pick(rs.quality, isIn(QUALITY.map((q) => q.id)), d.settings.quality);
   const settings: Settings = {
-    quality: pick(rs.quality, isIn(QUALITY.map((q) => q.id)), d.settings.quality),
+    quality,
+    aa: pick(rs.aa, isIn(AA_MODES.map((m) => m.id)), "auto"),
     fullscreen: pick(rs.fullscreen, isBool, false),
+    ...passesOf(quality),
+    ...Object.fromEntries(PASSES.filter((k) => [0, 1, 2].includes(rs[k] as number)).map((k) => [k, rs[k]])),
     brightness: pick(rs.brightness, (x) => Number.isInteger(x) && isNum(-BRIGHTNESS.max, BRIGHTNESS.max)(x), 0),
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
@@ -370,23 +385,101 @@ export function writeSave(store: KeyStore | null, save: Save): void {
 export const BRIGHTNESS = { max: 3, stops: 0.35 };
 export const brightnessName = (n: number): string => (n === 0 ? "STANDARD" : n > 0 ? `+${n}` : `${n}`);
 
+/** The ANTI-ALIASING option (Renderer.aa). */
+export const AA_MODES = [
+  { id: "auto", name: "AUTO" },
+  { id: "off", name: "OFF" },
+  { id: "fast", name: "FAST" },
+  { id: "full", name: "FULL" },
+] as const;
+export type AaMode = (typeof AA_MODES)[number]["id"];
+/** AUTO says what the quality preset picks. */
+export const aaName = (s: Pick<Settings, "aa" | "quality">): string =>
+  s.aa === "auto"
+    ? `AUTO (${QUALITY.find((q) => q.id === s.quality)?.picture.aa.toUpperCase() ?? "OFF"})`
+    : s.aa.toUpperCase();
+export const aaStep = (s: Settings, dx: number): boolean => {
+  const i = AA_MODES.findIndex((m) => m.id === s.aa);
+  const j = Math.max(0, Math.min(AA_MODES.length - 1, i + dx));
+  s.aa = AA_MODES[j].id;
+  return i !== j;
+};
+
 // MOBILE (a phone's first pick): 1.5 device px per CSS px at most, small car textures, and the render scale steps
-// down by itself while the frame rate stays low (src/app/game.ts pace).
+// down by itself while the frame rate stays low (src/app/game.ts pace). `dpr`: the most device pixels a CSS pixel gets
+// (HIGH: the screen's own, a 4K screen at 200% is 4K). `picture` (Renderer.setPicture): edge smoothing; pixels rendered
+// per screen pixel each way at most, [one or two views, split in four], at the least, and million pixels at most: the
+// renderer moves between them to hold the frame rate.
 export const QUALITY = [
   {
     id: "mobile",
     name: "MOBILE",
     scale: 1,
-    dpr: 2,
+    dpr: 1.5,
     carTex: 1024,
     auto: true,
+    picture: { aa: "off" },
+    shadows: 0,
+    ao: 0,
+    refl: 0,
     note: "phones: adapts to hold the frame rate",
   },
-  { id: "low", name: "LOW", scale: 0.5, dpr: 1, carTex: 1024, note: "half resolution: integrated graphics" },
-  { id: "medium", name: "MEDIUM", scale: 0.75, dpr: 1, carTex: 1536, note: "three-quarter resolution" },
-  { id: "high", name: "HIGH", scale: 1, dpr: 1, carTex: 4096, note: "full resolution" },
-  { id: "ultra", name: "ULTRA", scale: 1, dpr: 2, carTex: 4096, note: "full resolution on high-DPI screens" },
+  {
+    id: "low",
+    name: "LOW",
+    scale: 0.5,
+    dpr: 1,
+    carTex: 1024,
+    shadows: 0,
+    ao: 0,
+    refl: 0,
+    picture: { aa: "off" },
+    note: "half resolution: integrated graphics",
+  },
+  {
+    id: "medium",
+    name: "MEDIUM",
+    scale: 0.75,
+    dpr: 1,
+    carTex: 1536,
+    shadows: 1,
+    ao: 1,
+    refl: 0,
+    picture: { aa: "fast" },
+    note: "three-quarter resolution",
+  },
+  {
+    id: "high",
+    name: "HIGH",
+    scale: 1,
+    dpr: 3,
+    carTex: 4096,
+    shadows: 2,
+    ao: 2,
+    refl: 2,
+    picture: { aa: "full", over: [1.25, 1.5], least: 0.625, cap: 8.3 },
+    note: "the screen's full resolution, adapts to hold the frame rate",
+  },
+  {
+    id: "ultra",
+    name: "ULTRA",
+    scale: 1,
+    dpr: 3,
+    carTex: 4096,
+    shadows: 2,
+    ao: 2,
+    refl: 2,
+    picture: { aa: "full", over: [1.5, 2], least: 1, cap: 14 },
+    note: "more than the screen's resolution: strong graphics cards",
+  },
 ] as const;
+
+export const PASSES = ["shadows", "ao", "refl"] as const;
+/** The scene passes a quality preset comes with. */
+export function passesOf(id: string): Gfx {
+  const q = QUALITY.find((x) => x.id === id)!;
+  return { shadows: q.shadows, ao: q.ao, refl: q.refl };
+}
 
 export const BOT_SKILL = [
   { name: "EASY", skill: 0.35 },
@@ -405,7 +498,8 @@ export function botSetup(i: number, seed: number): PlayerSetup {
   const p = defaultPlayer(i);
   p.car = CAR_IDS[(seed + i * 5) % CAR_IDS.length];
   p.zones = [COLOURS[(seed + i * 3) % COLOURS.length], "black", "gunmetal"];
-  p.livery = LIVERIES[(seed + i) % LIVERIES.length];
+  // (about one in three comes in its car's special skin)
+  p.livery = (seed * 5 + i * 7) % 3 === 0 ? "special" : LIVERIES[(seed + i) % LIVERIES.length];
   p.team = i % 2;
   return p;
 }

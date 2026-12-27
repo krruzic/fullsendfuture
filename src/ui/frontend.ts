@@ -28,6 +28,7 @@ import {
   ARENA_IDS,
   ARENA_INFO,
   COLOURS,
+  passesOf,
   QUALITY,
   BRIGHTNESS,
   SAVE_KEY,
@@ -131,7 +132,7 @@ export class FrontEnd {
     const fresh = !store?.getItem(SAVE_KEY);
     this.save = loadSave(store);
     // a phone's first visit: the MOBILE preset (the options can change it)
-    if (fresh && handheld()) this.save.settings.quality = "mobile";
+    if (fresh && handheld()) Object.assign(this.save.settings, { quality: "mobile", ...passesOf("mobile") });
     this.tags = new TagSession(typeof localStorage === "undefined" ? null : localStorage);
     this.stage.append(this.bug.el, this.live.el, this.ticker.el, this.backEl, this.wipeEl, this.toastEl);
     this.backEl.addEventListener("click", () => this.tap({ back: true }));
@@ -267,7 +268,7 @@ export class FrontEnd {
       kills: "999",
       cars: cars.join(","),
       paint: cars.map(() => `${pickN(COLOURS)}-${pickN(["white", "black", "silver", "yellow"])}-gunmetal`).join(","),
-      livery: cars.map(() => pickN(LIVERIES)).join(","),
+      livery: cars.map(() => (Math.random() < 0.35 ? "special" : pickN(LIVERIES))).join(","),
       rims: cars.map(() => pickN(RIMS)).join(","),
       seed: String(Math.floor(Math.random() * 1e6)),
     });
@@ -546,7 +547,8 @@ export class FrontEnd {
 
   applySettings(): void {
     const s = this.save.settings;
-    this.game.setQuality(s.quality);
+    this.game.aa = s.aa === "auto" ? null : s.aa;
+    this.game.setQuality(s.quality, s);
     this.game.renderer.setBrightness(s.brightness * BRIGHTNESS.stops);
     const t = this.game.controls.touch;
     if (t) t.opts = touchOpts(s);

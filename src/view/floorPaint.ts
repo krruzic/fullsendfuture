@@ -43,7 +43,7 @@ export function floorPaint(name: string): FloorPaint | null {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.premultiplyAlpha = true;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   const paint = () => {
     const g = cv.getContext("2d")!;

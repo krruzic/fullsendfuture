@@ -5,6 +5,7 @@
 // the reflections from an environment: a studio of softboxes and strips for the menus' stage, a cheap per-arena one
 // from the theme (sky, the arena's light colours as strips and lamps) in game. tools/carlook.ts measures the result.
 import * as THREE from "three";
+import { carMask } from "./carMask.ts";
 import type { Theme } from "./themes.ts";
 
 /** Palette colours painted as metallics (flake, metal base). */
@@ -40,7 +41,8 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
     envMap: gameEnv,
     envMapIntensity: 1,
   });
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLP;\nvarying vec3 vLN;")
@@ -52,9 +54,10 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         varying vec3 vLP;
         varying vec3 vLN;
         uniform sampler2D uMask, uLiv;
-        uniform vec3 uZ1, uZ2, uZ3, uLivCol, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
-        uniform vec2 uLivCell;
-        uniform float uLivOn, uLivMirror, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow;
+        uniform vec3 uZ1, uZ2, uZ3, uLivCol, uLivInk, uLivKeep, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
+        uniform vec2 uLivAt[5], uLivSize;
+        uniform vec3 uLivMore;
+        uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow;
         float flakeHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`,
       )
       .replace(
@@ -67,17 +70,33 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         float metW = dot(zw, uMetal);
         float livA = 0.0;
         if (uLivOn > 0.5) {
-          vec3 q = (vLP - uBoxMin) / max(vec3(1e-3), uBoxMax - uBoxMin);
+          // the sheet of square-on views (src/view/liveries.ts): the one this surface faces
           vec3 n = normalize(vLN);
-          float side = smoothstep(0.35, 0.6, abs(n.x));
-          float top = smoothstep(0.45, 0.75, n.y);
-          float us = (uLivMirror > 0.5 && n.x > 0.0) ? 1.0 - q.z : q.z;
-          vec2 cs = vec2(0.5, 0.25);
-          float a = side * texture2D(uLiv, (uLivCell + vec2(us, clamp(q.y, 0.0, 1.0))) * cs).r
-                  + top * texture2D(uLiv, (uLivCell + vec2(q.z, clamp(q.x, 0.0, 1.0))) * cs).r;
-          livA = clamp(a, 0.0, 1.0) * smoothstep(0.4, 0.8, zm.r);
-          paint = mix(paint, uLivCol, livA);
-          metW *= 1.0 - livA;
+          vec3 lo = vLP - uBoxMin, hi = uBoxMax - vLP;
+          vec2 q;
+          vec2 at;
+          if (n.y > 0.62 || (abs(vLP.x) < uLivMore.z && abs(n.x) >= abs(n.z))) { q = vec2(lo.z, hi.x); at = uLivAt[2]; }
+          else if (abs(n.x) * 1.15 >= abs(n.z)) {
+            if (n.x > 0.0) { q = vec2(hi.z, hi.y); at = uLivAt[0]; } else { q = vec2(lo.z, hi.y); at = uLivAt[1]; }
+          } else if (n.z > 0.0) { q = vec2(lo.x, hi.y); at = uLivAt[3]; }
+          else { q = vec2(hi.x, hi.y); at = uLivAt[4]; }
+          // (mips from the surface's own size in metres: a jump between views is no edge)
+          float mpp = max(length(dFdx(vLP)), length(dFdy(vLP)));
+          vec4 lv = textureLod(uLiv, (at + q) / uLivSize, log2(max(1.0, mpp * float(textureSize(uLiv, 0).x) / uLivSize.x)) - 0.4);
+          if (uLivOn > 1.5) {
+            paint = lv.rgb;
+            livA = 1.0;
+            metW = uLivMore.y;
+          } else {
+          float keep = uLivKeep.x < 0.5 || (vLP.z < uLivKeep.y && vLP.y > uLivKeep.z) ? 1.0 : 0.0;
+          paint = zw.r * uZ1 + zw.g * mix(uZ1, uZ2, keep) + zw.b * uZ3;
+          lv.r *= zw.r + zw.g * (1.0 - keep);
+          lv.gb *= max(uLivMore.x, 1.0 - zw.b);
+          livA = lv.r + lv.g + lv.b;
+          paint = paint * max(0.0, 1.0 - livA) + uLivCol * lv.r + vec3(0.87) * lv.g + uLivInk * lv.b;
+          livA = clamp(livA, 0.0, 1.0);
+          metW = dot(vec3(zw.r + zw.g * (1.0 - keep), zw.g * keep, zw.b), uMetal) * (1.0 - livA);
+          }
         }
         paint = max(mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, uPaintSat), 0.0);
         float shade = pow(clamp(diffuseColor.g / ${SHADE_REF.toFixed(3)}, 0.0, 1.0), 0.7);
@@ -109,6 +128,8 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         "#include <lights_physical_fragment>",
         `#include <lights_physical_fragment>
         material.clearcoat *= mix(0.3, 1.0, paintW) * (1.0 - uBurn);
+        // (a special's black stays black: a full coat over it is all reflection)
+        if (uLivOn > 1.5) material.clearcoat *= mix(0.12, 0.9, smoothstep(0.01, 0.16, dot(paint, vec3(0.3333))));
         // solid paint: the gloss is the coat's; the base under it is nearly matt (no broad sheen of every light)
         float baseSpec = mix(1.0, 0.2, paintW * (1.0 - metW));
         material.specularColorBlended *= baseSpec;

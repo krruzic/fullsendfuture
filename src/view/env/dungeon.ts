@@ -6,6 +6,7 @@
 // flickering glow round every lamp of the arena (def.lights: the lanterns, chandeliers and crystals), soft cones
 // and drifting dust under the chandeliers, and the slime's green glow rising past the chasm's lip.
 import * as THREE from "three";
+import { GLOW } from "../glow.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import { noiseTexture } from "../noise.ts";
 import { cones, envGroup, lin, rng, type V3 } from "./kit.ts";
@@ -170,7 +171,7 @@ function hallAir(c: EnvCtx, tNoise: { value: THREE.Texture }, add: (m: THREE.Mes
     // (the lamp sits under its lantern's middle; the chandelier's is at its wheel)
     const y = l.p[1] + (big ? 0 : 0.35);
     const size = big ? (flame ? 5.5 : 4.2) : flame ? 1.7 : 2.1;
-    const gain = big ? (flame ? 0.5 : 0.75) : flame ? 0.8 : 0.95;
+    const gain = (big ? (flame ? 0.5 : 0.75) : flame ? 0.8 : 0.95) * GLOW.halo;
     for (const [u, v] of [
       [-1, -1],
       [1, -1],

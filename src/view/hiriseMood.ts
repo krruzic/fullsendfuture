@@ -7,6 +7,7 @@
 //            together (the bake holds a dim share of their light, so the bay is never black)
 // Three instanced draws and one small mesh, all additive; a phone gets the halos and the flicker only.
 import * as THREE from "three";
+import { GLOW, glsl } from "./glow.ts";
 import type { ArenaDef } from "../sim/arena.ts";
 import { ATRIUM, CRADLE, LEVELS } from "../sim/arenas/hirise.ts";
 
@@ -136,7 +137,7 @@ export function makeHiriseMood(
         mv.xy += position.xy * aPar.xy * (1.0 + min(d, 90.0) * 0.012);
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec2 vQ; varying vec3 vC;
-      void main(){ float r = length(vQ); float a = pow(max(1.0 - r, 0.0), 2.6); gl_FragColor = vec4(vC * a, 1.0); }`,
+      void main(){ float r = length(vQ); float a = pow(max(1.0 - r, 0.0), 2.6); gl_FragColor = vec4(vC * a * ${glsl(GLOW.halo)}, 1.0); }`,
   });
   const halo = new THREE.Mesh(instanced(halos, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), haloMat);
   halo.renderOrder = 6;

@@ -8,6 +8,7 @@
 // rotated second sample on stochastic layers, grime at wall feet and streaks from the tops, worn edges).
 // Emissive output goes above 1 into the half-float target, so the bloom pass picks it up.
 import * as THREE from "three";
+import { GLOW, glsl } from "./glow.ts";
 import { arenaImages, loadImage } from "./images.ts";
 import type { Arena, ArenaDef } from "../sim/arena.ts";
 import { showColor, type Theme } from "./themes.ts";
@@ -32,6 +33,11 @@ import { foldUniforms } from "./foldUniforms.ts";
 import { LightGrid } from "./lightGrid.ts";
 import { floorPaint } from "./floorPaint.ts";
 import { MAX_PROBES, PROBE_GLSL, type ProbeSet } from "./probes.ts";
+import { keysOf } from "./gfx/keys.ts";
+import { MOMENT_U } from "./gfx/lit.ts";
+import { SCREEN_GLSL, SCREEN_NAMES, SCREEN_U } from "./gfx/screen.ts";
+import { GFX } from "./gfx/settings.ts";
+import { SHADOW_NAMES, SHADOW_U, shadowGlsl } from "./gfx/shadows.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
 
 const vert = /* glsl */ `
@@ -115,12 +121,12 @@ uniform vec4 uIce; uniform vec4 uGlint; uniform vec4 uGlintC; uniform float uLen
 uniform vec4 uFlare; uniform vec4 uFlareC; // themes.ts flare: toward it + power; colour + the shade level
 uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
 uniform vec4 uPick[8]; uniform vec3 uPickC[8];
-uniform vec4 uBoom[4];
+uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8]; uniform vec3 uCarR[4];
 uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions
 uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; uniform vec2 uLowFog; // theme corePulse, beacons, lowFog
 uniform sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
 uniform vec4 uPbr[${SLOTS}]; // roughness, metalness, roughness contrast, the texture's own mean roughness
-uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
+uniform float uMirror; uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
 uniform float uWarmNeutral; // theme warmNeutral: warm light reads warm on a strongly tinted surface (0 = off)
 flat varying float vMat; varying vec3 vEdge; flat varying vec2 vDir; varying vec3 vPos; varying vec3 vN; varying vec3 vCol;
 varying float vFog; varying vec2 vLm; varying vec3 vBnd; varying vec3 vTuv; flat varying vec3 vTint; flat varying vec2 vSpan; flat varying vec2 vCanv; flat varying float vShop;
@@ -138,6 +144,8 @@ vec4 noiseG(vec2 p, vec2 dx, vec2 dy) { return textureGrad(tNoise, p, dx, dy); }
 vec4 noiseW(vec2 k, vec2 o) { return textureGrad(tNoise, vPos.xz * k + o, gPx.xz * k, gPy.xz * k); }
 
 ${PROBE_GLSL}
+// (the scene passes, src/view/gfx: put in by passes() below, with SHADOWS, KEYS and SCREEN, when they are on)
+//@PASSES
 // GGX highlight: roughness a (squared), n.h, n.l, n.v -> D * V
 float ggx(float a, float nh, float nl, float nv) {
   float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0;
@@ -528,7 +536,8 @@ void main() {
     rough = clamp(uPbr[slot].x + (N.b - uPbr[slot].w) * uPbr[slot].z - (uPbr[slot].y < 0.0 ? 0.12 * bare : 0.0), 0.05, 1.0);
     float g = uGlow[slot] * A.a;
     if (m == 8) g *= 0.55 + 0.9 * pow(fract(tuv.y * 0.333 + time * 1.4), 4.0);
-    emit += A.rgb * g * 2.0 * (uGlowTint > 0.5 ? vTint * 1.25 : vec3(1.0));
+    // (the chevrons in a deeper green: a pale one burns out to white)
+    emit += (m == 8 ? A.rgb * A.rgb * 1.5 : A.rgb) * g * (m == 8 ? ${glsl(2 * GLOW.boost)} : m == 5 ? ${glsl(2 * GLOW.lens)} : ${glsl(2 * GLOW.sign)}) * (uGlowTint > 0.5 ? vTint * 1.25 : vec3(1.0));
     if (m == 5 && uLensTint > 0.5) emit *= vTint * vTint;
   }
   // a generated model (Prim "mesh"): its own albedo at its uvs (aTuv z = 2), no layer tint or normal map
@@ -545,11 +554,11 @@ void main() {
     nt = vec3(0.0, 0.0, 1.0);
     rough = 0.7;
     // (alpha under 1: lit parts, windows and screens)
-    emit = mt.rgb * (1.0 - mt.a) * 1.4;
+    emit = mt.rgb * (1.0 - mt.a) * ${glsl(1.4 * GLOW.model)};
   }
   // lamp lenses (Mat.Glow where the arena sets a lamp colour): a plain lit diffuser, brighter toward its middle
   bool lens = m == 5 && uLamp.a > 0.0;
-  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)); rough = 0.3; }
+  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * ${glsl(GLOW.lens)} * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)); rough = 0.3; }
   // colour: per-layer tint, macro brightness / dirt variation
   alb *= model ? vTint : uTint[slot] * vTint;
   // a used arena wall (textures.json wallWear; the Stadium's painted panels): every panel its own fade, shade
@@ -684,7 +693,7 @@ void main() {
   if (uIce.a > 0.0 && m == 4 && ready > 0.5) {
     float lum = dot(alb, vec3(0.33));
     float deep = 0.75 + 0.25 * sin(time * 0.6 + nz0.r * 9.0 + vPos.x * 0.05);
-    emit += uIce.rgb * uIce.a * (0.3 + 1.5 * smoothstep(0.3, 0.8, lum)) * (0.6 + 0.8 * nz0.g) * deep * (side ? 0.6 : 1.0);
+    emit += uIce.rgb * uIce.a * ${glsl(GLOW.ice)} * (0.3 + 1.5 * smoothstep(0.3, 0.8, lum)) * (0.6 + 0.8 * nz0.g) * deep * (side ? 0.6 : 1.0);
   }
   // lying snow (Tundra): drifts against whatever stands on the ground, rime creeping down from snowy tops, snow
   // blown over the edges of ice and in streaks across it: no hard line where snow, ice and structure meet
@@ -723,7 +732,7 @@ void main() {
   vec3 nw = normalize(T * nt.x + B * nt.y + n * nt.z);
   if (side && hasMat(uFootM, m)) {
     float strip = smoothstep(0.03, 0.06, vEdge.x) * smoothstep(0.37, 0.33, vEdge.x);
-    emit += uFoot.rgb * uFoot.a * (strip * 2.2 + smoothstep(1.4, 0.3, vEdge.x) * 0.12);
+    emit += uFoot.rgb * uFoot.a * ${glsl(GLOW.foot)} * (strip * 2.2 + smoothstep(1.4, 0.3, vEdge.x) * 0.12);
   }
   // light: baked (or a flat ambient fallback), then the dynamic lights
   vec3 irr;
@@ -743,15 +752,44 @@ void main() {
   } else {
     irr = ambient * mix(0.5, 1.0, nw.y * 0.5 + 0.5) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
   }
+  #if SHADOWS > 0
+  irr = lampShade(irr, vPos, n, kd, kl, lmExp);
+  #endif
+  // the screen's occlusion on what is not direct light, for as much as the bake (which has the arena's own) does not
+  // know of: cars, dressing, and the last hand's breadth of a corner that is finer than its texels
+  float open = 1.0;
+  #if SCREEN > 0
+  {
+    float so = occlusion(vFog);
+    open = mix(min(1.0, (so + 0.05) / (min(ao * 1.15, 1.0) + 0.05)), so, 0.35);
+    irr *= mix(1.0, open, mix(1.0, 0.4, kl));
+  }
+  #endif
   // a readability floor: soft hemispheric fill (bounce off everything), so nothing you drive on goes near-black
   // relief: the same light on the bumps, turned toward it or away (a flat texel keeps the baked level)
   float nk = max(dot(n, kd), 0.15);
   vec3 key = irr / nk;
   float kn = max(dot(nw, kd), 0.0);
   irr *= mix(1.0, min(kn / nk, 2.2), uLook.z * kl);
+  #if KEYS > 0
+  // the key light itself, through its shadow map (the bake here has only its bounce)
+  vec3 keyL[KEYS]; vec3 keyE[KEYS];
+  float keyOn = 0.0;
+  for (int k = 0; k < KEYS; k++) {
+    vec3 L;
+    vec3 e = keyAt(k, vPos, L) * lmExp;
+    float ng = dot(n, L);
+    keyL[k] = L; keyE[k] = vec3(0.0);
+    if (ng <= 0.0 || e.r + e.g + e.b < 0.003) continue;
+    float s = keyVis(k, vPos, n, L);
+    keyOn = max(keyOn, s);
+    keyE[k] = e * s;
+    irr += e * s * mix(ng, max(dot(nw, L), 0.0), min(uLook.z, 1.0));
+  }
+  #endif
   // (where the bake is all but black, under a deck or a pad: what bounces about there, so a floor is never a hole)
-  irr += bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
-  irr += fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
+  irr += open * bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
+  irr += open * fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
   // show lighting (themes.ts show: the Stadium's screens): big soft coloured sources, no shadow; w = ref distance^2
   for (int i = 0; i < 2; i++) {
     if (uShowP[i].w <= 0.0) continue;
@@ -772,6 +810,10 @@ void main() {
     // (a dipped beam: cut off just above level, so it lights the road and what stands on it, not the ceiling)
     float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
     float att = cone / (1.0 + dist * dist * 0.0035) * (1.0 - smoothstep(20.0, ${BEAM.range.toFixed(1)}, dist));
+    // (three rays a car, down the beam's middle and sides, say where a wall stops it: ArenaLighting)
+    float side = dn.x * uCarF[i].z - dn.z * uCarF[i].x;
+    float stop = side < 0.0 ? mix(uCarR[i].y, uCarR[i].x, min(-side * 3.0, 1.0)) : mix(uCarR[i].y, uCarR[i].z, min(side * 3.0, 1.0));
+    att *= 1.0 - smoothstep(stop + 1.0, stop + 5.0, dist);
     beam += att;
     dyn += uHead * att * (0.3 * smoothstep(0.0, 11.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
@@ -779,6 +821,7 @@ void main() {
     if ((reach & (16 << i)) == 0) continue;
     vec3 d = uPick[i].xyz - vPos;
     float dist = length(d);
+    if (vPos.y < uPickY[i].x || vPos.y > uPickY[i].y) continue;
     float att = 1.0 - smoothstep(0.0, uPick[i].w, dist);
     dyn += uPickC[i] * att * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
   }
@@ -786,6 +829,8 @@ void main() {
     if ((reach & (4096 << i)) == 0) continue;
     vec3 d = uBoom[i].xyz - vPos;
     float dist = length(d);
+    // (floors between decks stop it)
+    if (vPos.y < uBoomY[i].x || vPos.y > uBoomY[i].y) continue;
     float att = uBoom[i].w / (1.0 + dist * dist * 0.02) * smoothstep(${BLAST.toFixed(1)}, 4.0, dist);
     dyn += vec3(1.0, 0.55, 0.22) * att * max(dot(nw, d / max(dist, 0.001)) * 0.8 + 0.2, 0.0);
   }
@@ -793,8 +838,8 @@ void main() {
   // a far flickering source (themes.ts flare: Road Kill's refinery flares): on what faces it and is not deep in shade
   if (uFlare.w > 0.0) {
     float fl = 0.6 + 0.26 * sin(time * 2.3) * sin(time * 0.71 + 1.3) + 0.14 * sin(time * 11.0 + sin(time * 3.1) * 2.0);
-    float open = smoothstep(uFlareC.a, uFlareC.a * 3.0, dot(irr, vec3(0.3, 0.5, 0.2)));
-    dyn += uFlareC.rgb * uFlare.w * fl * open * max(dot(nw, uFlare.xyz), 0.0);
+    float lit = smoothstep(uFlareC.a, uFlareC.a * 3.0, dot(irr, vec3(0.3, 0.5, 0.2)));
+    dyn += uFlareC.rgb * uFlare.w * fl * lit * max(dot(nw, uFlare.xyz), 0.0);
   }
   // a screen facing -z (Downtown's LED wall): its changing colour on the ground in front of it
   if (uScr.w > 0.0 && vPos.y > uScrC.w) {
@@ -853,8 +898,19 @@ void main() {
     int pk = probeOf(vPos + n * 0.05);
     vec3 er = envAt(envBox(vPos, r, pk), rough, pk);
     float here = clamp(0.25 + 0.75 * lvl / (uEnvLo[pk].w * 2.5), 0.25, 1.5);
-    float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
-    col += er * fenv * uLook.x * mix(1.0, here, 0.35 + 0.65 * rough) * so * smoothstep(-0.25, 0.05, dot(r, n));
+    float shut = min(ao, open);
+    float so = clamp(pow(nv + shut, exp2(-16.0 * rough - 1.0)) - 1.0 + shut, 0.0, 1.0);
+    er *= mix(1.0, here, 0.35 + 0.65 * rough) * so;
+    #if SCREEN > 1
+    // what the screen itself shows of the mirror image (cars, blasts, lamps where they are now) in place of the probe,
+    // which only knows the empty arena; the bumps push it about, a rougher floor blurs it and then lets it go
+    if (n.y > 0.9) {
+      vec3 tilt = (viewMatrix * vec4(nw - n, 0.0)).xyz;
+      vec4 mr = mirror(vec2(tilt.x, tilt.y) * vec2(0.09, 0.16) * uMirror, smoothstep(0.12, 0.38, rough)) * smoothstep(0.68, 0.42, rough);
+      er = er * (1.0 - mr.a) + mr.rgb;
+    }
+    #endif
+    col += er * fenv * uLook.x * smoothstep(-0.25, 0.05, dot(r, n));
   } else {
     vec3 env = mix(skyHor * 1.5, skyTop, clamp(r.y * 1.5, 0.0, 1.0)) * 0.6 + (irr + dyn) * 0.35;
     col += env * fenv;
@@ -867,6 +923,16 @@ void main() {
     vec3 fk = f0 + (1.0 - f0) * vh2 * vh2 * vh;
     col += min(key, vec3(3.0)) * fk * min(ggx(ra * ra, max(dot(nw, h), 0.0), kn, nv) * 3.14159 * kn, 5.0) * uLook.y * kl * kl;
   }
+  #if KEYS > 0
+  for (int k = 0; k < KEYS; k++) {
+    float nl = max(dot(nw, keyL[k]), 0.0);
+    if (nl <= 0.0 || keyE[k].r + keyE[k].g <= 0.0) continue;
+    vec3 h = normalize(keyL[k] + v);
+    float ra = max(rough, 0.3);
+    float vh = 1.0 - max(dot(v, h), 0.0), vh2 = vh * vh;
+    col += min(keyE[k], vec3(6.0)) * (f0 + (1.0 - f0) * vh2 * vh2 * vh) * min(ggx(ra * ra, max(dot(nw, h), 0.0), nl, nv) * 3.14159 * nl, 5.0) * uLook.y * 0.4;
+  }
+  #endif
   // pickups, blasts: their glow in whatever is glossy
   #ifndef LITE
   if (gloss > 0.06) {
@@ -917,7 +983,11 @@ void main() {
   }
   // the key's glitter (themes.ts glint): a streak toward the moon on gloss, sparkles on snow and ice where it is lit
   if (uGlint.w > 0.0 && nw.y > 0.3) {
+    #if KEYS > 0
+    float lit = keyOn;
+    #else
     float lit = smoothstep(uGlintC.a, uGlintC.a * 2.2, lvl);
+    #endif
     float streak = pow(max(dot(r, uGlint.xyz), 0.0), mix(18.0, 260.0, gloss)) * (0.15 + 2.2 * gloss);
     vec4 sp = noiseW(vec2(1.9), vec2(0.0));
     vec3 fn = normalize(nw + (sp.rgb - 0.5) * 0.9);
@@ -933,6 +1003,14 @@ void main() {
   float sunward = max(dot(-v, fogSunDir), 0.0);
   gl_FragColor = vec4(mix(col, fogCol + fogSun * sunward * sunward * sunward * sunward, fog), 1.0);
 }`;
+
+/** The arena shader with the scene passes that are on (src/view/gfx); `keys`: how many key lights are drawn live. */
+function passes(src: string, keys: number): string {
+  const s = GFX.shadows,
+    screen = GFX.refl ? 2 : GFX.ao ? 1 : 0;
+  const head = `#define SHADOWS ${s}\n#define KEYS ${s ? keys : 0}\n#define SCREEN ${screen}\n`;
+  return head + src.replace("//@PASSES", `${s ? shadowGlsl(s) : ""}\n${screen ? SCREEN_GLSL : ""}`);
+}
 
 const lin = (c: string) => new THREE.Color(c).convertSRGBToLinear();
 /** Theme.bounce in a soft tint of the fill's colour, at that level whatever the colour. */
@@ -1003,7 +1081,7 @@ function shopRowMap(arena: Arena, wallX: number, name: string): THREE.DataTextur
 export function fetchArena(def: ArenaDef, gl: THREE.WebGLRenderer): void {
   const name = texName(def.theme ?? def.name);
   if (hasTextures(name)) void loadArenaArrays(gl, name).catch(() => undefined);
-  fetchLightmap(def.name, 2048);
+  fetchLightmap(def.name, 2048, GFX.shadows > 0 && keysOf(def).length > 0);
 }
 
 export interface ArenaMesh {
@@ -1015,17 +1093,33 @@ export interface ArenaMesh {
   setProbes(set: ProbeSet | null): void;
   /** Light that is neither baked nor a frame's event (Downtown's LED wall): added to `out` for a thing at p. */
   ambientAt?(p: { x: number; y: number; z: number }, out: THREE.Color): void;
-  /** Dynamic lights for this frame: cars' headlights (pos, forward), pickups (pos, radius, colour), explosions. */
+  /** Dynamic lights for this frame: cars' headlights (pos, forward, how far to the wall left / ahead / right), pickups
+   * (pos, radius, colour), explosions; `y`: the floor and the ceiling that keep one in. */
   lights(
-    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; on: boolean }[],
-    picks: { pos: THREE.Vector3; r: number; color: THREE.Color }[],
-    booms: { pos: THREE.Vector3; k: number }[],
+    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; on: boolean; stop: THREE.Vector3 }[],
+    picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[],
+    booms: { pos: THREE.Vector3; k: number; y: THREE.Vector2 }[],
   ): void;
+  /** The scene passes were switched (src/view/gfx/settings.ts): the light map and the shader that go with them. */
+  repass(): Promise<void>;
 }
 
 /** The uniforms written in place while a battle runs; the others are sent again only when their value is replaced
  * (src/view/submit.ts UniformsOnce). A new per-frame uniform has to be named here. */
-const LIVE = ["uShowC", "uScrC", "uCar", "uCarF", "uPick", "uPickC", "uBoom"];
+const LIVE = [
+  "uShowC",
+  "uScrC",
+  "uCar",
+  "uCarF",
+  "uCarR",
+  "uPick",
+  "uPickC",
+  "uPickY",
+  "uBoom",
+  "uBoomY",
+  ...SHADOW_NAMES,
+  ...SCREEN_NAMES,
+];
 /** What stays a uniform in the shader compiled for one arena: those, the clock, and the layers' sizes, which the
  * shader divides by (a compiler's reciprocal rounds differently from the GPU's, enough to tip a hex tile's weight over
  * its threshold; looked up by layer, they have nothing to fold), and the reflection probes, which are taken of the
@@ -1164,12 +1258,18 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     uFlareC: {
       value: th.flare ? new THREE.Vector4(...lin(th.flare.color).toArray(), th.flare.shade) : new THREE.Vector4(),
     },
-    uCar: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
-    uCarF: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    uCar: { value: MOMENT_U.uCar.value },
+    uCarF: { value: MOMENT_U.uCarF.value },
+    uCarR: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e3, 1e3, 1e3)) },
     uHead: { value: lin(th.headlights).multiplyScalar(th.headlightPower) },
-    uPick: { value: Array.from({ length: MAX_PICKS }, () => new THREE.Vector4()) },
-    uPickC: { value: Array.from({ length: MAX_PICKS }, () => new THREE.Vector3()) },
-    uBoom: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+    uPick: { value: MOMENT_U.uPick.value },
+    uPickC: { value: MOMENT_U.uPickC.value },
+    uPickY: { value: Array.from({ length: MAX_PICKS }, () => new THREE.Vector2(-1e4, 1e4)) },
+    uBoom: { value: MOMENT_U.uBoom.value },
+    uBoomY: { value: MOMENT_U.uBoomY.value },
+    uMirror: { value: 1 },
+    ...SHADOW_U,
+    ...SCREEN_U,
     tLights: { value: grid.tex as THREE.Texture | null },
     uLightMap: { value: grid.map },
     uShowP: {
@@ -1203,6 +1303,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     },
     loaded: Promise.resolve(),
     lightmap: null,
+    repass: () => Promise.resolve(),
     setProbes: (set) => {
       u.uEnvN.value = set?.n ?? 0;
       u.tEnv.value = set?.tex ?? null;
@@ -1217,6 +1318,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
         if (i > 3) return;
         u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on ? 1 : 0);
         u.uCarF.value[i].copy(c.fwd);
+        u.uCarR.value[i].copy(c.stop);
         if (c.on) grid.add(i, c.pos.x, c.pos.z, BEAM.range, c.fwd, BEAM.cone - 0.01);
       });
       for (let i = cars.length; i < 4; i++) u.uCar.value[i].w = 0;
@@ -1225,6 +1327,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
         if (p) {
           u.uPick.value[i].set(p.pos.x, p.pos.y, p.pos.z, p.r);
           u.uPickC.value[i].set(p.color.r, p.color.g, p.color.b);
+          u.uPickY.value[i].copy(p.y);
           if (p.r > 0) grid.add(4 + i, p.pos.x, p.pos.z, p.r);
         } else u.uPick.value[i].w = 0;
       }
@@ -1232,6 +1335,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
         const bm = booms[i];
         if (bm) {
           u.uBoom.value[i].set(bm.pos.x, bm.pos.y, bm.pos.z, bm.k);
+          u.uBoomY.value[i].copy(bm.y);
           if (bm.k > 0) grid.add(12 + i, bm.pos.x, bm.pos.z, BLAST);
         } else u.uBoom.value[i].w = 0;
       }
@@ -1350,15 +1454,20 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
       u.uPaintCell.value.set(b.cellW, b.cellH, b.endX);
     }
   }
-  const lmLoad = loadLightmap(arena, built).then((lm) => {
+  MOMENT_U.uHead.value.copy(u.uHead.value);
+  const keys = keysOf(arena.def).length;
+  const light = async (): Promise<void> => {
+    const lm = await loadLightmap(arena, built, GFX.shadows > 0 && keys > 0);
     am.lightmap = lm;
     if (!lm) return;
+    MOMENT_U.uLitK.value.x = lm.exposure;
     u.tLm.value = lm.tex;
     u.lmOn.value = 1;
     u.lmRange.value = lm.range;
     u.lmExp.value = lm.exposure;
     if (lm.dir) ((u.tLmD.value = lm.dir), (u.dirOn.value = 1));
-  });
+  };
+  const lmLoad = light();
   // a generated model's albedo (one per arena: the first Prim "mesh" drawn)
   // (and the shared props' atlas beside it, when the arena draws any of them)
   const model = built.model;
@@ -1381,7 +1490,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   am.loaded = Promise.all([loaded, lmLoad, modelLoad, propsLoad]).then(() => undefined);
   const material = new THREE.ShaderMaterial({
     vertexShader: vert,
-    fragmentShader: frag,
+    fragmentShader: passes(frag, 0),
     // (phones: one roughness level per reflection, no pickup glints)
     defines: LITE_PROPS() ? { LITE: "" } : {},
     uniforms: u,
@@ -1393,11 +1502,25 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   am.mesh = mesh;
   // The shader for this arena alone (foldUniforms.ts), once everything it asks about is in; the same material, so its
   // place in the draw order stays. `?nofold` keeps the one shader for all, whose uniforms can be changed live.
-  if (gl && !location.search.includes("nofold"))
-    am.loaded = am.loaded.then(() => {
-      material.fragmentShader = foldUniforms(frag, u, KEPT);
-      material.needsUpdate = true;
-    });
+  const compose = (): void => {
+    const src = passes(frag, am.lightmap?.base ? keys : 0);
+    // (samplers of what this arena does not have: WebGL only promises 16, and the passes need two)
+    const none = [
+      ["sShop", u.shopOn.value > 0],
+      ["sRoom", u.roomOn.value > 0],
+      ["tPaint", u.paintOn.value > 0],
+      ["tModel", u.modelOn.value > 0],
+      ["tProps", u.propsOn.value > 0],
+      ["tWet", u.uWet.value.x > 0],
+    ].flatMap(([k, on]) => (on ? [] : [k as string]));
+    material.fragmentShader = location.search.includes("nofold") ? src : foldUniforms(src, u, KEPT, none);
+    material.needsUpdate = true;
+  };
+  if (gl) am.loaded = am.loaded.then(compose);
+  am.repass = async () => {
+    await light();
+    compose();
+  };
   // Depth first: the arena is one mesh in no particular order and its fragment shader is the dearest thing on screen,
   // so hidden surfaces were shaded and then covered. The same triangles go down depth-only before everything else
   // (the same invariant gl_Position: the same depth to the bit), so the colour pass shades each pixel once.

@@ -3,7 +3,7 @@
   for the ticker and sponsor bugs;
 - plans.png: the nine arena plans as white line art on transparent (eight from public/ui/arenas_l.png, HIRISE's
   drawn here), 9 x 256 px;
-- liveries.png: the eight livery masks as white on transparent (public/models/cars/liveries.webp), 8 x 192 x 96.
+- liveries.png: the eight livery masks as white on transparent (assets/cars/liveries_atlas.webp), 8 x 192 x 96.
 Usage: python3 tools/ui2kit.py"""
 import os
 
@@ -91,7 +91,7 @@ def plans():
 
 
 def liveries():
-    L = Image.open("public/models/cars/liveries.webp").convert("L")
+    L = Image.open("assets/cars/liveries_atlas.webp").convert("L")
     sheet = Image.new("RGBA", (192 * 8, 96))
     for i in range(8):
         c = L.crop(((i % 2) * 512, (i // 2) * 256, (i % 2 + 1) * 512, (i // 2 + 1) * 256))

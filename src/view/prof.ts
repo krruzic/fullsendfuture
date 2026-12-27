@@ -12,6 +12,10 @@ interface TimerExt {
 
 export class Prof {
   on = false;
+  /** Time the GPU though the profiler is off (Renderer.pace). */
+  timing = false;
+  private paceNs = 0;
+  private paceN = 0;
   private last = 0;
   private frames = 0;
   private acc: Record<string, number> = {};
@@ -40,7 +44,7 @@ export class Prof {
 
   /** Around the frame's GL work (Renderer.render): one elapsed-time query per frame, read back when ready. */
   gpuBegin(gl: WebGL2RenderingContext): void {
-    if (!this.on) return;
+    if (!this.on && !this.timing) return;
     if (this.gl !== gl) {
       this.gl = gl;
       this.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2") as TimerExt | null;
@@ -52,8 +56,11 @@ export class Prof {
     while (this.pending.length && gl.getQueryParameter(this.pending[0], gl.QUERY_RESULT_AVAILABLE)) {
       const q = this.pending.shift()!;
       if (!disjoint) {
-        this.gpuNs += gl.getQueryParameter(q, gl.QUERY_RESULT);
+        const ns = gl.getQueryParameter(q, gl.QUERY_RESULT) as number;
+        this.gpuNs += ns;
         this.gpuN++;
+        this.paceNs += ns;
+        this.paceN++;
       }
       this.free.push(q);
     }
@@ -69,6 +76,13 @@ export class Prof {
     if (!this.active || !this.gl || !this.ext) return;
     this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
     this.active = false;
+  }
+
+  /** The GPU's mean ms a frame since the last call; -1: no timer here. */
+  takeGpu(): number {
+    const ms = this.paceN ? this.paceNs / this.paceN / 1e6 : -1;
+    this.paceNs = this.paceN = 0;
+    return ms;
   }
 
   /** Mean ms per frame per section since the last take (`gpu`: -1 without the timer extension), and resets. */

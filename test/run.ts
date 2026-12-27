@@ -5,6 +5,7 @@
 import type { ArenaDef } from "../src/sim/arena.ts";
 import { newCarBody, upOf } from "../src/sim/car.ts";
 import { qYaw, v3 } from "../src/sim/math.ts";
+import { rearMountOf } from "../src/sim/mounts.ts";
 import { defaultTuning, PICKUP_WEAPONS, type Tuning, type WeaponKind } from "../src/sim/tuning.ts";
 import { IDLE, World, type Command } from "../src/sim/world.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
@@ -71,7 +72,7 @@ const FLAT: ArenaDef = {
 
 function make(
   n: number,
-  o: { tune?: (T: Tuning) => void; weapon?: WeaponKind; teams?: number[]; rules?: Partial<Rules> } = {},
+  o: { tune?: (T: Tuning) => void; weapon?: WeaponKind; teams?: number[]; rules?: Partial<Rules>; car?: string } = {},
 ): World {
   const T = defaultTuning();
   T.rules.respawnDelay = 1;
@@ -79,7 +80,7 @@ function make(
   o.tune?.(T);
   return new World({
     arena: FLAT,
-    players: Array.from({ length: n }, (_, i) => ({ team: o.teams?.[i] ?? i })),
+    players: Array.from({ length: n }, (_, i) => ({ team: o.teams?.[i] ?? i, car: o.car })),
     seed: 3,
     tuning: T,
     startWeapon: o.weapon,
@@ -339,6 +340,37 @@ test("land mines: own car disarms, enemy sets it off", () => {
   place(w, 1, m2.x, m2.z + 1);
   steps(w, 3);
   ok(!w.cars[1].alive, "enemy destroyed");
+});
+
+test("land mines: every car's dropper lays one clear of its own parked car", () => {
+  for (const id of CAR_IDS) {
+    const w = make(1, { weapon: "mine", car: id });
+    place(w, 0, 0, 0);
+    steps(w, 30);
+    fireOnce(w, 0);
+    const m = w.mines[0];
+    const at = rearMountOf(id)!.at[2];
+    const back = m.pos.z - w.cars[0].body.pos.z;
+    ok(back < at - 0.1 && back > at - 0.8, `${id}: leaves the cradle (${back.toFixed(2)}, mount ${at})`);
+    steps(w, 120);
+    eq(w.mines.length, 1, `${id}: still there once armed`);
+    ok(m.resting && m.pos.y < 0.2, `${id}: on the ground`);
+  }
+});
+
+test("land mines: tail against a wall, the mine stays on this side", () => {
+  for (const id of CAR_IDS) {
+    const w = make(1, { weapon: "mine", car: id });
+    // the wall's near face is at z = 59; the car faces away from it with its dropper pushed into it
+    place(w, 0, 0, 59 + rearMountOf(id)!.at[2] + 0.1, 180);
+    w.cars[0].body.vel = v3(0, 0, 8);
+    fireOnce(w, 0);
+    ok(w.mines.length === 1, `${id}: laid`);
+    const m = w.mines[0];
+    ok(m.pos.z < 59, `${id}: starts inside the wall (${m.pos.z.toFixed(2)})`);
+    steps(w, 40);
+    ok(m.pos.z < 59 && m.pos.y > 0, `${id}: went through (${m.pos.z.toFixed(2)}, ${m.pos.y.toFixed(2)})`);
+  }
 });
 
 test("battering ram: kills at speed, five uses", () => {
@@ -889,6 +921,7 @@ import { readFileSync } from "node:fs";
 import { buildArena } from "../src/sim/arena.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "../src/view/lightmapUV.ts";
 import { drawnTris } from "../src/view/coplanar.ts";
+import LIGHTS from "../data/lights.json" with { type: "json" };
 import LM_HINTS from "../data/lightmaps.json" with { type: "json" };
 for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS }))
   test(`${name}: the baked lightmap matches the geometry (else: pnpm bake ${name})`, () => {
@@ -898,6 +931,12 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
     ok(meta.hash === arenaHash(tris), "geometry changed since the bake");
     const full = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(name));
     ok(Math.abs(meta.density - full.density) < 1e-3, "chart layout changed");
+    // the map without the key light's direct part, which the live shadows need
+    const L = (LIGHTS as unknown as Record<string, { key?: unknown; moon?: unknown }>)[name];
+    if (name !== "test" && (L?.key || L?.moon)) {
+      const base = JSON.parse(readFileSync(new URL(`../public/light/${name}.b.json`, import.meta.url), "utf8"));
+      ok(base.hash === meta.hash, `${name}.b is of another geometry (pnpm bake ${name})`);
+    }
     // the client's short cut (data/lightmaps.json, written by the bake) gives the same uvs as the search
     const k = (LM_HINTS as Record<string, { hash: string; density: number; mode: number }>)[name];
     ok(k?.hash === meta.hash, `data/lightmaps.json is behind the bake (node tools/lighthints.ts ${name})`);

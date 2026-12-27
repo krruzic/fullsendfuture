@@ -2,7 +2,7 @@
 
 Like Rush 2049's battle mode, the weapon you hold is a model on your roof (the ROM stills show chunky turrets on top
 of the car: the grenade launcher's drum, the pea shooter's barrel); the battering ram is the exception, a
-hazard-striped plate on the nose (the owner's call, Rush's look). Nine weapons and three power-up icons, one
+hazard-striped plate on the nose (the owner's call, Rush's look), and so is the mine dropper, on the rear bumper. Nine weapons and three power-up icons, one
 GLB (`public/models/weapons/weapons.glb`, ~2.4k triangles a weapon, Draco), one 2048 x 1536 atlas and a mask
 (`weapons_mask.webp`: r = paint, g = glow).
 
@@ -14,7 +14,7 @@ GLB (`public/models/weapons/weapons.glb`, ~2.4k triangles a weapon, Draco), one 
 | Grenade launcher | revolving drum between side plates, short fat barrel | `drum` turns 60° a shot, `barrel` recoils |
 | Guided missile | open pod with 3 missiles side by side | `missile_0..2`: one disappears per shot (the next shot leaves from the next missile) |
 | Sonic blaster | tilted dish on a mast, emitter ball at the focus | `dish` sweeps round, pulses (scale + glow) on a blast |
-| Land mine | box with a rear chute, caged stack of 3 mines on top | `mine_0..2` disappear as dropped, `hatch` flips |
+| Land mine | on the **rear bumper**, not the roof: a dropper (sheet 7, Tripo), a hazard-striped back plate leaning back 22 degrees on two arms, an open magazine between side walls, a claw gate at its foot; it holds up to three of the dropped mine's own model, the next one at the bottom facing back, its ring in the owner's colour | `gate` swings down as a mine leaves, the ones above slide down a seat over the refire; after the last the empty dropper stays for the refire, then the pea shooter pops up |
 | Plasma cannon | barrel wrapped in glowing coils, capacitor cells | coils flicker (glow), whole gun recoils |
 | Rocket launcher | an RPG like Rush's (a big tube on a post), through the pipeline (sheet 5, Tripo; was procedural): long worn tube with red panels on a yoke, flared muzzle with the warhead poking out, rear venturi, grips, a sight, two spare rockets clamped on the left; glow only on the sight lens and an ember in the venturi | `tube` kicks back along its axis; `warhead` vanishes after a shot, then slides back in (reload) |
 
@@ -27,6 +27,21 @@ slopes (ground normal) with a squash and settle, the spikes pop out, contact sha
 arming, then blinks red, faster as an enemy car closes in (1.4 Hz far, ~9 Hz at the trigger radius). Per view: a mine
 that can't hurt the viewer (their own, a teammate's) shows a calm green lamp (`Fx.setViewer(i)` before each view).
 Going off: the usual explosion plus a hot column straight up and dark chunks.
+
+### The mine dropper
+
+- **Mount**: data/cars.json `rearMount: { at, scale }` per car, fitted by `tools/mountfit.ts`: `TAIL` there says how high
+  its foot hangs and its scale (0.72 on Apex, under the rear wing, to 0.95 on Stomper, up at its bumper), the tool rays
+  the tail and sets it as close as the leaning plate goes without touching (jets, spoilers and wings push it back; the
+  arms bridge up to 0.6 m). Narrow enough for the tail lights beside it. It covers the middle of the tail, so Brawler's 49
+  and the foot of Freighter's thruster are partly behind it. The roof is empty while it is held.
+- **Build** (weapon_build.py): Tripo filled the magazine in; `open_magazine` cuts it out again and lines it,
+  `fresh_hazard` brightens the worn yellow. weapons.json has the seats (`seat_0..2`) and the cradle (`muzzle`).
+- **Drop**: the sim lays the mine from the cradle (`World.mineOut`: short of a wall or floor the tail is against), kicked
+  out behind at tuning `eject` / `ejectUp` (faster when the car is so short that a parked one would disarm its own; a
+  reversing car's whole speed goes along). src/view/fx/mines.ts takes it over in the pose and at the size (half) it had
+  in the dropper, and turns it flat and full size as it falls. Mines from the sky still tumble.
+- Review: `weaponshots mine` (runs/minemount/sheet.jpg: 13 cars from the chase camera and 3/4 rear, a drop in frames).
 
 ## In the game
 
@@ -52,12 +67,13 @@ Going off: the usual explosion plus a hot column straight up and dark chunks.
   front, side and above on all 13 (runs/weapons/ram-front.png).
 - **Muzzles**: data/weapons.json (written by the build) has every weapon's muzzles in its own frame;
   `src/sim/mounts.ts` `muzzleLocal(model, kind, ammo)` puts one in the car's frame. The sim fires shots from there
-  (world.ts `muzzle()`; only the spawn position changed, not the rules; mines still drop behind, sonic waves start
+  (world.ts `muzzle()`; only the spawn position changed, not the rules; mines leave the rear dropper, sonic waves start
   at the car). `fire` events carry that position, so muzzle flashes line up. `RoofWeapon.muzzleWorld()` gives the
   live point for effects that follow the gun.
 - **Pop**: a new weapon (pickup, drop, empty, respawn) pops in with an overshoot. **Invisible** cars hide it with
   the car. **Wrecks** fling it off, burnt and tumbling, with the wheels.
-- **Pickups**: the floating model in each beam is the same weapon (parts merged into one mesh, in its own colour);
+- **Pickups**: the floating model in each beam is the same weapon (parts merged into one mesh, in its own colour; for the
+  mines a mine, not the dropper);
   power-ups are the three icons. `public/icons/weapons/<kind>.png` are 256 px renders for the HUD / menus.
 - **Cost**: per car one material and 1-5 meshes (built lazily per weapon kind, geometry shared); pickups one mesh
   each. 4 players at 60 fps (runs/weapons/game-*).
@@ -84,12 +100,12 @@ Going off: the usual explosion plus a hot column straight up and dark chunks.
    pivots and muzzles land on it), give every face to the part of the nearest greybox primitive (animated parts
    come out separate with their pivots), decimate, pack the atlas and mask, export, write data/weapons.json.
 5. Review with the dev server running: `armoury.html` (`?cars=&weapons=&yaw=&fire`, `?pickups`) and
-   `node --experimental-transform-types --no-warnings tools/weaponshots.ts sheet|mounts|ram|rocket|anim|pickups|game|icons`
+   `node --experimental-transform-types --no-warnings tools/weaponshots.ts sheet|mounts|ram|rocket|mine|anim|pickups|game|icons`
    (runs/weapons/).
 
-Sheet 6 is the repair spanner (three takes, row 1 meshed). Spend: SPEND.md rows `weapon: ...` (7 concept sheets +
-15 Tripo meshes, $7.01; budget $9.98 in weapongen.ts, and
-it also stops at tools/fal.ts's $40 total). The atlas is 4 x 4 cells now (13 items).
+Sheet 6 is the repair spanner, sheet 7 the mine dropper (three takes each, row 1 meshed). Spend: SPEND.md rows
+`weapon: ...` (8 concept sheets + 16 Tripo meshes, $7.55; budget $9 in weapongen.ts, and it also stops at $64 in
+all). The atlas is 4 x 4 cells now (13 items).
 
 ## Projectiles (the rounds that fly)
 

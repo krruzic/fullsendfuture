@@ -135,7 +135,7 @@ function makeAtlas(): THREE.CanvasTexture {
   });
   atlas = new THREE.CanvasTexture(c);
   atlas.colorSpace = THREE.NoColorSpace;
-  atlas.anisotropy = 4;
+  atlas.anisotropy = 16;
   return atlas;
 }
 

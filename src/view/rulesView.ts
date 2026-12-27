@@ -3,7 +3,6 @@
 // TINY car models scaled to the sim's car size (body, roof weapon, wings, blob shadow; wheels are placed from the
 // sim already).
 import * as THREE from "three";
-import { frontMountOf, mountOf } from "../sim/mounts.ts";
 import type { World } from "../sim/world.ts";
 import type { CarViews } from "./cars.ts";
 
@@ -107,7 +106,7 @@ export class RulesView {
       v.shadow.scale.multiplyScalar(s);
       for (const w of v.wings) if (w.visible) w.matrix.premultiply(S);
       if (car.alive && !v.weaponOff) {
-        const m = car.weapon === "ram" ? frontMountOf(car.model) : mountOf(car.model);
+        const m = v.weapon.mount;
         if (m) {
           v.weapon.root.position.set(m.at[0] * s, m.at[1] * s, m.at[2] * s);
           v.weapon.root.scale.setScalar((m.scale ?? 1) * s);

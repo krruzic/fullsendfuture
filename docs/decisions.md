@@ -2372,3 +2372,22 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - 2026-12-26 Nothing on the way into a battle waits for ever (docs/handoff/freeze.md): every wait behind the loading card has
   a limit and a fallback, freeing the last match cannot stop the next one, and a card that cannot go on says so with a way
   out. Input before the first screen is up is ignored. `tools/marathon.ts` runs with every deploy.
+- 2026-12-26 Liveries are laid out per car (docs/cars.md "Liveries"): the old atlas was stretched over each body's box and
+  only on zone 1, so roundels ran under windows and designs vanished on doors, roofs and pods in the same colour. Now a
+  metric sheet per car drawn to measured anchors; the same sheet carries the thirteen specials.
+- 2026-12-26 Specials override team paint; the team shows as a glow under the car (the HUD's colours are unchanged),
+  rather than a coloured panel that would break the skin.
+- 2026-12-26 The tail lights' red on the road was drawn ahead of the car (sign of the shadow plane's y): now behind it.
+- 2026-12-26 The picture is multisampled, drawn at the screen's own resolution (more in split screen) and held to the frame
+  rate by the GPU's time (docs/handoff/gfx-image.md): HIGH was one pixel per CSS pixel, a quarter of a 4K screen at 200%.
+  What shines comes down with the arena too, under a ceiling, with all its levels in src/view/glow.ts; each arena has one
+  or two accent hues, and cars keep their own colours. No temporal AA: it would ghost on fast cars and particles.
+- 2026-12-26 Land mines are carried on the rear bumper, as in Rush 2049 (owner), not on the roof: a dropper with a hazard
+  plate holds the dropped mine's own model, so what you see is what gets laid (docs/weapons.md "The mine dropper"). The
+  mine leaves from that cradle instead of 3.2 m behind the car's centre, kicked out so that a parked car still doesn't
+  disarm its own. Held at half size, since a full-size mine is as wide as a car's boot. Builds from before and after
+  this desync online (the sim's mine start and data/weapons.json changed): both sides need the same build.
+- 2026-12-26 **Live shadows, ambient occlusion, reflections of moving things** (docs/handoff/gfx-scene.md): the key light's
+  direct part left the bake (`<arena>.b.*`) and is drawn live through one shadow atlas for all views; each car also has a
+  shadow from the lamp that lights it most. Screen-space occlusion and reflections run at half size per view. Three rows in
+  OPTIONS > VIDEO, set by the quality preset: all on HIGH, shadows and occlusion low on MEDIUM, none on LOW and MOBILE.

@@ -8,6 +8,9 @@ tiny PNG writer (exact bytes, no colour management), with <out>.json = {hash, si
 size, <out>.d.png, says where that light comes from: rgb = the dominant direction (world, y up, 0.5 + 0.5 d; from how
 the irradiance changes when the shading normal is tilted), a = ambient occlusion within a few metres. The arena shader
 gets normal-mapped relief, highlights and contact shade from it.
+With `base` in the input the two maps are written as <out>.b.png / .b.d.png without the key light's direct part (its
+bounce stays): the renderer adds that live, through a shadow map (src/view/gfx/shadows.ts). The key is lights.json
+`key` ({"spots": [indices]}), or else the `moon`.
 """
 import json, math, os, struct, sys, time, zlib
 import bpy
@@ -209,6 +212,13 @@ def to_b(p):
     return Vector((p[0], -p[2], p[1]))
 
 
+# the key's lights: with `base` they shine on the occluder (which bounces) and not on the baked surface
+BASE = bool(D.get("base"))
+KEY_SPOTS = set((L.get("key") or {}).get("spots", []))
+key_receivers = bpy.data.collections.new("key receivers")
+key_receivers.objects.link(occ)
+
+
 def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None):
     ld = bpy.data.lights.new("l", kind)
     ld.color = col(color)
@@ -227,6 +237,7 @@ def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None)
         d = to_b(at) - ob.location
         ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(ob)
+    return ob
 
 
 moon = L.get("moon")
@@ -238,10 +249,14 @@ if moon:
     ob = bpy.data.objects.new("moon", ld)
     ob.rotation_euler = to_b(moon["dir"]).to_track_quat("Z", "Y").to_euler()
     scene.collection.objects.link(ob)
+    if BASE and not KEY_SPOTS:
+        ob.light_linking.receiver_collection = key_receivers
 for l in L.get("lamps", []):
     add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5))
-for l in L.get("spots", []):
-    add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40))
+for i, l in enumerate(L.get("spots", [])):
+    ob = add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40))
+    if BASE and i in KEY_SPOTS:
+        ob.light_linking.receiver_collection = key_receivers
 for l in L.get("rects", []):
     add_light("AREA", l["p"], l["color"], l["power"], at=[l["p"][0], l["p"][1] - 10, l["p"][2] + 0.001], size=l["size"])
 for g in L.get("rings", []):
@@ -556,6 +571,7 @@ def write_png(path, a):
 
 
 t_w = time.time()
+out += ".b" if BASE else ""
 write_png(out + ".png", img)
 write_png(out + ".d.png", dmap)
 print(f"png written in {time.time() - t_w:.1f}s")

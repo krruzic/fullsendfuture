@@ -8,6 +8,7 @@
 // draw of soft sprites on segments; steam and snow one instanced particle draw. Distance fades toward the arena's
 // fog near and the sky's horizon far (atmospheric depth).
 import * as THREE from "three";
+import { GLOW } from "../glow.ts";
 import { dressing, TEX } from "../assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import shopData from "../../../data/shops.json" with { type: "json" };
@@ -1059,7 +1060,7 @@ export function sparks(
   list.forEach((s, i) => {
     p0.set(s.p0, i * 3);
     p1.set(s.p1 ?? s.p0, i * 3);
-    col.set([...s.col, s.size], i * 4);
+    col.set([...s.col.map((x) => x * GLOW.spark), s.size], i * 4);
     anim.set([s.speed ?? 0, s.phase ?? 0, s.blink ?? 0, s.duty ?? 0.5], i * 4);
   });
   g.setAttribute("aP0", new THREE.InstancedBufferAttribute(p0, 3));
@@ -1391,7 +1392,7 @@ export function cones(
       const q = [top(ax, az), top(bx, bz), bot(bx, bz), bot(ax, az)];
       for (const k of [0, 1, 2, 0, 2, 3]) {
         pos.push(...q[k]);
-        t.push(k < 2 ? 0 : k === 2 || k === 3 ? 1 : 0, ...c.col);
+        t.push(k < 2 ? 0 : k === 2 || k === 3 ? 1 : 0, ...c.col.map((x) => x * GLOW.cone));
       }
     }
   }

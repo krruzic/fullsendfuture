@@ -7,7 +7,18 @@ import * as THREE from "three";
 import { CAR_IDS, carDef, carTuning, tyreRadius } from "../sim/cars.ts";
 import { defaultTuning } from "../sim/tuning.ts";
 import { RENDER } from "../view/renderer.ts";
-import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS, loadCarModels, makeBody, staticWheels } from "../view/carModels.ts";
+import {
+  LIVERIES,
+  PALETTE,
+  RIMS,
+  RIM_DESIGNS,
+  bodyBox,
+  loadCarModels,
+  makeBody,
+  staticWheels,
+} from "../view/carModels.ts";
+import { loadSpecial } from "../view/specials.ts";
+import { liveryFont } from "../view/liveries.ts";
 import { makeWings, poseWings } from "../view/carWings.ts";
 import { TYRE_KINDS } from "../view/tyres.ts";
 
@@ -43,13 +54,15 @@ const VIEWS: Record<string, number[]> = {
   close: [2.2, 1.2, 4.6, 0, 0.55, 1.4, 34],
   front34: [4.6, 2.0, 6.0, 0, 0.6, 0, 34],
   side: [8.5, 0.9, 0, 0, 0.6, 0, 34],
+  rear34: [4.4, 2.0, -6.2, 0, 0.6, 0, 34],
+  sideR: [-8.5, 0.9, 0, 0, 0.6, 0, 34],
   rear: [-4.2, 2.2, -6.2, 0, 0.6, 0, 34],
   top: [0, 9.5, 0.01, 0, 0, 0, 34],
   tyre: [2.6, 0.75, 2.9, 0.85, 0.32, 1.4, 30],
   rearlow: [-2.9, 0.55, -4.6, 0.1, 0.65, -0.6, 34],
 };
 
-const gl = new THREE.WebGLRenderer({ antialias: true });
+const gl = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: P.has("api") });
 gl.setPixelRatio(1);
 gl.setSize(innerWidth, innerHeight);
 gl.setScissorTest(true);
@@ -66,18 +79,22 @@ interface Stand {
 }
 
 async function main(): Promise<void> {
-  await loadCarModels(P.get("models") ?? undefined);
-  const stands: Stand[] = ids.map((id, i) => {
+  await Promise.all([loadCarModels(P.get("models") ?? undefined), liveryFont()]);
+  const stand = (
+    id: string,
+    i: number,
+    o: { livery?: string; view?: string; paint?: string; bg?: string } = {},
+  ): Stand => {
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x10182a);
+    scene.background = new THREE.Color(o.bg ?? 0x10182a);
     const sun = new THREE.DirectionalLight(RENDER.sunColor, RENDER.sunIntensity);
     sun.position.set(-4, 8, 6);
     scene.add(sun, new THREE.HemisphereLight(RENDER.ambientSky, RENDER.ambientGround, RENDER.ambientIntensity));
     const CT = carTuning(T, id);
     const c = CT.car;
     const def = carDef(id)!;
-    const z = (P.get("paint")?.split("-") as [string, string, string] | undefined) ?? scheme[i % 3];
-    const livery = P.get("livery") ?? LIVERIES[i % LIVERIES.length];
+    const z = ((o.paint ?? P.get("paint"))?.split("-") as [string, string, string] | undefined) ?? scheme[i % 3];
+    const livery = o.livery ?? P.get("livery") ?? LIVERIES[i % LIVERIES.length];
     const rim = P.get("rim") ?? (P.has("rims") ? RIMS[i % RIMS.length] : `${RIM_DESIGNS[def.rim]}-chrome`);
     const car = new THREE.Group();
     car.add(makeBody(id, { zones: z, livery: livery === "none" ? null : livery, rim }));
@@ -98,12 +115,15 @@ async function main(): Promise<void> {
       car.add(...wings);
     }
     const ground = yc - Math.max(tyreRadius(CT, true), tyreRadius(CT, false));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48), new THREE.MeshLambertMaterial({ color: 0x24324e }));
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(3.4, 48),
+      new THREE.MeshLambertMaterial({ color: o.bg ?? 0x24324e }),
+    );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = ground - 0.01;
     scene.add(car, disc);
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    const view = VIEWS[P.get("view") ?? ""];
+    const view = VIEWS[o.view ?? P.get("view") ?? ""];
     if (view) {
       const [px, py, pz, lx, ly, lz, fov] = view;
       cam.fov = fov;
@@ -114,7 +134,40 @@ async function main(): Promise<void> {
       cam.lookAt(0, ground + 0.75, 0);
     }
     return { scene, car, cam };
-  });
+  };
+  const stands = P.has("api") ? [] : ids.map((id, i) => stand(id, i));
+  one = async (id, livery, view, paint, bg) => {
+    if (livery === "special") await loadSpecial(id);
+    const s = stand(id, 0, { livery, view, paint, bg });
+    gl.setViewport(0, 0, gl.domElement.width, gl.domElement.height);
+    gl.setScissor(0, 0, gl.domElement.width, gl.domElement.height);
+    s.cam.aspect = gl.domElement.width / gl.domElement.height;
+    s.cam.updateProjectionMatrix();
+    gl.render(s.scene, s.cam);
+  };
+  ortho = (id, view, dbg, pxm) => {
+    const s = stand(id, 0, { livery: "none", paint: "white-white-gunmetal", bg: "#5a6470" });
+    const body = s.car.children[0] as THREE.Mesh;
+    s.car.children.slice(1).forEach((o) => (o.visible = false));
+    s.scene.children.forEach((o) => (o as THREE.Mesh).geometry?.type === "CircleGeometry" && (o.visible = false));
+    (body.material as THREE.Material).userData.u.uDbg.value = dbg;
+    const { min, max } = bodyBox(id);
+    const flat = view === "top";
+    const w = view === "front" || view === "rear" ? max.x - min.x : max.z - min.z;
+    const h = flat ? max.x - min.x : max.y - min.y;
+    const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 40);
+    const c = new THREE.Vector3().addVectors(min, max).multiplyScalar(0.5);
+    const dir = { left: [1, 0, 0], right: [-1, 0, 0], top: [0, 1, 0], front: [0, 0, 1], rear: [0, 0, -1] }[view]!;
+    cam.position.copy(c).addScaledVector(new THREE.Vector3(...dir), 12);
+    if (flat) cam.up.set(1, 0, 0);
+    cam.lookAt(c);
+    gl.setSize(Math.round(w * pxm), Math.round(h * pxm));
+    gl.setViewport(0, 0, gl.domElement.width, gl.domElement.height);
+    gl.setScissor(0, 0, gl.domElement.width, gl.domElement.height);
+    gl.render(s.scene, cam);
+    return [min.toArray(), max.toArray()];
+  };
+  if (P.has("api")) return;
   label.innerHTML = ids
     .map((id, i) => {
       const x = ((i % cols) / cols) * 100,
@@ -144,4 +197,12 @@ async function main(): Promise<void> {
   frame();
 }
 
-(window as unknown as { showroom: { ready: Promise<void> } }).showroom = { ready: main() };
+/** One car, livery and fixed view drawn once into the canvas (tools/liveryshots.ts: hundreds of shots from one page). */
+/** A body alone, square on (left, right, top, front, rear), px per metre; dbg 1: the paint zones as code colours. */
+let ortho: ((id: string, view: string, dbg: number, pxm: number) => number[][]) | null = null;
+let one: ((id: string, livery: string, view: string, paint: string, bg?: string) => Promise<void>) | null = null;
+(window as unknown as { showroom: unknown }).showroom = {
+  ready: main(),
+  ortho: (...a: [string, string, number, number]) => ortho?.(...a),
+  one: (...a: [string, string, string, string, string?]) => one?.(...a),
+};

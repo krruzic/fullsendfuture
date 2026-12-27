@@ -9,6 +9,7 @@
 // noisy transitions and puts the lamps' pools on it. Also here, inside the walls but not solid: the lenses of the
 // yard wall's lamps, the obstruction lights and steam of the two towers in the arena, the vapour in the shaft.
 import * as THREE from "three";
+import { GLOW } from "../glow.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ATOMIC_BEACONS, ATOMIC_LAMPS, ATOMIC_PUMPS, ATOMIC_SUMPS } from "../../sim/arenas/battle.ts";
 import { layerIndex, whenArenaArrays } from "../arenaTextures.ts";
@@ -331,7 +332,7 @@ function beaconBeams(
         ...airUniforms(a, 0.6),
         time,
         uK: { value: new THREE.Vector2(rate, len) },
-        uCol: { value: new THREE.Vector3(...col) },
+        uCol: { value: new THREE.Vector3(...col).multiplyScalar(GLOW.cone) },
       },
       transparent: true,
       depthWrite: false,

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { Car, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { carDef, tyreRadius } from "../sim/cars.ts";
-import { Arms, loadCarModels as loadBodies, makeBody, PALETTE, rimCell, type Paint } from "./carModels.ts";
+import { Arms, loadCarModels as loadBodies, makeBody, PALETTE, rimCell, zonesOf, type Paint } from "./carModels.ts";
 import { loadWeaponModels, RoofWeapon } from "./weapons.ts";
 import { makeWings, poseWings } from "./carWings.ts";
 import { wheelSpin } from "./tyres.ts";
@@ -16,10 +16,18 @@ import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
 import { CarLamps } from "./carLamps.ts";
 import { rnd } from "./rand.ts";
+import { loadSpecial, underglow, type SpecialLights } from "./specials.ts";
+import { RENDER } from "./renderer.ts";
+import { GFX } from "./gfx/settings.ts";
 
-/** Car bodies, wheels and the roof weapons. */
-export async function loadCarModels(ids?: readonly string[]): Promise<void> {
-  await Promise.all([loadBodies(undefined, ids), loadWeaponModels()]);
+/** Car bodies, wheels and the roof weapons; `specials`: the cars whose special skin is worn. */
+export async function loadCarModels(ids?: readonly string[], specials: readonly string[] = []): Promise<void> {
+  await Promise.all([
+    loadBodies(undefined, ids),
+    loadWeaponModels(),
+    // (one that does not come leaves its car in the skin's plain colours)
+    ...specials.map((id) => loadSpecial(id).catch(() => null)),
+  ]);
 }
 
 interface WheelView {
@@ -58,6 +66,8 @@ export interface CarView {
   spin: { blur: number; k: number };
   /** The weapon flying off the wreck. */
   weaponOff: Flying | null;
+  /** A special skin's working lamps, or null. */
+  lights: SpecialLights | null;
 }
 
 /** The contact shadow: the car's plan (a soft-edged rounded box), dark under the sills, a faint wide penumbra. */
@@ -93,7 +103,8 @@ export class CarViews {
   readonly root = new THREE.Group();
   /** Wheels flying loose in the world. */
   private loose: { w: WheelView; f: Flying }[] = [];
-  private wheelParts: WheelPart[] = [];
+  /** Four a car, in the cars' order. */
+  readonly wheelParts: WheelPart[] = [];
 
   constructor(
     private world: World,
@@ -112,7 +123,14 @@ export class CarViews {
     const body = makeBody(car.model, paint);
     root.add(body);
     const bu = (body.material as THREE.Material).userData.u;
-    const weapon = new RoofWeapon(car.model, new THREE.Color(PALETTE[paint.zones[0]] ?? paint.zones[0]), bu);
+    body.userData.stepped = true;
+    const zones = zonesOf(car.model, paint);
+    const weapon = new RoofWeapon(
+      car.model,
+      new THREE.Color(PALETTE[zones[0]] ?? zones[0]),
+      new THREE.Color(RENDER.playerColors[car.team % RENDER.playerColors.length]),
+      bu,
+    );
     root.add(weapon.root);
     weapon.seat(body);
     const { cell, tint } = rimCell(paint.rim);
@@ -134,7 +152,7 @@ export class CarViews {
     const arms = Arms.for(car.model);
     if (arms) root.add(arms.mesh);
     const wings = makeWings(
-      paint.zones.map((z) => new THREE.Color(PALETTE[z] ?? z)),
+      zones.map((z) => new THREE.Color(PALETTE[z] ?? z)),
       bu,
     );
     root.add(...wings);
@@ -162,6 +180,7 @@ export class CarViews {
     const lamps = new CarLamps({ min: bu.uBoxMin.value, max: bu.uBoxMax.value });
     body.add(lamps.lamps);
     shadow.add(lamps.pool);
+    if (paint.livery === "special") shadow.add(underglow(RENDER.playerColors[car.team % RENDER.playerColors.length]));
     return {
       root,
       body,
@@ -177,6 +196,7 @@ export class CarViews {
       arms,
       spin: wheelsSpin,
       weaponOff: null,
+      lights: (body.userData.lights as SpecialLights | undefined) ?? null,
     };
   }
 
@@ -258,6 +278,7 @@ export class CarViews {
       }
       v.alive = car.alive;
       v.lamps.lamps.visible = car.alive;
+      v.lights?.update(dt, this.alarm(world, car), car.alive);
       if (!car.alive) {
         v.shadow.visible = false;
         v.wings.forEach((m) => (m.visible = false));
@@ -310,7 +331,9 @@ export class CarViews {
         v.shadow.position.set(hit.point.x, hit.point.y + 0.04, hit.point.z);
         const yaw = Math.atan2(2 * (b.q.w * b.q.y + b.q.x * b.q.z), 1 - 2 * (b.q.y * b.q.y + b.q.x * b.q.x));
         v.shadow.rotation.set(-Math.PI / 2, 0, yaw);
-        const k = Math.max(0, 1 - h / 18) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, 0.8, 4));
+        let k = Math.max(0, 1 - h / 18) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, 0.8, 4));
+        // (with live shadows only the dark under the sills is left to it, gone as soon as the car leaves the ground)
+        if (GFX.shadows) k = (GFX.ao ? 0.35 : 0.55) * (1 - THREE.MathUtils.smoothstep(h, 0.7, 2.2));
         (v.shadow.material as THREE.MeshBasicMaterial).opacity = k;
         v.shadow.scale.setScalar(1 + Math.max(0, h - 0.6) * 0.05);
       } else v.shadow.visible = false;
@@ -321,6 +344,22 @@ export class CarViews {
       this.tumble(l.w.mesh, l.f, dt, l.f.r);
       l.w.mesh.visible = l.f.life > 0;
     }
+  }
+
+  /** How fast a special's beacons flash: at a walk when parked, faster with a rival close ahead or while firing. */
+  private alarm(world: World, car: Car): number {
+    const { pos, vel, q } = car.body;
+    if (car.nextFire > world.time) return 2.6;
+    const fx = 2 * (q.x * q.z + q.w * q.y),
+      fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    for (const o of world.cars) {
+      if (o === car || !o.alive || o.team === car.team) continue;
+      const dx = o.body.pos.x - pos.x,
+        dz = o.body.pos.z - pos.z,
+        d = Math.hypot(dx, dz);
+      if (d < 45 && dx * fx + dz * fz > 0.85 * d) return 2.6;
+    }
+    return Math.hypot(vel.x, vel.z) > 2 ? 1.5 : 0.7;
   }
 
   /** The roof weapon tears off the wreck: thrown up and spinning, burnt. */

@@ -63,6 +63,9 @@ import { dressed, TEX } from "../view/assets.ts";
 import { uploadAll, uploadsTo } from "../view/images.ts";
 import { loadRounds } from "../view/fx/rounds.ts";
 import { settled } from "../view/limit.ts";
+import type { AA } from "../view/post.ts";
+import { litTree, relit } from "../view/gfx/lit.ts";
+import { GFX, setGfx, type Gfx } from "../view/gfx/settings.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
 
@@ -132,6 +135,8 @@ export class Game {
   mobile = touchCapable() ? new Mobile() : null;
   /** The car the touchscreen drives while its controls are up (-1: none): haptics. */
   private touchCar = -1;
+  /** The player's ANTI-ALIASING; null: the quality preset's own. */
+  aa: AA | null = null;
   /** The MOBILE quality preset: step the render scale down while the frame rate stays under 45. */
   autoScale = false;
   private slow = { t: 0, n: 0, bad: 0, good: 0, wait: 20, since: 0, up: false };
@@ -152,6 +157,7 @@ export class Game {
     // a dev URL has no options screen: &quality=mobile|low|medium|high|ultra (the perf tools)
     const q = new URLSearchParams(location.search).get("quality");
     if (q) this.setQuality(q);
+    else this.setPasses(QUALITY.find((x) => x.id === "high")!);
     if (this.params.has("perf")) {
       this.stats = new RenderStats(this.renderer.gl);
       prof.on = true;
@@ -163,9 +169,10 @@ export class Game {
   private maxTex: number | undefined;
 
   /** A quality preset (src/ui/setup.ts QUALITY; the options screen): render scale, pixel ratio, texture sizes. */
-  setQuality(id: string): void {
+  setQuality(id: string, passes?: Gfx): void {
     const q = QUALITY.find((x) => x.id === id) ?? QUALITY.find((x) => x.id === "high")!;
     this.renderer.scale = q.scale;
+    this.setPasses(passes ?? q);
     this.carTex = Number(new URLSearchParams(location.search).get("cartex")) || q.carTex;
     this.autoScale = "auto" in q && q.auto;
     // MOBILE: image and canvas textures over 1024 px (the weapons' 3072 atlas: 50 MB with its mips; the props'
@@ -177,7 +184,39 @@ export class Game {
     const lite = q.id === "mobile" && !new URLSearchParams(location.search).has("fulltex");
     caps.maxTextureSize = lite ? Math.min(1024, this.maxTex) : this.maxTex;
     TEX.lite = lite;
-    (RENDER as { maxDpr: number }).maxDpr = q.dpr === 1 ? 1 : 1.5;
+    (RENDER as { maxDpr: number }).maxDpr = q.dpr;
+    // (&aa=off|fast|full and &over=1.5: the tools' comparisons)
+    const url = new URLSearchParams(location.search);
+    const over = Number(url.get("over"));
+    this.renderer.setPicture({
+      ...q.picture,
+      aa: (url.get("aa") as AA | null) ?? this.aa ?? q.picture.aa,
+      ...(over ? { over: [over, over], least: over, cap: Infinity } : {}),
+    });
+  }
+
+  /** The scene passes (SHADOWS, AMBIENT OCCLUSION, REFLECTIONS), at once in a running battle too. */
+  setPasses(g: Gfx): void {
+    const was = { ...GFX };
+    setGfx(g);
+    if (was.shadows === GFX.shadows && was.ao === GFX.ao && was.refl === GFX.refl) return;
+    relit();
+    const am = this.arenaFx,
+      world = this.world;
+    if (am && world)
+      void this.arenaLoaded
+        .then(() => am.repass())
+        .then(() => {
+          if (this.arenaFx === am) this.passesOn();
+        });
+  }
+
+  /** The passes' own view of the arena that is in the scene. */
+  private passesOn(): void {
+    const am = this.arenaFx!;
+    this.renderer.gfx.setArena(this.world.arena, am.mesh, this.renderer.cull, !!am.lightmap?.base);
+    const flood = this.props?.userData.crowd?.shadows as { root: THREE.Object3D } | undefined;
+    if (flood) flood.root.visible = !GFX.shadows;
   }
 
   /** Rules and cheats from the params (absent ones go back to tuning.json's defaults). */
@@ -226,7 +265,7 @@ export class Game {
     fetchArena(this.arenaDef(params), this.renderer.gl);
     await Promise.all([
       settled(this.prepareGeometry(params), 30000, "the arena's geometry"),
-      settled(loadCarModels(cars), 20000, "the cars' models"),
+      settled(loadCarModels(cars, this.specialsIn(cars.length, params)), 20000, "the cars' models"),
       prepareArt(),
     ]);
   }
@@ -260,7 +299,7 @@ export class Game {
     // (a dev URL loads every body; &lazycars loads like the menus do, for load timings)
     const all = build && !new URLSearchParams(location.search).has("lazycars");
     const cars = all ? undefined : Array.from({ length: this.field }, (_, i) => this.carFor(i));
-    await Promise.all([loadCarModels(cars), prepareArt()]);
+    await Promise.all([loadCarModels(cars, this.specialsIn(this.field)), prepareArt()]);
     if (build) {
       await prepareArena(this.arenaDef());
       this.newMatch();
@@ -322,6 +361,7 @@ export class Game {
       this.carTex,
     );
     const scene = this.renderer.scene;
+    this.renderer.gfx.clear();
     for (const c of [...scene.children])
       if (c.userData.match) {
         scene.remove(c);
@@ -384,6 +424,8 @@ export class Game {
     seedView(this.world.spec.seed);
     this.fx = new Fx(this.world, T, this.colors);
     this.fx.attach(this.carViews);
+    litTree(this.carViews.root);
+    litTree(this.fx.root);
     // (the projectiles' and the debris' models with it: a capture that waits for this draws the same rounds and
     // wreck pieces, and the same random numbers, whatever order the files land in)
     const world = this.world;
@@ -401,6 +443,8 @@ export class Game {
       // (the reflections show the finished arena, whatever order its files came in)
       await settled(dressed(), 10000, "the arena's dressing");
       if (!mine()) return;
+      litTree(this.fx.root);
+      this.passesOn();
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
       await settled(this.warm(), 10000, "the warm-up");
       if (!mine()) return;
@@ -437,6 +481,12 @@ export class Game {
     return list.length ? list[i % list.length] : ["vortex", "stomper", "brawler", "glider"][i];
   }
 
+  /** The cars that come in their special skin. */
+  private specialsIn(n: number, p = this.params): string[] {
+    const liv = (p.get("livery") ?? "").split(",");
+    return Array.from({ length: n }, (_, i) => i).flatMap((i) => (liv[i] === "special" ? [this.carFor(i, p)] : []));
+  }
+
   /** Player i's paint: zone 1 in the team colour unless ?paint= says otherwise; a livery and rims per player. */
   private paintFor(i: number, team: number): Paint {
     const pick = (k: string) => (this.params.get(k) ?? "").split(",")[i];
@@ -451,9 +501,10 @@ export class Game {
       livery:
         liv === "none"
           ? null
-          : liv && LIVERIES.includes(liv)
+          : liv && (LIVERIES.includes(liv) || liv === "special")
             ? liv
             : ["stripes", "flames", "chevrons", "lightning"][i % 4],
+      number: String(i + 1),
       rim: rim ?? `${RIM_DESIGNS[car?.rim ?? 0]}-chrome`,
     };
   }
@@ -565,6 +616,7 @@ export class Game {
    * a step up that has to be taken back within 10 s doubles the wait, so it settles instead of hunting.
    */
   private pace(dt: number): void {
+    if (this.mode === "match" && !this.paused && !this.clip) this.renderer.pace(dt);
     if (!this.autoScale || this.mode !== "match" || this.paused || this.clip) return;
     const s = this.slow;
     s.t += dt;
@@ -648,6 +700,7 @@ export class Game {
     this.rulesView?.update(w.time, this.carViews);
     if (this.camera) return this.camera(dt).map((v) => ({ ...v, flash: 0 }));
     const mine = this.viewCars;
+    this.renderer.fit(mine.length);
     const rects = splitRects(mine.length, this.renderer.width, this.renderer.height);
     return mine.map((i, k) => {
       const car = w.cars[i];
@@ -721,6 +774,7 @@ export class Game {
     this.props?.userData.crowd?.update(w);
     this.lighting?.frame(w, this.carViews, w.time, this.clip ? 1 : dt);
     prof.mark("arena");
+    this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
     this.renderer.render(views, (i) => {
       const car = views[i]?.car ?? i;
       this.carViews.setViewer(w, car);

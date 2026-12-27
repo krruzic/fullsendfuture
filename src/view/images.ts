@@ -57,6 +57,9 @@ export async function uploadAll(scene: THREE.Object3D): Promise<void> {
       for (const v of Object.values(mat)) add(v);
       const u = (mat as THREE.ShaderMaterial).uniforms;
       if (u) for (const x of Object.values(u)) add(x?.value);
+      // (a car body's: its masks and livery sheet, src/view/carModels.ts)
+      if (mat.userData.u)
+        for (const x of Object.values(mat.userData.u as Record<string, { value: unknown }>)) add(x?.value);
     }
   });
   // (one that will not go up is one missing picture, not a missing battle)

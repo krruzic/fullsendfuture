@@ -14,7 +14,7 @@ export function displayCar(s: PlayerSetup, T: Tuning): THREE.Group {
   const c = CT.car;
   const def = carDef(s.car)!;
   const g = new THREE.Group();
-  const body = makeBody(s.car, { zones: s.zones, livery: s.livery, rim: s.rim });
+  const body = makeBody(s.car, { zones: s.zones, livery: s.livery, rim: s.rim, number: s.number });
   const u = (body.material as THREE.Material).userData.u as Record<string, { value: unknown }> | undefined;
   if (u?.uRim) (u.uRim.value as THREE.Color).setRGB(0.18, 0.32, 0.6);
   g.add(body);

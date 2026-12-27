@@ -58,3 +58,16 @@ TORQUE BARN is the sponsor brand's own store.
 | QUIK 24 | mini mart | yellow on red | none (steel canopy) |
 | BOLT & BRACKET | hardware | cream on green | green / sand |
 | ROCKET TACOS | taqueria | yellow channel italic | orange / yellow |
+
+## Special liveries (docs/cars.md)
+
+| name | what | car |
+| --- | --- | --- |
+| AMBULANCE (blue shield, white cross, heartbeat) | arena medics; the mark is our own | Freighter |
+| POLICE (gold star on a shield), unit 49 | arena patrol | Interceptor |
+| TAXI, cab 2049 | city cab | Cabbie |
+| WRECK & ROLL | recovery trucks | Hauler |
+| GATORJAW | monster-truck show | Stomper |
+| MOONLITE | lowrider's name (as the diner) | Monarch |
+
+BIG SLICE, ZAPRA, THUNDERPIPE, AEROVANCE and ZEPHYR OIL are the brands and shops above; FULL SEND is the game's own.

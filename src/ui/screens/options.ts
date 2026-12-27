@@ -11,7 +11,8 @@ import { glyphEl, h, ui } from "../dom.ts";
 import { SIGNAL } from "../broadcast.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { BRIGHTNESS, brightnessName, QUALITY } from "../setup.ts";
+import { aaName, aaStep, BRIGHTNESS, brightnessName, passesOf, QUALITY } from "../setup.ts";
+import { LEVELS, type Level } from "../../view/gfx/settings.ts";
 import { uiSound } from "../sfx.ts";
 import { touchCapable } from "../../app/mobile.ts";
 
@@ -67,6 +68,17 @@ export class OptionsScreen implements Screen {
       },
       hidden: only("AUDIO"),
     });
+    const pass = (k: "shadows" | "ao" | "refl", label: string): Item => ({
+      label,
+      value: () => LEVELS[S()[k]],
+      change: (dx) => {
+        const v = Math.max(0, Math.min(2, S()[k] + dx)) as Level;
+        if (v === S()[k]) return false;
+        S()[k] = v;
+        save();
+      },
+      hidden: only("VIDEO"),
+    });
     const items: Item[] = [
       { label: "Section", value: () => this.section, change: (dx) => this.flip(dx), hidden: () => true },
       {
@@ -76,7 +88,19 @@ export class OptionsScreen implements Screen {
           const i = QUALITY.findIndex((q) => q.id === S().quality);
           const j = Math.max(0, Math.min(QUALITY.length - 1, i + dx));
           if (i === j) return false;
-          S().quality = QUALITY[j].id;
+          Object.assign(S(), { quality: QUALITY[j].id, ...passesOf(QUALITY[j].id) });
+          save();
+        },
+        hidden: only("VIDEO"),
+      },
+      pass("shadows", "Shadows"),
+      pass("ao", ui.phone ? "Occlusion" : "Ambient occlusion"),
+      pass("refl", "Reflections"),
+      {
+        label: "Anti-aliasing",
+        value: () => aaName(S()),
+        change: (dx) => {
+          if (!aaStep(S(), dx)) return false;
           save();
         },
         hidden: only("VIDEO"),
@@ -202,7 +226,7 @@ export class OptionsScreen implements Screen {
       sec === "VIDEO"
         ? [
             `${q.name}: ${q.note}`,
-            "Low and medium render fewer pixels and upscale: use them on integrated graphics or 4K screens. The menus stay sharp at every setting. Brightness is the battle's own: raise it on a dim screen or in a bright room.",
+            "High draws every pixel of the screen, more in split screen, and fewer for a while when the frame rate would drop. Low and medium are for integrated graphics. Anti-aliasing smooths edges: fast costs almost nothing, full is the cleanest. Quality sets the rows under it to what suits it; each can be set by hand after. Brightness is the battle's own: raise it on a dim screen or in a bright room.",
           ]
         : sec === "AUDIO"
           ? ["Levels", "Effects covers the battle and the menus; music is the menu and battle music."]

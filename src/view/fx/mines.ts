@@ -3,11 +3,13 @@
 // as a separate part that pops out once it lands; a simple lathed stand-in until the models load. Instanced (body,
 // spikes) plus one additive halo per lamp. The lamp is per view: hostile mines tick amber while arming, then blink
 // red, faster as an enemy car closes in; a mine that can't hurt the viewer (their own, a teammate's) glows a calm
-// green. It tumbles as it falls, lands flush on slopes with a squash and settle, and lays a soft contact shadow.
+// green. One from a car leaves its dropper as it was held there (src/view/weapons.ts), turning flat and growing to full
+// size as it falls; one from the sky tumbles. It lands flush on slopes with a squash and settle, and lays a soft contact shadow.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../../sim/world.ts";
-import { landmineModel } from "../weapons.ts";
+import { rearMountOf } from "../../sim/mounts.ts";
+import { landmineModel, MINE_HELD, MINE_POSE } from "../weapons.ts";
 
 const CAP = 32;
 const SPIKES_IN = 0.74;
@@ -236,6 +238,9 @@ interface MineState {
   q: THREE.Quaternion;
   gy: number;
   n: THREE.Vector3;
+  /** Its size in the dropper (0: it came from the sky) and the car's attitude when it left. */
+  held: number;
+  from: THREE.Quaternion;
 }
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -329,7 +334,16 @@ export class MineViews {
       if (n >= CAP) break;
       let s = this.st.get(m.id);
       if (!s) {
-        s = { land: -1, phase: 0, armed: false, seen: 0, q: new THREE.Quaternion(), gy: 0, n: new THREE.Vector3() };
+        s = {
+          ...{ land: -1, phase: 0, armed: false, seen: 0, q: new THREE.Quaternion(), gy: 0, n: new THREE.Vector3() },
+          ...{ held: 0, from: new THREE.Quaternion() },
+        };
+        const car = w.cars[m.owner];
+        const mount = car && rearMountOf(car.model);
+        if (mount) {
+          s.held = MINE_HELD * mount.scale * w.mods.carScale;
+          s.from.copy(car.body.q as THREE.QuaternionLike);
+        }
         this.st.set(m.id, s);
       }
       s.seen = this.frame;
@@ -340,7 +354,7 @@ export class MineViews {
         s.n.set(g?.nx ?? 0, g?.ny ?? 1, g?.nz ?? 0);
         s.gy = g ? g.y : m.pos.y - 0.12;
         qa.setFromUnitVectors(up, s.n);
-        qb.setFromAxisAngle(up, (m.id * 2.399) % (Math.PI * 2));
+        qb.setFromAxisAngle(up, s.held ? heading(s.from) : (m.id * 2.399) % (Math.PI * 2));
         s.q.copy(qa).multiply(qb);
         hooks.landed(m.pos.x, s.gy, m.pos.z);
       }
@@ -368,7 +382,17 @@ export class MineViews {
       if (s.armed) flash = Math.max(0, 1 - (w.time - m.born - armTime) * 6);
 
       let spikeK = SPIKES_IN;
-      if (s.land < 0) {
+      const size = s.held ? s.held + (1 - s.held) * smooth(0.04, 0.3, age) : 1;
+      if (s.land < 0 && s.held) {
+        qb.copy(s.from).multiply(MINE_POSE);
+        qa.setFromAxisAngle(up, heading(s.from));
+        qa.copy(qb.slerp(qa, smooth(0.02, 0.28, age)));
+        pos
+          .set(0, -0.15 * size, 0)
+          .applyQuaternion(qa)
+          .add(m.pos as THREE.Vector3Like);
+        m4.compose(pos, qa, scl.setScalar(size));
+      } else if (s.land < 0) {
         // falling: tumbling end over end, centred on its position
         e.set(age * 9 + m.id, m.id * 1.3, age * 5);
         qa.setFromEuler(e);
@@ -386,7 +410,7 @@ export class MineViews {
         const k = clamp01((t - 0.12) / 0.2);
         spikeK = SPIKES_IN + (1 - SPIKES_IN) * (k < 1 ? backOut(k) : 1);
         pos.set(m.pos.x - s.n.x * 0.12, m.pos.y - s.n.y * 0.12, m.pos.z - s.n.z * 0.12);
-        scl.set(wide, sq, wide);
+        scl.set(wide, sq, wide).multiplyScalar(size);
         m4.compose(pos, s.q, scl);
         const sh = 1 - 0.2 * Math.max(0, 1 - t * 4);
         hooks.shadow(pos.x, s.gy, pos.z, s.n.x, s.n.y, s.n.z, 1.9 * sh, 0.75);
@@ -413,6 +437,11 @@ export class MineViews {
 }
 
 const HAZARD = new THREE.Color("#ffb020");
+
+/** Which way a car faces, about the vertical. */
+function heading(q: THREE.Quaternion): number {
+  return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
+}
 
 function smooth(a: number, b: number, x: number): number {
   const t = clamp01((x - a) / (b - a));

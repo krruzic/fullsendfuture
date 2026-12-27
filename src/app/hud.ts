@@ -1252,7 +1252,7 @@ export class Hud {
         const x = r.x + (p.x * 0.5 + 0.5) * r.w;
         const y = r.y + (-p.y * 0.5 + 0.5) * r.h;
         const s = k * Math.max(0.7, Math.min(1.3, 50 / d + 0.45));
-        g.globalAlpha = Math.max(0.45, Math.min(1, 1.25 - d / 200));
+        g.globalAlpha = Math.max(0.75, Math.min(1, 1.3 - d / 300));
         g.fillStyle = INK;
         // (fill closes a path itself: no closePath, a fifth of the HUD's canvas calls were these triangles)
         g.beginPath();
@@ -1267,7 +1267,7 @@ export class Hud {
         g.lineTo(x, y - s * 0.4);
         g.fill();
         let top = y - s * 2.6;
-        if (d < 140) {
+        if (d < 170) {
           const c = this.nameChip(tg.text, tg.color, tg.shape, k);
           blit(g, c, x - c.w / 2, top - c.h);
           top -= c.h + k * 0.5;

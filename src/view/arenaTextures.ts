@@ -392,7 +392,7 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
       // (the ads are an atlas: its cells do not wrap)
       t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
       // (the shopfronts are read at a slant from the street)
-      t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 8 : 4;
+      t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 16 : TEX.lite ? 4 : 16;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
       t.needsUpdate = true;

@@ -10,6 +10,7 @@
 // cards by distance. They cheer per section: a kill stands up the stands near it, the hoop jump the whole north
 // end, and an idle Mexican wave goes round now and then (Crowd.handle / update from the game loop).
 import * as THREE from "three";
+import { GLOW, glsl } from "./glow.ts";
 import type { GameEvent, World } from "../sim/world.ts";
 import { SKY_TIME } from "./backdrop.ts";
 import { noiseTexture } from "./noise.ts";
@@ -2141,7 +2142,7 @@ function shaftMesh(screens: number[], show: { value: THREE.Vector3[] }, lite: bo
         float f = clamp(abs(dot(normalize(vN), normalize(cameraPosition - vW))), 0.0, 1.0);
         // brightest at the lamp, thinning down the beam, gone before the floor
         float along = mix(1.0, 0.22, clamp(vT, 0.0, 1.0)) * smoothstep(1.0, 0.72, vT) * smoothstep(0.0, 0.05, vT);
-        gl_FragColor = vec4(vC * f * f * along, 1.0); }`,
+        gl_FragColor = vec4(vC * f * f * along * ${glsl(GLOW.cone)}, 1.0); }`,
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false,

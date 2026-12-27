@@ -1,6 +1,9 @@
 {
-  "_about": "Baked lights per arena (pnpm bake; tools/bake.ts, tools/blender/bake_light.py). sky: world colour + strength (ambient from above). moon: a soft sun (dir toward the light, angle in degrees). foot: emissive strips along the wall feet (mats = Mat ids, h = height m, strength = emission). emit: extra emission for faces whose texture layer glows (scale on layer glow x mean emissive colour). lamps: point lights {p, color, power W, r radius m}. spots: {p, at, color, power, angle deg, r}. rects: area lights facing down {p, size [x, z], color, power}. rings: n lamps on a circle {r, y, n, color, power, r0 radius, off deg}. exposure: runtime multiplier on the baked light. denoise: gaussian sigma (texels) blurred over the baked atlas's lit texels (HIRISE: ~250 small lamps under low ceilings leave sampling noise).",
+  "_about": "Baked lights per arena (pnpm bake; tools/bake.ts, tools/blender/bake_light.py). sky: world colour + strength (ambient from above). key: the light drawn live with shadows instead of the moon ({spots: indices}). moon: a soft sun (dir toward the light, angle in degrees). foot: emissive strips along the wall feet (mats = Mat ids, h = height m, strength = emission). emit: extra emission for faces whose texture layer glows (scale on layer glow x mean emissive colour). lamps: point lights {p, color, power W, r radius m}. spots: {p, at, color, power, angle deg, r}. rects: area lights facing down {p, size [x, z], color, power}. rings: n lamps on a circle {r, y, n, color, power, r0 radius, off deg}. exposure: runtime multiplier on the baked light. denoise: gaussian sigma (texels) blurred over the baked atlas's lit texels (HIRISE: ~250 small lamps under low ceilings leave sampling noise).",
   "stadium": {
+    "key": {
+      "spots": [0, 1, 6, 7, 8, 9]
+    },
     "sky": [
       "#6e6250",
       0.2

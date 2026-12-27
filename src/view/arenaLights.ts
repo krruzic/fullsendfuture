@@ -8,9 +8,15 @@ import { fwdOf } from "../sim/car.ts";
 import type { ArenaMesh } from "./arenaView.ts";
 import type { CarViews } from "./cars.ts";
 import type { Theme } from "./themes.ts";
+import { GFX } from "./gfx/settings.ts";
 
 export class ArenaLighting {
-  private booms: { pos: THREE.Vector3; t: number; k: number }[] = [];
+  private booms: { pos: THREE.Vector3; t: number; k: number; y: THREE.Vector2 }[] = [];
+  /** How far each car's headlights get: left of ahead, ahead, right (m). */
+  private stops = [0, 1, 2, 3].map(() => new THREE.Vector3(1e3, 1e3, 1e3));
+  private turn = 0;
+  /** The floor under and the ceiling over a spot that a glow stands in, by the spot. */
+  private between = new Map<string, THREE.Vector2>();
   private local: THREE.Color[] = [];
   /** Where each car's light comes from, eased. */
   private toward: THREE.Vector3[] = [];
@@ -31,6 +37,24 @@ export class ArenaLighting {
     if (th.beacons) this.sweepC = new THREE.Color(th.beacons.color).convertSRGBToLinear();
   }
 
+  /** What keeps a light at `p` in: the floor under it and the ceiling over it, a hand past each. */
+  private storey(w: World, p: THREE.Vector3): THREE.Vector2 {
+    const W = w.arena.world;
+    const up = W.raycast(p, { x: 0, y: 1, z: 0 }, 45),
+      down = W.raycast(p, { x: 0, y: -1, z: 0 }, 45);
+    return new THREE.Vector2(down ? down.point.y - 0.4 : -1e4, up ? up.point.y + 0.4 : 1e4);
+  }
+
+  private near(w: World, p: THREE.Vector3): THREE.Vector2 {
+    const k = `${Math.round(p.x)},${Math.round(p.y / 2)},${Math.round(p.z)}`;
+    let y = this.between.get(k);
+    if (!y) {
+      if (this.between.size > 200) this.between.clear();
+      this.between.set(k, (y = this.storey(w, p)));
+    }
+    return y;
+  }
+
   /** The light level (linear luminance) where car i is, eased. */
   level(i: number): number | undefined {
     const c = this.local[i];
@@ -44,24 +68,41 @@ export class ArenaLighting {
           pos: new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z),
           t: time,
           k: e.kind === "car" ? 9 : 5,
+          y: new THREE.Vector2(NaN, NaN),
         });
   }
 
   frame(w: World, cars: CarViews, time: number, dt: number): void {
-    const carL = w.cars.map((c) => {
+    this.turn++;
+    const carL = w.cars.map((c, i) => {
       const f = fwdOf(c.body.q);
       const fwd = new THREE.Vector3(f.x, f.y - 0.12, f.z).normalize();
+      const pos = new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2);
+      const stop = (this.stops[i] ??= new THREE.Vector3(1e3, 1e3, 1e3));
+      // (one ray a car a frame, in turn: 20 degrees left, level ahead, 20 degrees right)
+      const k = this.turn % 3,
+        a = (1 - k) * 0.35;
+      const flat = Math.hypot(f.x, f.z);
+      if (flat > 0.3) {
+        const x = f.x / flat,
+          z = f.z / flat;
+        const d = { x: x * Math.cos(a) + z * Math.sin(a), y: Math.max(0, f.y), z: z * Math.cos(a) - x * Math.sin(a) };
+        const hit = w.arena.world.raycast({ x: pos.x, y: pos.y + 0.5, z: pos.z }, d, 75);
+        stop.setComponent(k, hit ? Math.hypot(hit.point.x - pos.x, hit.point.z - pos.z) : 1e3);
+      } else stop.set(1e3, 1e3, 1e3);
       return {
-        pos: new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2),
+        pos,
         fwd,
+        stop,
         on: c.alive && !(c.invisUntil > w.time),
       };
     });
-    const picks: { pos: THREE.Vector3; r: number; color: THREE.Color }[] = [];
+    const picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[] = [];
     for (const p of w.pickups)
       if (p.holder < 0 && w.time >= p.readyAt)
         picks.push({
           pos: new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z),
+          y: this.near(w, new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z)),
           r: 7,
           color: new THREE.Color(this.T.weapons[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
         });
@@ -70,15 +111,31 @@ export class ArenaLighting {
         const pos = w.powerPos(p);
         picks.push({
           pos: new THREE.Vector3(pos.x, pos.y + 0.6, pos.z),
+          y: this.near(w, new THREE.Vector3(pos.x, pos.y + 0.6, pos.z)),
           r: 7,
           color: new THREE.Color(this.T.powerups[p.kind].color).convertSRGBToLinear().multiplyScalar(0.55),
         });
       }
+    // a special skin's beacons (src/view/specials.ts)
+    cars.views.forEach((v, i) => {
+      const c = w.cars[i];
+      const lit = c.alive && !(c.invisUntil > w.time) ? v.lights?.cast() : null;
+      if (lit)
+        picks.push({
+          pos: new THREE.Vector3(c.body.pos.x, c.body.pos.y + 1.4, c.body.pos.z),
+          y: this.near(w, new THREE.Vector3(c.body.pos.x, c.body.pos.y + 1.4, c.body.pos.z)),
+          r: 10,
+          color: lit.clone().multiplyScalar(0.5),
+        });
+    });
     // nearest pickups to any player first (the shader takes 8)
     const me = w.cars[0]?.body.pos ?? { x: 0, z: 0 };
     picks.sort((a, b) => Math.hypot(a.pos.x - me.x, a.pos.z - me.z) - Math.hypot(b.pos.x - me.x, b.pos.z - me.z));
     this.booms = this.booms.filter((b) => time - b.t < 0.7 && time >= b.t - 0.01);
-    const booms = this.booms.slice(-4).map((b) => ({ pos: b.pos, k: b.k * Math.pow(1 - (time - b.t) / 0.7, 2) }));
+    for (const b of this.booms) if (Number.isNaN(b.y.x)) b.y.copy(this.storey(w, b.pos));
+    const booms = this.booms
+      .slice(-4)
+      .map((b) => ({ pos: b.pos, y: b.y, k: b.k * Math.pow(1 - (time - b.t) / 0.7, 2) }));
     this.am.lights(carL, picks, booms);
     // cars: baked light under them, eased
     w.cars.forEach((c, i) => {
@@ -123,7 +180,8 @@ export class ArenaLighting {
         target.add(this.tmp2.multiplyScalar(0.5));
       }
       // explosions nearby light the cars too
-      for (const b of booms) {
+      // (with the scene passes on, each pixel of the car takes them from where they are: src/view/gfx/lit.ts)
+      for (const b of GFX.shadows ? [] : booms) {
         const d = b.pos.distanceTo(new THREE.Vector3(c.body.pos.x, c.body.pos.y, c.body.pos.z));
         target.r += (b.k * 0.3) / (1 + d * d * 0.03);
         target.g += (b.k * 0.16) / (1 + d * d * 0.03);

@@ -522,6 +522,9 @@
       "damage": 100,
       "lift": 11,
       "life": 120,
+      "eject": 3.5,
+      "eject_": "m/s the dropper on the rear bumper kicks a mine out behind (more on a car so short that a parked one would disarm its own)",
+      "ejectUp": 1.2,
       "color": "#ff3a2a"
     },
     "plasma": {

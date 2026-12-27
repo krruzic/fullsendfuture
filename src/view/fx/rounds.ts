@@ -9,6 +9,7 @@
 //   missile  fast and bright: a long white-hot exhaust, a thin smoke trail, the seeker tip blinking
 //   casings  ejected from the gatling's breech, bouncing and settling on the floor, then shrinking away (CPU, pooled)
 // Reads the world, never writes it. Nothing allocates per frame.
+import { litBy } from "../gfx/lit.ts";
 import * as THREE from "three";
 import { loadImage } from "../images.ts";
 import { loadGlb } from "../assets.ts";
@@ -241,6 +242,7 @@ export function loadRounds(): Promise<void> {
     });
     if (!map) throw new Error("projectiles.glb: no texture");
     loadedMat = roundMaterial(map, mask);
+    litBy(loadedMat);
     loaded = geos as Record<Kind, THREE.BufferGeometry>;
   })();
   loading.catch(() => (loading = null));

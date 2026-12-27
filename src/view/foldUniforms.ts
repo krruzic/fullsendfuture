@@ -23,12 +23,23 @@ function literal(type: string, v: unknown): string | null {
 }
 
 /** `src` with every `uniform T name;` / `uniform T name[N];` whose value in `uniforms` stays what it is now written in
- * as a constant. Samplers and the names in `dynamic` are left alone. */
+ * as a constant. Samplers and the names in `dynamic` are left alone; the samplers in `none` go, and reads of them give
+ * zero (WebGL2 promises a fragment shader no more than 16). */
 export function foldUniforms(
   src: string,
   uniforms: Record<string, THREE.IUniform>,
   dynamic: ReadonlySet<string>,
+  none: readonly string[] = [],
 ): string {
+  if (none.length) {
+    const N = none.join("|");
+    src =
+      "vec4 noTex(vec2 a) { return vec4(0.0); }\nvec4 noTex(vec2 a, float b) { return vec4(0.0); }\n" +
+      "vec4 noTex(vec2 a, vec2 b, vec2 c) { return vec4(0.0); }\n" +
+      src
+        .replace(new RegExp(`uniform\\s+sampler2D\\s+(${N})\\s*;`, "g"), "")
+        .replace(new RegExp(`(texture2D|textureLod|textureGrad)\\((${N}),\\s*`, "g"), "noTex(");
+  }
   return src.replace(/uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;/g, (all, type: string, name: string, n?: string) => {
     const u = uniforms[name];
     if (!u || dynamic.has(name)) return all;

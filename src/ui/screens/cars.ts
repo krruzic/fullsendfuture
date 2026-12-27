@@ -20,6 +20,7 @@ import { PARTS, PART_SLOTS, applyParts, carStats, part, type Stats } from "../..
 import { defaultTuning } from "../../sim/tuning.ts";
 import { LIVERIES, PALETTE, RIM_DESIGNS, RIM_FINISHES } from "../../view/carModels.ts";
 import { CarSelectState, ROW_LABEL, type Row } from "../carSelect.ts";
+import { SPECIALS } from "../../view/specials.ts";
 import { PCOL, liveryEl, rimEl, segBar, setSegBar, sponsorItems } from "../broadcast.ts";
 import { fitText, glyphEl, h, swatch, ui } from "../dom.ts";
 import { showValue } from "../list.ts";
@@ -66,6 +67,9 @@ interface Col {
   spinV: number;
   key: string;
 }
+
+/** A livery's name; a special goes by its own. */
+const liveryName = (car: string, l: string | null) => (l === "special" ? (SPECIALS[car]?.name ?? l) : (l ?? "none"));
 
 export class CarsScreen implements Screen {
   readonly el = h("div", "cars");
@@ -302,7 +306,7 @@ export class CarsScreen implements Screen {
         const locked = z === 0 && st.teams;
         body.push(
           sect(
-            `${ROW_LABEL[`paint${z + 1}` as Row]}${locked ? " · your team's colour" : ` · ${s.zones[z]}`}`,
+            `${ROW_LABEL[`paint${z + 1}` as Row]}${s.livery === "special" ? " · under the special skin" : locked ? " · your team's colour" : ` · ${s.zones[z]}`}`,
             h(
               "div",
               `pswatches${locked ? " off" : ""}`,
@@ -320,8 +324,8 @@ export class CarsScreen implements Screen {
     else if (this.ptab === "LIVERY")
       body.push(
         chips(
-          ...[null, ...LIVERIES].map((l) =>
-            chip(h("span", "chipv", liveryEl(l), h("span", "", l ?? "none")), l === s.livery, () =>
+          ...[null, ...LIVERIES, "special"].map((l) =>
+            chip(h("span", "chipv", liveryEl(l), h("span", "", liveryName(s.car, l))), l === s.livery, () =>
               this.pick((p) => (p.livery = l)),
             ),
           ),
@@ -466,12 +470,13 @@ export class CarsScreen implements Screen {
       case "paint2":
       case "paint3": {
         const z = Number(row[5]) - 1;
+        if (s.livery === "special") return h("span", "chipv", h("span", "", "special skin"));
         const locked = z === 0 && this.state.teams;
         const id = locked ? TEAMS[s.team].id : s.zones[z];
         return h("span", "chipv", swatch(PALETTE[id]), h("span", "", locked ? `${id} · team` : id));
       }
       case "livery":
-        return h("span", "chipv", liveryEl(s.livery), h("span", "", s.livery ?? "none"));
+        return h("span", "chipv", liveryEl(s.livery), h("span", "", liveryName(s.car, s.livery)));
       case "rim": {
         const [d, f] = s.rim.split("-");
         return h("span", "chipv", rimEl(s.rim), h("span", "", `${d} · ${f}`));
@@ -869,7 +874,7 @@ export class CarsScreen implements Screen {
       const c = this.cols[Math.max(0, i)];
       c.spinV *= Math.exp(-dt * 3);
       if (!this.pdrag) this.pyaw += dt * (0.4 + c.spinV);
-      const setup = seat ? teamPaint(seat.setup, st.teams) : null;
+      const setup = seat ? { ...teamPaint(seat.setup, st.teams), number: String(Math.max(0, i) + 1) } : null;
       this.fe.cars3d.draw(this.ptt, "phone", setup, this.pyaw, PCOL[Math.max(0, i)], acc, seat ? 0 : 1);
       return;
     }
@@ -877,7 +882,7 @@ export class CarsScreen implements Screen {
       const seat = st.seats[i];
       c.spinV *= Math.exp(-dt * 3);
       c.yaw += dt * (0.45 + c.spinV);
-      const setup = seat.joined ? teamPaint(seat.setup, st.teams) : null;
+      const setup = seat.joined ? { ...teamPaint(seat.setup, st.teams), number: String(i + 1) } : null;
       this.fe.cars3d.draw(c.tt, `seat${i}`, setup, c.yaw, PCOL[i], acc, seat.joined ? 0 : 1);
     });
   }

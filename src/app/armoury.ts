@@ -77,6 +77,23 @@ function roof(id: string, x: number, z: number, r: number): { top: number; low: 
   }
   return hits ? { top, low, hits } : null;
 }
+
+/** How far back a car's body reaches at points of its tail, seen from behind (x, y in the car frame; null where there
+ * is none), and the ground under it (tools/mountfit.ts hangs the mine dropper with it). */
+function rear(id: string, at: [number, number][]): { z: (number | null)[]; ground: number } | null {
+  const body = bodies.get(id);
+  if (!body) return null;
+  body.updateWorldMatrix(true, false);
+  const inv = body.matrixWorld.clone();
+  const ray = new THREE.Raycaster();
+  const z = at.map(([x, y]) => {
+    ray.set(new THREE.Vector3(x, y, -6).applyMatrix4(inv), new THREE.Vector3(0, 0, 1).transformDirection(inv));
+    const h = ray.intersectObject(body, false)[0];
+    return h ? Math.round((h.distance - 6) * 1000) / 1000 : null;
+  });
+  return { z, ground: grounds.get(id)! };
+}
+const grounds = new Map<string, number>();
 async function main(): Promise<void> {
   await Promise.all([loadCarModels(), loadWeaponModels()]);
   const stands: Stand[] = cells.map(({ car: id, w }, i) => {
@@ -107,10 +124,16 @@ async function main(): Promise<void> {
     const comp = T.sim.gravity / (2 * Math.PI * c.springHz) ** 2;
     const yc = c.wheelY - c.suspRest + comp;
     spin.add(...staticWheels(id, CT, rim, yc));
-    const weapon = new RoofWeapon(id, new THREE.Color(PALETTE[zone]), (body.material as THREE.Material).userData.u);
+    const weapon = new RoofWeapon(
+      id,
+      new THREE.Color(PALETTE[zone]),
+      new THREE.Color(PALETTE[zone]),
+      (body.material as THREE.Material).userData.u,
+    );
     spin.add(weapon.root);
     weapon.seat(body);
     const ground = yc - Math.max(tyreRadius(CT, true), tyreRadius(CT, false));
+    grounds.set(id, ground);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48), new THREE.MeshLambertMaterial({ color: 0x24324e }));
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = ground - 0.01;
@@ -166,8 +189,13 @@ async function main(): Promise<void> {
   frame();
 }
 
-(window as unknown as { armoury: { ready: Promise<void>; t: (t: number) => void; roof: typeof roof } }).armoury = {
+(
+  window as unknown as {
+    armoury: { ready: Promise<void>; t: (t: number) => void; roof: typeof roof; rear: typeof rear };
+  }
+).armoury = {
   ready: main(),
   t: (t: number) => (clock = t),
   roof,
+  rear,
 };

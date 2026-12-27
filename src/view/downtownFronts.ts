@@ -11,6 +11,7 @@
 //            under them, LED pixels and a slow refresh band; the same lamp grid seen from behind is its steel back
 // Everything fades out in a dither within ~2.5 m of the camera (the chase camera passes under the awnings).
 import * as THREE from "three";
+import { GLOW, glsl } from "./glow.ts";
 import { dressing } from "./assets.ts";
 import shopsJson from "../../data/shops.json" with { type: "json" };
 import adsJson from "../../data/ads.json" with { type: "json" };
@@ -499,7 +500,7 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
           // brightest along the sign, falling off above and below it and toward the bay's ends
           float fy = exp(-pow(vUv.y - 0.12, 2.0) * 7.0), fx = 1.0 - pow(abs(vUv.x), 4.0);
           float f = fy * fx * exp(-fogDensity * vD);
-          gl_FragColor = vec4(vCol * f, 1.0);
+          gl_FragColor = vec4(vCol * f * ${glsl(GLOW.halo)}, 1.0);
         }`,
     }),
   );

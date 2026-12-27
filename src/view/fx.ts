@@ -6,6 +6,7 @@
 // effects look the same at any frame rate; nothing allocates per frame except the arena raycasts. docs/decisions.md
 // "Effects" has the reasoning.
 import * as THREE from "three";
+import { GLOW } from "./glow.ts";
 import { pickupModel } from "./weapons.ts";
 import { loadGlb } from "./assets.ts";
 import type { GameEvent, World } from "../sim/world.ts";
@@ -23,6 +24,9 @@ import { RoundViews } from "./fx/rounds.ts";
 import { SonicView } from "./fx/sonic.ts";
 import { BoomView } from "./fx/boom.ts";
 import { rnd } from "./rand.ts";
+
+/** A pickup beam's height (m). */
+const BEAM_H = 34;
 
 /** Pickup light beams, all in one instanced draw (instance colour = the weapon colour). */
 function beamMaterial(gain: number): THREE.ShaderMaterial {
@@ -43,15 +47,15 @@ function beamMaterial(gain: number): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float time; uniform float gain; varying vec2 vUv; varying float vFace; varying vec3 vCol; varying float vDist;
       void main(){ float y = vUv.y;
-        float h = y * 70.0;
+        float h = y * ${BEAM_H.toFixed(1)};
         // (max: the interpolated v lands a hair past 1 at the top rim, and pow of a negative is NaN: one such pixel
         // comes out of the bloom as a black square in the sky)
         float vert = smoothstep(0.0, 2.5, h) * pow(max(1.0 - y, 0.0), 2.4);
         float soft = vFace * vFace * (3.0 - 2.0 * vFace);
         float core = pow(vFace, 10.0);
         float shim = 0.8 + 0.2 * sin(h * 0.9 - time * 5.0 + vUv.x * 18.85) * sin(h * 0.37 + time * 1.7);
-        float near = smoothstep(2.5, 14.0, vDist);
-        float far = mix(1.0, 2.2, smoothstep(25.0, 110.0, vDist));
+        float near = smoothstep(5.0, 26.0, vDist);
+        float far = mix(1.0, 1.7, smoothstep(20.0, 60.0, vDist)) * mix(1.0, 0.35, smoothstep(70.0, 190.0, vDist));
         float a = (0.07 * soft + 0.12 * core) * vert * shim * near * far * gain;
         gl_FragColor = vec4(vCol, a); }`,
   });
@@ -247,8 +251,8 @@ export class Fx {
 
     const nb = world.pickups.length + world.powers.length;
     this.beams = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.1, 2.0, 70, 14, 1, true).translate(0, 35, 0),
-      beamMaterial(th.beams ?? 1),
+      new THREE.CylinderGeometry(0.5, 0.95, BEAM_H, 14, 1, true).translate(0, BEAM_H / 2, 0),
+      beamMaterial((th.beams ?? 1) * GLOW.beam),
       Math.max(1, nb),
     );
     this.beams.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, nb) * 3), 3);
@@ -1213,7 +1217,7 @@ export class Fx {
         -1e5,
         this.now,
         1 - ((time * 1.5 + i * 0.3) % 1),
-        tint.copy(c).multiplyScalar(2),
+        tint.copy(c).multiplyScalar(2 * GLOW.ring),
       );
       pv.acc += dt * 6;
       if (pv.acc >= 1) {

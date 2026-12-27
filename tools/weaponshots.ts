@@ -4,8 +4,10 @@
 //   weaponshots pickups   the pickup models
 //   weaponshots ram       the battering ram on all 13 noses: front, side, above (ram-front.png)
 //   weaponshots rocket    the RPG on all 13 cars: side, rear, front (rocket.png)
+//   weaponshots mine      the mine dropper on all 13 cars in a battle: the chase camera (quarter screens), 3/4 rear in
+//                         the special skins, and a drop frame by frame (runs/minemount/sheet.jpg)
 //   weaponshots anim      every weapon firing on the racer (frames, sheet, clip)
-//   weaponshots icons     public/icons/weapons/<kind>.png (256 px, clear background) for the HUD / menus
+//   weaponshots icons [kinds]  public/icons/weapons/<kind>.png (256 px, clear background) for the HUD / menus
 //   weaponshots game [kinds] [--cars=a,b,c,d]  a 4-player split screen in Stadium, everyone holding a weapon, firing: frames,
 //                         a contact sheet and clip.mp4 (ffmpeg)
 // `weaponshots` = node --experimental-transform-types --no-warnings tools/weaponshots.ts
@@ -96,6 +98,72 @@ if (what === "sheet") {
     parts.push(await armoury(`rocket-${n}`, `?cars=${all}&weapons=rocket&cols=5&${q}`, 2000, 900));
   execFileSync("magick", [...parts, "-append", `${out}/rocket.png`]);
   shots.push(`${out}/rocket.png`);
+} else if (what === "mine") {
+  const dir = "runs/minemount";
+  mkdirSync(dir, { recursive: true });
+  const all = "vortex,brawler,pip,interceptor,hauler,stomper,glider,sandstorm,freighter,inferno,monarch,apex,cabbie";
+  const ids = all.split(",");
+  const battle = async (cars: string, extra = "") => {
+    const page = await open(`?players=4&arena=plaza&cars=${cars}${extra}`, 1600, 900);
+    await page.waitForFunction("window.rb?.world", null, { timeout: 60000 });
+    await page.evaluate("window.rb.arenaLoaded");
+    await page.evaluate(`(() => { const rb = window.rb, w = rb.world; rb.clip = true;
+      const idle = { steer:0, throttle:0, brake:0, pitch:0, handbrake:false, wings:false, fire:false, drop:false };
+      rb.override = w.cars.map(() => ({ ...idle, throttle: 0.6 })); rb.advance(1.2);
+      w.cars.forEach((c) => { c.weapon = "mine"; c.ammo = 3; c.safeUntil = 0; }); rb.advance(0.5); })()`);
+    return page;
+  };
+  const chase: string[] = [];
+  const rear: string[] = [];
+  for (let k = 0; k < ids.length; k += 4) {
+    const four = [0, 1, 2, 3].map((i) => ids[(k + i) % ids.length]);
+    const page = await battle(four.join(","), "&livery=special,special,special,special");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${dir}/chase${k}.png` });
+    await page.evaluate(`(() => { const rb = window.rb; rb.world.cars.forEach((car, i) => { const p = car.body.pos,
+      f = car.body.q, h = Math.atan2(2 * (f.x * f.z + f.w * f.y), 1 - 2 * (f.x * f.x + f.y * f.y)) + Math.PI - 0.7;
+      const c = rb.cams[i].cam; c.position.set(p.x + 4.6 * Math.sin(h), p.y + 1.1, p.z + 4.6 * Math.cos(h));
+      c.lookAt(p.x, p.y, p.z); }); })()`);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${dir}/rear${k}.png` });
+    await page.close();
+    four.forEach((_, i) => {
+      if (k + i >= ids.length) return;
+      for (const [n, list] of [
+        ["chase", chase],
+        ["rear", rear],
+      ] as const) {
+        const f = `${dir}/${n}-${ids[k + i]}.png`;
+        const at = `500x320+${(i % 2) * 800 + (n === "rear" ? 200 : 150)}+${Math.floor(i / 2) * 450 + 130}`;
+        execFileSync("magick", [`${dir}/${n}${k}.png`, "-crop", at, "+repage", f]);
+        list.push(f);
+      }
+    });
+  }
+  // the three mines go: beside the tail (top right view), every 1/20 s for the first
+  const page = await battle("vortex,brawler,monarch,cabbie");
+  const strip: string[] = [];
+  await page.evaluate("rb.override.forEach((o) => { o.fire = true; o.throttle = 0.2; })");
+  for (let i = 0; i < 20; i++) {
+    if (i) await page.evaluate(`rb.advance(${i < 12 ? 1 / 20 : 1 / 8}); 0`);
+    await page.evaluate(`(() => { const rb = window.rb, car = rb.world.cars[1], p = car.body.pos, f = car.body.q;
+      const h = Math.atan2(2 * (f.x * f.z + f.w * f.y), 1 - 2 * (f.x * f.x + f.y * f.y)) + Math.PI;
+      const at = (d, s, y) => [p.x + d * Math.sin(h) + s * Math.cos(h), p.y + y, p.z + d * Math.cos(h) - s * Math.sin(h)];
+      const c = rb.cams[1].cam; c.position.set(...at(6.4, 3.6, 1.5)); c.lookAt(...at(3.2, 0, -0.2)); })()`);
+    await page.waitForTimeout(120);
+    const f = `${dir}/drop${String(i).padStart(2, "0")}.png`;
+    await page.screenshot({ path: f });
+    execFileSync("magick", [f, "-crop", "500x290+950+80", "+repage", f]);
+    strip.push(f);
+  }
+  const tile = (f: string[], cols: number, to: string) =>
+    execFileSync("magick", ["montage", ...f, "-tile", `${cols}x`, "-geometry", "+3+3", "-background", "#111", to]);
+  tile(chase, 5, `${dir}/a.png`);
+  tile(rear, 5, `${dir}/b.png`);
+  tile(strip, 5, `${dir}/c.png`);
+  const parts = ["a", "b", "c"].map((n) => `${dir}/${n}.png`);
+  execFileSync("magick", [...parts, "-append", "-quality", "88", `${dir}/sheet.jpg`]);
+  shots.push(`${dir}/sheet.jpg`);
 } else if (what === "anim") {
   // every weapon firing every 0.4 s on the racer (recoil, gatling spin, drum, pod / stack emptying, dish, ram)
   const page = await open("armoury.html?cars=vortex&yaw=150&elev=2.6&dist=6.5&fire", 2400, 420);
@@ -119,7 +187,8 @@ if (what === "sheet") {
   // a 256 px icon per pickup on a clear background for the HUD / menus: public/icons/weapons/<kind>.png
   const dir = "public/icons/weapons";
   mkdirSync(dir, { recursive: true });
-  for (const k of "ram,gatling,grenade,missile,sonic,mine,plasma,rocket,repair,shield,invis".split(",")) {
+  const kinds = process.argv[3] ?? "ram,gatling,grenade,missile,sonic,mine,plasma,rocket,repair,shield,invis";
+  for (const k of kinds.split(",")) {
     const page = await open(`armoury.html?pickups&only=${k}&transparent&yaw=30&still`, 256, 256);
     await page.waitForFunction(() => (window as unknown as { armoury?: unknown }).armoury, null, { timeout: 30000 });
     await page.evaluate(() => (window as unknown as { armoury: { ready: Promise<void> } }).armoury.ready);

@@ -8,9 +8,9 @@
 // functions wrapped, per-frame counts: draws, useProgram, uniform uploads, texture binds, VAO binds, buffer uploads
 // (count / KB), texture uploads, other state calls; plus the number of linked programs.
 // Usage: node --experimental-transform-types tools/perf.ts [arena|all] [--url=http://127.0.0.1:5231/]
-//   [--rules=chaos] [--scale=1|0.75|0.5] [--throttle=4] [--secs=10] [--vsync] [--sw] [--players=4]
+//   [--dsf=2 (a 4K screen at 200%)] [--query=aa=off&over=1] [--rules=chaos] [--scale=1|0.75|0.5] [--throttle=4] [--secs=10] [--vsync] [--sw] [--players=4]
 //   [--profile] [--trace] [--tag=name] [--md] [--eval="js run in the page before measuring (rb = the Game)"]
-// --scale is the render scale (the LOW / MEDIUM presets: 0.5 / 0.75), --throttle Chromium's CPU slowdown.
+// --scale is the render scale (the LOW / MEDIUM presets: 0.5 / 0.75), --quality=mobile another preset, --throttle Chromium's CPU slowdown.
 // --profile samples the main thread during the measurement (V8 CPU profile, 100 us): saves
 //   runs/perf/<tag>-<arena>.cpuprofile (open in Chrome DevTools > Performance, or speedscope) and prints the top
 //   functions by self time; the frame times of such a run are a little slower: don't compare them with plain runs.
@@ -27,7 +27,7 @@ const arenas = which === "all" ? Object.keys(ARENAS).filter((a) => a !== "test")
 const url = opt("url", "http://127.0.0.1:5231/");
 const rules = opt("rules", "");
 const scale = Number(opt("scale", "1"));
-const quality = scale <= 0.5 ? "low" : scale < 1 ? "medium" : "high";
+const quality = opt("quality", "") || (scale <= 0.5 ? "low" : scale < 1 ? "medium" : "high");
 const throttle = Number(opt("throttle", "1"));
 const secs = Number(opt("secs", "10"));
 const sw = argv.includes("--sw");
@@ -46,10 +46,14 @@ type Row = Record<string, number | string | Record<string, number>>;
 async function measure(arena: string): Promise<Row> {
   const browser = await launchBrowser({ executablePath: "/usr/bin/chromium", headless: true, args });
   try {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const page = await browser.newPage({
+      viewport: { width: 1920, height: 1080 },
+      deviceScaleFactor: Number(opt("dsf", "1")),
+    });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    const q = `?top=${opt("top", "0")}&cartex=${opt("cartex", "4096")}&players=${players}&watch&perf&arena=${arena}&quality=${quality}${rules ? `&rules=${rules}` : ""}`;
+    const more = opt("query", "");
+    const q = `?${more ? more + "&" : ""}top=${opt("top", "0")}&cartex=${opt("cartex", "4096")}&players=${players}&watch&perf&arena=${arena}&quality=${quality}${rules ? `&rules=${rules}` : ""}`;
     await page.goto(url + q);
     await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
       timeout: 60000,
@@ -175,6 +179,7 @@ async function measure(arena: string): Promise<Row> {
         heapMB: mem ? Math.round(mem.usedJSHeapSize / 1e6) : -1,
         gpuTexMB: Math.round(texMB),
         gpuRtMB: Math.round(rtMB),
+        size: `${rb.renderer.width}x${rb.renderer.height}`,
         textures: rb.renderer.gl.info.memory.textures,
         simT: Math.round(rb.world.time),
         top: top

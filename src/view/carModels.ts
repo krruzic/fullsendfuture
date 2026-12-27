@@ -3,8 +3,7 @@
 // wheels (src/view/tyres.ts: a closed lathe per tyre part, rim face + tyre in one mesh, one draw).
 // Paint: the body texture keeps a grey shade where the paint goes and <id>_mask.webp holds the 3 zone weights; the
 // body material (src/view/carPaint.ts: clear coat, metallic flake, reflections) paints zone 1-3 from the palette.
-// Liveries are alpha decals projected in the car's own space (sides and top), drawn over zone 1 in the livery
-// colour. Rims: 9 designs x 3 finishes.
+// Liveries are sheets projected in the car's own space (src/view/liveries.ts). Rims: 9 designs x 3 finishes.
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { TEX, dropGlb, loadGlb } from "./assets.ts";
@@ -12,6 +11,10 @@ import { CAR_DEFS, CAR_IDS, carDef, tyreRadius } from "../sim/cars.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { loadTyres, tyreGeometry, tyreMaterial } from "./tyres.ts";
 import { bodyMaterial, metalZones } from "./carPaint.ts";
+import { LIVERIES, SheetPlan, layoutOf, liverySheet, restLiveries } from "./liveries.ts";
+import { SPECIALS, SpecialLights, loadSpecial, restSpecials, specialSheet } from "./specials.ts";
+
+export { LIVERIES };
 
 export const PALETTE: Record<string, string> = {
   red: "#d81818",
@@ -31,11 +34,10 @@ export const PALETTE: Record<string, string> = {
   gunmetal: "#3a3e46",
   black: "#141416",
 };
-export const LIVERIES = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
 export const RIM_DESIGNS = ["star", "mesh", "turbine", "tri", "steel", "wire", "blade", "honeycomb", "smoothie"];
 export const RIM_FINISHES: Record<string, [number, number, number]> = {
   chrome: [1, 1, 1],
-  gold: [1.0, 0.78, 0.38],
+  gold: [1.0, 0.66, 0.2],
   black: [0.2, 0.2, 0.23],
 };
 /** All rims: design x finish (27). */
@@ -46,6 +48,8 @@ export interface Paint {
   livery: string | null;
   /** Livery colour (default: zone 2). */
   liveryColor?: string;
+  /** The number livery's figure (the player's; default 7). */
+  number?: string;
   rim: string;
 }
 
@@ -60,22 +64,16 @@ interface BodyTpl {
 
 const bodies = new Map<string, BodyTpl>();
 let rimTex: THREE.Texture;
-let liveryTex: THREE.Texture;
 
 const tex = (url: string, srgb: boolean, flipY = false, later = false) =>
   loadImage(url, { srgb, flipY, aniso: 4, later });
 let common: Promise<void> | null = null;
-/** What every car shares: the rim and livery atlases, the tyres. */
+/** What every car shares: the rim atlas, the tyres. */
 function loadCommon(): Promise<void> {
   if (common) return common;
   common = (async () => {
-    const [rims, liveries] = await Promise.all([
-      tex("models/cars/rims.webp", true, true),
-      tex("models/cars/liveries.webp", false, true),
-      loadTyres(),
-    ]);
+    const [rims] = await Promise.all([tex("models/cars/rims.webp", true, true), loadTyres()]);
     rimTex = rims;
-    liveryTex = liveries;
   })();
   common.catch(() => (common = null));
   return common;
@@ -128,7 +126,7 @@ export async function loadCarModels(base = BASE, ids: readonly string[] = CAR_ID
           const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
           geo.computeBoundingBox();
           const map = (m.material as THREE.MeshStandardMaterial).map!;
-          map.anisotropy = 4;
+          map.anisotropy = 8;
           bodies.set(id, { geo, map, mask, box: geo.boundingBox!.clone(), lite });
           epoch++;
         })();
@@ -199,7 +197,8 @@ export function useCarTextures(ids: Iterable<string>, px: number): void {
 export function restCarTextures(): void {
   for (const tpl of bodies.values()) (tpl.map.dispose(), tpl.mask.dispose());
   rimTex?.dispose();
-  liveryTex?.dispose();
+  restLiveries();
+  restSpecials();
 }
 
 export function bodyBox(id: string): THREE.Box3 {
@@ -213,20 +212,53 @@ export function bodyGeometry(id: string): THREE.BufferGeometry | undefined {
 
 const col = (name: string) => new THREE.Color(PALETTE[name] ?? name);
 
+/** The livery's colour: the paint's own, or black / white where it would not show on the body colour. */
+function liveryCol(paint: Paint): THREE.Color {
+  const c = col(paint.liveryColor ?? paint.zones[1]);
+  const b = col(paint.zones[0]);
+  if (Math.hypot(c.r - b.r, c.g - b.g, c.b - b.b) > 0.12) return c;
+  return col(0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b > 0.25 ? "black" : "white");
+}
+
+const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+blank.needsUpdate = true;
+
+/** The colours a car's other parts take (wings, weapon mount): its paint's, or its special skin's. */
+export function zonesOf(id: string, paint: Paint): [string, string, string] {
+  return (paint.livery === "special" && SPECIALS[id]?.zones) || paint.zones;
+}
+
 /** The body: one mesh, one material with the paint, livery and a burn uniform (wrecks). */
 export function makeBody(id: string, paint: Paint): THREE.Mesh {
   const tpl = bodyOf(id);
-  const li = paint.livery ? LIVERIES.indexOf(paint.livery) : -1;
+  const special = paint.livery === "special" ? SPECIALS[id] : undefined;
+  if (special) paint = { ...paint, zones: special.zones };
+  const on = !!paint.livery && LIVERIES.includes(paint.livery);
+  const sheet = on
+    ? liverySheet(id, paint.livery!, tpl.box, paint.number ?? "7")
+    : special
+      ? { tex: specialSheet(id), plan: new SheetPlan(tpl.box) }
+      : null;
+  const lay = layoutOf(id);
+  const at = (v: "left" | "right" | "top" | "front" | "rear") =>
+    sheet ? new THREE.Vector2(...sheet.plan.at[v]) : new THREE.Vector2();
   const u = {
     uMask: { value: tpl.mask },
     uZ1: { value: col(paint.zones[0]) },
     uZ2: { value: col(paint.zones[1]) },
     uZ3: { value: col(paint.zones[2]) },
-    uLiv: { value: liveryTex },
-    uLivOn: { value: li >= 0 ? 1 : 0 },
-    uLivCell: { value: new THREE.Vector2(li % 2, 3 - Math.floor(Math.max(0, li) / 2)) },
-    uLivMirror: { value: paint.livery === "number" ? 1 : 0 },
-    uLivCol: { value: col(paint.liveryColor ?? paint.zones[1]) },
+    uLiv: { value: sheet?.tex ?? blank },
+    /** 0: none, 1: a mask sheet in three colours, 2: a special's full-body sheet. */
+    uLivOn: { value: on ? 1 : sheet?.tex ? 2 : 0 },
+    /** x: plates and ink show on the trim too (numbers); y: a special's metal flake; z: its `inner`. */
+    uLivMore: { value: new THREE.Vector3(paint.livery === "number" ? 1 : 0, special?.flake ?? 0, special?.inner ?? 0) },
+    /** The five views' corners on the sheet (metres; left, right, top, front, rear) and its size. */
+    uLivAt: { value: [at("left"), at("right"), at("top"), at("front"), at("rear")] },
+    uLivSize: { value: new THREE.Vector2(sheet?.plan.w ?? 1, sheet?.plan.h ?? 1) },
+    uLivCol: { value: liveryCol(paint) },
+    uLivInk: { value: col(paint.livery === "camo" ? paint.zones[2] : "black") },
+    /** Zone 2 joins the body colour (x), except behind z (y) and above y (z): data/liveries.json `absorb`, `keep`. */
+    uLivKeep: { value: new THREE.Vector3(lay.absorb ? 1 : 0, lay.keep?.[0] ?? -99, lay.keep?.[1] ?? 99) },
     uBoxMin: { value: tpl.box.min.clone() },
     uBoxMax: { value: tpl.box.max.clone() },
     uBurn: { value: 0 },
@@ -243,6 +275,29 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
   const m = bodyMaterial(tpl.map, u);
   m.userData.u = u;
   const mesh = new THREE.Mesh(tpl.geo, m);
+  if (special) {
+    // (the sheet was not asked for ahead: the skin's plain colours until it lands)
+    if (!sheet?.tex)
+      void loadSpecial(id).then(
+        (t) => {
+          if (t) ((u.uLiv.value = t), (u.uLivOn.value = 2));
+        },
+        () => undefined,
+      );
+    const lights = SpecialLights.for(id);
+    if (lights) {
+      mesh.add(lights.root);
+      mesh.userData.lights = lights;
+      // (a display car's: its lamps flash by the clock; a battle steps them itself)
+      let last = 0;
+      lights.root.children[0].onBeforeRender = () => {
+        if (mesh.userData.stepped) return;
+        const now = performance.now() / 1000;
+        lights.update(Math.min(0.1, now - last), 1.1);
+        last = now;
+      };
+    }
+  }
   return mesh;
 }
 

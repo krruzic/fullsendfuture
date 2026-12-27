@@ -8,7 +8,8 @@ import cfg from "../../data/render.json" with { type: "json" };
 import { makeSky } from "./backdrop.ts";
 import { THEMES, type Theme } from "./themes.ts";
 import { setGameLook } from "./carPaint.ts";
-import { captureProbes, type ProbeSet } from "./probes.ts";
+import { ProbeCam, type ProbeSet } from "./probes.ts";
+import type { Day } from "./day/index.ts";
 import { prof } from "./prof.ts";
 import { syncMatrices, UniformsOnce } from "./submit.ts";
 import { Culler } from "./cull.ts";
@@ -130,12 +131,21 @@ export class Renderer {
     this.fit();
   }
 
-  /** Sky, fog and lights for an arena's theme. */
-  setTheme(th: Theme): void {
-    this.theme = th;
+  /** The day over this match, or null (src/view/day). */
+  private day: Day | null = null;
+  private suns = { sun: 1, hemi: 1 };
+
+  /** Sky, fog and lights for an arena's theme; `day`: where they follow the hour. */
+  setTheme(th: Theme, day: Day | null = null): void {
+    this.day?.dispose();
+    this.day = day;
+    // (the last arena's reflections are not taken again from this one's half-built scene)
+    this.probeCam?.set.dispose();
+    this.probeCam = null;
+    this.theme = { ...th };
     this.fogNow.set(th.fog).multiplyScalar(this.caps.float ? 1 : STORE);
     this.scene.remove(this.sky);
-    this.sky = makeSky(th);
+    this.sky = day ? day.sky.mesh : makeSky(th);
     this.scene.add(this.sky);
     // linear scene fog (the fx shaders read fogNear / fogFar) matched to the arena shader's exponential fog
     const fog = this.scene.fog as THREE.Fog;
@@ -153,7 +163,36 @@ export class Renderer {
     // car paint: the arena's reflections and the paint saturation through the grade (src/view/carPaint.ts)
     setGameLook(this.gl, th);
     this.post.setTheme(th);
+    this.daily();
   }
+
+  /** The hour's light into what is the renderer's: fog, the lights cars and props are lit by, the grade. */
+  daily(): void {
+    const S = this.day?.S,
+      th = this.day?.th;
+    if (!S || !th) return;
+    const fog = this.scene.fog as THREE.Fog;
+    // (the arena's fog is held in a deeper scale than this one: brought back by the root it was taken from)
+    fog.color.set(th.fog).lerp(S.fog, 1 - S.sig);
+    fog.far = 8 + 1.6 / S.fogDensity;
+    this.fogNow.copy(fog.color).multiplyScalar(this.caps.float ? 1 : STORE);
+    const lit = 0.3 * S.lit.r + 0.5 * S.lit.g + 0.2 * S.lit.b,
+      k = 1 - S.sig;
+    // (the picture's level is in the light by day, in the exposure by night: these two are only fills)
+    this.sun.color.set(th.sun);
+    this.sun.intensity = th.sunIntensity * (1 + k * (Math.min(3.2, Math.max(0.5, lit)) - 1));
+    this.sun.position.copy(S.key.dir).multiplyScalar(100);
+    if (!k && !th.sunDir) this.sun.position.set(-40, 80, -45);
+    this.hemi.color
+      .set(th.hemiSky)
+      .lerp(this.tmpC.copy(S.sky).multiplyScalar(1 / Math.max(S.sky.r, S.sky.g, S.sky.b, 1e-4)), k);
+    this.hemi.intensity = th.hemi * (1 + k * (Math.min(4, Math.max(0.6, lit)) - 1));
+    const T = this.theme;
+    T.exposure = S.exposure;
+    T.adapt = S.adapt;
+    this.post.daily(S);
+  }
+  private tmpC = new THREE.Color();
 
   /** The player's BRIGHTNESS (src/ui/setup.ts): stops round the arenas' own level, on the battle's picture only. */
   setBrightness(stops: number): void {
@@ -284,6 +323,7 @@ export class Renderer {
     syncMatrices(this.scene);
     // (the target still has the last frame: what the reflections are coloured from)
     this.gfx.begin(this.target.texture, this.width, this.height, this.over);
+    this.reflect();
     this.once.begin();
     prof.mark("shadows");
     gl.setRenderTarget(this.target);
@@ -368,20 +408,35 @@ export class Renderer {
     prof.mark("post");
   }
 
-  private probeSet: ProbeSet | null = null;
+  private probeCam: ProbeCam | null = null;
+  private turn = 0;
   /** The arena's reflections, taken from the finished scene (src/view/probes.ts); `hide` stays out of them. */
   probes(size: number, hide: THREE.Object3D[]): ProbeSet | null {
     // (taken in half floats: without them the sky's colours stand in for the reflections)
     if (!this.caps.float) return null;
-    this.probeSet?.dispose();
+    this.probeCam?.set.dispose();
     const h = size / 2;
     const list = this.theme.probes ?? [{ p: [0, 6, 0], box: [-h, -1, -h, h, 45, h] }];
     syncMatrices(this.scene, true);
     this.once.begin();
     // (not the last battle's last view: this match may have fewer)
     this.view = 0;
-    this.probeSet = captureProbes(this.gl, this.scene, this.sky, list, hide);
-    return this.probeSet;
+    const cam = (this.probeCam = new ProbeCam(this.gl, this.scene, this.sky, list, hide));
+    cam.all();
+    if (!this.day) cam.done();
+    return cam.set;
+  }
+
+  /** Where the light changes: the reflections again, a piece of them every few frames. */
+  private reflect(): void {
+    const every = this.day?.cost.probes ?? 0;
+    if (!every || !this.probeCam || ++this.turn % every) return;
+    // (no view of its own: nothing of the screen's in it, and the shaders' numbers sent again after it)
+    this.gfx.screen.without(() => {
+      this.once.begin();
+      this.view = 0;
+      this.probeCam!.step();
+    });
   }
 }
 

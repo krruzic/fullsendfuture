@@ -70,6 +70,9 @@ import { litTree, relit } from "../view/gfx/lit.ts";
 import { GFX, setGfx, type Gfx } from "../view/gfx/settings.ts";
 import { fitPasses } from "../view/caps.ts";
 import { playLight } from "./recover.ts";
+import { Day, DAY_COST, hasDay } from "../view/day/index.ts";
+import { daylight, relight } from "../view/day/relight.ts";
+import type { DayRule } from "../view/day/plan.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
 
@@ -130,6 +133,8 @@ export class Game {
   /** Dressing outside the play space; the Stadium's has `userData.crowd` (src/view/stadium.ts Crowd). */
   props: THREE.Group | null = null;
   lighting: ArenaLighting | null = null;
+  /** The hour over this match (src/view/day), where the arena has a day and a night. */
+  day: Day | null = null;
   /** Resolves when the arena's textures are on the GPU (tools/shots waits for it). */
   arenaLoaded: Promise<void> = Promise.resolve();
   showHelp = false;
@@ -171,12 +176,15 @@ export class Game {
     }
   }
 
+  /** The preset's id. */
+  private quality = "high";
   /** The GPU's own texture size limit (the MOBILE preset lowers the renderer's). */
   private maxTex: number | undefined;
 
   /** A quality preset (src/ui/setup.ts QUALITY; the options screen): render scale, pixel ratio, texture sizes. */
   setQuality(id: string, passes?: Gfx): void {
     const q = QUALITY.find((x) => x.id === id) ?? QUALITY.find((x) => x.id === "high")!;
+    this.quality = q.id;
     this.renderer.scale = q.scale;
     this.setPasses(passes ?? q);
     this.carTex = Number(new URLSearchParams(location.search).get("cartex")) || q.carTex;
@@ -221,7 +229,8 @@ export class Game {
   /** The passes' own view of the arena that is in the scene. */
   private passesOn(): void {
     const am = this.arenaFx!;
-    this.renderer.gfx.setArena(this.world.arena, am.mesh, this.renderer.cull, !!am.lightmap?.base);
+    this.renderer.gfx.setArena(this.world.arena, am.mesh, this.renderer.cull, !!am.lightmap?.base, !!this.day);
+    this.day?.rekey(this.renderer.gfx.shadows);
     const flood = this.props?.userData.crowd?.shadows as { root: THREE.Object3D } | undefined;
     if (flood) flood.root.visible = !GFX.shadows;
   }
@@ -268,6 +277,8 @@ export class Game {
    * it, before configure(): that then only has the scene to put together. Nothing may be drawing the old arena.
    * Always resolves: what did not come is built on the main thread, or stood in for (another body). */
   async prepare(params: URLSearchParams): Promise<void> {
+    // (what is still loading for the match on screen has no arena to finish any more)
+    this.left = this.world ?? null;
     const cars = Array.from({ length: seats(params).field }, (_, i) => this.carFor(i, params));
     fetchArena(this.arenaDef(params), this.renderer.gl);
     await Promise.all([
@@ -276,6 +287,8 @@ export class Game {
       prepareArt(),
     ]);
   }
+
+  private left: World | null = null;
 
   prepareGeometry(params: URLSearchParams): Promise<void> {
     return prepareArena(this.arenaDef(params));
@@ -378,8 +391,21 @@ export class Game {
     this.overAt = undefined;
     this.paused = false;
     const theme = THEMES[arena.theme ?? arena.name] ?? THEMES.test;
-    this.renderer.setTheme(theme);
-    const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl);
+    this.day = hasDay(arena)
+      ? new Day(
+          this.renderer.gl,
+          arena,
+          theme,
+          this.world.rules.daytime as DayRule,
+          DAY_COST[this.quality],
+          this.renderer.caps.float,
+        )
+      : null;
+    // (everything made from here on is made to follow it)
+    daylight(!!this.day);
+    this.renderer.setTheme(theme, this.day);
+    const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl, this.day);
+    am.daily();
     this.arenaFx = am;
     am.mesh.userData.match = true;
     scene.add(am.mesh);
@@ -412,6 +438,11 @@ export class Game {
       crowd.lightAt = (p: { x: number; y: number; z: number }, out: THREE.Color) =>
         am.lightmap?.lightAt(p, out) ?? null;
     back.add(boards, this.props);
+    if (this.day) {
+      relight(back);
+      if (decals) relight(decals);
+      if (marks) relight(marks);
+    }
     back.userData.match = true;
     scene.add(back);
     yield;
@@ -424,7 +455,7 @@ export class Game {
     this.carViews.root.userData.match = true;
     // (a car with its wings out, its weapon and shield reach 3.7 m from its middle: 5 with something in hand)
     for (const v of this.carViews.views) this.renderer.cull.follow(v.root, 5);
-    this.lighting = new ArenaLighting(am, T, theme);
+    this.lighting = new ArenaLighting(am, T, theme, this.day);
     scene.add(this.carViews.root);
     yield;
     // (after the last pause before each: a frame drawn in one may use numbers too)
@@ -445,7 +476,7 @@ export class Game {
     ];
     const ready = Promise.all(files.map(([what, p]) => settled(Promise.resolve(p), 30000, what))).then(async () => {
       // (another match may have started while this one's files came in)
-      const mine = () => this.world === world && !!this.carViews && !!this.fx;
+      const mine = () => this.world === world && this.left !== world && !!this.carViews && !!this.fx;
       if (!mine()) return;
       // (the reflections show the finished arena, whatever order its files came in)
       await settled(dressed(), 10000, "the arena's dressing");
@@ -780,6 +811,12 @@ export class Game {
     prof.mark("fx");
     this.sound.update(w, this.hearing(), this.paused, this.mode);
     prof.mark("sound");
+    if (this.day) {
+      this.day.update(w.time, this.arenaFx?.lightmap ?? null, this.renderer.gfx.shadows, this.paused);
+      this.arenaFx?.daily();
+      this.renderer.daily();
+      this.fx.daylight(this.day.open, this.day.S.sig);
+    }
     this.arenaFx?.update(w.time);
     this.props?.userData.crowd?.update(w);
     this.lighting?.frame(w, this.carViews, w.time, this.clip ? 1 : dt);

@@ -118,6 +118,8 @@ export function makeRoadkillAir(arena: Arena, air: Air, lite: boolean): THREE.Gr
     shafts.renderOrder = 3;
     shafts.frustumCulled = false;
     shafts.userData.air = true;
+    // (cut for the designed hour's sun)
+    shafts.userData.day = "look";
     root.add(shafts);
   }
   // lamp cones: bulkheads under the two decks, the station's canopy panels, the street lamps' heads

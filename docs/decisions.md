@@ -2533,3 +2533,9 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   shader on OpenGL.
 - 2026-12-27 **No arena loops in the menus on Linux Chromium with OpenGL**, the still pictures instead: its hardware video
   decoding now and then takes the whole graphics process down, and the game with it (9 of 14 test runs; 0 of 16 without).
+- 2026-12-27 **Day and night on eight arenas** (src/view/day, docs/handoff/daynight.md): ten minutes a day from the arena's own
+  hour, worked out from the world's clock and only drawn. The bake is in layers the game mixes on the graphics card into the
+  one light map it had, so no preset's arena shader pays for it; the sun is in no light map, so LOW and MOBILE have a live
+  key too, with the shadows of what stands still. Baked keyframes blended over time were the other way: four times the files,
+  and shadows that fade into each other instead of moving. Night starts run into the morning, so the dark arenas are light
+  for most of a match; Downtown runs into the night. The sky is worked out, not a picture: nothing generated was needed.

@@ -5,6 +5,7 @@
 // picture here: passes that read neighbours stay inside the pixel's own view.
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
+import type { DayState } from "./day/state.ts";
 import { BLOOM } from "./glow.ts";
 import { RAW, STORE } from "./caps.ts";
 
@@ -344,6 +345,27 @@ export class Post {
     const [a, b] = th.accents ?? [];
     this.accent(U.accentA.value as THREE.Vector4, a, th.rest ?? 0.75);
     this.accent(U.accentB.value as THREE.Vector4, b ?? a, th.rest ?? 0.75);
+  }
+
+  /** The grade and the haze of the hour (src/view/day/state.ts). */
+  daily(S: DayState): void {
+    const U = this.u;
+    const A = S.air;
+    if (A.density > 0) {
+      (U.airH.value as THREE.Vector4).z = A.density;
+      (U.airC.value as THREE.Vector4).set(A.color.r, A.color.g, A.color.b, A.max);
+      (U.airS.value as THREE.Vector4).set(A.dir.x, A.dir.y, A.dir.z, A.g);
+      (U.airSC.value as THREE.Vector3).set(A.sun.r, A.sun.g, A.sun.b);
+    }
+    const tone = U.tone.value as THREE.Vector4;
+    tone.x = 2 ** -S.dim;
+    tone.y = 2 ** (-S.dim * S.toe);
+    tone.w = 2 ** (-S.dim * BLOOM.highlights);
+    U.saturation.value = S.saturation * 1.32;
+    U.contrast.value = S.contrast * 1.4;
+    (U.lift.value as THREE.Color).copy(S.lift);
+    (U.gain.value as THREE.Color).copy(S.gain);
+    (U.accentA.value as THREE.Vector4).w = (U.accentB.value as THREE.Vector4).w = S.rest;
   }
 
   /** A hue as the grade compares it; no hue: everything keeps its colour. */

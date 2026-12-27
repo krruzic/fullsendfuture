@@ -75,7 +75,7 @@ budget in `Renderer.pace`. Not measured: a real phone, an integrated GPU, 4K.
   gate casts none.
 - After an arena's geometry or lights change, `pnpm bake` makes both maps (about twice as long).
 
-## Day / night cycle from here
+## Day / night cycle from here (built since: docs/handoff/daynight.md)
 
 `Shadows.setKeys(keys)` takes a new direction and colour at any time and redraws the still map. Still needed:
 

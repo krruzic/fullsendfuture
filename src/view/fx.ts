@@ -197,6 +197,13 @@ const ro = { x: 0, y: 0, z: 0 };
 const rd = { x: 0, y: 0, z: 0 };
 
 export class Fx {
+  /** What smoke and dust are lit by in the arena's designed look. */
+  private ambient = new THREE.Color(1, 1, 1);
+  private hourly = new THREE.Color();
+  /** The same by the hour (src/view/day): `k` the designed look's share of it, `open` the light out in the open. */
+  daylight(open: THREE.Color, k: number): void {
+    setFxAmbient(this.hourly.copy(open).lerp(this.ambient, k));
+  }
   readonly root = new THREE.Group();
   /** For the perf overlay: sprites written per second (spawns plus live projectile sprites). */
   readonly particles = { live: 0 };
@@ -258,6 +265,7 @@ export class Fx {
     const th = THEMES[arena.theme ?? arena.name] ?? THEMES.test;
     const amb = new THREE.Color(th.hemiSky).lerp(WHITE, 0.6).multiplyScalar(th.hemi + th.sunIntensity * 0.5);
     setFxAmbient(amb.setRGB(clamp(amb.r, 0.3, 1), clamp(amb.g, 0.3, 1), clamp(amb.b, 0.3, 1)));
+    this.ambient = amb.clone();
     this.teamCols = colors.map((c) => new THREE.Color(c));
     for (const [k, w] of Object.entries(T.weapons)) this.weaponCols.set(k, new THREE.Color(w.color));
     for (const [k, p] of Object.entries(T.powerups)) this.weaponCols.set(k, new THREE.Color(p.color));

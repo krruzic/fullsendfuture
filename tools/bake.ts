@@ -5,10 +5,12 @@
 // public/light/<arena>.json (geometry hash, so a stale bake is ignored), and <arena>.d.png (light direction + AO).
 // A second run writes <arena>.b.*: the same without the key light's direct part, which the renderer adds live through a
 // shadow map (src/view/gfx/shadows.ts); arenas with no key have none. --base bakes only those, --no-base leaves them out.
+// An arena with a day and a night (src/view/day/plan.ts) is baked in one run as the layers the game mixes by the hour:
+// <arena>.a / .n (lamps that burn all day / from dusk), .d (direction + AO), .s (sky), .k (the sun's bounce).
 // Usage: pnpm bake [arena ...|all] [--samples N]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { join } from "node:path";
 import { heavy } from "./lib/queue.ts";
@@ -20,6 +22,7 @@ import { drawnTris } from "../src/view/coplanar.ts";
 import textures from "../data/textures.json" with { type: "json" };
 import lights from "../data/lights.json" with { type: "json" };
 import { shopBays } from "../src/view/shopBays.ts";
+import { allDay, bounceAt, PLANS, type LampLike } from "../src/view/day/plan.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
 import { MATS, matOf, skinOf, type Skin } from "../src/view/matNames.ts";
@@ -162,6 +165,12 @@ for (const name of list) {
       }
     : L0;
   const L = shopSpill(L1 as Spill, arena, def.size / 2);
+  const day = PLANS[name] ? bounceAt(name).map((b) => b.dir) : undefined;
+  if (day)
+    for (const k of ["lamps", "spots", "rings", "rects"]) {
+      const list = (L as Record<string, LampLike[] | undefined>)[k];
+      if (list) (L as Record<string, unknown>)[k] = list.map((l) => ({ ...l, allDay: allDay(name, l) }));
+    }
   const out = {
     name,
     size: lay.size,
@@ -175,14 +184,28 @@ for (const name of list) {
     foot: footStrips(tris, L as { foot?: { mats?: number[]; h?: number } }),
     lights: L,
     samples,
+    ...(day ? { day } : {}),
   };
+  if (day) {
+    run(name, out, false, ["a", "n", "d", "s", "k"]);
+    for (const old of ["", ".b", ".b.d"]) rmSync(`${outDir}/${name}${old}.png`, { force: true });
+    rmSync(`${outDir}/${name}.b.json`, { force: true });
+    continue;
+  }
   const hasKey = !!((L as { key?: unknown }).key ?? (L as { moon?: unknown }).moon);
   if (!flag("base")) run(name, out, false);
   if (hasKey && !flag("no-base")) run(name, out, true);
 }
 
-/** One Blender run (or its result from the cache): the whole light, or (base) all but the key's direct part. */
-function run(name: string, input: { files: string[] } & Record<string, unknown>, base: boolean): void {
+/** One Blender run (or its result from the cache): the whole light, (base) all but the key's direct part, or the day's
+ * layers. `pics`: the pictures it writes. */
+function run(
+  name: string,
+  input: { files: string[] } & Record<string, unknown>,
+  base: boolean,
+  pics: string[] = ["", "d"],
+): void {
+  const exts = [...pics.map((p) => (p ? `.${p}.png` : ".png")), ".json"];
   const out = base ? { ...input, base } : input;
   const { files } = input;
   const to = `${outDir}/${name}${base ? ".b" : ""}`;
@@ -193,10 +216,8 @@ function run(name: string, input: { files: string[] } & Record<string, unknown>,
       files.map((f) => (existsSync(f) ? sha(readFileSync(f)) : "-")).join(","),
   );
   const cached = join(CACHE, key);
-  if (!flag("no-cache") && existsSync(`${cached}.d.png`) && existsSync(`${cached}.json`)) {
-    copyFileSync(`${cached}.png`, `${to}.png`);
-    copyFileSync(`${cached}.d.png`, `${to}.d.png`);
-    copyFileSync(`${cached}.json`, `${to}.json`);
+  if (!flag("no-cache") && exts.every((e) => existsSync(cached + e))) {
+    for (const e of exts) copyFileSync(cached + e, to + e);
     console.log(`${to}: unchanged since an earlier bake, copied from the cache (${key.slice(0, 10)})`);
     return;
   }
@@ -205,7 +226,7 @@ function run(name: string, input: { files: string[] } & Record<string, unknown>,
     JSON.stringify({ ...out, q: { ...quality, device: gpu ? "GPU" : "CPU", threads } }),
   );
   console.log(
-    `${name}${base ? " without its key" : ""}: ${(out.density as number).toFixed(2)} texels/m, baking (${draft ? "draft, " : ""}${samples} samples${quality.adaptive ? " adaptive" : ""}${quality.denoise ? " + denoise" : ""}, ${gpu ? "GPU" : `CPU x${threads || cpus().length}`})...`,
+    `${name}${base ? " without its key" : input.day ? " in layers" : ""}: ${(out.density as number).toFixed(2)} texels/m, baking (${draft ? "draft, " : ""}${samples} samples${quality.adaptive ? " adaptive" : ""}${quality.denoise ? " + denoise" : ""}, ${gpu ? "GPU" : `CPU x${threads || cpus().length}`})...`,
   );
   const t0 = Date.now();
   const log = execFileSync(
@@ -231,11 +252,9 @@ function run(name: string, input: { files: string[] } & Record<string, unknown>,
   console.log(flag("verbose") ? log : lines.map((l) => `  ${l}`).join("\n"));
   if (!flag("no-cache")) {
     mkdirSync(CACHE, { recursive: true });
-    copyFileSync(`${to}.png`, `${cached}.png`);
-    copyFileSync(`${to}.d.png`, `${cached}.d.png`);
-    copyFileSync(`${to}.json`, `${cached}.json`);
+    for (const e of exts) copyFileSync(to + e, cached + e);
   }
-  console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${to}.png`);
+  console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${to}${exts[0]}`);
 }
 
 /** lights.json `shopSpill` (Downtown): every shop bay throws its sign's colour onto the pavement and the street, as a

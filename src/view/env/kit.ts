@@ -8,6 +8,7 @@
 // draw of soft sprites on segments; steam and snow one instanced particle draw. Distance fades toward the arena's
 // fog near and the sky's horizon far (atmospheric depth).
 import * as THREE from "three";
+import { airFollows, DAY_GLSL, DAY_U, DAYLIGHT } from "../day/relight.ts";
 import { GLOW } from "../glow.ts";
 import { dressing, TEX } from "../assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -105,6 +106,10 @@ class Verts {
   pos = new Float32Array(3 * 256);
   col = new Float32Array(4 * 256);
   fac = new Float32Array(4 * 256);
+  /** With a day and a night (DAYLIGHT): the bare colour and how much sky and ground reach it (square roots), the normal
+   * and what the light on it is (1 the hour's, on the lamps' `col`; 0 `col` is a lamp or paint in a light of its own). */
+  alb = new Uint8Array(4 * 256);
+  nor = new Int8Array(4 * 256);
   /** Makes room for `k` more vertices. */
   room(k: number): void {
     if ((this.n + k) * 3 <= this.pos.length) return;
@@ -116,11 +121,20 @@ class Verts {
     this.pos = more(this.pos);
     this.col = more(this.col);
     this.fac = more(this.fac);
+    const a = new Uint8Array(this.alb.length * 2),
+      n = new Int8Array(this.nor.length * 2);
+    a.set(this.alb);
+    n.set(this.nor);
+    this.alb = a;
+    this.nor = n;
   }
 }
-/** Builder.quad's grid of vertices: position, colour, facade (11 numbers each, 13 x 13 at most). */
-const GRID = new Float64Array(11 * 169);
+/** Builder.quad's grid of vertices: position, colour, facade, openness (12 numbers each, 13 x 13 at most). */
+const GRID = new Float64Array(12 * 169);
 const LIT = new Float64Array(3);
+/** Of the light at that point: what the lamps give, its share of the open (0..1), the ground's fall-off with height. */
+const PART = new Float64Array(5);
+const rt = (x: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, x))) * 255);
 const NO_LAMPS: Lamp[] = [];
 const FLAT = [0, 1, 2, 0, 2, 3],
   FLIP = [0, 2, 1, 0, 3, 2];
@@ -169,11 +183,17 @@ export class Builder {
     let r = B.sky[0] * up + B.ground[0] * (1 - up) * gf,
       g = B.sky[1] * up + B.ground[1] * (1 - up) * gf,
       b = B.sky[2] * up + B.ground[2] * (1 - up) * gf;
+    const r0 = r,
+      g0 = g,
+      b0 = b;
+    let kr = 0,
+      kg = 0,
+      kb = 0;
     if (B.key) {
       const d = Math.max(0, nx * B.key.dir[0] + ny * B.key.dir[1] + nz * B.key.dir[2]);
-      r += B.key.col[0] * d;
-      g += B.key.col[1] * d;
-      b += B.key.col[2] * d;
+      r += kr = B.key.col[0] * d;
+      g += kg = B.key.col[1] * d;
+      b += kb = B.key.col[2] * d;
     }
     for (const L of this.near(px, pz) ?? NO_LAMPS) {
       const dx = L.p[0] - px,
@@ -194,6 +214,11 @@ export class Builder {
     LIT[0] = r * ao + (f ? f[0] : 0);
     LIT[1] = g * ao + (f ? f[1] : 0);
     LIT[2] = b * ao + (f ? f[2] : 0);
+    PART[0] = (r - r0 - kr) * ao;
+    PART[1] = (g - g0 - kg) * ao;
+    PART[2] = (b - b0 - kb) * ao;
+    PART[3] = ao;
+    PART[4] = gf;
   }
 
   /** The sector a triangle goes to, by the angle of its centre (the sums of its corners' x and z). */
@@ -205,7 +230,30 @@ export class Builder {
     return v;
   }
 
-  private tri(ps: V3[], cs: number[][], fs: number[][]): void {
+  /** Day and night: a vertex's bare colour, share of the open, ground share, normal, and whether the hour lights it. */
+  private bare(
+    v: Verts,
+    r: number,
+    g: number,
+    b: number,
+    open: number,
+    gf: number,
+    n: readonly number[],
+    k: number,
+  ): void {
+    const i = v.n * 4;
+    v.alb[i] = rt(r);
+    v.alb[i + 1] = rt(g);
+    v.alb[i + 2] = rt(b);
+    v.alb[i + 3] = rt(open);
+    v.nor[i] = Math.round(n[0] * 127);
+    v.nor[i + 1] = Math.round(n[1] * 127);
+    v.nor[i + 2] = Math.round(n[2] * 127);
+    // (> 0: the hour's light, the ground's share of it; -127: a lamp; -64: paint in a flat light of its own)
+    v.nor[i + 3] = k > 0 ? Math.max(1, Math.round(gf * 127)) : k === 0 ? -127 : -64;
+  }
+
+  private tri(ps: V3[], cs: number[][], fs: number[][], bs?: number[][]): void {
     const v = this.sector(ps[0][0] + ps[1][0] + ps[2][0], ps[0][2] + ps[1][2] + ps[2][2]);
     for (let i = 0; i < 3; i++, v.n++) {
       for (let k = 0; k < 3; k++) v.pos[v.n * 3 + k] = ps[i][k];
@@ -213,6 +261,8 @@ export class Builder {
         v.col[v.n * 4 + k] = cs[i][k];
         v.fac[v.n * 4 + k] = fs[i][k];
       }
+      const q = bs?.[i];
+      if (q) this.bare(v, q[0], q[1], q[2], q[3], q[4], [q[5], q[6], q[7]], 1);
     }
   }
 
@@ -252,9 +302,11 @@ export class Builder {
       wy = flat ? 0 : hl,
       wz = flat ? 1 : -ny * tx;
     const uv0 = o.uv0;
+    const day = DAYLIGHT.on,
+      lamp = o.emit && Math.max(alb[0], alb[1], alb[2]) > 0.55;
     let at = 0;
     for (let j = 0; j <= nv; j++)
-      for (let i = 0; i <= nu; i++, at += 11) {
+      for (let i = 0; i <= nu; i++, at += 12) {
         const s = i / nu,
           t = j / nv;
         // bilinear over the four corners
@@ -268,7 +320,8 @@ export class Builder {
         } else {
           const occ = ao ? wa * ao[0] + wb * ao[1] + wc * ao[2] + wd * ao[3] : wa * 1 + wb * 1 + wc * 1 + wd * 1;
           this.lightAt(GRID[at], GRID[at + 1], GRID[at + 2], nx, ny, nz);
-          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k] * LIT[k] * occ;
+          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k] * (day ? PART[k] : LIT[k]) * occ;
+          GRID[at + 11] = occ * PART[3];
         }
         GRID[at + 6] = lay + 1;
         // facade coordinates: along a -> b and up for walls; along a -> b and a -> d for flat faces
@@ -284,11 +337,11 @@ export class Builder {
         GRID[at + 10] = fw;
       }
     const ord = flip ? FLIP : FLAT;
-    const row = (nu + 1) * 11;
+    const row = (nu + 1) * 12;
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
-        const q0 = j * row + i * 11;
-        const corner = (k: number) => (k === 0 ? q0 : k === 1 ? q0 + 11 : k === 2 ? q0 + row + 11 : q0 + row);
+        const q0 = j * row + i * 12;
+        const corner = (k: number) => (k === 0 ? q0 : k === 1 ? q0 + 12 : k === 2 ? q0 + row + 12 : q0 + row);
         for (let t = 0; t < 6; t += 3) {
           const k0 = corner(ord[t]),
             k1 = corner(ord[t + 1]),
@@ -301,6 +354,8 @@ export class Builder {
               v.col[v.n * 4 + k] = GRID[g + 3 + k];
               v.fac[v.n * 4 + k] = GRID[g + 7 + k];
             }
+            if (day)
+              this.bare(v, alb[0], alb[1], alb[2], o.emit ? 1 : GRID[g + 11], PART[4], n, o.emit ? (lamp ? 0 : -1) : 1);
           }
         }
       }
@@ -501,6 +556,7 @@ export class Builder {
           [xa, 0, za + cell],
         ];
         for (const p of ps) p[1] = h(p[0], p[2]);
+        const bs: number[][] = [];
         const cols = ps.map((p) => {
           const e = 1;
           const nxv = h(p[0] - e, p[2]) - h(p[0] + e, p[2]),
@@ -509,7 +565,10 @@ export class Builder {
           const n: V3 = [nxv / l, (2 * e) / l, nzv / l];
           const a = alb(p[0], p[2], p[1], 1 - n[1]);
           const L = this.light([p[0], p[1] + 5, p[2]], n);
-          return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 0];
+          bs.push([a[0], a[1], a[2], PART[3], PART[4], ...n]);
+          return DAYLIGHT.on
+            ? [a[0] * PART[0], a[1] * PART[1], a[2] * PART[2], 0]
+            : [a[0] * L[0], a[1] * L[1], a[2] * L[2], 0];
         });
         // (one material a cell, the middle's)
         const m = alb(xa + cell / 2, za + cell / 2, h(xa + cell / 2, za + cell / 2), 0),
@@ -517,8 +576,8 @@ export class Builder {
         for (const q of cols)
           q[3] = 1 + (t ? (t === "none" ? -1 : envL(t)) : green(m) ? envL("grass") : envL("concrete"));
         const f = ps.map((p) => [p[0], p[2], 0, 0]);
-        this.tri([ps[0], ps[2], ps[1]], [cols[0], cols[2], cols[1]], [f[0], f[2], f[1]]);
-        this.tri([ps[0], ps[3], ps[2]], [cols[0], cols[3], cols[2]], [f[0], f[3], f[2]]);
+        this.tri([ps[0], ps[2], ps[1]], [cols[0], cols[2], cols[1]], [f[0], f[2], f[1]], [bs[0], bs[2], bs[1]]);
+        this.tri([ps[0], ps[3], ps[2]], [cols[0], cols[3], cols[2]], [f[0], f[3], f[2]], [bs[0], bs[3], bs[2]]);
       }
   }
 
@@ -533,8 +592,12 @@ export class Builder {
     const col = (p: V3) => {
       const a = alb(p[0], p[2]),
         L = this.light([p[0], p[1] + 5, p[2]], [0, 1, 0]);
-      return [a[0] * L[0], a[1] * L[1], a[2] * L[2], 1 + (t === "none" ? -1 : envL(t ?? "concrete"))];
+      const lay = 1 + (t === "none" ? -1 : envL(t ?? "concrete"));
+      return DAYLIGHT.on
+        ? [a[0] * PART[0], a[1] * PART[1], a[2] * PART[2], lay]
+        : [a[0] * L[0], a[1] * L[1], a[2] * L[2], lay];
     };
+    const bare = (p: V3) => [...alb(p[0], p[2]), 1, 1, 0, 1, 0];
     const t = tagOf(alb(cx, cz));
     const f = (p: V3) => [p[0], p[2], 0, 0];
     for (let k = 0; k < rings; k++)
@@ -544,14 +607,22 @@ export class Builder {
           c = pt(k + 1, i + 1),
           d = pt(k + 1, i);
         // up-facing: (c - a) x (d - a) has +y for these angles
-        this.tri([a, c, d], [col(a), col(c), col(d)], [f(a), f(c), f(d)]);
-        if (k > 0) this.tri([a, b, c], [col(a), col(b), col(c)], [f(a), f(b), f(c)]);
+        this.tri([a, c, d], [col(a), col(c), col(d)], [f(a), f(c), f(d)], [bare(a), bare(c), bare(d)]);
+        if (k > 0) this.tri([a, b, c], [col(a), col(b), col(c)], [f(a), f(b), f(c)], [bare(a), bare(b), bare(c)]);
       }
   }
 
   meshes(mat: THREE.Material): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
     const u = (mat as THREE.ShaderMaterial).uniforms;
+    if (u?.bkSky) {
+      const B = this.bake;
+      u.bkSky.value.set(...B.sky);
+      u.bkGround.value.set(...B.ground);
+      u.bkKey.value.set(...(B.key?.col ?? [0, 0, 0]));
+      u.bkDir.value.set(...(B.key?.dir ?? [0, 1, 0])).normalize();
+      u.bkFill.value.set(...(B.fill ?? [0, 0, 0]));
+    }
     if (u?.glSky) {
       u.glSky.value.set(...this.bake.sky);
       if (this.bake.key) {
@@ -565,6 +636,10 @@ export class Builder {
       g.setAttribute("position", new THREE.BufferAttribute(v.pos.slice(0, v.n * 3), 3));
       g.setAttribute("aCol", new THREE.BufferAttribute(v.col.slice(0, v.n * 4), 4));
       g.setAttribute("aFac", new THREE.BufferAttribute(v.fac.slice(0, v.n * 4), 4));
+      if (DAYLIGHT.on) {
+        g.setAttribute("aAlb", new THREE.BufferAttribute(v.alb.slice(0, v.n * 4), 4, true));
+        g.setAttribute("aNor", new THREE.BufferAttribute(v.nor.slice(0, v.n * 4), 4, true));
+      }
       g.computeBoundingSphere();
       out.push(new THREE.Mesh(g, mat));
     }
@@ -649,11 +724,11 @@ export interface Air {
   density: number;
 }
 export function airUniforms(a: Air, scale = 1) {
-  return {
+  return airFollows({
     fogCol: { value: new THREE.Vector3(...a.fog) },
     hazeCol: { value: new THREE.Vector3(...a.haze) },
     fogDensity: { value: a.density * scale },
-  };
+  });
 }
 export const FOG_GLSL = /* glsl */ `
 uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
@@ -670,8 +745,19 @@ float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 
 /** The static pieces' shader: baked vertex colour (or emissive), procedural facade windows, air. */
 export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMaterial {
+  const v3 = () => ({ value: new THREE.Vector3() });
   return new THREE.ShaderMaterial({
+    defines: DAYLIGHT.on ? { DAY: "" } : {},
     uniforms: {
+      ...DAY_U,
+      // (the light the pieces were made for: Builder.meshes)
+      bkSky: v3(),
+      bkGround: v3(),
+      bkKey: v3(),
+      bkDir: v3(),
+      bkFill: v3(),
+      // what its lamps keep by day
+      bkLamp: { value: 0.12 },
       ...airUniforms(a),
       ...envUniforms(),
       time,
@@ -697,8 +783,24 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec4 aFac;
       varying vec4 vCol; varying vec4 vFac; varying vec3 vW;
+      #ifdef DAY
+      ${DAY_GLSL}
+      attribute vec4 aAlb; attribute vec4 aNor;
+      uniform vec3 bkSky; uniform vec3 bkGround; uniform vec3 bkKey; uniform vec3 bkDir; uniform vec3 bkFill; uniform float bkLamp;
+      #endif
       void main() {
         vCol = aCol; vFac = aFac;
+        #ifdef DAY
+        if (aNor.w > 0.0) {
+          // the hour's sky, ground and sun (or moon) on the bare colour; at the designed look its own
+          vec3 n = normalize(aNor.xyz);
+          vec4 q = aAlb * aAlb;
+          float up = 0.5 + 0.5 * n.y, s = dyKey.w;
+          vec3 l = mix(dySky, bkSky, s) * up + mix(dyGround, bkGround, s) * (1.0 - up) * aNor.w;
+          l += mix(dyKey.rgb * max(dot(n, dyDir), 0.0), bkKey * max(dot(n, bkDir), 0.0), s);
+          vCol.rgb = aCol.rgb * max(dyLamp.x, bkLamp - 0.12) + q.rgb * (l * q.a + mix(dySky * 0.06, bkFill, s));
+        } else vCol.rgb = aCol.rgb * (aNor.w < -0.8 ? vec3(mix(bkLamp, 1.0, dyLamp.x)) : dyLit);
+        #endif
         vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -708,6 +810,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
       uniform float time; uniform float hiGain; uniform vec3 hiTint; uniform vec3 duskDir; uniform vec3 duskCol; uniform vec3 zenCol; uniform vec3 glKey; uniform vec3 glKeyCol; uniform vec3 glSky;
       uniform sampler2D sShop; uniform float shopOn; uniform vec4 SHOP;
       varying vec4 vCol; varying vec4 vFac; varying vec3 vW;
+      ${DAY_GLSL}
       ${ENV_GLSL}
       ${SURF_GLSL}
       float near0(float px) { return 1.0 - smoothstep(0.1, 0.3, px); }
@@ -726,7 +829,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
             gn /= gl;
             if (dot(gn, vW - cameraPosition) > 0.0) gn = -gn;
             float f = max(dot(gn, duskDir), 0.0);
-            sky = duskCol * f * f * (0.55 + 0.45 * smoothstep(10.0, 90.0, vW.y)) + zenCol * (0.6 + 0.4 * gn.y);
+            sky = dyKey.w * duskCol * f * f * (0.55 + 0.45 * smoothstep(10.0, 90.0, vW.y)) + mix(dySky * 0.35, zenCol, dyKey.w) * (0.6 + 0.4 * gn.y);
           }
         }
         if (k >= 20) c = surf(k, c, vFac, vW, time);
@@ -743,7 +846,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
             vec2 o = vec2(mod(s, SHOP.z), floor(s / SHOP.z));
             gx.y = -gx.y; gy.y = -gy.y;
             vec4 A = textureGrad(sShop, (o + clamp(vec2(f.x, 1.0 - f.y), 0.002, 0.998)) / SHOP.z, gx / SHOP.z, gy / SHOP.z);
-            c = A.rgb * c * 3.0 + A.rgb * A.a * 1.6;
+            c = A.rgb * c * 3.0 + A.rgb * A.a * 1.6 * dyLamp.z;
           } else c *= 0.85;
         } else if (k >= 10) {
           // steel: corrugation shaded as ribs (a light / dark pair per pitch), panel joints, a little grime and
@@ -812,6 +915,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           // the room this pane looks into
           vec2 rid = vec2(floor(id.x / bays), id.y);
           float rh = h21(rid + seed);
+          litP *= dyLamp.y;
           float lit = step(h21(rid + seed * 1.37 + 7.0), litP * (0.7 + 0.6 * h11(vFac.w * 3.1 + id.y * 0.07)));
           vec3 tone = (rh < 0.55 ? vec3(1.0, 0.86, 0.66) : rh < 0.85 ? vec3(0.82, 0.92, 1.0) : vec3(1.0, 0.7, 0.42)) * hiTint;
           float bright = (office ? 1.25 : 0.85) * (0.6 + 0.7 * h21(rid + seed + 3.0)) * hiGain;
@@ -938,6 +1042,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           float ten = floor(id.x / runLen + h11(id.y + sd) * 5.0);
           float floorH = h11(id.y * 1.31 + sd * 0.7);
           float litP = (0.2 + 0.3 * h11(vFac.w * 3.1 + 1.0)) * (floorH < 0.14 ? 0.0 : floorH > 0.93 ? 3.0 : 1.0);
+          litP *= dyLamp.y;
           float lit = step(h21(vec2(ten, id.y) + sd), litP);
           float th = h21(vec2(ten, id.y) + sd + 5.0);
           vec3 tone = th < 0.6 ? vec3(1.0, 0.8, 0.52) : th < 0.9 ? vec3(0.8, 0.9, 1.0) : vec3(1.0, 0.62, 0.3);
@@ -984,6 +1089,7 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           float seed = vFac.w * 131.7;
           float hs = h21(id + seed);
           vec2 blk = k == 6 ? floor(id / vec2(4.0, 1.0)) : id;
+          litP *= dyLamp.y;
           float lit = step(h21(blk + seed * 1.37 + 7.0), litP);
           if (k == 3) { inWin *= step(row, 0.5); lit = step(row, 0.5); }
           vec3 warm = vec3(1.0, 0.62, 0.28), cool = vec3(0.62, 0.78, 1.0), tv = vec3(0.45, 0.6, 1.0);
@@ -1021,8 +1127,8 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
           float g = envGloss(vCol.a - 1.0, grain, d);
           vec3 r = reflect(v, normalize(gN + (grain - 1.0) * 0.12));
           float fr = 0.08 + 0.92 * pow(1.0 - max(dot(-v, gN), 0.0), 4.0);
-          float ks = pow(max(dot(r, glKey), 0.0), mix(12.0, 90.0, g));
-          c += g * (fr * mix(hazeCol, glSky, smoothstep(-0.05, 0.6, r.y)) * 0.9 + glKeyCol * ks * (0.25 + fr) + vCol.rgb * fr * 1.6);
+          float ks = pow(max(dot(r, dyKey.w > 0.5 ? glKey : dyDir), 0.0), mix(12.0, 90.0, g));
+          c += g * (fr * mix(hazeCol, mix(dySky, glSky, dyKey.w), smoothstep(-0.05, 0.6, r.y)) * 0.9 + mix(dyKey.rgb, glKeyCol, dyKey.w) * ks * (0.25 + fr) + vCol.rgb * fr * 1.6);
         }
         gl_FragColor = vec4(air(c, d), 1.0);
       }`,
@@ -1145,7 +1251,12 @@ export function puffs(
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a, snow ? 1 : 0.6), time, hole: { value: new THREE.Vector3(...hole) } },
+      uniforms: {
+        ...airUniforms(a, snow ? 1 : 0.6),
+        ...(snow ? {} : DAY_U),
+        time,
+        hole: { value: new THREE.Vector3(...hole) },
+      },
       transparent: true,
       depthWrite: false,
       blending: snow ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -1182,6 +1293,7 @@ export function puffs(
       fragmentShader: /* glsl */ `
         ${FOG_GLSL}
         ${HASH_GLSL}
+        ${snow ? "" : DAY_GLSL}
         varying vec2 vUv; varying vec3 vC; varying float vA; varying float vD;
         void main() {
           float r = length(vUv);
@@ -1189,7 +1301,9 @@ export function puffs(
             snow
               ? "float a = smoothstep(1.0, 0.2, r) * vA; gl_FragColor = vec4(vC * a, 1.0);"
               : `float a = smoothstep(1.0, 0.25, r) * vA * (0.75 + 0.25 * vn(atan(vUv.y, vUv.x) * 3.0 + vD));
-          gl_FragColor = vec4(air(vC, vD), a);`
+          vec3 lit = mix((dySky + dyKey.rgb * 0.35) * 0.4, vC, dyKey.w);
+          a *= mix(0.5, 1.0, dyKey.w);
+          gl_FragColor = vec4(air(lit, vD), a);`
           }
         }`,
     }),
@@ -1258,7 +1372,13 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(a), ...envUniforms(), time, key: { value: new THREE.Vector3(...(key ?? [0, 1, 0])) } },
+      uniforms: {
+        ...airUniforms(a),
+        ...envUniforms(),
+        ...DAY_U,
+        time,
+        key: { value: new THREE.Vector3(...(key ?? [0, 1, 0])) },
+      },
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
         attribute vec4 aS; attribute vec4 aCol; attribute vec4 aAcc; attribute float aLen;
@@ -1272,6 +1392,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
         ${FOG_GLSL}
         ${HASH_GLSL}
         ${ENV_GLSL}
+        ${DAY_GLSL}
         uniform float time; uniform vec3 key;
         varying vec4 vS; varying vec4 vCol; varying vec4 vAcc; varying vec3 vW; varying float vLen;
         float fbm(float x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(x); x = x * 2.03 + 17.0; a *= 0.5; } return s; }
@@ -1297,7 +1418,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
             // in streaks down the gullies; forest teeth at the foot
             float sl = (ridge((u + 8.0) / 520.0 + sd) - ridge((u - 8.0) / 520.0 + sd));
             float facet = n2(vec2(u / 70.0, y / 55.0) + sd) * 0.6 + n2(vec2(u / 22.0, y / 18.0) - sd) * 0.4;
-            float lit = 0.7 + 0.45 * clamp(sl * 30.0 * sign(key.x + key.z + 0.001), -0.6, 0.6) + 0.5 * (facet - 0.5);
+            float lit = 0.7 + 0.45 * clamp(sl * 30.0 * sign(dyDir.x + dyDir.z + 0.001), -0.6, 0.6) + 0.5 * (facet - 0.5);
             // (the fbms and noises are 0..1: no snow under the lowest line they can make, no trees over the tallest)
             float snow = 0.0;
             if (y > top - H * 0.75) {
@@ -1313,6 +1434,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
               float tree = H * 0.1 * (0.5 + fbm(u / 40.0 + sd)) + 6.0 * abs(fract(u / 7.0) - 0.5);
               c = mix(c, c * 0.35, (1.0 - smoothstep(tree - px, tree + px, y)) * step(0.3, fbm(u / 160.0 + sd * 5.0)));
             }
+            c *= dyLit;
           } else {
             // stepped blocks: a building every 18-40 m with its own height, setbacks, a spire now and then
             float w = 24.0;
@@ -1335,7 +1457,7 @@ export function rings(list: Ring[], a: Air, time: { value: number }, key?: V3): 
             float on = step(h21(qi + sd + id * 3.1), st == 1 ? 0.3 : 0.08) * step(abs(qf.x - 0.5), 0.25) * step(abs(qf.y - 0.5), 0.2);
             float fade = 1.0 - smoothstep(0.25, 0.5, fwidth(q.x));
             float glow = on * fade + (st == 1 ? 0.1 : 0.03) * (1.0 - fade);
-            c = mix(c * (0.8 + 0.3 * hb), vAcc.rgb * (0.6 + 0.8 * h21(qi + 2.0)), glow);
+            c = mix(c * dyLit * (0.8 + 0.3 * hb), vAcc.rgb * (0.6 + 0.8 * h21(qi + 2.0)), glow * dyLamp.y);
             // aviation lamps on the tallest tops (blinking) and flare tips
             if (tower && y > set - 2.5 && abs(f - 0.5) < 0.03) c += vec3(3.0, 0.2, 0.1) * step(fract(time * 0.5 + id * 0.37), 0.3);
           }

@@ -123,7 +123,7 @@ export const ARENA_INFO: Record<string, { name: string; line: string; n: number;
     facts: [
       ["SURFACE", "GRANITE"],
       ["LIGHT", "TUNNEL LAMPS"],
-      ["TIME", "DUSK"],
+      ["TIME", "DAWN"],
     ],
   },
   roadkill: {
@@ -133,7 +133,7 @@ export const ARENA_INFO: Record<string, { name: string; line: string; n: number;
     facts: [
       ["SURFACE", "HIGHWAY"],
       ["LIGHT", "SODIUM LAMPS"],
-      ["TIME", "SMOG"],
+      ["TIME", "SUNRISE"],
     ],
   },
   dungeon: {

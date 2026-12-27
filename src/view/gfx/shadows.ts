@@ -5,6 +5,8 @@
 //   its shadow from each key, or from the key and the lamp that lights it most. Cleared and drawn once a frame.
 // The key's direct light is not in the base bake (tools/bake.ts <arena>.b): shaders add it times keyVis(). A lamp's is: it
 // is taken off the baked light where the lamp's map has the car in the way.
+// Where a day goes by (src/view/day) the keys come from outside, by the hour, on every preset: with shadows OFF only the
+// still map is there, read by the least of shaders (keyGlsl), as no light map has such an arena's sun in it.
 // Edges are as wide as the light's real size makes them at the caster's distance: sharp at a wheel, soft under a bridge. How
 // far off a car is is known; for the still map a few comparisons further and further from the surface tell, and only where
 // the first taps disagree (almost everywhere they do not, and six reads are all it takes).
@@ -12,12 +14,13 @@ import * as THREE from "three";
 import type { Arena, ArenaDef } from "../../sim/arena.ts";
 import type { CarViews } from "../cars.ts";
 import { CASTER_VERT, type Casters, LOOSE, trio } from "./casters.ts";
-import { blockersOf, keysOf, lampAt, lampsOf, type KeyLight, type Lamp } from "./keys.ts";
+import { blockersOf, lampAt, lampsOf, ownKeys, type KeyLight, type Lamp } from "./keys.ts";
 import type { Level } from "./settings.ts";
 
 /** Texels: a key's still map (one key, two keys), its loose map, a car's map. */
 const SIZE = [
-  { still: [0, 0], loose: 0, car: 0 },
+  // (level 0: only where a day goes by, whose sun is in no light map: what stands still, and nothing that moves)
+  { still: [2048, 1024], loose: 0, car: 0 },
   { still: [2048, 1536], loose: 1024, car: 256 },
   { still: [4096, 3072], loose: 2048, car: 512 },
 ] as const;
@@ -80,6 +83,39 @@ const disc = (n: number) =>
 
 /** keyAt(): a key's direction and level at p. keyVis(): how much of it reaches p (normal n). lampShade(): what the cars'
  * lamp shadows leave of the baked light `irr` at p (`kd`, `kl`: where that comes from, and how much of it from there). */
+const KEYAT = /* glsl */ `vec3 keyAt(int k, vec3 p, out vec3 L) {
+  vec4 P = uKeyP[k];
+  if (P.w < 0.5) { L = P.xyz; return uKeyC[k].rgb; }
+  vec3 d = P.xyz - p;
+  float d2 = dot(d, d);
+  L = d * inversesqrt(d2);
+  float e = 0.0;
+  for (int i = k * 3; i < k * 3 + 3; i++) {
+    float t = clamp((dot(-L, uKeyA[i].xyz) - uKeyA[i].w) * uKeyB[i].x, 0.0, 1.0);
+    e += uKeyB[i].y * t * t * (3.0 - 2.0 * t);
+  }
+  return uKeyC[k].rgb * e / d2;
+}`;
+/** The least there is: the key through the still map, four of the card's own comparisons. */
+export const keyGlsl = /* glsl */ `
+precision highp sampler2DShadow;
+uniform sampler2DShadow tShadow;
+uniform mat4 uKeyM[2]; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2]; uniform vec4 uKeyA[6]; uniform vec4 uKeyB[6]; uniform vec4 uStillR[2];
+${KEYAT}
+float keyVis(int k, vec3 p, vec3 n, vec3 L) {
+  float sn = sqrt(max(1.0 - dot(n, L) * dot(n, L), 0.0));
+  vec4 q = uKeyM[k] * vec4(p + n * (uKeyC[k].w * (0.5 + 1.2 * sn)), 1.0);
+  q.xyz /= q.w;
+  if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) return 1.0;
+  vec4 R = uStillR[k];
+  vec2 u = q.xy * R.xy + R.zw, t = 1.1 / vec2(textureSize(tShadow, 0));
+  #ifdef LITE
+  return textureLod(tShadow, vec3(u, q.z), 0.0);
+  #else
+  return 0.25 * (textureLod(tShadow, vec3(u + t, q.z), 0.0) + textureLod(tShadow, vec3(u - t, q.z), 0.0)
+    + textureLod(tShadow, vec3(u + vec2(t.x, -t.y), q.z), 0.0) + textureLod(tShadow, vec3(u + vec2(-t.x, t.y), q.z), 0.0));
+  #endif
+}`;
 /** (`level` 1: the plain filter, also what cars take on HIGH: their own shade is small and seen moving) */
 export const shadowGlsl = (level: Level): string => /* glsl */ `
 precision highp sampler2DShadow;
@@ -124,19 +160,7 @@ float stillShadow(vec3 q, vec3 m, float size, vec4 R, vec2 cs) {
   }
 }
 vec2 shadowTurn() { float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return vec2(cos(a), sin(a)); }
-vec3 keyAt(int k, vec3 p, out vec3 L) {
-  vec4 P = uKeyP[k];
-  if (P.w < 0.5) { L = P.xyz; return uKeyC[k].rgb; }
-  vec3 d = P.xyz - p;
-  float d2 = dot(d, d);
-  L = d * inversesqrt(d2);
-  float e = 0.0;
-  for (int i = k * 3; i < k * 3 + 3; i++) {
-    float t = clamp((dot(-L, uKeyA[i].xyz) - uKeyA[i].w) * uKeyB[i].x, 0.0, 1.0);
-    e += uKeyB[i].y * t * t * (3.0 - 2.0 * t);
-  }
-  return uKeyC[k].rgb * e / d2;
-}
+${KEYAT}
 float keyVis(int k, vec3 p, vec3 n, vec3 L) {
   vec4 S = uKeyS[k];
   // (off the surface by a texel or so, more the flatter the light strikes: no acne on a lit floor)
@@ -267,10 +291,12 @@ export class Shadows {
   get on(): boolean {
     return this.level > 0 && !!this.rt;
   }
+  /** Its keys come from outside, by the hour (src/view/day): setKeys, colour. */
+  keyed = false;
 
   /** A new match: what stands still in it, `extra` beside the arena's own mesh. `baked`: the base bake is there, so the
-   * keys are drawn live (without it only the lamps' shadows are). */
-  setArena(arena: Arena, mesh: THREE.Mesh, extra: THREE.Mesh[], level: Level, baked: boolean): void {
+   * keys are drawn live (without it only the lamps' shadows are). `day`: they follow the hour. */
+  setArena(arena: Arena, mesh: THREE.Mesh, extra: THREE.Mesh[], level: Level, baked: boolean, day = false): void {
     const def: ArenaDef = arena.def;
     this.arena = arena;
     this.level = level;
@@ -279,8 +305,10 @@ export class Shadows {
     SHADOW_U.uLampP.value.forEach((p) => (p.w = 0));
     SHADOW_U.uCarT.value.forEach((p) => p.set(0, 0, 0, 0));
     SHADOW_U.uKeyN.value = 0;
+    SHADOW_U.uKeyC.value.forEach((p) => p.set(0, 0, 0, 0));
     this.keys = [];
-    if (!level) return this.free();
+    this.keyed = day && baked;
+    if (!level && !this.keyed) return this.free();
     const add = (g: THREE.BufferGeometry, side?: THREE.Object3D) => {
       const m = new THREE.Mesh(g);
       m.matrixAutoUpdate = m.frustumCulled = false;
@@ -293,9 +321,18 @@ export class Shadows {
     if (roof) add(roof);
     this.box.copy(mesh.geometry.boundingBox!);
     this.lamps = lampsOf(def);
-    const keys = baked ? keysOf(def) : [];
+    const keys = baked ? ownKeys(def) : [];
     this.layout(keys.length);
     this.setKeys(keys);
+  }
+
+  /** The keys' colours alone, their maps as they are. */
+  colour(keys: KeyLight[]): void {
+    const C = SHADOW_U.uKeyC.value;
+    for (let i = 0; i < this.keys.length; i++) {
+      const c = keys[i]?.color;
+      C[i].set(c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, C[i].w);
+    }
   }
 
   /** The key lights as they are now; the still maps are drawn again. For a sun that moves: call it when it has moved by
@@ -304,6 +341,7 @@ export class Shadows {
     this.keys = keys;
     const U = SHADOW_U;
     U.uKeyN.value = keys.length;
+    for (let i = keys.length; i < 2; i++) U.uKeyC.value[i].set(0, 0, 0, 0);
     keys.forEach((k, i) => {
       const S = this.fitKey(k, this.keyVP[i], U.uKeyS.value[i]);
       U.uKeyM.value[i].multiplyMatrices(BIAS, this.keyVP[i]);
@@ -417,7 +455,7 @@ export class Shadows {
     U.tShadow.value = this.rt!.depthTexture!;
     for (let i = 0; i < 2; i++) {
       U.uStillR.value[i].copy(this.rects.still[i]);
-      if (i < keys) U.uLooseR.value[i].copy(this.rects.loose[i]);
+      if (i < keys && loose) U.uLooseR.value[i].copy(this.rects.loose[i]);
       else U.uLooseR.value[i].set(0, 0, 0, 0);
     }
     this.rects.car.forEach((r, i) => U.uCarW.value[i].copy(r));

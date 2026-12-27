@@ -75,6 +75,8 @@ export interface Rules {
   respawnDelay: number;
   spawnShield: number;
   handicap: number[];
+  /** The hour over the arena (src/view/day): only the picture's, nothing in the battle reads it. */
+  daytime: "cycle" | "dawn" | "day" | "dusk" | "night";
   underdog: boolean;
   weapons: string[];
   only: string;

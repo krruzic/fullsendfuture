@@ -46,7 +46,7 @@ function assetVersions(): Record<string, string> {
   for (const dir of ["light", "textures", "models", "basis", "draco"])
     for (const f of walk(join("public", dir))) {
       const v = createHash("sha1")
-        .update(f.endsWith(".d.png") ? DIR_CODEC : LIGHT_CODEC)
+        .update(/\.[dsk]\.png$/.test(f) ? DIR_CODEC : LIGHT_CODEC)
         .update(readFileSync(f))
         .digest("hex")
         .slice(0, 8);
@@ -61,13 +61,12 @@ function assetVersions(): Record<string, string> {
     }
   return out;
 }
-/** light/<arena>.png -> light/<arena>.m.webp, light/<arena>.d.png -> light/<arena>.m.d.webp */
-const mobileLight = (png: string) =>
-  png.endsWith(".d.png") ? png.slice(0, -6) + ".m.d.webp" : png.slice(0, -4) + ".m.webp";
+/** light/<arena>.png -> light/<arena>.m.webp, light/<arena>.d.png (.a, .n, .s, .k) -> light/<arena>.m.d.webp */
+const mobileLight = (png: string) => png.replace(/((?:\.[adnsk])?)\.png$/, ".m$1.webp");
 /** Bumped when the build's own encodings of public/ files change (the light maps' WebP settings). */
 const LIGHT_CODEC = "1";
 /** The same for the light direction maps (tools/lightwebp.py --dir). */
-const DIR_CODEC = "2";
+const DIR_CODEC = "3";
 
 function release(dist: string): void {
   // release gate: a draft lightmap (pnpm bake --draft) never ships; RB_ALLOW_DRAFT=1 for a local perf build
@@ -84,14 +83,15 @@ function release(dist: string): void {
   const pngs = walk(join(dist, "light")).filter((f) => f.endsWith(".png"));
   const keys = (png: string) => {
     const h =
-      createHash("sha1").update(readFileSync(png)).digest("hex") + (png.endsWith(".d.png") ? `.d${DIR_CODEC}` : "");
+      createHash("sha1").update(readFileSync(png)).digest("hex") + (/\.[dsk]\.png$/.test(png) ? `.d${DIR_CODEC}` : "");
     return [join(cache, h + ".webp"), join(cache, h + ".m.webp")];
   };
   // (the maps without the key light, <arena>.b.*, belong to the live shadows, which MOBILE leaves out)
   const base = (png: string) => /\.b(\.d)?\.png$/.test(png);
   for (const png of pngs)
     for (const key of keys(png).slice(0, base(png) ? 1 : 2))
-      if (!existsSync(key)) todo.push(png.endsWith(".d.png") ? `--dir=${png}` : png, key);
+      if (!existsSync(key))
+        todo.push(/\.d\.png$/.test(png) ? `--dir=${png}` : /\.[sk]\.png$/.test(png) ? `--flat=${png}` : png, key);
   if (todo.length) execFileSync("python3", ["tools/lightwebp.py", ...todo], { stdio: "inherit" });
   for (const png of pngs) {
     const [full, half] = keys(png);

@@ -1,12 +1,16 @@
 // Baked arena lighting (pnpm bake -> public/light/<arena>.png + .json; WebP in the release build): the RGBM lightmap
 // as a texture for the arena shader, its chart layout (recomputed on the client from the triangles, src/view/arenaGeo.ts),
 // and a CPU copy so cars and props can pick up the light of the spot they are on (lightAt). A bake whose geometry hash doesn't match the arena
-// is ignored (the shader falls back to flat ambient + contact shadows).
+// is ignored (the shader falls back to flat ambient + contact shadows). An arena with a day and a night has its light in
+// layers instead, mixed by the hour (src/view/day/layers.ts): `tex` and `dir` are then the mix, lightAt() the same sum.
 import * as THREE from "three";
 import { upload } from "./images.ts";
 import type { Arena } from "../sim/arena.ts";
 import type { ArenaGeo } from "./arenaGeo.ts";
 import { TEX, assetUrl, keep } from "./assets.ts";
+import { LayerMix } from "./day/layers.ts";
+import { PLANS } from "./day/plan.ts";
+import type { DayState } from "./day/state.ts";
 
 export interface Lightmap {
   tex: THREE.Texture;
@@ -16,6 +20,8 @@ export interface Lightmap {
   base: boolean;
   /** Where the light comes from (world direction, rgb) and ambient occlusion (a), at half size; null: not baked. */
   dir: THREE.Texture | null;
+  /** An arena with a day and a night: what `tex` and `dir` are mixed from, by the hour. */
+  mix: LayerMix | null;
   /** Baked light (linear rgb, before exposure) on the surface below p, or null off the map. */
   /** `dir`: set to where that light comes from (toward it, world), when the bake has it. */
   lightAt(p: { x: number; y: number; z: number }, out: THREE.Color, dir?: THREE.Vector3): THREE.Color | null;
@@ -33,6 +39,50 @@ interface Baked {
  * the title's battle, a rematch); another arena's replaces it. The decoded image (16 MB) is closed once it is on
  * the GPU. The MOBILE preset (TEX.lite) takes the build's half-size map. */
 let baked: { name: string; key: string; data: Promise<Baked> }[] = [];
+
+/** The layers of the last arena with a day and a night. */
+interface Layers {
+  meta: Baked["meta"] & { tint: [number, number, number] };
+  mix: LayerMix;
+  /** CPU copies: the lamps' at half size, the others at a quarter. */
+  px: Record<"a" | "n" | "d" | "s" | "k", Uint8ClampedArray>;
+}
+let layered: { key: string; data: Promise<Layers> } | null = null;
+
+function bakeLayers(name: string, S: number): Promise<Layers> {
+  const prod = import.meta.env.PROD;
+  const key = `${name}${TEX.lite && prod ? ".m" : ""}`;
+  if (layered?.key === key) return layered.data;
+  void layered?.data.then((l) => l.mix.dispose()).catch(() => undefined);
+  const part = async (k: string, size: number) => {
+    const bmp = await image(`light/${key}.${k}.${prod ? "webp" : "png"}`);
+    const g = new OffscreenCanvas(size, size).getContext("2d")!;
+    g.drawImage(bmp, 0, 0, size, size);
+    const px = g.getImageData(0, 0, size, size).data;
+    const { width } = bmp;
+    return { px, width, tex: await upload(dataTex(bmp)) };
+  };
+  const data = (async (): Promise<Layers> => {
+    const [meta, a, n, d, s, k] = await Promise.all([
+      fetch(assetUrl(`light/${name}.json`)).then((r) => r.json() as Promise<Layers["meta"]>),
+      part("a", S),
+      part("n", S),
+      part("d", S >> 1),
+      part("s", S >> 1),
+      part("k", S >> 1),
+    ]);
+    const mix = new LayerMix({
+      ...{ a: a.tex, n: n.tex, d: d.tex, s: s.tex, k: k.tex },
+      ...{ size: a.width, half: d.width, range: meta.range, tint: meta.tint },
+    });
+    return { meta, mix, px: { a: a.px, n: n.px, d: d.px, s: s.px, k: k.px } };
+  })();
+  layered = { key, data };
+  data.catch(() => {
+    if (layered?.data === data) layered = null;
+  });
+  return data;
+}
 
 async function image(file: string): Promise<ImageBitmap> {
   const blob = await (await fetch(assetUrl(file))).blob();
@@ -95,16 +145,56 @@ function bake(name: string, S: number, base: boolean): Promise<Baked> {
 
 /** Starts fetching an arena's light map ahead of the match that uses it (the last arena's goes). */
 export function fetchLightmap(name: string, size: number, base = false): void {
-  void bake(name, size >> 1, base).catch(() => undefined);
+  void (PLANS[name] ? bakeLayers(name, size >> 1) : bake(name, size >> 1, base)).catch(() => undefined);
+}
+
+/** The light at a texel (0..1) of the layers' CPU copies, mixed for the hour of `H`; where it comes from. */
+function mixedAt(L: Layers, S: number, u: number, v: number, H: DayState, out: THREE.Color, dir?: THREE.Vector3): void {
+  const at = (n: number) =>
+    (Math.min(n - 1, Math.max(0, Math.floor(v * n))) * n + Math.min(n - 1, Math.max(0, Math.floor(u * n)))) * 4;
+  const i = at(S),
+    j = at(S >> 1);
+  const { a, n, d, s, k } = L.px;
+  const R = L.meta.range / 255 / 255;
+  const ka = a[i + 3] * R * H.inside,
+    kn = n[i + 3] * R * H.lamps;
+  out.setRGB(
+    a[i] * ka + n[i] * kn,
+    a[i + 1] * ka + n[i + 1] * kn,
+    a[i + 2] * ka + n[i + 2] * kn,
+    THREE.LinearSRGBColorSpace,
+  );
+  const wl = 0.3 * out.r + 0.5 * out.g + 0.2 * out.b;
+  const sq = (x: number) => (x / 255) ** 2;
+  const sky = sq(s[j]);
+  const b = sq(k[j]) * H.shares.x + sq(k[j + 1]) * H.shares.y + sq(k[j + 2]) * H.shares.z + sq(k[j + 3]) * H.shares.w;
+  const t = L.meta.tint;
+  out.r += H.sky.r * sky + H.bounce.r * t[0] * b;
+  out.g += H.sky.g * sky + H.bounce.g * t[1] * b;
+  out.b += H.sky.b * sky + H.bounce.b * t[2] * b;
+  if (!dir) return;
+  const w = wl / Math.max(0.3 * out.r + 0.5 * out.g + 0.2 * out.b, 1e-4);
+  const g = (c: number) => (d[j + c] * w + s[j + 1 + c] * (1 - w)) / 127.5 - 1;
+  dir.set(g(0), g(1), g(2));
 }
 
 /** `base`: the map without its key light's direct part; the whole one where there is none that fits. */
-export async function loadLightmap(arena: Arena, geo: ArenaGeo, base = false): Promise<Lightmap | null> {
+/** `day`: the hour's light, for an arena with a day and a night (one object, its numbers change while it is used). */
+export async function loadLightmap(
+  arena: Arena,
+  geo: ArenaGeo,
+  base = false,
+  day: DayState | null = null,
+): Promise<Lightmap | null> {
   const name = arena.def.name;
   try {
     const { layout, probe } = geo;
     const S = layout.size >> 1;
-    const { meta, tex, dir, px } = await bake(name, S, base);
+    const L = day && PLANS[name] ? await bakeLayers(name, S) : null;
+    const { meta, tex, dir, px } = L
+      ? { meta: L.meta, tex: L.mix.light.texture, dir: { tex: L.mix.dir.texture, px: L.px.d }, px: L.px.a }
+      : await bake(name, S, base);
+    if (L) base = false;
     if (meta.hash !== geo.hash || meta.size !== layout.size || Math.abs(meta.density - layout.density) > 1e-3) {
       console.warn(`lightmap for ${name}${base ? " without its key" : ""} is stale (pnpm bake ${name})`);
       return base ? loadLightmap(arena, geo) : null;
@@ -116,7 +206,8 @@ export async function loadLightmap(arena: Arena, geo: ArenaGeo, base = false): P
       dir: dir?.tex ?? null,
       range,
       exposure: meta.exposure ?? 1,
-      base,
+      base: base || !!L,
+      mix: L?.mix ?? null,
       lightAt(p, out, dirOut) {
         const hit = arena.world.raycast({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 30);
         if (!hit) return null;
@@ -155,6 +246,14 @@ export async function loadLightmap(arena: Arena, geo: ArenaGeo, base = false): P
         const i = ti * 6;
         const u = b0 * uv[i] + b1 * uv[i + 2] + b2 * uv[i + 4],
           v = b0 * uv[i + 1] + b1 * uv[i + 3] + b2 * uv[i + 5];
+        if (L) {
+          mixedAt(L, S, u, v, day!, out, dirOut);
+          if (dirOut) {
+            if (dirOut.lengthSq() < 0.05) dirOut.set(0, 1, 0);
+            dirOut.normalize();
+          }
+          return out;
+        }
         const x = Math.min(S - 1, Math.max(0, Math.floor(u * S))),
           y = Math.min(S - 1, Math.max(0, Math.floor(v * S)));
         const k = (y * S + x) * 4;

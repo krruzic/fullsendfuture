@@ -29,8 +29,8 @@ export class SceneGfx {
   }
 
   /** The arena is in the scene and its meshes in the culler: those within it are solid to the passes. `baked`: its light
-   * map is the one without the key. */
-  setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean): void {
+   * map is the one without the key; `day`: which follows the hour (src/view/day). */
+  setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean, day = false): void {
     this.screen.setLevel(GFX);
     this.screen.clear();
     const B = mesh.geometry.boundingBox!;
@@ -46,7 +46,7 @@ export class SceneGfx {
       });
     cull.leave();
     if (this.screen.on) for (const m of [mesh, ...dressing]) cull.join(m, this.screen.solid(m));
-    this.shadows.setArena(arena, mesh, dressing, GFX.shadows, baked);
+    this.shadows.setArena(arena, mesh, dressing, GFX.shadows, baked, day);
   }
 
   /** What the frame about to be drawn shows (the game's own objects, before their matrices are worked out). */

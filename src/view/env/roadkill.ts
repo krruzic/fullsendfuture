@@ -470,7 +470,10 @@ export function roadkill(c: EnvCtx): Surround {
   }
   root.add(...b.meshes(envMaterial(c.air, c.time)));
   // the sun's disc, low in the haze on the bearing of the baked key (themes.ts sky.sun)
-  lights.push({ p0: [0.8 * 880, 0.09 * 880, -0.5 * 880], col: [26, 13, 3.2], size: 36 });
+  // (only at the designed hour: the sky has its own that moves)
+  const disc = sparks([{ p0: [0.8 * 880, 0.09 * 880, -0.5 * 880], col: [26, 13, 3.2], size: 36 }], c.air, c.time);
+  disc.userData.day = "look";
+  root.add(disc);
   root.add(sparks(lights, c.air, c.time));
   root.add(puffs("steam", steam, c.air, c.time));
   root.add(

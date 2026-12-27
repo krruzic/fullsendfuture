@@ -76,6 +76,8 @@ of mean luminance; "border" = texels within 2 of a chart edge):
 
 - **Since 2026-12-24 (docs/handoff/look.md)** full = 128 samples + OpenImageDenoise, plus the direction / AO map: the look
   pass's narrower lamps left blotches on Melee's floor at 256 raw samples. What follows is how it was before.
+- **Since 2026-12-27 (docs/handoff/daynight.md)** the eight arenas with a day and a night are baked as five layers in one run: 93 to
+  125 s each, 15 minutes for all, drafts 40 to 50 s. The command is the same.
 - **Full** = the same 256 samples, on the GPU: the same image statistically (the committed CPU bake and the GPU bake
   differ from the reference by the same 3.6 %), 7x faster on a busy machine, ~2.3x on an idle one. Without a HIP
   device it falls back to the CPU on 8 threads.

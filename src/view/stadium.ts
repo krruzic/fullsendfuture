@@ -9,6 +9,7 @@
 // a mottled band, no shimmer) and one instanced draw of low-poly figures in the two front rows that swap with the
 // cards by distance. They cheer per section: a kill stands up the stands near it, the hoop jump the whole north
 // end, and an idle Mexican wave goes round now and then (Crowd.handle / update from the game loop).
+import { DAY_GLSL, DAY_U } from "./day/relight.ts";
 import * as THREE from "three";
 import { HOOP } from "../sim/arenas/battle.ts";
 import { GLOW, glsl } from "./glow.ts";
@@ -1092,6 +1093,7 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
       fogDensity: { value: fogDensity },
       tNoise: { value: noiseTexture() },
       uShowC: show,
+      ...DAY_U,
       ...envUniforms(),
     },
     vertexShader: `attribute vec4 color; varying vec4 vC; varying float vD; varying vec3 vW; varying vec3 vShow;
@@ -1104,6 +1106,7 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
     fragmentShader: `uniform vec3 fogCol; uniform float fogDensity; uniform sampler2D tNoise;
       ${N2_GLSL}
       ${ENV_GLSL}
+      ${DAY_GLSL}
       varying vec4 vC; varying float vD; varying vec3 vW; varying vec3 vShow;
       float line(float x, float w){ float f = abs(fract(x) - 0.5); float a = fwidth(x);
         return (1.0 - smoothstep(w, w + a, f)) * clamp(1.0 - a * 3.0, 0.0, 1.0); }
@@ -1141,8 +1144,11 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
             k *= 1.0 - 0.25 * line(ang * r / 4.8, 0.004);
           }
           // cool floodlight on the concrete; the screens' colour where it had light to begin with
-          c *= k * (${KEY_TINT} * 1.25 + vShow * 2.0);
-        }
+          // (by day the sky and the sun on what the floodlights' own light says it is: their mean is a third)
+          vec3 sn = dot(n, vW - cameraPosition) > 0.0 ? -n : n;
+          vec3 daylight = (dySky * (0.55 + 0.45 * sn.y) + dyKey.rgb * max(dot(sn, dyDir), 0.0) * 0.8) * 2.4 * (1.0 - dyKey.w);
+          c *= k * (${KEY_TINT} * 1.25 * dyLamp.x + vShow * 2.0 + daylight);
+        } else c *= max(c.r, c.g) > 1.0 ? vec3(0.12 + 0.88 * dyLamp.x) : mix(dyLit * 0.35, vec3(1.0), dyLamp.x);
         // outside the bowl (the bake has no light there: a black drum in the orbit): uplights along its foot, a warm
         // wash between the ribs, the night sky on the rest
         float ro = length(vW.xz);
@@ -1153,7 +1159,7 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
           float cone = exp(-du * du / (2.0 + up * 0.55)) * exp(-up / 15.0);
           float rib = ro > ${(RIM.r + 1).toFixed(2)} ? 1.25 : 1.0;
           vec3 g = envTexG(${envL("concrete")}.0, vec2(an * 6.0, vW.y), vec2(dFdx(vW.x + vW.z), dFdx(vW.y)), vec2(dFdy(vW.x + vW.z), dFdy(vW.y)));
-          c = vec3(0.3, 0.29, 0.27) * g * rib * (vec3(0.16, 0.2, 0.32) + vec3(2.4, 1.35, 0.6) * cone) * (0.35 + 0.65 * smoothstep(-6.0, 3.0, vW.y));
+          c = vec3(0.3, 0.29, 0.27) * g * rib * (mix(dySky + dyKey.rgb * 0.4, vec3(0.16, 0.2, 0.32), dyKey.w) + vec3(2.4, 1.35, 0.6) * cone * dyLamp.x) * (0.35 + 0.65 * smoothstep(-6.0, 3.0, vW.y));
         }
         gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
   });

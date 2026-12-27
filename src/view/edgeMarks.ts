@@ -106,6 +106,7 @@ export function makeEdgeMarks(arena: Arena, exposure: number, fogDensity: number
     fragmentShader: `uniform float k; uniform float fogDensity; varying vec3 vC; varying float vD;
       void main(){ gl_FragColor = vec4(vC * k * exp(-0.6 * fogDensity * max(vD - 8.0, 0.0)), 1.0); }`,
   });
+  mat.userData.day = "none";
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.16, 0.1), mat, spots.length);
   const o = new THREE.Object3D();
   const amber = new THREE.Color(3.4, 1.15, 0.08),

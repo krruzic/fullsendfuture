@@ -11,6 +11,11 @@ gets normal-mapped relief, highlights and contact shade from it.
 With `base` in the input the two maps are written as <out>.b.png / .b.d.png without the key light's direct part (its
 bounce stays): the renderer adds that live, through a shadow map (src/view/gfx/shadows.ts). The key is lights.json
 `key` ({"spots": [indices]}), or else the `moon`.
+With `day` in the input (an arena with a day and a night: src/view/day) one run writes the light in layers instead, for
+the game to mix by the hour: <out>.a.png the lamps that burn all day and what glows, <out>.n.png the lamps that come on
+at dusk (both RGBM, the key's direct part left out), <out>.d.png direction + AO of those two together, <out>.s.png a
+white sky (r = its light, gba = where that comes from) and <out>.k.png what bounces of a white sun from four places on
+its path (rgba); s and k at half size, as square roots. <out>.json then has `day`: those four directions.
 """
 import json, math, os, struct, sys, time, zlib
 import bpy
@@ -107,6 +112,7 @@ for i, f in enumerate(D["files"]):
 lm = bpy.data.images.new("lm", SIZE, SIZE, float_buffer=True, alpha=True)
 emit_scale = L.get("emit", 1.0)
 mats = {}
+emitters = []  # (node, strength): day layers switch them
 
 
 def material(fi, glow, m):
@@ -133,6 +139,7 @@ def material(fi, glow, m):
         else:
             e.inputs[0].default_value = (*em, 1)
             e.inputs[1].default_value = glow * 2.0 * emit_scale
+        emitters.append((e.inputs[1], e.inputs[1].default_value))
         add = nt.nodes.new("ShaderNodeAddShader")
         nt.links.new(dif.outputs[0], add.inputs[0])
         nt.links.new(e.outputs[0], add.inputs[1])
@@ -203,6 +210,7 @@ if foot and D["foot"]:
     e.inputs["Base Color"].default_value = (0, 0, 0, 1)
     e.inputs["Emission Color"].default_value = (*col(foot["color"]), 1)
     e.inputs["Emission Strength"].default_value = foot["strength"]
+    emitters.append((e.inputs["Emission Strength"], foot["strength"]))
     fm.materials.append(em)
     fo = bpy.data.objects.new("foot", fm)
     scene.collection.objects.link(fo)
@@ -219,7 +227,11 @@ key_receivers = bpy.data.collections.new("key receivers")
 key_receivers.objects.link(occ)
 
 
-def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None):
+DAY = D.get("day")
+lamps_of = {"a": [], "n": []}  # day layers: the lights of each
+
+
+def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None, all_day=False):
     ld = bpy.data.lights.new("l", kind)
     ld.color = col(color)
     ld.energy = power
@@ -237,11 +249,12 @@ def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None)
         d = to_b(at) - ob.location
         ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(ob)
+    lamps_of["a" if all_day else "n"].append(ob)
     return ob
 
 
 moon = L.get("moon")
-if moon:
+if moon and not DAY:
     ld = bpy.data.lights.new("moon", "SUN")
     ld.color = col(moon["color"])
     ld.energy = moon["strength"]
@@ -252,13 +265,13 @@ if moon:
     if BASE and not KEY_SPOTS:
         ob.light_linking.receiver_collection = key_receivers
 for l in L.get("lamps", []):
-    add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5))
+    add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5), all_day=l.get("allDay"))
 for i, l in enumerate(L.get("spots", [])):
-    ob = add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40))
-    if BASE and i in KEY_SPOTS:
+    ob = add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40), all_day=l.get("allDay"))
+    if (BASE or DAY) and i in KEY_SPOTS:
         ob.light_linking.receiver_collection = key_receivers
 for l in L.get("rects", []):
-    add_light("AREA", l["p"], l["color"], l["power"], at=[l["p"][0], l["p"][1] - 10, l["p"][2] + 0.001], size=l["size"])
+    add_light("AREA", l["p"], l["color"], l["power"], at=[l["p"][0], l["p"][1] - 10, l["p"][2] + 0.001], size=l["size"], all_day=l.get("allDay"))
 for g in L.get("rings", []):
     for i in range(g["n"]):
         a = math.radians(g.get("off", 0)) + i / g["n"] * math.pi * 2
@@ -266,9 +279,9 @@ for g in L.get("rings", []):
         if g.get("spot"):
             k = g.get("aim", 0.0)
             at = [-math.sin(a) * g["r"] * k, 0, -math.cos(a) * g["r"] * k]
-            add_light("SPOT", p, g["color"], g["power"], g.get("r0", 1), at=at, angle=g["spot"])
+            add_light("SPOT", p, g["color"], g["power"], g.get("r0", 1), at=at, angle=g["spot"], all_day=g.get("allDay"))
         else:
-            add_light("POINT", p, g["color"], g["power"], g.get("r0", 0.5))
+            add_light("POINT", p, g["color"], g["power"], g.get("r0", 0.5), all_day=g.get("allDay"))
 for g in L.get("grids", []):
     x = g["x0"]
     while x <= g["x1"] + 1e-6:
@@ -414,20 +427,46 @@ bk.margin_type = "EXTEND"
 bk.target = "IMAGE_TEXTURES"
 bk.use_clear = True
 print(f"scene built in {time.time() - T_START:.1f}s")
-t0 = time.time()
-bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True, margin=3)
-print(f"baked in {time.time() - t0:.1f}s on {scene.cycles.device}")
-
-px = np.empty(SIZE * SIZE * 4, dtype=np.float32)
-lm.pixels.foreach_get(px)
-px = px.reshape(SIZE, SIZE, 4)[::-1, :, :3]  # top row first
-px = np.nan_to_num(np.clip(px, 0, RANGE))
 
 
-def direction_map():
-    """The light's dominant direction and the ambient occlusion, at half size (see the header)."""
+def bake_px(size=SIZE, img=lm, passes=("DIRECT", "INDIRECT"), top=RANGE):
+    """The diffuse light as rgb, top row first."""
+    t0 = time.time()
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter=set(passes), use_clear=True, margin=3)
+    print(f"baked in {time.time() - t0:.1f}s on {scene.cycles.device}")
+    q = np.empty(size * size * 4, dtype=np.float32)
+    img.pixels.foreach_get(q)
+    return np.nan_to_num(np.clip(q.reshape(size, size, 4)[::-1, :, :3], 0, top))
+
+
+def face_ids(S):
+    # each texel's face normal and tangents
+    fid = np.zeros((S, S), dtype=np.int32) - 1
+    for t in range(n):
+        us = np.array([uv[t * 6 + j * 2] * S for j in range(3)])
+        vs = np.array([uv[t * 6 + j * 2 + 1] * S for j in range(3)])
+        if us.max() < 3 and vs.max() < 3:
+            continue
+        x0, x1 = max(0, int(us.min()) - 3), min(S, int(us.max()) + 4)
+        y0, y1 = max(0, int(vs.min()) - 3), min(S, int(vs.max()) + 4)
+        X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        den = (vs[1] - vs[2]) * (us[0] - us[2]) + (us[2] - us[1]) * (vs[0] - vs[2])
+        if abs(den) < 1e-9:
+            continue
+        l0 = ((vs[1] - vs[2]) * (X - us[2]) + (us[2] - us[1]) * (Y - vs[2])) / den
+        l1 = ((vs[2] - vs[0]) * (X - us[2]) + (us[0] - us[2]) * (Y - vs[2])) / den
+        inside = np.minimum(np.minimum(l0, l1), 1 - l0 - l1)
+        reg = fid[y0:y1, x0:x1]
+        reg[(inside > -0.02) | ((inside > -0.6) & (reg < 0))] = t
+    return fid
+
+
+half = {}
+
+
+def half_setup():
+    """What the half-size maps share: their image, the tilted normals as attributes, each texel's face."""
     S = SIZE // 2
-    t1 = time.time()
     img2 = bpy.data.images.new("lmd", S, S, float_buffer=True, alpha=True)
     # the shading normal, tilted: a vector per corner on the baked mesh (the occluder keeps its own normal)
     names = ("n0", "n1", "n2")
@@ -457,6 +496,26 @@ def direction_map():
         dif = next(x for x in nt.nodes if x.type == "BSDF_DIFFUSE")
         nt.links.new(an.outputs["Vector"], dif.inputs["Normal"])
         attrs.append(an)
+    half.update(S=S, img=img2, attrs=attrs, nv=nv, ta=ta, tb=tb, k=k, names=names, fid=face_ids(S))
+
+
+def aim(img, name):
+    """Bakes go to `img`, lit by normal `name`."""
+    for m in mesh_mats:
+        for nd in m.node_tree.nodes:
+            if nd.type == "TEX_IMAGE":
+                nd.image = img
+    for an in half["attrs"]:
+        an.attribute_name = name
+
+
+def direction_map(with_ao=True):
+    """The light's dominant direction and the ambient occlusion, at half size (see the header)."""
+    t1 = time.time()
+    if not half:
+        half_setup()
+    S, img2, attrs, nv, ta, tb, k, names, fid = (half[x] for x in ("S", "img", "attrs", "nv", "ta", "tb", "k", "names", "fid"))
+    aim(img2, "n0")
     full = scene.cycles.samples
     scene.cycles.samples = max(16, full // 3)
     lum = []
@@ -468,33 +527,17 @@ def direction_map():
         img2.pixels.foreach_get(q)
         q = np.nan_to_num(np.clip(q.reshape(S, S, 4)[::-1, :, :3], 0, 64)) @ np.array([0.3, 0.55, 0.15], np.float32)
         lum.append(q)
-    world.light_settings.distance = float(L.get("aoDist", 5))
-    scene.cycles.samples = max(16, full // 4)
-    bpy.ops.object.bake(type="AO", use_clear=True, margin=3)
-    q = np.empty(S * S * 4, dtype=np.float32)
-    img2.pixels.foreach_get(q)
-    ao = np.clip(q.reshape(S, S, 4)[::-1, :, 0], 0, 1)
-    q = denoise(np.repeat(ao[..., None], 3, axis=2), S)
-    ao = q[..., 0]
+    ao = np.ones((S, S), dtype=np.float32)
+    if with_ao:
+        world.light_settings.distance = float(L.get("aoDist", 5))
+        scene.cycles.samples = max(16, full // 4)
+        bpy.ops.object.bake(type="AO", use_clear=True, margin=3)
+        q = np.empty(S * S * 4, dtype=np.float32)
+        img2.pixels.foreach_get(q)
+        ao = np.clip(q.reshape(S, S, 4)[::-1, :, 0], 0, 1)
+        q = denoise(np.repeat(ao[..., None], 3, axis=2), S)
+        ao = q[..., 0]
     e3 = denoise(np.stack(lum, axis=2) + (np.max(lum, axis=0) > 0)[..., None] * 1e-5, S)
-    # each texel's face normal and tangents
-    fid = np.zeros((S, S), dtype=np.int32) - 1
-    for t in range(n):
-        us = np.array([uv[t * 6 + j * 2] * S for j in range(3)])
-        vs = np.array([uv[t * 6 + j * 2 + 1] * S for j in range(3)])
-        if us.max() < 3 and vs.max() < 3:
-            continue
-        x0, x1 = max(0, int(us.min()) - 3), min(S, int(us.max()) + 4)
-        y0, y1 = max(0, int(vs.min()) - 3), min(S, int(vs.max()) + 4)
-        X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
-        den = (vs[1] - vs[2]) * (us[0] - us[2]) + (us[2] - us[1]) * (vs[0] - vs[2])
-        if abs(den) < 1e-9:
-            continue
-        l0 = ((vs[1] - vs[2]) * (X - us[2]) + (us[2] - us[1]) * (Y - vs[2])) / den
-        l1 = ((vs[2] - vs[0]) * (X - us[2]) + (us[0] - us[2]) * (Y - vs[2])) / den
-        inside = np.minimum(np.minimum(l0, l1), 1 - l0 - l1)
-        reg = fid[y0:y1, x0:x1]
-        reg[(inside > -0.02) | ((inside > -0.6) & (reg < 0))] = t
     lit = fid >= 0
     f = np.maximum(fid, 0)
     g1 = (e3[..., 1] * math.sqrt(1 + k * k) - e3[..., 0]) / k
@@ -523,14 +566,12 @@ def direction_map():
     return np.round(np.clip(o, 0, 1) * 255).astype(np.uint8)
 
 
-dmap = direction_map()
-# draft bakes: OpenImageDenoise first (on the raw samples), then the arena's own blur below
-if Q.get("denoise"):
-    px = np.clip(denoise(px), 0, RANGE)
-# denoise (lights.json `denoise`: gaussian sigma in texels): many small lamps under low ceilings leave sampling noise;
-# a blur over the lit texels only (normalised by coverage, so charts don't darken at their edges)
-sig = float(L.get("denoise", 0) or 0)
-if sig > 0:
+def soften(px):
+    """lights.json `denoise` (gaussian sigma in texels): many small lamps under low ceilings leave sampling noise; a blur
+    over the lit texels only (normalised by coverage, so charts don't darken at their edges)."""
+    sig = float(L.get("denoise", 0) or 0)
+    if sig <= 0:
+        return px
     valid = (px.sum(axis=2) > 0).astype(np.float32)
     r = int(math.ceil(sig * 2.5))
     k = np.exp(-0.5 * (np.arange(-r, r + 1) / sig) ** 2).astype(np.float32)
@@ -549,13 +590,23 @@ if sig > 0:
     wsum = blur(valid)
     acc = np.stack([blur(px[:, :, c] * valid) for c in range(3)], axis=2)
     den = acc / np.maximum(wsum, 1e-4)[..., None]
-    px = np.where((valid > 0)[..., None], den, px)
-# RGBM
-m = np.clip(px.max(axis=2) / RANGE, 1e-6, 1.0)
-m = np.ceil(m * 255) / 255
-rgb = np.clip(px / (m[..., None] * RANGE), 0, 1)
-img = np.concatenate([np.round(rgb * 255), np.round(m * 255)[..., None]], axis=2).astype(np.uint8)
-img[px.max(axis=2) <= 0] = 0
+    return np.where((valid > 0)[..., None], den, px)
+
+
+def clean(px, size=SIZE):
+    """OpenImageDenoise first (on the raw samples), then the arena's own blur."""
+    if Q.get("denoise"):
+        px = np.clip(denoise(px, size), 0, RANGE)
+    return soften(px) if size == SIZE else px
+
+
+def rgbm(px):
+    m = np.clip(px.max(axis=2) / RANGE, 1e-6, 1.0)
+    m = np.ceil(m * 255) / 255
+    rgb = np.clip(px / (m[..., None] * RANGE), 0, 1)
+    img = np.concatenate([np.round(rgb * 255), np.round(m * 255)[..., None]], axis=2).astype(np.uint8)
+    img[px.max(axis=2) <= 0] = 0
+    return img
 
 
 def write_png(path, a):
@@ -570,13 +621,79 @@ def write_png(path, a):
     open(path, "wb").write(png)
 
 
-t_w = time.time()
-out += ".b" if BASE else ""
-write_png(out + ".png", img)
-write_png(out + ".d.png", dmap)
-print(f"png written in {time.time() - t_w:.1f}s")
 meta = {"hash": D["hash"], "size": SIZE, "density": round(D["density"], 4), "range": RANGE, "exposure": L.get("exposure", 1)}
 if Q.get("draft"):
     meta["draft"] = True  # fine while iterating; the release gate (pnpm check --release) wants a full bake
+
+
+def whole():
+    global out
+    px = bake_px()
+    dmap = direction_map()
+    out += ".b" if BASE else ""
+    write_png(out + ".png", rgbm(clean(px)))
+    write_png(out + ".d.png", dmap)
+
+
+def day_layers():
+    """The light in layers (see the header)."""
+    background = bg.inputs[1]
+
+    def burn(a, n, sky, sun=None):
+        for g, on in (("a", a), ("n", n)):
+            for o in lamps_of[g]:
+                o.hide_render = not on
+        for socket, strength in emitters:
+            socket.default_value = strength if a else 0.0
+        background.default_value = sky
+        star.hide_render = sun is None
+        if sun:
+            star.rotation_euler = to_b(sun).to_track_quat("Z", "Y").to_euler()
+
+    # (a face square on to it is lit at 1 in the bake's units, as is one under the whole of a white sky)
+    ld = bpy.data.lights.new("sun", "SUN")
+    ld.energy = math.pi
+    ld.angle = math.radians(3)
+    star = bpy.data.objects.new("sun", ld)
+    scene.collection.objects.link(star)
+    bg.inputs[0].default_value = (1, 1, 1, 1)
+    half_setup()
+    S = half["S"]
+    grey = np.array([0.3, 0.55, 0.15], np.float32)
+    root = lambda v: np.round(np.sqrt(np.clip(v, 0, 1)) * 255).astype(np.uint8)
+    for g in ("a", "n"):
+        aim(lm, "n0")
+        burn(g == "a", g == "n", 0)
+        write_png(f"{out}.{g}.png", rgbm(clean(bake_px())))
+    burn(True, True, 0)
+    write_png(out + ".d.png", direction_map())
+    full = scene.cycles.samples
+    burn(False, False, 1)
+    aim(half["img"], "n0")
+    sky = clean(bake_px(S, half["img"], top=4), S) @ grey
+    tint = []
+    toward = direction_map(with_ao=False)
+    write_png(out + ".s.png", np.concatenate([root(sky)[..., None], toward[..., :3]], axis=2))
+    print(f"layer sky: mean {sky[sky > 0].mean():.3f}, most {sky.max():.3f}")
+    four = []
+    for d in DAY:
+        burn(False, False, 0, d)
+        aim(half["img"], "n0")
+        px = clean(bake_px(S, half["img"], passes=("INDIRECT",), top=4), S)
+        four.append(root(px @ grey))
+        lit = px.max(axis=2) > 0.01
+        tint.append([float(x) for x in px[lit].mean(axis=0) / max(float((px[lit] @ grey).mean()), 1e-4)] if lit.any() else [1, 1, 1])
+        print(f"layer bounce: mean {px[lit].mean() if lit.any() else 0:.3f}, most {px.max():.3f}")
+    scene.cycles.samples = full
+    write_png(out + ".k.png", np.stack(four, axis=2))
+    meta["day"] = [[round(x, 4) for x in d] for d in DAY]
+    # (the colour the arena gives what it throws back)
+    meta["tint"] = [round(sum(t[c] for t in tint) / len(DAY), 3) for c in range(3)]
+
+
+if DAY:
+    day_layers()
+else:
+    whole()
 json.dump(meta, open(out + ".json", "w"))
-print("wrote", out + ".png")
+print("wrote", out + ".json")

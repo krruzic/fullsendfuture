@@ -229,6 +229,8 @@ export function makeDecals(arena: Arena, fogDensity: number): THREE.Mesh | null 
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  // (stains: a share of what is under them)
+  mat.userData.day = "none";
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 1;
   mesh.matrixAutoUpdate = false;

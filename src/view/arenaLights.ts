@@ -9,6 +9,8 @@ import type { ArenaMesh } from "./arenaView.ts";
 import type { CarViews } from "./cars.ts";
 import type { Theme } from "./themes.ts";
 import { GFX } from "./gfx/settings.ts";
+import { blockersIn } from "./gfx/keys.ts";
+import type { Day } from "./day/index.ts";
 
 /** On a car until the arena's light map is in: it has to be seen on the plain arena (arenaView.ts waitFrag). */
 const NO_MAP = new THREE.Color(0.34, 0.34, 0.36);
@@ -34,6 +36,7 @@ export class ArenaLighting {
     private am: ArenaMesh,
     private T: Tuning,
     private th: Theme,
+    private day: Day | null = null,
   ) {
     this.rim = new THREE.Color(th.rim).convertSRGBToLinear().multiplyScalar((th.rimPower * 1.3) / th.exposure);
     this.floor = new THREE.Color(th.hemiSky).convertSRGBToLinear().multiplyScalar((th.carFloor * 1.5) / th.exposure);
@@ -56,6 +59,18 @@ export class ArenaLighting {
       this.between.set(k, (y = this.storey(w, p)));
     }
     return y;
+  }
+
+  /** How much of the day's key reaches each car (0..1), eased: only asked for where no shadow map tells its paint. */
+  private open: number[] = [];
+  private sunOn(w: World, i: number, dt: number): number {
+    const D = this.day!.S.key.dir,
+      p = w.cars[i].body.pos;
+    if (this.day!.S.floods > 0) return 1;
+    const at = { x: p.x, y: p.y + 0.9, z: p.z };
+    const hit = w.arena.world.raycast(at, D, 260) || blockersIn(w.arena.def, at, D);
+    const to = hit ? 0 : 1;
+    return (this.open[i] = (this.open[i] ?? to) + (to - (this.open[i] ?? to)) * Math.min(1, dt * 7));
   }
 
   /** The light level (linear luminance) where car i is, eased. */
@@ -146,10 +161,22 @@ export class ArenaLighting {
       const lm = this.am.lightmap;
       const to = (this.toward[i] ??= new THREE.Vector3(0, 1, 0));
       const got = lm?.lightAt(c.body.pos, this.tmp, this.tmpD.set(0, 1, 0));
-      to.lerp(this.tmpD, Math.min(1, dt * 5));
+      if (got && this.day && !GFX.shadows) {
+        // (the map has no direct sun in it: with the live shadows on, a car's own shader takes that)
+        const { color, dir } = this.day.S.key;
+        const k = this.sunOn(w, i, dt) * (this.day.S.floods > 0 ? 0 : 1),
+          l = 0.3 * color.r + 0.5 * color.g + 0.2 * color.b;
+        const flat = 0.35 + 0.65 * Math.max(dir.y, 0);
+        const was = 0.3 * got.r + 0.5 * got.g + 0.2 * got.b;
+        got.r += color.r * k * flat;
+        got.g += color.g * k * flat;
+        got.b += color.b * k * flat;
+        this.tmpD.lerp(dir, (k * l) / Math.max(k * l + was, 1e-3)).normalize();
+      }
       const target = got
         ? got.multiplyScalar(lm!.exposure * 0.5).add(this.floor)
         : this.tmp.copy(lm ? this.floor : NO_MAP);
+      to.lerp(this.tmpD, Math.min(1, dt * 5));
       // the theme's moving light, as the arena shader puts it on the ground (arenaView.ts uCoreP / uSweep): the
       // core's breathing, the nearest beacon's beam passing over
       const { corePulse: cp, beacons: bk } = this.th;

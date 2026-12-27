@@ -9,13 +9,16 @@
 import * as THREE from "three";
 import { GLOW, glsl } from "./glow.ts";
 import type { ArenaDef } from "../sim/arena.ts";
+import { DAY_U } from "./day/relight.ts";
 import { ATRIUM, CRADLE, LEVELS } from "../sim/arenas/hirise.ts";
 
 const FLICK = `
 float hsh(float n){ return fract(sin(n * 91.3458) * 47453.5453); }
-// 0 steady; 1 a failing tube (mostly lit, stuttering in bursts, sometimes out for a moment); 2 a slow beacon pulse
+// 0 steady; 1 a failing tube (mostly lit, stuttering in bursts, sometimes out for a moment); 2 a slow beacon pulse; 3 on from dusk to dawn
+uniform vec4 dyLamp;
 float fxOf(float fx, float ph, float t){
   if (fx < 0.5) return 1.0;
+  if (fx > 2.5) return dyLamp.x;
   if (fx > 1.5) return 0.35 + 0.65 * smoothstep(0.55, 1.0, sin(t * 2.6 + ph * 6.283) * 0.5 + 0.5);
   float slow = hsh(floor(t * 0.9 + ph * 7.0) + ph * 13.0);
   float fast = hsh(floor(t * 17.0) + ph * 29.0);
@@ -87,11 +90,11 @@ export function makeHiriseMood(
         halos.push({ p: [x, y + 0.3, z], c, s: [1.6, 1.3], fx: 0, k: 0.45 });
         break;
       case "pole":
-        halos.push({ p: [x, y - 0.3, z], c, s: [2.0, 2.0], fx: 0, k: 0.3 });
-        cones.push({ p: [x, y - 0.3, z], c, s: [9.5, 6.3], fx: 0, k: 0.045 });
+        halos.push({ p: [x, y - 0.3, z], c, s: [2.0, 2.0], fx: 3, k: 0.3 });
+        cones.push({ p: [x, y - 0.3, z], c, s: [9.5, 6.3], fx: 3, k: 0.045 });
         break;
       case "flood":
-        halos.push({ p: [x, y + 0.2, z], c, s: [2.6, 2.6], fx: 0, k: 0.5 });
+        halos.push({ p: [x, y + 0.2, z], c, s: [2.6, 2.6], fx: 3, k: 0.5 });
         break;
       case "lobby":
         halos.push({ p: [x, y, z], c, s: [3.4, 3.0], fx: 0, k: 0.22 });
@@ -100,10 +103,10 @@ export function makeHiriseMood(
         halos.push({ p: [x, y - 0.6, z], c, s: [3.2, 3.2], fx: 2, k: 1.5, ph });
         break;
       case "head":
-        halos.push({ p: [x, y, z], c, s: [2.4, 1.2], fx: 0, k: 0.9 });
+        halos.push({ p: [x, y, z], c, s: [2.4, 1.2], fx: 3, k: 0.9 });
         break;
       case "tail":
-        halos.push({ p: [x, y, z], c, s: [2.6, 1.0], fx: 0, k: 0.8 });
+        halos.push({ p: [x, y, z], c, s: [2.6, 1.0], fx: 3, k: 0.8 });
         break;
       case "gantry":
         halos.push({ p: [x, y, z], c, s: [4, 4], fx: 0, k: 0.7 });
@@ -130,7 +133,7 @@ export function makeHiriseMood(
   // halos: camera-facing, wider than tall for a tube; they thin out as you close in (no white-out against the lens)
   const haloMat = new THREE.ShaderMaterial({
     ...common,
-    uniforms: { time, fogDensity: { value: fogDensity } },
+    uniforms: { ...DAY_U, time, fogDensity: { value: fogDensity } },
     vertexShader: `${head}
       void main(){ vQ = position.xy;
         vec4 mv = viewMatrix * vec4(aAt, 1.0);
@@ -151,7 +154,7 @@ export function makeHiriseMood(
     // down, fading toward the floor and the edges; gone as the camera comes inside one
     const coneMat = new THREE.ShaderMaterial({
       ...common,
-      uniforms: { time, fogDensity: { value: fogDensity } },
+      uniforms: { ...DAY_U, time, fogDensity: { value: fogDensity } },
       vertexShader: `${head}
         void main(){ vQ = position.xy;
           vec3 to = cameraPosition - aAt; float dh = length(to.xz);
@@ -173,7 +176,7 @@ export function makeHiriseMood(
   if (pools.length) {
     const poolMat = new THREE.ShaderMaterial({
       ...common,
-      uniforms: { time, fogDensity: { value: fogDensity } },
+      uniforms: { ...DAY_U, time, fogDensity: { value: fogDensity } },
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
@@ -196,7 +199,7 @@ export function makeHiriseMood(
     const tube = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        uniforms: { time, fogDensity: { value: fogDensity } },
+        uniforms: { ...DAY_U, time, fogDensity: { value: fogDensity } },
         vertexShader: `attribute vec3 aCol; attribute float aPh; uniform float time; uniform float fogDensity;
           varying vec3 vC; ${FLICK}
           void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -207,6 +210,8 @@ export function makeHiriseMood(
     tube.matrixAutoUpdate = false;
     root.add(tube);
   }
+  // (the decks' tubes burn all day)
+  for (const o of root.children) o.userData.day = "sign";
   return {
     root,
     update(t: number) {

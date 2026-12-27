@@ -484,7 +484,10 @@ export function makeMeleeDress(th: Theme, lite: boolean): { root: THREE.Group; u
   void yellow;
 
   const air = { fog: lin(th.fog), haze: lin(th.fog), density: th.fogDensity * 0.5 };
-  root.add(...b.meshes(envMaterial(air, { value: 0 })));
+  const mat = envMaterial(air, { value: 0 });
+  // (the hall's lamps burn all day)
+  mat.uniforms.bkLamp.value = 1;
+  root.add(...b.meshes(mat));
   root.add(labels(list, air));
   const lit = meleeAir(air, lite);
   root.add(lit.root);

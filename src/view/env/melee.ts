@@ -333,6 +333,7 @@ export function melee(c: EnvCtx): Surround {
     });
   }
   const mat = envMaterial(c.air, c.time);
+  mat.uniforms.bkLamp.value = 1;
   root.add(...b.meshes(mat));
   root.add(labels(H.labels, c.air));
   root.add(glazing(H.glass, c.air, [0.012, 0.05, 0.06], [0.05, 0.16, 0.18]));
@@ -438,7 +439,10 @@ function horizonGlow(th: { skyTop: string }): THREE.Mesh {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.computeBoundingSphere();
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+  // (gives way to the sky itself as the night ends)
+  m.userData.day = "fade";
+  return m;
 }
 
 /** Decoded jet geometry (shared by every instance), its texture, and an instanced mesh lit like the surroundings: a

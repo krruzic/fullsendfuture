@@ -108,94 +108,158 @@ void main() {
   gl_FragColor = vec4(sum / max(w, 1e-4), 1.0);
 }`;
 
-/** Renders the probes. `hide`: what must not show in a reflection (cars, effects, pickups). */
-export function captureProbes(
-  gl: THREE.WebGLRenderer,
-  scene: THREE.Scene,
-  sky: THREE.Object3D,
-  probes: Probe[],
-  hide: THREE.Object3D[],
-): ProbeSet {
-  const cube = new THREE.WebGLCubeRenderTarget(256, {
-    type: THREE.HalfFloatType,
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-  });
-  const cam = new THREE.CubeCamera(0.4, 2400, cube);
-  const atlas = new THREE.WebGLRenderTarget(TILE * LEVELS, TILE * MAX_PROBES, {
-    type: THREE.HalfFloatType,
-    depthBuffer: false,
-  });
-  const mat = new THREE.ShaderMaterial({
-    vertexShader: quad,
-    fragmentShader: filterFrag,
-    uniforms: { tCube: { value: cube.texture }, rough: { value: 0 } },
-    depthTest: false,
-    depthWrite: false,
-  });
-  const fs = new THREE.Scene();
-  const tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
-  tri.frustumCulled = false;
-  fs.add(tri);
-  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const was = hide.map((o) => o.visible);
-  hide.forEach((o) => (o.visible = false));
-  const clear = gl.autoClear,
-    target = gl.getRenderTarget();
-  const set: ProbeSet = {
-    tex: atlas.texture,
-    n: Math.min(MAX_PROBES, probes.length),
-    lo: [],
-    hi: [],
-    pos: [],
-    car: null as unknown as THREE.Texture,
-    dispose: () => {
-      atlas.dispose();
-      carRt?.dispose();
-    },
-  };
-  let carRt: THREE.WebGLRenderTarget | null = null;
-  const px = new Uint16Array(TILE * TILE * 4);
-  for (let i = 0; i < MAX_PROBES; i++) {
-    const P = probes[Math.min(i, set.n - 1)];
-    set.pos.push(new THREE.Vector3(...P.p));
-    set.lo.push(new THREE.Vector4(P.box[0], P.box[1], P.box[2], 0.1));
-    set.hi.push(new THREE.Vector4(P.box[3], P.box[4], P.box[5], 1));
-    if (i >= set.n) continue;
+/** Takes the probes: all at once when an arena has loaded, and again a piece at a time (`step`) where the light changes. */
+export class ProbeCam {
+  readonly set: ProbeSet;
+  private cube: THREE.WebGLCubeRenderTarget;
+  private cam: THREE.CubeCamera;
+  private atlas: THREE.WebGLRenderTarget;
+  private mat: THREE.ShaderMaterial;
+  private tri: THREE.Mesh;
+  private fs = new THREE.Scene();
+  private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private pm: THREE.PMREMGenerator;
+  private carRt: THREE.WebGLRenderTarget | null = null;
+  private px = new Uint16Array(TILE * TILE * 4);
+  private at = 0;
+  private gone = false;
+
+  /** `hide`: what must not show in a reflection (cars, effects, pickups). */
+  constructor(
+    private gl: THREE.WebGLRenderer,
+    private scene: THREE.Scene,
+    private sky: THREE.Object3D,
+    private probes: Probe[],
+    private hide: THREE.Object3D[],
+  ) {
+    this.cube = new THREE.WebGLCubeRenderTarget(256, {
+      type: THREE.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    this.cam = new THREE.CubeCamera(0.4, 2400, this.cube);
+    this.cam.coordinateSystem = gl.coordinateSystem;
+    this.cam.updateCoordinateSystem();
+    this.atlas = new THREE.WebGLRenderTarget(TILE * LEVELS, TILE * MAX_PROBES, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+    });
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: quad,
+      fragmentShader: filterFrag,
+      uniforms: { tCube: { value: this.cube.texture }, rough: { value: 0 } },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
+    this.tri.frustumCulled = false;
+    this.fs.add(this.tri);
+    this.pm = new THREE.PMREMGenerator(gl);
+    const n = Math.min(MAX_PROBES, probes.length);
+    this.set = {
+      tex: this.atlas.texture,
+      n,
+      lo: [],
+      hi: [],
+      pos: [],
+      car: null as unknown as THREE.Texture,
+      dispose: () => this.dispose(),
+    };
+    for (let i = 0; i < MAX_PROBES; i++) {
+      const P = probes[Math.min(i, n - 1)];
+      this.set.pos.push(new THREE.Vector3(...P.p));
+      this.set.lo.push(new THREE.Vector4(P.box[0], P.box[1], P.box[2], 0.1));
+      this.set.hi.push(new THREE.Vector4(P.box[3], P.box[4], P.box[5], 1));
+    }
+  }
+
+  /** The pieces of one probe: its six faces, the cars' reflections (the first probe's), its levels, its mean. */
+  private static PIECES = 6 + 1 + LEVELS + 1;
+
+  /** Everything, now. */
+  all(): void {
+    this.at = 0;
+    for (let i = 0; i < this.set.n * ProbeCam.PIECES; i++) this.step(true);
+  }
+
+  /** The next piece. `now`: its mean read at once (else when the card has it). */
+  step(now = false): void {
+    const { gl } = this;
+    const i = Math.floor(this.at / ProbeCam.PIECES),
+      k = this.at % ProbeCam.PIECES;
+    this.at = (this.at + 1) % (this.set.n * ProbeCam.PIECES);
+    const clear = gl.autoClear,
+      target = gl.getRenderTarget();
+    if (k < 6) this.face(i, k);
+    else if (k === 6) {
+      if (i === 0) {
+        gl.autoClear = false;
+        this.carRt = this.pm.fromCubemap(this.cube.texture, this.carRt);
+        this.set.car = this.carRt.texture;
+      }
+    } else if (k < 7 + LEVELS) {
+      const l = k - 7;
+      gl.autoClear = false;
+      this.mat.uniforms.rough.value = ROUGH[l];
+      this.atlas.viewport.set(l * TILE, i * TILE, TILE, TILE);
+      gl.setRenderTarget(this.atlas);
+      gl.render(this.fs, this.ortho);
+    } else {
+      const mean = () => {
+        const { px } = this;
+        let sum = 0;
+        for (let q = 0; q < px.length; q += 64)
+          sum +=
+            0.3 * THREE.DataUtils.fromHalfFloat(px[q]) +
+            0.5 * THREE.DataUtils.fromHalfFloat(px[q + 1]) +
+            0.2 * THREE.DataUtils.fromHalfFloat(px[q + 2]);
+        this.set.lo[i].w = Math.max(0.005, sum / (px.length / 64));
+      };
+      const at = [(LEVELS - 1) * TILE, i * TILE, TILE, TILE] as const;
+      if (now) {
+        gl.readRenderTargetPixels(this.atlas, ...at, this.px);
+        mean();
+      } else
+        void gl
+          .readRenderTargetPixelsAsync(this.atlas, ...at, this.px)
+          .then(() => !this.gone && mean())
+          .catch(() => undefined);
+    }
+    gl.setRenderTarget(target);
+    gl.autoClear = clear;
+  }
+
+  private face(i: number, k: number): void {
+    const { gl, cam, sky } = this,
+      P = this.probes[i];
+    const was = this.hide.map((o) => o.visible);
+    this.hide.forEach((o) => (o.visible = false));
     gl.autoClear = true;
     gl.setScissorTest(false);
     cam.position.set(...P.p);
     sky.position.set(...P.p);
     sky.updateMatrixWorld(true);
     cam.updateMatrixWorld(true);
-    cam.update(gl, scene);
-    if (i === 0) {
-      const pm = new THREE.PMREMGenerator(gl);
-      carRt = pm.fromCubemap(cube.texture);
-      pm.dispose();
-      set.car = carRt.texture;
-    }
-    gl.autoClear = false;
-    for (let l = 0; l < LEVELS; l++) {
-      mat.uniforms.rough.value = ROUGH[l];
-      atlas.viewport.set(l * TILE, i * TILE, TILE, TILE);
-      gl.setRenderTarget(atlas);
-      gl.render(fs, ortho);
-    }
-    gl.readRenderTargetPixels(atlas, (LEVELS - 1) * TILE, i * TILE, TILE, TILE, px);
-    let sum = 0;
-    for (let k = 0; k < px.length; k += 64)
-      sum +=
-        0.3 * THREE.DataUtils.fromHalfFloat(px[k]) +
-        0.5 * THREE.DataUtils.fromHalfFloat(px[k + 1]) +
-        0.2 * THREE.DataUtils.fromHalfFloat(px[k + 2]);
-    set.lo[i].w = Math.max(0.005, sum / (px.length / 64));
+    // (its smaller copies are made with the last face)
+    this.cube.texture.generateMipmaps = k === 5;
+    gl.setRenderTarget(this.cube, k);
+    gl.render(this.scene, cam.children[k] as THREE.PerspectiveCamera);
+    this.cube.texture.generateMipmaps = true;
+    this.hide.forEach((o, j) => (o.visible = was[j]));
   }
-  gl.setRenderTarget(target);
-  gl.autoClear = clear;
-  hide.forEach((o, i) => (o.visible = was[i]));
-  cube.dispose();
-  mat.dispose();
-  tri.geometry.dispose();
-  return set;
+
+  /** It will not be taken again: only the pictures stay. */
+  done(): void {
+    this.cube.dispose();
+    this.mat.dispose();
+    this.tri.geometry.dispose();
+    this.pm.dispose();
+  }
+
+  private dispose(): void {
+    this.gone = true;
+    this.done();
+    this.atlas.dispose();
+    this.carRt?.dispose();
+  }
 }

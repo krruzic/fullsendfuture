@@ -924,7 +924,9 @@ test("bots: pickup swap doesn't trap CPU drivers around pickups (stadium, 2 min)
   ok(quick <= 4, `${quick} pickups within 4 s of the same car's last (swap loop?)`);
 });
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { bounceAt, PLANS } from "../src/view/day/plan.ts";
+import { dayTests } from "./day.ts";
 import { buildArena } from "../src/sim/arena.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "../src/view/lightmapUV.ts";
 import { drawnTris } from "../src/view/coplanar.ts";
@@ -940,7 +942,16 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
     ok(Math.abs(meta.density - full.density) < 1e-3, "chart layout changed");
     // the map without the key light's direct part, which the live shadows need
     const L = (LIGHTS as unknown as Record<string, { key?: unknown; moon?: unknown }>)[name];
-    if (name !== "test" && (L?.key || L?.moon)) {
+    if (PLANS[name]) {
+      // an arena with a day and a night is baked in layers (src/view/day)
+      for (const k of ["a", "n", "d", "s", "k"])
+        ok(existsSync(new URL(`../public/light/${name}.${k}.png`, import.meta.url)), `${name}.${k}.png is missing`);
+      const at = bounceAt(name);
+      ok(
+        meta.day?.length === 4 && at.every((b, i) => b.dir.every((v, c) => Math.abs(v - meta.day[i][c]) < 1e-3)),
+        `the sun's path over ${name} changed since the bake`,
+      );
+    } else if (name !== "test" && (L?.key || L?.moon)) {
       const base = JSON.parse(readFileSync(new URL(`../public/light/${name}.b.json`, import.meta.url), "utf8"));
       ok(base.hash === meta.hash, `${name}.b is of another geometry (pnpm bake ${name})`);
     }
@@ -961,6 +972,7 @@ audioTests(test, ok);
 import { netTests } from "./net.ts";
 netTests(test, ok, eq);
 
+dayTests(test, ok);
 uiTests(test, ok, eq);
 cameraTests(test, ok);
 tagsTests(test, ok, eq);

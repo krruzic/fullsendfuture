@@ -333,6 +333,14 @@ try {
   check(cars === 4, `four cars (${humans} drivers + ${4 - humans} CPU): ${cars}`);
   const myCars = async (c: Client) => (await W(c.page, "window.net.net.local")) as number[];
 
+  // the hour of the arena's day (src/view/day), noted by tick on every machine, and what its picture shows of it
+  for (const c of all)
+    await W(
+      c.page,
+      `(() => { const at = (window.__hours = {}); let off = 0; setInterval(() => { const g = window.rb, d = g.day; if (!d || g.world.over) return;
+        const h = d.hour(g.world.time); at[Math.round(g.world.time * 60)] = h; off = Math.max(off, Math.abs(h - d.S.hour)); window.__off = off; }, 5); })()`,
+    );
+
   // everyone drives: gas held, steering at random, fire in bursts
   let driving = true;
   const drive = async (c: Client, half: "L" | "R") => {
@@ -377,6 +385,21 @@ try {
       return true;
     },
     20000,
+  );
+  const hours = (await Promise.all(all.map((c) => W(c.page, "window.__hours")))) as Record<string, number>[];
+  const off = (await Promise.all(all.map((c) => W(c.page, "window.__off ?? 0")))) as number[];
+  if (Object.keys(hours[0]).length)
+    for (let k = 1; k < all.length; k++) {
+      const both = Object.keys(hours[0]).filter((t) => t in hours[k]);
+      const ends = [both[0], both[both.length - 1]].map((t) => hours[0][t]?.toFixed(2));
+      check(
+        both.length > 30 && both.every((t) => hours[0][t] === hours[k][t]),
+        `${all[k].name} has the host's hour at all ${both.length} ticks both looked at (${ends.join(" to ")} h)`,
+      );
+    }
+  check(
+    off.every((x) => x < 0.05),
+    `the pictures show it (${off.map((x) => x.toFixed(3)).join(", ")} h behind at most)`,
   );
   // the kill sheet and the arena are the same on every machine, and the sheet adds up
   const sheet = (c: Client) => W(c.page, "JSON.stringify([fe.playing, fe.kills.grid, fe.kills.arena])");

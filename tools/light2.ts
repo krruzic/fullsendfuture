@@ -9,7 +9,7 @@
 // Fast (docs/tooling.md "Brightness survey"): the views are rendered at 320 x 180 and read back in the page (a
 // 4-player quarter is 960 x 540: the percentiles agree), the car settles once per spot and is turned in place for the
 // other headings, 25 spots a call: the same grid, targets and outputs as before at a twentieth of the time.
-// Usage: node --experimental-transform-types tools/light2.ts <tag> [arena ...|all] [--every=N]
+// Usage: node --experimental-transform-types tools/light2.ts <tag> [arena ...|all] [--every=N] [--hour=H]
 // (no arena: the arenas whose bake / lights / grade changed since their last survey; runs on this tree's capture
 // server, tools/lib/capture.ts). Compare: tools/light2.ts --compare <before> <after> [arena ...].
 import { type Page } from "playwright-core";
@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 /** The capture server of this working tree (tools/lib/capture.ts), not the playtest server. */
 const RB = await captureUrl();
 
-const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon"];
+const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
 /**
  * Readability target, calibrated on the arenas the owner is happy with (Stadium / Melee: their middle spots read
  * p10 11-24, median 29-84; a spot under the targets there is one of their dark corners): in the worst view at a spot,
@@ -30,7 +30,9 @@ const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "ro
 export const TARGET = 8;
 export const MED = 20;
 const bad = (s: { p10: number; med: number }) => s.p10 >= 0 && (s.p10 < TARGET || s.med < MED);
-const args = process.argv.slice(2);
+/** --hour=0.5: at that hour of the arena's day (src/view/day); else its own. */
+const HOUR = process.argv.find((a) => a.startsWith("--hour="))?.replace("--", "&") ?? "";
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--hour="));
 const opt = (k: string, d: number) => Number(args.find((a) => a.startsWith(`--${k}=`))?.split("=")[1] ?? d);
 const pos = args.filter((a) => !a.startsWith("--"));
 const PORT = opt("port", 0);
@@ -68,7 +70,7 @@ async function open(page: Page, arena: string) {
     );
     await route.fulfill({ response: res, body });
   });
-  await page.goto(`${PORT ? `http://localhost:${PORT}` : RB}/?players=1&arena=${arena}&kills=999&seed=3`);
+  await page.goto(`${PORT ? `http://localhost:${PORT}` : RB}/?players=1&arena=${arena}&kills=999&seed=3${HOUR}`);
   await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
     timeout: 60000,
   });

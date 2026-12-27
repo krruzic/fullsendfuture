@@ -10,7 +10,8 @@ green/yellow chevrons, metal structures with glowing panels), the LCD HUD and th
   lights at wall feet, ceiling strips, skylights, lamps, glowing blocks, windows) in pools, deep shadow between, a
   dim coloured sky fill. Never flat, even, bright light: it shows every texture at full strength.
 - **Light is baked.** `data/lights.json` per arena (sky, moon, wall-foot strips, lamps, spots, area lights, glowing
-  materials) -> `pnpm bake <arena>` (Blender Cycles, headless: direct + 3 bounces, no albedo) -> `public/light/`.
+  materials) -> `pnpm bake <arena>` (Blender Cycles, headless: direct + 3 bounces, no albedo) -> `public/light/`
+  (in layers mixed by the hour where the arena has a day and a night: docs/handoff/daynight.md).
   Charts are recomputed from the collision triangles (`src/view/lightmapUV.ts`), so only the image ships; a geometry
   change makes the bake stale (it is ignored, flat fallback) until rebaked. Runtime light on top is cheap and
   dynamic only: car headlights, pickup glows, explosion flashes (`src/view/arenaLights.ts`). No shadow maps.

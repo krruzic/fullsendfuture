@@ -334,6 +334,16 @@ export class ScreenPasses {
     if (!this.on) this.fit(8, 8);
   }
 
+  /** `draw` something that is no view: its pixels are not the screen's. */
+  without(draw: () => void): void {
+    const U = SCREEN_U.uScreen.value,
+      { x, y } = U;
+    U.x = U.y = 0;
+    draw();
+    U.x = x;
+    U.y = y;
+  }
+
   fit(w: number, h: number): void {
     const W = this.on ? Math.max(1, Math.ceil(w * this.k)) : 4,
       H = this.on ? Math.max(1, Math.ceil(h * this.k)) : 4;

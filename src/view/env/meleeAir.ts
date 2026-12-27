@@ -4,6 +4,7 @@
 // onto the jet, the crane's lamps on its pallet, the apron's floodlight as a soft sheet through the east door, and the
 // beacons: red obstruction lamps on the door jambs, amber flashers on the fuel tanks, the crane and the store rooms.
 // Additive sprites, no lights: nothing here costs more than its fill.
+import { DAY_GLSL, DAY_U } from "../day/relight.ts";
 import * as THREE from "three";
 import { GLOW } from "../glow.ts";
 import { airUniforms, FOG_GLSL, sparks, type Air, type Spark, type V3 } from "./kit.ts";
@@ -20,10 +21,12 @@ export const AMBER_LAMPS: V3[] = [
   [5.5, 14.3, 0],
 ];
 
-type Beam = { top: V3[]; bot: V3[]; col: V3; fade: number };
+/** `sky`: what comes in from the sky, and goes the way the sun or the moon stands: 1 through the roof, 2 through the
+ * north windows (only while the light is on that side). */
+type Beam = { top: V3[]; bot: V3[]; col: V3; fade: number; sky?: number };
 
 /** A shaft from a quad down the moon's rays to y = stop. */
-function moonShaft(q: V3[], stop: number, col: V3): Beam {
+function moonShaft(q: V3[], stop: number, col: V3, sky = 1): Beam {
   return {
     top: q,
     // (stopped at the far walls: the shell is drawn from outside too)
@@ -36,6 +39,7 @@ function moonShaft(q: V3[], stop: number, col: V3): Beam {
     }),
     col,
     fade: 0.45,
+    sky,
   };
 }
 
@@ -76,6 +80,7 @@ export function meleeAir(air: Air, lite: boolean): { root: THREE.Group; update(t
           ],
           0,
           [moon[0] * 0.7, moon[1] * 0.7, moon[2] * 0.7],
+          2,
         ),
       );
   // the jet's show spots: a cone from each can to the aircraft
@@ -156,14 +161,17 @@ export function meleeAir(air: Air, lite: boolean): { root: THREE.Group; update(t
  * thickness, fading along its length (`fade`: 0 = even, more = quicker). One draw. */
 function shafts(list: Beam[], a: Air): THREE.Mesh {
   const pos: number[] = [],
+    from: number[] = [],
     t: number[] = [];
   for (const c of list) {
     const n = c.top.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      const q = [c.top[i], c.top[j], c.bot[j], c.bot[i]];
+      const q = [c.top[i], c.top[j], c.bot[j], c.bot[i]],
+        o = [c.top[i], c.top[j], c.top[j], c.top[i]];
       for (const k of [0, 1, 2, 0, 2, 3]) {
         pos.push(...q[k]);
+        from.push(...o[k], c.sky ?? 0);
         t.push(k < 2 ? 0 : 1, ...c.col.map((x) => x * GLOW.cone), c.fade);
       }
     }
@@ -173,25 +181,40 @@ function shafts(list: Beam[], a: Air): THREE.Mesh {
   const tb = new THREE.InterleavedBuffer(new Float32Array(t), 5);
   g.setAttribute("aT", new THREE.InterleavedBufferAttribute(tb, 4, 0));
   g.setAttribute("aF", new THREE.InterleavedBufferAttribute(tb, 1, 4));
+  g.setAttribute("aS", new THREE.Float32BufferAttribute(from, 4));
   g.computeVertexNormals();
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: airUniforms(a),
+      uniforms: { ...airUniforms(a), ...DAY_U },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
-        attribute vec4 aT; attribute float aF; varying vec4 vT; varying float vF; varying vec3 vW; varying vec3 vN;
-        void main() { vT = aT; vF = aF; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
-          vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        ${DAY_GLSL}
+        attribute vec4 aT; attribute float aF; attribute vec4 aS; varying vec4 vT; varying float vF; varying vec3 vW;
+        void main() {
+          vT = aT; vF = aF;
+          vec3 p = position;
+          if (aS.w < 0.5) vT.yzw *= dyLamp.z;
+          else if (dyKey.w < 1.0) {
+            // down the hour's own light, to the floor or the far wall
+            vec3 L = max(dyDir.y, 0.05) == dyDir.y ? dyDir : normalize(vec3(dyDir.x, 0.05, dyDir.z));
+            float r = aS.y / L.y;
+            if (abs(L.x) > 1e-3) r = min(r, (${(HG.X - 2).toFixed(1)} + sign(L.x) * aS.x) / abs(L.x));
+            if (abs(L.z) > 1e-3) r = min(r, (${(HG.Z - 2).toFixed(1)} + sign(L.z) * aS.z) / abs(L.z));
+            p = aS.xyz - L * max(r, 0.0) * aT.x;
+            vT.yzw = mix(dyKey.rgb * 0.0042, aT.yzw, dyKey.w) * (aS.w > 1.5 ? 0.7 * smoothstep(0.0, 0.2, L.z) : 1.0);
+          }
+          vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
+          gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
         ${FOG_GLSL}
-        varying vec4 vT; varying float vF; varying vec3 vW; varying vec3 vN;
+        varying vec4 vT; varying float vF; varying vec3 vW;
         void main() {
-          vec3 v = normalize(cameraPosition - vW);
-          float face = pow(abs(dot(v, normalize(vN))), 1.3);
+          vec3 v = normalize(cameraPosition - vW), n = cross(dFdx(vW), dFdy(vW));
+          float face = pow(abs(dot(v, n / max(length(n), 1e-9))), 1.3);
           float fall = pow(max(1.0 - vT.x * 0.92, 0.0), vF);
           float d = length(vW - cameraPosition);
           float f = 1.0 - exp(-fogDensity * max(d - 8.0, 0.0));
@@ -202,5 +225,6 @@ function shafts(list: Beam[], a: Air): THREE.Mesh {
   m.renderOrder = 3;
   m.frustumCulled = false;
   m.userData.air = true;
+  m.userData.day = "none";
   return m;
 }

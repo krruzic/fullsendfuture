@@ -33,11 +33,13 @@ import { foldUniforms } from "./foldUniforms.ts";
 import { LightGrid } from "./lightGrid.ts";
 import { floorPaint } from "./floorPaint.ts";
 import { MAX_PROBES, PROBE_GLSL, type ProbeSet } from "./probes.ts";
-import { keysOf } from "./gfx/keys.ts";
+import { ownKeys } from "./gfx/keys.ts";
+import type { Day } from "./day/index.ts";
 import { MOMENT_U } from "./gfx/lit.ts";
 import { SCREEN_GLSL, SCREEN_NAMES, SCREEN_U } from "./gfx/screen.ts";
 import { GFX } from "./gfx/settings.ts";
-import { SHADOW_NAMES, SHADOW_U, shadowGlsl } from "./gfx/shadows.ts";
+import { keyGlsl, SHADOW_NAMES, SHADOW_U, shadowGlsl } from "./gfx/shadows.ts";
+import { lampSpots } from "./day/lamps.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
 
 const vert = /* glsl */ `
@@ -127,6 +129,7 @@ uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSw
 uniform sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
 uniform vec4 uPbr[${SLOTS}]; // roughness, metalness, roughness contrast, the texture's own mean roughness
 uniform float uMirror; uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
+uniform vec4 uDay; // by the hour (src/view/day): lamps lit at dusk, signs and windows
 uniform float uWarmNeutral; // theme warmNeutral: warm light reads warm on a strongly tinted surface (0 = off)
 flat varying float vMat; varying vec3 vEdge; flat varying vec2 vDir; varying vec3 vPos; varying vec3 vN; varying vec3 vCol;
 varying float vFog; varying vec2 vLm; varying vec3 vBnd; varying vec3 vTuv; flat varying vec3 vTint; flat varying vec2 vSpan; flat varying vec2 vCanv; flat varying float vShop;
@@ -438,6 +441,18 @@ void main() {
   vec2 dir = length(vDir) > 0.01 ? normalize(vDir) : vec2(0.0, 1.0);
   vec2 uv; vec3 T; vec3 B;
   bool side = abs(n.y) < 0.5;
+  // (a lens's tint says when it burns: lensHours() below)
+  vec3 tint = vTint;
+  float burns = 1.0;
+  if (m == 5 && vTint.r > 5.0) {
+    float turn = floor(vTint.r / 10.0) - 1.0;
+    tint.r = vTint.r - 10.0 * (turn + 1.0);
+    if (turn > 0.5) {
+      // each at its own moment of the dusk, with a stutter as it strikes
+      float x = (uDay.x * 1.12 - (turn - 0.5) / 9.0) * 16.0;
+      burns = clamp(x, 0.0, 1.0) * (x > 0.0 && x < 1.0 ? step(0.45, fract(time * 7.0 + turn * 0.37)) : 1.0);
+    }
+  }
   if (vTuv.z > 1.1 && vTuv.z < 1.4) {
     // a curved piece's own coordinates (a lathe's wrap): one sheet from its flat foot to its upright top
     uv = vec2(vTuv.x, -vTuv.y);
@@ -581,8 +596,8 @@ void main() {
     float g = uGlow[slot] * A.a;
     if (m == 8) g *= 0.55 + 0.9 * pow(fract(tuv.y * 0.333 + time * 1.4), 4.0);
     // (the chevrons in a deeper green: a pale one burns out to white)
-    emit += (m == 8 ? A.rgb * A.rgb * 1.5 : A.rgb) * g * (m == 8 ? ${glsl(2 * GLOW.boost)} : m == 5 ? ${glsl(2 * GLOW.lens)} : ${glsl(2 * GLOW.sign)}) * (uGlowTint > 0.5 ? vTint * 1.25 : vec3(1.0));
-    if (m == 5 && uLensTint > 0.5) emit *= vTint * vTint;
+    emit += (m == 8 ? A.rgb * A.rgb * 1.5 : A.rgb) * g * (m == 8 ? ${glsl(2 * GLOW.boost)} : m == 5 ? ${glsl(2 * GLOW.lens)} : ${glsl(2 * GLOW.sign)}) * (uGlowTint > 0.5 ? tint * 1.25 : vec3(1.0)) * (m == 5 ? burns : m == 8 ? 1.0 : uDay.y);
+    if (m == 5 && uLensTint > 0.5) emit *= tint * tint;
   }
   // a generated model (Prim "mesh"): its own albedo at its uvs (aTuv z = 2), no layer tint or normal map
   bool model = vTuv.z > 1.5;
@@ -598,13 +613,13 @@ void main() {
     nt = vec3(0.0, 0.0, 1.0);
     rough = 0.7;
     // (alpha under 1: lit parts, windows and screens)
-    emit = mt.rgb * (1.0 - mt.a) * ${glsl(1.4 * GLOW.model)};
+    emit = mt.rgb * (1.0 - mt.a) * uDay.y * ${glsl(1.4 * GLOW.model)};
   }
   // lamp lenses (Mat.Glow where the arena sets a lamp colour): a plain lit diffuser, brighter toward its middle
   bool lens = m == 5 && uLamp.a > 0.0;
-  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * ${glsl(GLOW.lens)} * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)) * (uLensTint > 0.5 ? vTint * vTint : vec3(1.0)); rough = 0.3; }
+  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * ${glsl(GLOW.lens)} * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)) * (uLensTint > 0.5 ? tint * tint : vec3(1.0)) * burns; rough = 0.3; }
   // colour: per-layer tint, macro brightness / dirt variation
-  alb *= model ? vTint : gOwn > 0.5 ? uTint[slot] : uTint[slot] * vTint;
+  alb *= model ? tint : gOwn > 0.5 ? uTint[slot] : uTint[slot] * tint;
   // a used arena wall (textures.json wallWear; the Stadium's painted panels): every panel its own fade, shade
   // gathering toward the foot (the floodlights are overhead), rubber scraped on at bumper height, clay thrown up
   // and dust settled along the foot, runs down from the cap
@@ -831,6 +846,9 @@ void main() {
     irr += e * s * mix(ng, max(dot(nw, L), 0.0), min(uLook.z, 1.0));
   }
   #endif
+  #ifdef BAREKEY
+  irr += uKeyC[0].rgb * lmExp * (1.0 - uKeyP[0].w) * max(dot(nw, uKeyP[0].xyz), 0.0) * ao * ao * 0.7;
+  #endif
   // (where the bake is all but black, under a deck or a pad: what bounces about there, so a floor is never a hole)
   irr += open * bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
   irr += open * fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
@@ -974,7 +992,7 @@ void main() {
     vec3 h = normalize(keyL[k] + v);
     float ra = max(rough, 0.3);
     float vh = 1.0 - max(dot(v, h), 0.0), vh2 = vh * vh;
-    col += min(keyE[k], vec3(6.0)) * (f0 + (1.0 - f0) * vh2 * vh2 * vh) * min(ggx(ra * ra, max(dot(nw, h), 0.0), nl, nv) * 3.14159 * nl, 5.0) * uLook.y * 0.4;
+    col += min(keyE[k], vec3(mix(2.2, 6.0, uDay.z))) * (f0 + (1.0 - f0) * vh2 * vh2 * vh) * min(ggx(ra * ra, max(dot(nw, h), 0.0), nl, nv) * 3.14159 * nl, 5.0) * uLook.y * 0.4;
   }
   #endif
   // pickups, blasts: their glow in whatever is glossy
@@ -1022,7 +1040,7 @@ void main() {
         float tn = max(max(lo.x, lo.y), max(lo.z, 0.0)), tf = min(min(hi.x, hi.y), min(hi.z, tw));
         open *= 1.0 - clamp((tf - tn) / 0.5, 0.0, 1.0);
       }
-      col += sc * band * fr * wet * smoothstep(60.0, 15.0, tw) * open;
+      col += sc * uDay.y * band * fr * wet * smoothstep(60.0, 15.0, tw) * open;
     }
   }
   // the key's glitter (themes.ts glint): a streak toward the moon on gloss, sparkles on snow and ice where it is lit
@@ -1048,12 +1066,52 @@ void main() {
   gl_FragColor = vec4(mix(col, fogCol + fogSun * sunward * sunward * sunward * sunward, fog), 1.0);
 }`;
 
+/** Which lamp a lens is of, and so when it burns: into its tint (red + 10: all day; + 20 .. 90: from its own moment of the
+ * dusk). Once an arena: its buffers are kept for a rematch. */
+function lensHours(def: ArenaDef, geo: THREE.BufferGeometry): void {
+  if (geo.userData.lenses) return;
+  geo.userData.lenses = true;
+  const mat = geo.getAttribute("aMat"),
+    tint = geo.getAttribute("aTint"),
+    pos = geo.getAttribute("position");
+  const L = lampSpots(def);
+  for (let i = 0; i < mat.count; i += 3) {
+    if (Math.floor(mat.getX(i) + 0.5) !== 5) continue;
+    const c = [0, 1, 2].map(
+      (k) => (pos.getComponent(i, k) + pos.getComponent(i + 1, k) + pos.getComponent(i + 2, k)) / 3,
+    );
+    let best = 1e9,
+      all = false,
+      turn = 1;
+    for (const l of L) {
+      const d = (l.p[0] - c[0]) ** 2 + (l.p[1] - c[1]) ** 2 + (l.p[2] - c[2]) ** 2;
+      if (d >= best) continue;
+      best = d;
+      all = l.all;
+      turn = 1 + (Math.abs(Math.round(l.p[0] * 7.3 + l.p[2] * 3.1 + l.p[1])) % 8);
+    }
+    // (a lens with no lamp near it is a sign, a strip, a marker: always lit)
+    if (best > 64) all = true;
+    for (let v = i; v < i + 3; v++) tint.setX(v, tint.getX(v) + 10 * (all ? 1 : 1 + turn));
+  }
+  tint.needsUpdate = true;
+}
+
 /** The arena shader with the scene passes that are on (src/view/gfx); `keys`: how many key lights are drawn live. */
 function passes(src: string, keys: number, none = false): string {
   const s = none ? 0 : GFX.shadows,
     screen = none ? 0 : GFX.refl ? 2 : GFX.ao ? 1 : 0;
-  const head = `#define SHADOWS ${s}\n#define KEYS ${s ? keys : 0}\n#define SCREEN ${screen}\n`;
-  return head + src.replace("//@PASSES", `${s ? shadowGlsl(s) : ""}\n${screen ? SCREEN_GLSL : ""}`);
+  // (the plainer shader has no shadow map: a sun with none, as far as the spot is open)
+  const live = none ? 0 : keys,
+    bare = none && keys > 0;
+  const head = `#define SHADOWS ${s}\n#define KEYS ${live}\n#define SCREEN ${screen}\n`;
+  return (
+    head +
+    src.replace(
+      "//@PASSES",
+      `${s ? shadowGlsl(s) : live ? keyGlsl : bare ? "#define BAREKEY\nuniform vec4 uKeyP[2]; uniform vec4 uKeyC[2];" : ""}\n${screen ? SCREEN_GLSL : ""}`,
+    )
+  );
 }
 
 /** The arena until its textures are in (seconds, on a slow line): its own colours in its baked light, once that is there,
@@ -1061,7 +1119,7 @@ function passes(src: string, keys: number, none = false): string {
 const waitFrag = /* glsl */ `
 uniform vec3 ambient; uniform vec3 fill; uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
 uniform sampler2D tLm; uniform float lmOn; uniform float lmRange; uniform float lmExp; uniform sampler2D tNoise;
-uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
+uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2];
 flat varying float vMat; varying vec3 vPos; varying vec3 vN; varying vec3 vCol; flat varying vec3 vTint; varying float vFog; varying vec2 vLm; varying vec3 vEdge;
 void main() {
   vec3 n = normalize(vN);
@@ -1074,6 +1132,8 @@ void main() {
   vec4 lm = texture2D(tLm, vLm);
   vec3 irr = lmOn > 0.5 ? lm.rgb * lm.a * lmRange * lmExp : ambient * (0.75 + 0.25 * n.y) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
   // (enough to drive by: with no light map yet every wall and floor has to be seen for what it is)
+  // (the hour's sun, where the map leaves it out)
+  irr += uKeyC[0].rgb * lmExp * (1.0 - uKeyP[0].w) * max(dot(n, uKeyP[0].xyz), 0.0) * 0.6;
   irr += fill * (0.8 + 0.4 * n.y) + (lmOn > 0.5 ? 0.15 : 1.1) * (0.65 + 0.35 * n.y);
   for (int i = 0; i < 4; i++) {
     vec3 d = vPos - uCar[i].xyz;
@@ -1159,7 +1219,7 @@ function shopRowMap(arena: Arena, wallX: number, name: string): THREE.DataTextur
 export function fetchArena(def: ArenaDef, gl: THREE.WebGLRenderer): void {
   const name = texName(def.theme ?? def.name);
   if (hasTextures(name)) void loadArenaArrays(gl, name).catch(() => undefined);
-  fetchLightmap(def.name, 2048, GFX.shadows > 0 && keysOf(def).length > 0);
+  fetchLightmap(def.name, 2048, GFX.shadows > 0 && ownKeys(def).length > 0);
 }
 
 export interface ArenaMesh {
@@ -1178,12 +1238,30 @@ export interface ArenaMesh {
     picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[],
     booms: { pos: THREE.Vector3; k: number; y: THREE.Vector2 }[],
   ): void;
+  /** The hour's light into the shader's own numbers (src/view/day). */
+  daily(): void;
   /** The scene passes were switched (src/view/gfx/settings.ts): the light map and the shader that go with them. */
   repass(): Promise<void>;
 }
 
 /** The uniforms written in place while a battle runs; the others are sent again only when their value is replaced
  * (src/view/submit.ts UniformsOnce). A new per-frame uniform has to be named here. */
+const DAILY = [
+  "fill",
+  "bounce",
+  "skyTop",
+  "skyHor",
+  "fogCol",
+  "fogDensity",
+  "fogSun",
+  "fogSunDir",
+  "uDay",
+  "uHead",
+  "uGlint",
+  "uGlintC",
+  "uFlare",
+  "uSweepC",
+];
 const LIVE = [
   "uShowC",
   "uScrC",
@@ -1202,15 +1280,17 @@ const LIVE = [
  * of the finished arena, after its shader is compiled. */
 const KEPT = new Set([...LIVE, "time", "uEnvN", "uEnvLo", "uEnvHi", "uEnvP"]);
 
-export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer): ArenaMesh {
+export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer, day: Day | null = null): ArenaMesh {
   arenaImages(arena.def.name);
   const built = arenaGeo(arena.def);
   const geo = arenaGeometry(built);
+  if (day) lensHours(arena.def, geo);
   const grid = new LightGrid(geo.boundingBox!);
   const u = {
     ambient: { value: lin(th.hemiSky).multiplyScalar(th.ambient) },
     fill: { value: lin(th.fillColor).multiplyScalar(th.fill) },
     bounce: { value: bounceOf(th) },
+    uDay: { value: new THREE.Vector4(1, 1, 1, 1) },
     uWarmNeutral: { value: th.warmNeutral ?? 0 },
     neonA: { value: lin(th.neonA) },
     skyTop: { value: lin(th.skyTop) },
@@ -1364,6 +1444,8 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     u.uSweepC.value.set(c.r, c.g, c.b, k.reach);
     u.uSweepO.value.set((k.off * Math.PI) / 180, 0);
   }
+  const sweep = th.beacons && !LITE_PROPS() ? lin(th.beacons.color).multiplyScalar(th.beacons.power) : null;
+  const head = u.uHead.value.clone();
   const showTmp: [number, number, number] = [0, 0, 0];
   const name = texName(arena.def.theme ?? arena.def.name);
   let loaded: Promise<unknown> = Promise.resolve();
@@ -1374,12 +1456,44 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
       const sh = th.show;
       if (sh)
         u.uShowC.value.forEach((c, i) => {
-          if (sh.pos[i]) c.fromArray(showColor(sh, i, time, showTmp)).multiplyScalar(sh.power);
+          if (sh.pos[i])
+            c.fromArray(showColor(sh, i, time, showTmp)).multiplyScalar(sh.power * (day ? day.S.lamps : 1));
         });
     },
     loaded: Promise.resolve(),
     lightmap: null,
     repass: () => Promise.resolve(),
+    daily: () => {
+      if (!day) return;
+      const S = day.S;
+      const set = (k: "fill" | "bounce" | "skyTop" | "skyHor" | "fogCol" | "fogSun", c: THREE.Color) =>
+        u[k].value.copy(c);
+      set("fill", S.fill);
+      set("bounce", S.under);
+      set("skyTop", S.dome.cloudSky);
+      set("skyHor", S.haze);
+      set("fogCol", S.fog);
+      set("fogSun", S.fogSun);
+      u.fogSunDir.value.copy(S.key.dir);
+      u.fogDensity.value = S.fogDensity;
+      u.uDay.value.set(S.lamps, S.signs, S.sig, 1);
+      u.uHead.value.copy(head).multiplyScalar(S.head);
+      MOMENT_U.uHead.value.copy(u.uHead.value);
+      if (th.glint) {
+        const g = u.uGlint.value,
+          c = S.key.color,
+          l = Math.max(0.3 * c.r + 0.5 * c.g + 0.2 * c.b, 1e-3);
+        g.set(
+          S.key.dir.x,
+          S.key.dir.y,
+          S.key.dir.z,
+          th.glint.power * Math.min(1, l * 1.2) * (S.sig + (1 - S.sig) * 0.7),
+        );
+        u.uGlintC.value.set(c.r / l, c.g / l, c.b / l, th.glint.lit);
+      }
+      if (th.flare) u.uFlare.value.w = th.flare.power * (0.25 + 0.75 * S.lamps);
+      if (sweep) u.uSweepC.value.set(sweep.r * S.beams, sweep.g * S.beams, sweep.b * S.beams, th.beacons!.reach);
+    },
     setProbes: (set) => {
       u.uEnvN.value = set?.n ?? 0;
       u.tEnv.value = set?.tex ?? null;
@@ -1487,7 +1601,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
           w = THREE.MathUtils.smoothstep(tt - Math.floor(tt), 0.86, 1);
         const c = cols[i].clone().lerp(cols[(i + 1) % cols.length], w);
         // (the picture flickers a little as its highlights move)
-        const fl = 0.92 + 0.08 * Math.sin(time * 2.3);
+        const fl = (0.92 + 0.08 * Math.sin(time * 2.3)) * (day ? day.S.signs : 1);
         u.uScrC.value.set(c.r * fl, c.g * fl, c.b * fl, sc.minY);
       };
       // the same light on whatever stands in front of the screen (cars: src/view/arenaLights.ts)
@@ -1531,11 +1645,12 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     }
   }
   MOMENT_U.uHead.value.copy(u.uHead.value);
-  const keys = keysOf(arena.def).length;
+  const keys = ownKeys(arena.def).length;
   const light = async (): Promise<void> => {
-    const lm = await loadLightmap(arena, built, GFX.shadows > 0 && keys > 0);
+    const lm = await loadLightmap(arena, built, GFX.shadows > 0 && keys > 0, day?.S ?? null);
     am.lightmap = lm;
     if (!lm) return;
+    if (gl && day) lm.mix?.whole(gl, day.S);
     MOMENT_U.uLitK.value.x = lm.exposure;
     u.tLm.value = lm.tex;
     u.lmOn.value = 1;
@@ -1574,7 +1689,10 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     uniforms: u,
     vertexColors: true,
   });
-  material.userData.live = LIVE;
+  // (what follows the hour stays a uniform, and is sent every frame)
+  const live = day ? [...LIVE, ...DAILY] : LIVE;
+  const kept = day ? new Set([...KEPT, ...DAILY]) : KEPT;
+  material.userData.live = live;
   const mesh = new THREE.Mesh(geo, material);
   mesh.matrixAutoUpdate = false;
   am.mesh = mesh;
@@ -1597,7 +1715,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
       ["tProps", u.propsOn.value > 0],
       ["tWet", u.uWet.value.x > 0],
     ].flatMap(([k, on]) => (on ? [] : [k as string]));
-    material.fragmentShader = NOFOLD ? src : foldUniforms(src, u, KEPT, none);
+    material.fragmentShader = NOFOLD ? src : foldUniforms(src, u, kept, none);
     material.needsUpdate = true;
   };
   // (it did not link: without the scene passes; then the one that never fails, and the arena is there, if plain)

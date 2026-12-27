@@ -84,7 +84,8 @@ function coneOf(p: V3, at: V3, angle: number, power: number): Cone {
   };
 }
 
-export function keysOf(def: ArenaDef): KeyLight[] {
+/** An arena's own key lights: with a day and a night, those of its designed look (day/state.ts has the hour's). */
+export function ownKeys(def: ArenaDef): KeyLight[] {
   const L = lightsOf(def);
   if (L.key) {
     const heads = new Map<string, KeyLight>();
@@ -165,6 +166,24 @@ export function lampAt(l: Lamp, p: THREE.Vector3): number {
     k *= l.cone.power * t * t * (3 - 2 * t);
   }
   return (0.3 * l.color.r + 0.5 * l.color.g + 0.2 * l.color.b) * k;
+}
+
+/** Whether one of those boxes is in the way from `p` toward `d`. */
+export function blockersIn(def: ArenaDef, p: { x: number; y: number; z: number }, d: THREE.Vector3): boolean {
+  const o = [p.x, p.y, p.z],
+    v = [d.x, d.y, d.z];
+  return (lightsOf(def).blockers ?? []).some((b) => {
+    let near = 0,
+      far = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const inv = 1 / (v[k] || 1e-9),
+        a = (b.p[k] - b.s[k] / 2 - o[k]) * inv,
+        z = (b.p[k] + b.s[k] / 2 - o[k]) * inv;
+      near = Math.max(near, Math.min(a, z));
+      far = Math.min(far, Math.max(a, z));
+    }
+    return near <= far;
+  });
 }
 
 /** The bake's extra shadow casters (Melee's roof) as a mesh of boxes, or null. */

@@ -2,7 +2,7 @@
 // that section's rows as a match card, and a side panel with what the selection does. Video: quality presets
 // (render scale for weaker PCs), fullscreen. Audio: master, effects, music. Controls: every connected device's
 // bindings, a guided remap (press each action's button in turn, hold to skip) and reset. The cheats moved to the
-// battle setup's rulebook (mutators). Everything saves at once. On a touchscreen a fourth section, TOUCH: auto-gas,
+// battle setup's rulebook (mutators). Everything saves at once. On a touchscreen a fourth section, TOUCH: layout, auto-gas,
 // left-handed, button size and opacity (src/app/touchMap.ts).
 import { FAMILY_NAME } from "@kindling/input";
 import type { Action } from "../../app/controls.ts";
@@ -13,6 +13,7 @@ import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
 import { aaName, aaStep, BRIGHTNESS, brightnessName, passesOf, QUALITY } from "../setup.ts";
 import { LEVELS, type Level } from "../../view/gfx/settings.ts";
+import { HintBar, type Hint } from "../hints.ts";
 import { uiSound } from "../sfx.ts";
 import { touchCapable } from "../../app/mobile.ts";
 
@@ -42,13 +43,14 @@ export class OptionsScreen implements Screen {
   readonly el = h("div", "opts");
   private section: Section = "VIDEO";
   private menu: ListMenu;
-  private noteT = h("div", "t");
+  private noteT = h("div", "t ml");
   private noteS = h("div", "s ml");
   private binds = h("div", "binds");
   private devIndex = 0;
   private bindKey = "";
   private tabs = h("div", "tabs");
   private tabKey = "";
+  private hints = new HintBar("foot");
 
   constructor(private fe: FrontEnd) {
     const S = () => fe.save.settings;
@@ -180,6 +182,16 @@ export class OptionsScreen implements Screen {
       hidden: only("TOUCH"),
     });
     items.push(
+      {
+        label: "Layout",
+        value: () => (S().touchClassic ? "CLASSIC" : "STICK"),
+        change: () => {
+          S().touchClassic = !S().touchClassic;
+          save();
+          this.describe();
+        },
+        hidden: only("TOUCH"),
+      },
       flag("touchAutoGas", "Auto-gas"),
       flag("touchLefty", "Left-handed"),
       step("touchSize", ui.phone ? "Size" : "Button size"),
@@ -192,6 +204,7 @@ export class OptionsScreen implements Screen {
       this.tabs,
       h("div", "body", this.menu.el),
       h("div", "side", h("div", "k", "What this does"), this.noteT, this.noteS, this.binds),
+      this.hints.el,
     );
     this.describe();
   }
@@ -232,8 +245,10 @@ export class OptionsScreen implements Screen {
           ? ["Levels", "Effects covers the battle and the menus; music is the menu and battle music."]
           : sec === "TOUCH"
             ? [
-                "Touch controls",
-                "Left thumb steers anywhere on the left; GAS in the right corner with BRAKE, SLIDE and FIRE round it: slide your thumb from GAS onto FIRE or SLIDE and the gas stays down. Auto-gas holds the gas for you: BRAKE overrides it. Left-handed mirrors everything.",
+                this.fe.save.settings.touchClassic ? "Classic: separate buttons" : "Stick: one thumb drives",
+                this.fe.save.settings.touchClassic
+                  ? "The left thumb only steers; GAS in the right corner with BRAKE, SLIDE and FIRE round it: slide your thumb from GAS onto FIRE or SLIDE and the gas stays down. Auto-gas holds the gas for you: BRAKE overrides it. Left-handed mirrors everything."
+                  : "Put your left thumb down anywhere on the left: forward is gas, back is brake and reverse, sideways steers. FIRE is in the right corner; the button beside it slides on the ground and opens your wings in the air. Auto-gas drives by itself: pull back to brake. Left-handed mirrors everything.",
               ]
             : [
                 "Pads and keys",
@@ -309,12 +324,7 @@ export class OptionsScreen implements Screen {
     fe.setAccent(SIGNAL);
     fe.segment("SEG 05", "SET-UP DESK");
     fe.ticker.show(true);
-    fe.ticker.set("SET-UP", [
-      `${fe.btn("prev")} / ${fe.btn("next")} change section`,
-      "Left / right change a value",
-      `${fe.btn("back")} back to the rundown`,
-      ...sponsorItemsShort(),
-    ]);
+    fe.ticker.set("SET-UP", ["Everything here is saved at once", ...sponsorItemsShort()]);
     this.menu.render();
     this.describe();
   }
@@ -323,8 +333,29 @@ export class OptionsScreen implements Screen {
     this.fe.input.cancelRemap();
   }
 
+  /** What the buttons do on the highlighted row (nothing but the pressed button counts during a remap). */
+  private drawHints(): void {
+    const fe = this.fe;
+    if (fe.input.session) return this.hints.set(fe, [], "Press the button for each action · hold one to skip");
+    const it = this.menu.cur.item;
+    const row: Hint[] = it.toggle
+      ? [[["x", "ok"], it.toggle() ? "off" : "on"]]
+      : it.activate
+        ? [
+            [
+              "ok",
+              it.label === "Remap" ? "start the remap" : it.label === "Reset to defaults" ? "reset" : "look for pads",
+            ],
+          ]
+        : it.label === "Device" && fe.input.deviceList().length < 2
+          ? []
+          : [["x", "change"]];
+    this.hints.set(fe, [...row, [["prev", "next"], "section"], ["back", "back"]]);
+  }
+
   update(_dt: number, n: Nav): void {
     this.drawTabs();
+    this.drawHints();
     if (this.section === "CONTROLS") {
       this.drawBinds();
       this.menu.render();

@@ -4,19 +4,22 @@
 // distance fields (Dijkstra over the reversed edges), cached per goal node: a bot just walks downhill.
 // Air-only places (decks with no ramp) have no path: field value Infinity.
 // Boost pads and boost ramps are one-way: no edge runs against a strip's arrows, edges along them are cheap, a
-// boost ramp's wedge is entered from its foot only and leaves as one launch edge to where its flight (the ramp's own
-// launch speed, whatever the approach) comes down; `ramps` / `rampOf` let a driver line up on its axis.
+// boost ramp's wedge is entered from its foot only and leaves as one launch edge to where its flight (at a
+// driver's usual approach speed) comes down; `ramps` / `rampOf` let a driver line up on its axis.
 import * as dm from "./dmath.ts";
 import type { CollisionWorld } from "./collide.ts";
 import { Surface } from "./collide.ts";
 import type { V3 } from "./math.ts";
 
 const CELL = 3;
+/** m/s a driver's approach (~20 m/s) adds to a boost ramp's launch speed (tuning boost.ramp.carry). */
+const RAMP_CARRY = 4;
 const CLEAR_UP = 2.2;
 const SLOPE = 0.75;
 const MAX_DROP = 26;
 const DOWN = { x: 0, y: -1, z: 0 };
 const UP = { x: 0, y: 1, z: 0 };
+const PROBES = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [dm.sin((k * Math.PI) / 4) * 4, dm.cos((k * Math.PI) / 4) * 4]);
 
 /** A built grid as plain arrays, to hand from one thread to another (src/view/arenaGeo.ts builds it in the arena
  * worker): everything the constructor works out. */
@@ -43,7 +46,8 @@ export class NavGrid {
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly z: Float32Array;
-  /** 1 = near a wall (cost more, bots keep off them), 2 = ice. */
+  /** 1 = near a wall (cost more, bots keep off them), 2 = ice, 4 = beside a pit, 8 = beside a drop to a floor below
+   * (no extra cost: bot.ts keeps both sides of the car on the deck there). */
   readonly flags: Uint8Array;
   readonly count: number;
   /** Nodes per grid cell. */
@@ -124,7 +128,12 @@ export class NavGrid {
           xs.push(px);
           ys.push(fy);
           zs.push(pz);
-          fl.push((near ? 1 : 0) | (hit.surface === Surface.Ice ? 2 : 0));
+          // (beside a pit: nothing at all under a spot 4 m off)
+          const pit = PROBES.some(([ox, oz]) => {
+            const o = { x: px + ox, y: fy + 0.8, z: pz + oz };
+            return world.clear({ x: px, y: fy + 0.8, z: pz }, o) && !world.raycast(o, DOWN, 12);
+          });
+          fl.push((near ? 1 : 0) | (hit.surface === Surface.Ice ? 2 : 0) | (pit ? 4 : 0));
           (nxs.push(hit.normal.x), nys.push(hit.normal.y), nzs.push(hit.normal.z));
           const boost = hit.surface === Surface.Pad || hit.surface === Surface.Launch;
           const dx = boost ? world.dirs[hit.tri * 2] : 0,
@@ -140,6 +149,23 @@ export class NavGrid {
     this.z = Float32Array.from(zs);
     this.flags = Uint8Array.from(fl);
     this.cellNodes = cellLists.map((l) => Int32Array.from(l));
+    for (let r = 1; r < this.rows - 1; r++)
+      for (let c = 1; c < this.cols - 1; c++)
+        for (const a of this.cellNodes[r * this.cols + c]) {
+          let drop = false;
+          for (let k = 0; k < 9 && !drop; k++) {
+            const near = this.cellNodes[(r + Math.floor(k / 3) - 1) * this.cols + c + (k % 3) - 1];
+            let on = false,
+              low = false;
+            for (const b of near) {
+              const dy = this.y[b] - this.y[a];
+              if (Math.abs(dy) < 3.2) on = true;
+              else if (dy < 0) low = true;
+            }
+            drop = low && !on;
+          }
+          if (drop) this.flags[a] |= 8;
+        }
     // edges
     const from: number[] = [],
       to: number[] = [],
@@ -226,7 +252,7 @@ export class NavGrid {
       }
     }
     // boost ramps (the wedges' top faces): one launch edge each, from the nodes on the strip and before its foot to
-    // where the launch comes down (ballistic at the ramp's speed along its slope)
+    // where the launch comes down (ballistic along its slope at the speed a driver's usual approach leaves it at)
     this.rampOf = new Int16Array(this.count).fill(-1);
     const seenLip = new Set<string>();
     const V = world.verts;
@@ -254,7 +280,8 @@ export class NavGrid {
       const run = Math.abs((V[t * 9 + lo * 3] - lip.x) * dir.x + (V[t * 9 + lo * 3 + 2] - lip.z) * dir.z);
       const foot = { x: lip.x - dir.x * run, y: bot, z: lip.z - dir.z * run };
       let p = { x: lip.x, y: lip.y + 0.8, z: lip.z };
-      let vel = { x: dir.x * cos * speed, y: sin * speed, z: dir.z * cos * speed };
+      const v0 = speed + RAMP_CARRY;
+      let vel = { x: dir.x * cos * v0, y: sin * v0, z: dir.z * cos * v0 };
       let land = -1;
       for (let k = 0; k < 120 && land < 0; k++) {
         const np = { x: p.x + vel.x * 0.05, y: p.y + vel.y * 0.05, z: p.z + vel.z * 0.05 };
@@ -263,8 +290,14 @@ export class NavGrid {
         const l = dm.hypot(d.x, d.y, d.z);
         const hit = world.raycast(p, { x: d.x / l, y: d.y / l, z: d.z / l }, l);
         if (hit) {
-          if (hit.normal.y > 0.7) land = this.nearest(hit.point, 1, 1);
-          break;
+          if (hit.normal.y > 0.7) {
+            land = this.nearest(hit.point, 1, 1);
+            break;
+          }
+          // (into a wall: a metre back off it, then straight down)
+          p = { x: hit.point.x - dir.x, y: hit.point.y, z: hit.point.z - dir.z };
+          vel = { x: 0, y: Math.min(0, vel.y), z: 0 };
+          continue;
         }
         p = np;
       }
@@ -351,9 +384,26 @@ export class NavGrid {
     return Math.abs(b.y - prev) <= maxStep;
   }
 
+  /** Floor under both sides of a car (half its width out) all the way from a to b: no wheel over an edge. */
+  sides(a: V3, b: V3, half: number): boolean {
+    const l = dm.hypot(b.x - a.x, b.z - a.z) || 1;
+    const px = (-(b.z - a.z) / l) * half,
+      pz = ((b.x - a.x) / l) * half;
+    const n = Math.ceil(l / 1.5);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const x = a.x + (b.x - a.x) * t,
+        y = Math.max(a.y, b.y) + 0.5,
+        z = a.z + (b.z - a.z) * t;
+      for (const s of [-1, 1])
+        if (!this.world.raycast({ x: x + px * s, y, z: z + pz * s }, DOWN, Math.abs(a.y - b.y) + 1.5)) return false;
+    }
+    return true;
+  }
+
   private edgeCost(a: number, b: number, d: number): number {
     const f = this.flags[a] | this.flags[b];
-    return d * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1);
+    return d * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1);
   }
 
   pos(i: number): V3 {
@@ -380,6 +430,27 @@ export class NavGrid {
             if (d < bestD) [best, bestD] = [n, d];
           }
         }
+    return best;
+  }
+
+  /**
+   * An item hung in a jump line (Melee's repair in the gantry gap): the lip whose launch passes through p, or -1 when
+   * p stands over a floor of its own that a car can drive to it on.
+   */
+  through(p: V3): number {
+    const under = this.nearest(p, 1.6, 1);
+    if (under >= 0 && p.y - this.y[under] < 2) return -1;
+    let best = -1,
+      bestD = 1.6;
+    for (const l of this.lips) {
+      const dx = p.x - this.x[l.node],
+        dz = p.z - this.z[l.node],
+        dy = p.y - this.y[l.node];
+      const on = dx * l.dir.x + dz * l.dir.z,
+        off = Math.abs(dx * l.dir.z - dz * l.dir.x);
+      if (on < 3 || on > 14 || dy < 1 || dy > 4) continue;
+      if (off < bestD) [best, bestD] = [l.node, off];
+    }
     return best;
   }
 

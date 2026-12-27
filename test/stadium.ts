@@ -27,6 +27,33 @@ export function stadiumTests(test: T, ok: Ok): void {
       );
     }
   });
+  test("stadium: the line through the hoop, both ways: any run flies it and takes the repair", () => {
+    for (const [z, yaw, v] of [
+      [-78, 0, 0],
+      [-78, 0, 30],
+      [-12, 0, 8],
+      [104, 180, 0],
+      [104, 180, 25],
+    ]) {
+      const w = new World({
+        arena: BATTLE_ARENAS.stadium,
+        players: [{ team: 0 }],
+        seed: 1,
+        tuning: defaultTuning(),
+      });
+      const b = w.cars[0].body;
+      const s = yaw ? -1 : 1;
+      b.pos = { x: 0, y: z === -12 ? 6 : 1, z };
+      b.q = yaw ? { x: 0, y: 1, z: 0, w: 0 } : { x: 0, y: 0, z: 0, w: 1 };
+      b.vel = { x: 0, y: 0, z: s * v };
+      let got = false;
+      for (let i = 0; i < 60 * 7 && !got; i++) {
+        w.step([{ ...IDLE, throttle: 1 }]);
+        got = w.events.some((e) => e.type === "pickup" && e.kind === "repair");
+      }
+      ok(got, `from z ${z} at ${v} m/s the car misses the hoop's repair`);
+    }
+  });
   test("stadium: the crowd cheers a kill near it and the hoop jump", () => {
     const w = new World({
       arena: BATTLE_ARENAS.stadium,
@@ -50,11 +77,11 @@ export function stadiumTests(test: T, ok: Ok): void {
     crowd.update(w);
     ok(crowd.level(Math.PI / 2) > 0.9, "east stands not up for the kill");
     ok(crowd.level(-Math.PI / 2) < 0.3, "west stands up for a kill across the bowl");
-    // through the hoop (z 40, 10.5 m up) heading north
+    // through the hoop (z 40, 12.5 m up) heading north
     const c = w.cars[0];
-    c.body.pos = { x: 0, y: 10.5, z: 39 };
+    c.body.pos = { x: 0, y: 12.5, z: 39 };
     crowd.update(w);
-    c.body.pos = { x: 0, y: 10.5, z: 41 };
+    c.body.pos = { x: 0, y: 12.5, z: 41 };
     crowd.update(w);
     ok(crowd.level(0) > 1, "north end not up for the hoop jump");
   });

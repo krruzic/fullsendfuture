@@ -8,6 +8,7 @@
 // pulls out; three landmarks (the pyramid, the stepped deco tower, the TV mast on the far hill) and the far skyline.
 import * as THREE from "three";
 import type { EnvCtx, Surround } from "../surround.ts";
+import { WALL_BUILDINGS, wallAt, wallTop } from "../../sim/arenas/downtownWall.ts";
 import type { Board } from "../billboards.ts";
 import {
   Builder,
@@ -159,6 +160,12 @@ export function downtownTowerRoofs(fog: V3, density: number): THREE.Mesh[] {
         sub: 40,
       });
   }
+  // and on the street wall's buildings
+  WALL_BUILDINGS.forEach((q, i) => {
+    if (!q.tank) return;
+    const [x, z] = wallAt(q.side, (q.a + q.b) / 2 + 3, -4.4);
+    waterTower(b, x, wallTop(q), z, rng(40 + i), { r: 2.1, lamps });
+  });
   return b.meshes(envMaterial({ fog, haze: lin("#6e5c8c"), density: density * 0.7 }, { value: 0 }));
 }
 

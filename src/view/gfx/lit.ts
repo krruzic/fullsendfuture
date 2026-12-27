@@ -35,14 +35,12 @@ vec3 litKey(int k, vec3 p, vec3 n, out vec3 L) {
 const BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(
   "getDirectionalLightInfo( directionalLight, directLight );",
   `getDirectionalLightInfo( directionalLight, directLight );
-		if (uKeyN > 0) {
-			vec3 L;
-			directLight.color = litKey(0, litP, litN, L);
-			directLight.direction = mat3(viewMatrix) * L;
-		}`,
+		if (uKeyN > 0) directLight.color = vec3(0.0); // (the arena's own key instead, below)`,
 );
-if (!BEGIN.includes("litKey")) throw new Error("three.js changed lights_fragment_begin: src/view/gfx/lit.ts");
+if (!BEGIN.includes("uKeyN")) throw new Error("three.js changed lights_fragment_begin: src/view/gfx/lit.ts");
 
+/** Every light that moves or has a shadow, through one call of the material's lighting: written out once for each kind
+ * it made a car's shader the dearest to compile of all. */
 const LIGHTS = /* glsl */ `
 vec3 litP = cameraPosition - vViewPosition * mat3(viewMatrix), litN = normalize(normal * mat3(viewMatrix));
 ${BEGIN}
@@ -50,41 +48,34 @@ ${BEGIN}
 {
   IncidentLight at;
   at.visible = true;
-  if (uKeyN > 1) {
-    vec3 L;
-    at.color = litKey(1, litP, litN, L);
-    at.direction = mat3(viewMatrix) * L;
-    RE_Direct( at, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-  }
-  // (only the light's direct part: these are bright and near, and every one of them moves)
-  for (int i = 0; i < 4; i++) {
-    if (uBoom[i].w > 0.0 && litP.y > uBoomY[i].x && litP.y < uBoomY[i].y) {
-      vec3 d = uBoom[i].xyz - litP;
-      float r = length(d);
-      at.color = vec3(1.0, 0.55, 0.22) * min(uBoom[i].w * 0.9 / (1.0 + r * r * 0.02) * smoothstep(40.0, 4.0, r), 3.0) * 3.14159265;
-      at.direction = mat3(viewMatrix) * (d / max(r, 0.01));
-      if (r < 40.0) RE_Direct( at, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-    }
-    if (uCar[i].w > 0.0) {
-      vec3 d = litP - uCar[i].xyz;
-      float r = length(d);
-      vec3 u = d / max(r, 0.01);
-      float ca = dot(u, uCarF[i]);
-      if (ca > 0.7 && r < 60.0) {
-        float a = smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r);
-        at.color = min(uHead * a * 0.05, vec3(1.6)) * 3.14159265;
-        at.direction = mat3(viewMatrix) * -u;
-        RE_Direct( at, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  // 2 keys, 4 blasts, 4 cars' headlights, 8 pickups (uTaps[0] is only there so that nobody unrolls this)
+  for (int j = 0; j < min(18, uTaps[0] + 18); j++) {
+    vec3 L = vec3(0.0), c = vec3(0.0);
+    if (j < 2) {
+      if (j < uKeyN) c = litKey(j, litP, litN, L);
+    } else if (j < 6) {
+      vec4 b = uBoom[j - 2];
+      vec2 y = uBoomY[j - 2];
+      if (b.w > 0.0 && litP.y > y.x && litP.y < y.y) {
+        L = b.xyz - litP;
+        float r = length(L);
+        c = vec3(1.0, 0.55, 0.22) * min(b.w * 0.9 / (1.0 + r * r * 0.02) * smoothstep(40.0, 4.0, r), 3.0);
       }
+    } else if (j < 10) {
+      vec4 h = uCar[j - 6];
+      L = h.xyz - litP;
+      float r = length(L), ca = dot(-L, uCarF[j - 6]) / max(r, 0.01);
+      if (h.w > 0.0 && ca > 0.7)
+        c = min(uHead * (smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r) * 0.05), vec3(1.6));
+    } else {
+      vec4 q = uPick[j - 10];
+      L = q.xyz - litP;
+      float a = max(1.0 - length(L) / max(q.w, 0.001), 0.0);
+      if (q.w > 0.0) c = uPickC[j - 10] * a * a;
     }
-  }
-  for (int i = 0; i < 8; i++) {
-    vec3 d = uPick[i].xyz - litP;
-    float r = length(d);
-    if (r >= uPick[i].w) continue;
-    float a = 1.0 - r / uPick[i].w;
-    at.color = uPickC[i] * a * a * 3.14159265;
-    at.direction = mat3(viewMatrix) * (d / max(r, 0.01));
+    if (c.r + c.g + c.b <= 0.0) continue;
+    at.color = j < 2 ? c : c * 3.14159265;
+    at.direction = mat3(viewMatrix) * (L / max(length(L), 0.01));
     RE_Direct( at, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   }
 }
@@ -109,16 +100,22 @@ export function litBy(m: THREE.Material): void {
   m.userData.lit = true;
   const own = m.onBeforeCompile,
     key = m.customProgramCacheKey.call(m);
+  let plain = false;
+  m.userData.degrade = () => {
+    if (plain || !GFX.shadows) return false;
+    plain = m.needsUpdate = true;
+    return true;
+  };
   m.onBeforeCompile = (sh, gl) => {
     own.call(m, sh, gl);
-    if (!GFX.shadows) return;
+    if (!GFX.shadows || plain) return;
     Object.assign(sh.uniforms, SHADOW_U, SCREEN_U, MOMENT_U);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${shadowGlsl(GFX.shadows)}\n${SCREEN_GLSL}\n${HEAD}`)
+      .replace("#include <common>", `#include <common>\n${shadowGlsl(1)}\n${SCREEN_GLSL}\n${HEAD}`)
       .replace("#include <lights_fragment_begin>", LIGHTS)
       .replace("#include <aomap_fragment>", OCCLUDE);
   };
-  m.customProgramCacheKey = () => `${key}|${GFX.shadows}`;
+  m.customProgramCacheKey = () => `${key}|${plain ? 0 : GFX.shadows}`;
   m.needsUpdate = true;
   m.addEventListener("dispose", () => known.delete(m));
 }

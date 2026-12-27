@@ -257,6 +257,44 @@ float bldgS(float shop) {
   return fract(b) > 0.25 && h21(vec2(bi, vSpan.x)) < 0.35 ? bi + 1.0 : bi;
 }
 
+// a whole building on a face of its own (textures.json skins "kind"; src/sim/arenas/downtownWall.ts): one grid of
+// openings, the prim's tint its brick. ty 1 tenement, 2 blind gable, 3 warehouse (its layers follow the tenement's:
+// lit window, dark window, loading door)
+float gOwn = 0.0;
+void building(float L, float ty, float W, vec2 id, vec2 f, float vy, float nV, float ch, float cw, float h, vec2 t, vec2 gx, vec2 gy, out vec4 A, out vec3 N) {
+  gOwn = 1.0;
+  float rb = h21(vSpan * 0.37 + 3.0);
+  float g0 = abs(vPos.x) > uGnd.x ? (vPos.z < uGnd.y ? uGndY.z : uGndY.w) : (vPos.z < uGnd.z ? uGndY.x : uGndY.y);
+  bool gnd = abs(id.y - floor(g0 / ch + 0.01)) < 0.5;
+  bool blind = W < 5.5 || (ty > 1.5 && ty < 2.5);
+  float k = 0.0;
+  if (!blind && id.y < nV - 0.5) {
+    float share = 0.3 + 0.35 * rb;
+    if (gnd) k = ty > 2.5 && h < 0.45 ? 8.0 : 0.0;
+    else if (ty > 2.5) k = h < share ? 6.0 : 7.0;
+    else k = h < share ? (h < share * 0.3 ? 1.0 : h < share * 0.55 ? 2.0 : h < share * 0.85 ? 4.0 : 5.0) : 3.0;
+  }
+  // (plain brick: the module's lower half over and over, without its string course)
+  if (k < 0.5) t.y = 1.0 - fract(vy * 0.5) * 0.5;
+  fetchL(L + k, t, gx, gy, A, N);
+  // (the big openings keep their own colours)
+  float open = k > 7.5 ? step(abs(f.x - 0.5), 0.375) * step(f.y, 0.825) : k > 5.5 ? step(abs(f.x - 0.5), 0.338) * step(abs(f.y - 0.5), 0.3) : 0.0;
+  float lum = dot(A.rgb, vec3(0.4, 0.4, 0.2));
+  A.rgb = mix(A.rgb, lum * sqrt(vTint) * 4.2, 0.92 * (1.0 - smoothstep(0.05, 0.3, A.a)) * (1.0 - open));
+  A.a *= k > 5.5 ? 0.35 + 0.65 * h21(id * 1.7 + rb) : 1.0;
+  if (gnd && ty < 2.5) {
+    // the ground storey: rusticated stone, courses of half a metre, a string course over it
+    float row = floor(vy * 2.0);
+    vec2 q = vec2(f.x * cw + mod(row, 2.0) * 0.5, vy);
+    vec2 e = vec2(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y * 2.0), 1.0 - fract(q.y * 2.0)) * 0.5);
+    float aw = max(length(vec2(gUx.x, gUy.x)), length(vec2(gEx.x, gEy.x))) + 1e-4;
+    float j = (1.0 - smoothstep(0.02, 0.02 + aw, min(e.x, e.y))) * min(1.0, 0.05 / aw);
+    float top = smoothstep(0.93, 0.935, f.y);
+    A.rgb = mix(vec3(lum * 1.6), vec3(0.3), 0.6) * vec3(1.25, 1.17, 1.06) * (0.9 + 0.2 * h21(floor(vec2(q.x, row)))) * mix(1.0 - 0.6 * j, 1.35, top);
+    A.a = 0.0;
+  }
+}
+
 void facade(float L, float vr, float sc, float u, float v0, bool band, out vec4 A, out vec3 N) {
   float W = vSpan.y - vSpan.x;
   float ch = vr < 0.0 ? uShop.y : sc;
@@ -310,6 +348,8 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out vec4 
       A = vec4(mix(A.rgb, room, gl), mix(A.a, 0.85 - 0.5 * fr, gl));
       N = vec3(0.5, 0.5, mix(N.z, 0.08, gl));
     }
+  } else if (fract(L) > 0.06) {
+    building(floor(L), floor(fract(L) * 8.0 + 0.5), W, id, f, vy, nV, ch, cw, h, t, gx, gy, A, N);
   } else {
     float k = band ? min(floor(h * vr), vr - 1.0) : id.y < nV - 0.5 ? 1.0 + min(floor(h * (vr - 1.0)), vr - 2.0) : 0.0;
     // a long wall as a row of buildings (uBlock: bays per building, the shortest wall that gets them): each its own
@@ -398,7 +438,11 @@ void main() {
   vec2 dir = length(vDir) > 0.01 ? normalize(vDir) : vec2(0.0, 1.0);
   vec2 uv; vec3 T; vec3 B;
   bool side = abs(n.y) < 0.5;
-  if (!side) {
+  if (vTuv.z > 1.1 && vTuv.z < 1.4) {
+    // a curved piece's own coordinates (a lathe's wrap): one sheet from its flat foot to its upright top
+    uv = vec2(vTuv.x, -vTuv.y);
+    T = normalize(vec3(-n.z, 0.0, n.x)); B = cross(n, T);
+  } else if (!side) {
     if (m == 2 || m == 8) {
       vec2 d = m == 8 ? dir : -dir;
       uv = vec2(dot(vPos.xz, vec2(d.y, -d.x)), -dot(vPos.xz, d));
@@ -424,7 +468,7 @@ void main() {
     if (sL >= 0.0) { L = sL; baseL = -1.0; }
   }
   if (side && baseL >= 0.0 && vEdge.x < uBaseH[m]) L = baseL;
-  if (side && uCap.x >= 0.0 && vEdge.y < uCap.y && vEdge.x > 1.0 && hasMat(uCap.z, m)) L = uCap.x;
+  if (side && uCap.x >= 0.0 && vEdge.y < uCap.y && vEdge.x > 1.0 && hasMat(uCap.z, m) && fract(L) < 0.06) L = uCap.x;
   if (n.y > 0.5 && uEdgeT.x >= 0.0 && bnd < uEdgeT.y && hasMat(uEdgeT.z, m)) L = uEdgeT.x;
   if (m == 0 && n.y > 0.5 && uZone.y >= 0.0 && length(vPos.xz - uZoneC) < uZone.x) L = uZone.y;
   // the paving plan (textures.json zones): tops inside a rect and height range take its layer; later rects win
@@ -558,9 +602,9 @@ void main() {
   }
   // lamp lenses (Mat.Glow where the arena sets a lamp colour): a plain lit diffuser, brighter toward its middle
   bool lens = m == 5 && uLamp.a > 0.0;
-  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * ${glsl(GLOW.lens)} * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)); rough = 0.3; }
+  if (lens) { alb = vec3(0.05); emit = uLamp.rgb * uLamp.a * ${glsl(GLOW.lens)} * (0.55 + 0.45 * smoothstep(0.0, 0.12, bnd)) * (uLensTint > 0.5 ? vTint * vTint : vec3(1.0)); rough = 0.3; }
   // colour: per-layer tint, macro brightness / dirt variation
-  alb *= model ? vTint : uTint[slot] * vTint;
+  alb *= model ? vTint : gOwn > 0.5 ? uTint[slot] : uTint[slot] * vTint;
   // a used arena wall (textures.json wallWear; the Stadium's painted panels): every panel its own fade, shade
   // gathering toward the foot (the floodlights are overhead), rubber scraped on at bumper height, clay thrown up
   // and dust settled along the foot, runs down from the cap
@@ -1005,12 +1049,46 @@ void main() {
 }`;
 
 /** The arena shader with the scene passes that are on (src/view/gfx); `keys`: how many key lights are drawn live. */
-function passes(src: string, keys: number): string {
-  const s = GFX.shadows,
-    screen = GFX.refl ? 2 : GFX.ao ? 1 : 0;
+function passes(src: string, keys: number, none = false): string {
+  const s = none ? 0 : GFX.shadows,
+    screen = none ? 0 : GFX.refl ? 2 : GFX.ao ? 1 : 0;
   const head = `#define SHADOWS ${s}\n#define KEYS ${s ? keys : 0}\n#define SCREEN ${screen}\n`;
   return head + src.replace("//@PASSES", `${s ? shadowGlsl(s) : ""}\n${screen ? SCREEN_GLSL : ""}`);
 }
+
+/** The arena until its textures are in (seconds, on a slow line): its own colours in its baked light, once that is there,
+ * and the headlights. Some twenty uniforms: it links anywhere. */
+const waitFrag = /* glsl */ `
+uniform vec3 ambient; uniform vec3 fill; uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
+uniform sampler2D tLm; uniform float lmOn; uniform float lmRange; uniform float lmExp; uniform sampler2D tNoise;
+uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
+flat varying float vMat; varying vec3 vPos; varying vec3 vN; varying vec3 vCol; flat varying vec3 vTint; varying float vFog; varying vec2 vLm; varying vec3 vEdge;
+void main() {
+  vec3 n = normalize(vN);
+  int m = int(floor(vMat + 0.5));
+  bool side = abs(n.y) < 0.5;
+  vec4 nz = texture2D(tNoise, (side ? vec2(vPos.x + vPos.z, vPos.y) : vPos.xz) / 23.0);
+  vec4 nf = texture2D(tNoise, (side ? vec2(vPos.x + vPos.z, vPos.y) : vPos.xz) / 3.7);
+  // (the flat colours are only there to be covered: next to black. Lifted to what the textures come to)
+  vec3 alb = (vCol * 2.0 + 0.09) * (0.55 + 0.6 * nz.r + 0.35 * nf.g);
+  vec4 lm = texture2D(tLm, vLm);
+  vec3 irr = lmOn > 0.5 ? lm.rgb * lm.a * lmRange * lmExp : ambient * (0.75 + 0.25 * n.y) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
+  // (enough to drive by: with no light map yet every wall and floor has to be seen for what it is)
+  irr += fill * (0.8 + 0.4 * n.y) + (lmOn > 0.5 ? 0.15 : 1.1) * (0.65 + 0.35 * n.y);
+  for (int i = 0; i < 4; i++) {
+    vec3 d = vPos - uCar[i].xyz;
+    float r = length(d);
+    vec3 u = d / max(r, 0.01);
+    irr += uCar[i].w * uHead * smoothstep(${BEAM.cone.toFixed(2)}, 0.97, dot(u, uCarF[i])) / (1.0 + r * r * 0.0035) * smoothstep(${BEAM.range.toFixed(1)}, 20.0, r)
+      * (0.3 * smoothstep(0.0, 11.0, r) * max(n.y, 0.0) + 0.2 * max(dot(n, -u), 0.0));
+  }
+  // (lamps and boost strips show from the start)
+  vec3 col = alb * irr + (m == 5 || m == 8 ? vCol * vTint * 1.5 : vec3(0.0));
+  float fog = 1.0 - exp(-fogDensity * max(vFog - fogNear, 0.0));
+  gl_FragColor = vec4(mix(col, fogCol, fog), 1.0);
+}`;
+/** `?nofold`: the one shader for all arenas, its uniforms open to a tool (needs some 1,100 uniform vectors). */
+const NOFOLD = typeof location !== "undefined" && location.search.includes("nofold");
 
 const lin = (c: string) => new THREE.Color(c).convertSRGBToLinear();
 /** Theme.bounce in a soft tint of the fill's colour, at that level whatever the colour. */
@@ -1120,11 +1198,9 @@ const LIVE = [
   ...SHADOW_NAMES,
   ...SCREEN_NAMES,
 ];
-/** What stays a uniform in the shader compiled for one arena: those, the clock, and the layers' sizes, which the
- * shader divides by (a compiler's reciprocal rounds differently from the GPU's, enough to tip a hex tile's weight over
- * its threshold; looked up by layer, they have nothing to fold), and the reflection probes, which are taken of the
- * finished arena, after its shader is compiled. */
-const KEPT = new Set([...LIVE, "time", "uScale", "uPave", "uEnvN", "uEnvLo", "uEnvHi", "uEnvP"]);
+/** What stays a uniform in the shader compiled for one arena: those, the clock, and the reflection probes, which are taken
+ * of the finished arena, after its shader is compiled. */
+const KEPT = new Set([...LIVE, "time", "uEnvN", "uEnvLo", "uEnvHi", "uEnvP"]);
 
 export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer): ArenaMesh {
   arenaImages(arena.def.name);
@@ -1490,7 +1566,9 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   am.loaded = Promise.all([loaded, lmLoad, modelLoad, propsLoad]).then(() => undefined);
   const material = new THREE.ShaderMaterial({
     vertexShader: vert,
-    fragmentShader: passes(frag, 0),
+    // (the shader for all arenas has a table for everything: more uniforms than most browsers allow. It is only ever
+    // compiled trimmed, by compose())
+    fragmentShader: NOFOLD ? passes(frag, 0) : waitFrag,
     // (phones: one roughness level per reflection, no pickup glints)
     defines: LITE_PROPS() ? { LITE: "" } : {},
     uniforms: u,
@@ -1502,8 +1580,14 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
   am.mesh = mesh;
   // The shader for this arena alone (foldUniforms.ts), once everything it asks about is in; the same material, so its
   // place in the draw order stays. `?nofold` keeps the one shader for all, whose uniforms can be changed live.
+  let plain = 0;
   const compose = (): void => {
-    const src = passes(frag, am.lightmap?.base ? keys : 0);
+    if (plain > 1) {
+      material.fragmentShader = waitFrag;
+      material.needsUpdate = true;
+      return;
+    }
+    const src = passes(frag, am.lightmap?.base ? keys : 0, plain > 0);
     // (samplers of what this arena does not have: WebGL only promises 16, and the passes need two)
     const none = [
       ["sShop", u.shopOn.value > 0],
@@ -1513,8 +1597,14 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
       ["tProps", u.propsOn.value > 0],
       ["tWet", u.uWet.value.x > 0],
     ].flatMap(([k, on]) => (on ? [] : [k as string]));
-    material.fragmentShader = location.search.includes("nofold") ? src : foldUniforms(src, u, KEPT, none);
+    material.fragmentShader = NOFOLD ? src : foldUniforms(src, u, KEPT, none);
     material.needsUpdate = true;
+  };
+  // (it did not link: without the scene passes; then the one that never fails, and the arena is there, if plain)
+  material.userData.degrade = () => {
+    if (++plain > 2) return false;
+    compose();
+    return true;
   };
   if (gl) am.loaded = am.loaded.then(compose);
   am.repass = async () => {

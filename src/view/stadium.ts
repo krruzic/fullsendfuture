@@ -10,12 +10,14 @@
 // cards by distance. They cheer per section: a kill stands up the stands near it, the hoop jump the whole north
 // end, and an idle Mexican wave goes round now and then (Crowd.handle / update from the game loop).
 import * as THREE from "three";
+import { HOOP } from "../sim/arenas/battle.ts";
 import { GLOW, glsl } from "./glow.ts";
 import type { GameEvent, World } from "../sim/world.ts";
 import { SKY_TIME } from "./backdrop.ts";
 import { noiseTexture } from "./noise.ts";
 import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
 import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
+import { HoopLights } from "./stadiumHoop.ts";
 import { THEMES, showColor } from "./themes.ts";
 
 const NS = 32;
@@ -1182,6 +1184,8 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   );
   root.add(scr.mesh);
   crowd.screens = scr;
+  crowd.hoop = new HoopLights(THEMES.stadium.accents as [string, string], fog, fogDensity);
+  root.add(crowd.hoop.mesh);
   root.userData.crowd = crowd;
   return root;
 }
@@ -1904,6 +1908,9 @@ export class Crowd {
     }
   }
 
+  /** The hoop's lights (none in the tests). */
+  hoop?: HoopLights;
+
   private bump(a: number, v: number, spread: number): void {
     for (let i = 0; i < NS; i++) {
       let d = Math.abs(a / DA - i) % NS;
@@ -1917,13 +1924,20 @@ export class Crowd {
     const now = w.time;
     const dt = Math.max(0, Math.min(0.1, now - this.last));
     this.last = now;
-    // through the scoreboard hoop (z 40, centre 10.5 m up, ring inside 6.5 m): the whole north end goes up
+    // through the hoop: the whole north end goes up
     w.cars.forEach((c, i) => {
       const p = c.body.pos;
       const z0 = this.prevZ[i];
       this.prevZ[i] = p.z;
       if (z0 === undefined || !c.alive) return;
-      if ((z0 - 40) * (p.z - 40) <= 0 && Math.hypot(p.x, p.y - 10.5) < 6.5 && Math.abs(p.z - z0) < 3) {
+      const { x, y, z, ri } = HOOP;
+      // its lights go off a third of a second ahead of the car, so its own driver sees them (the chase camera is
+      // through the ring just behind the car)
+      const v = c.body.vel;
+      const eta = v.z ? (z - p.z) / v.z : -1;
+      if (eta > 0 && eta < 0.33 && Math.hypot(p.x + v.x * eta - x, p.y + (v.y - 6 * eta) * eta - y) < ri - 0.5)
+        this.hoop?.flash(now);
+      if ((z0 - z) * (p.z - z) <= 0 && Math.hypot(p.x - x, p.y - y) < ri && Math.abs(p.z - z0) < 3) {
         this.bump(0, 1.3, 9);
         this.bump(Math.PI, 0.7, 6);
         this.screens?.flash("THROUGH THE HOOP!", now);
@@ -1944,6 +1958,7 @@ export class Crowd {
     this.uniforms.uTime.value = now;
     SKY_TIME.value = now;
     this.screens?.update(w, now);
+    this.hoop?.update(now);
     const sh = THEMES.stadium.show;
     if (sh) this.show.value.forEach((c, i) => c.fromArray(showColor(sh, i, now, SHOW_TMP)));
     this.shadows?.update(w, dt, this.lightAt);

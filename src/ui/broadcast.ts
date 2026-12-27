@@ -2,6 +2,7 @@
 // Shoulders Display, Archivo, JetBrains Mono; OFL, bundled), the house colours, each arena's accent, the network bug,
 // the LIVE bug with its timecode, the paddock ticker with our made-up sponsors (brands.md), the join slots and the
 // arena plans / liveries / rims / weapon pictures. Everything is DOM in the 1920 x 1080 stage (src/ui/menu.css).
+import { isSpecial } from "../view/liveries.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import arUrl from "../../assets/fonts/Archivo.woff2?url";
 import jbUrl from "../../assets/fonts/JetBrainsMono.woff2?url";
@@ -123,7 +124,7 @@ export function planEl(index: number, color?: string, cls = "plan"): HTMLSpanEle
 const LIV_ORDER = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
 /** A livery's shape (or a dash for none). */
 export function liveryEl(id: string | null): HTMLSpanElement {
-  if (id === "special") return h("span", "liv special");
+  if (isSpecial(id)) return h("span", id === "special2" ? "liv special two" : "liv special");
   const i = id ? LIV_ORDER.indexOf(id) : -1;
   if (i < 0) return h("span", "liv none");
   return h("span", {
@@ -158,8 +159,9 @@ export function joinSlots(): HTMLDivElement {
   return h("div", "slots");
 }
 
-export function drawSlots(el: HTMLElement, names: string[]): void {
-  const key = names.join("|");
+/** `join`: the button that joins, as the device in hand prints it. */
+export function drawSlots(el: HTMLElement, names: string[], join = "A"): void {
+  const key = [...names, join].join("|");
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.replaceChildren(
@@ -168,7 +170,7 @@ export function drawSlots(el: HTMLElement, names: string[]): void {
         "div",
         { class: `slot${n ? "" : " off"}`, style: `--c:${PCOL[i]}` },
         h("b", "", `P${i + 1}`),
-        h("i", "", n ? n.slice(0, 16) : "PRESS A"),
+        h("i", "", n ? n.slice(0, 16) : join === "TAP" ? "TAP" : `PRESS ${join}`),
         h("i", "", n ? "ON THE GRID" : "TO JOIN"),
       ),
     ),

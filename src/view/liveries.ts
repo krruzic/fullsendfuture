@@ -10,8 +10,12 @@ import { defaultTuning } from "../sim/tuning.ts";
 import { TEX } from "./assets.ts";
 
 export const LIVERIES = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
+/** A car's own skins (src/view/specials.ts), after the liveries any car can wear. */
+export const SPECIAL_LIVERIES = ["special", "special2"];
+export const isSpecial = (l: string | null | undefined): boolean => !!l && SPECIAL_LIVERIES.includes(l);
 
 export interface Layout {
+  top0?: number;
   belt: number;
   sill: number;
   nose: number;

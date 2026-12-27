@@ -9,6 +9,7 @@ import { ARENA_IDS } from "./ui/setup.ts";
 import { takeHandoff } from "./app/handoff.ts";
 import { CAR_IDS } from "./sim/cars.ts";
 import { prepareArt } from "./view/art.ts";
+import { noGraphics, recoverFrom } from "./app/recover.ts";
 
 const params = new URLSearchParams(location.search);
 
@@ -43,15 +44,28 @@ const DEV = [
 ];
 const direct = !params.has("menu") && DEV.some((k) => params.has(k));
 
-if (direct) void new Game(params).start().then(() => boot?.remove());
-else {
+/** The game, or the card that says why there is none. */
+const makeGame = (p: URLSearchParams): Game => {
+  try {
+    return new Game(p);
+  } catch (e) {
+    if (!document.createElement("canvas").getContext("webgl2")) noGraphics();
+    throw e;
+  }
+};
+if (direct) {
+  const game = makeGame(params);
+  recoverFrom(game.renderer.gl.domElement, () => false);
+  void game.start().then(() => boot?.remove());
+} else {
   // (&attract=<arena>: the title's arena, for the load measurements; random otherwise)
   const asked = params.get("attract") ?? "";
   const arena = ARENA_IDS.includes(asked) ? asked : ARENA_IDS[Math.floor(Math.random() * ARENA_IDS.length)];
   // four random cars for the title's first battle: the only bodies the boot downloads (src/view/carModels.ts)
   const cars = [0, 1, 2, 3].map(() => CAR_IDS[Math.floor(Math.random() * CAR_IDS.length)]).join(",");
-  const game = new Game(new URLSearchParams({ players: "1", field: "4", arena, kills: "999", cars }));
+  const game = makeGame(new URLSearchParams({ players: "1", field: "4", arena, kills: "999", cars }));
   const fe = new FrontEnd(game);
+  recoverFrom(game.renderer.gl.domElement, () => fe.online.active);
   // (the arena's geometry is built while the car bodies come in; its textures, which the title does not wait for,
   // are asked for after them)
   void game.prepareGeometry(game.params);

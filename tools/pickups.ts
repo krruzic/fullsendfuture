@@ -53,8 +53,11 @@ for (const name of list) {
   console.log(`\n${name}`);
   console.log("  spot        at                    route   bots (got / tries, median s)");
   for (const s of spots) {
-    const node = nav.nearest({ x: s.p[0], y: s.p[1], z: s.p[2] }, 1.6, 1);
-    const route = node < 0 ? "none" : ground[node] ? "ground" : any[node] ? "jump" : "none";
+    const at = { x: s.p[0], y: s.p[1], z: s.p[2] };
+    const lip = nav.through(at);
+    const node = nav.nearest(at, 1.6, 1);
+    const route =
+      lip >= 0 && any[lip] ? "jump" : node < 0 ? "none" : ground[node] ? "ground" : any[node] ? "jump" : "none";
     // the bot test: this spot is the arena's only pickup
     const solo: ArenaDef = { ...def, weapons: [{ p: s.p, kind: "gatling" }], powerSpots: [], powers: [] };
     const far = def.spawns

@@ -42,6 +42,9 @@ export const SHADOW_U = {
   tShadow: { value: NONE as THREE.Texture },
   /** Keys: how many; world -> its map (0..1, w); toward it (w 0) or where it is (w 1); colour. */
   uKeyN: { value: 0 },
+  /** The filter's reads, its first look's, and maps a point may lie in: the loops' ends as numbers the compiler does not
+   * know, or it writes them all out and a shader takes four times as long to compile. */
+  uTaps: { value: [16, 6, 2] },
   uKeyM: { value: m4s(2) },
   uKeyP: { value: v4(2) },
   uKeyC: { value: v4(2) },
@@ -77,10 +80,11 @@ const disc = (n: number) =>
 
 /** keyAt(): a key's direction and level at p. keyVis(): how much of it reaches p (normal n). lampShade(): what the cars'
  * lamp shadows leave of the baked light `irr` at p (`kd`, `kl`: where that comes from, and how much of it from there). */
+/** (`level` 1: the plain filter, also what cars take on HIGH: their own shade is small and seen moving) */
 export const shadowGlsl = (level: Level): string => /* glsl */ `
 precision highp sampler2DShadow;
 uniform sampler2DShadow tShadow;
-uniform int uKeyN; uniform mat4 uKeyM[2]; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2]; uniform vec4 uKeyS[2];
+uniform int uKeyN; uniform int uTaps[3]; uniform mat4 uKeyM[2]; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2]; uniform vec4 uKeyS[2];
 uniform vec4 uKeyA[6]; uniform vec4 uKeyB[6]; uniform vec4 uStillR[2]; uniform vec4 uLooseR[2];
 uniform vec4 uCarT[8]; uniform vec4 uCarW[8]; uniform float uCarZ[8];
 uniform mat4 uLampM[8]; uniform vec4 uLampP[8]; uniform vec4 uLampC[8]; uniform vec4 uLampA[8]; uniform vec4 uLampB[8];
@@ -91,11 +95,11 @@ float shadowTap(vec2 q, float z, vec4 R) { return textureLod(tShadow, vec3(clamp
 // q: place in the map (0..1) and depth; r: the disc in map units; R: the map's place in the atlas; cs: its turn
 float discShadow(vec3 q, vec2 r, vec4 R, vec2 cs) {
   float s = 0.0;
-  for (int i = 0; i < TAPS; i++) {
+  for (int i = 0; i < min(uTaps[0], TAPS); i++) {
     vec2 d = DISC[i];
     s += shadowTap(q.xy + vec2(d.x * cs.x - d.y * cs.y, d.x * cs.y + d.y * cs.x) * r, q.z, R);
   }
-  return s / float(TAPS);
+  return s / float(min(uTaps[0], TAPS));
 }
 // the still map. m: map units and depth per metre; size: tangent of the light's half angle
 float stillShadow(vec3 q, vec3 m, float size, vec4 R, vec2 cs) {
@@ -103,11 +107,11 @@ float stillShadow(vec3 q, vec3 m, float size, vec4 R, vec2 cs) {
     level > 1
       ? `vec2 w = m.xy * ${WIDE.toFixed(2)};
   float s = 0.0;
-  for (int i = 0; i < 6; i++) s += shadowTap(q.xy + RING[i] * w, q.z - 0.1 * m.z, R);
+  for (int i = 0; i < uTaps[1]; i++) s += shadowTap(q.xy + RING[i] * w, q.z - 0.1 * m.z, R);
   if (s < 0.001 || s > 5.999) return s / 6.0;
   // how much of what is in the way is still there 2, 7, 20 metres nearer the light
   float far = 0.0;
-  for (int i = 0; i < 6; i += 2) {
+  for (int i = 0; i < uTaps[1]; i += 2) {
     vec2 u = q.xy + RING[i] * w * 0.7;
     float o = 1.0 - shadowTap(u, q.z - 0.1 * m.z, R);
     far += o * (1.0 + 3.0 * (1.0 - shadowTap(u, q.z - 2.0 * m.z, R)) + 9.0 * (1.0 - shadowTap(u, q.z - 7.0 * m.z, R)) + 20.0 * (1.0 - shadowTap(u, q.z - 20.0 * m.z, R)));
@@ -148,11 +152,18 @@ float keyVis(int k, vec3 p, vec3 n, vec3 L) {
   // the cars, each in its own window
   vec4 qc = uKeyM[k] * vec4(p + n * 0.025, 1.0);
   qc.xyz /= qc.w;
+  // (found first and filtered after, two at most: a compiler that unrolls both loops has half the work)
+  ivec2 hit = ivec2(-1);
   for (int i = 0; i < 4; i++) {
     vec4 T = uCarT[i * 2 + k];
-    if (T.z <= 0.0) continue;
+    vec2 c = abs((qc.xy - T.xy) * T.zw);
+    if (T.z > 0.0 && max(c.x, c.y) < 0.5) hit = ivec2(i, hit.x);
+  }
+  for (int h = 0; h < uTaps[2]; h++) {
+    int i = h == 0 ? hit.x : hit.y;
+    if (i < 0) break;
+    vec4 T = uCarT[i * 2 + k];
     vec2 c = (qc.xy - T.xy) * T.zw + 0.5;
-    if (c.x <= 0.0 || c.y <= 0.0 || c.x >= 1.0 || c.y >= 1.0) continue;
     float off = max((qc.z - uCarZ[i * 2 + k]) / m.z, 0.4);
     s *= discShadow(vec3(c, qc.z - 0.02 * m.z), m.xy * T.zw * clamp(off * S.w, 0.018, ${NARROW.toFixed(2)}), uCarW[i * 2 + k], turn);
   }
@@ -160,13 +171,18 @@ float keyVis(int k, vec3 p, vec3 n, vec3 L) {
 }
 vec3 lampShade(vec3 irr, vec3 p, vec3 n, vec3 kd, float kl, float exposure) {
   vec3 cut = vec3(0.0);
+  ivec2 hit = ivec2(-1);
   for (int i = 0; i < 8; i++) {
-    vec4 P = uLampP[i];
-    if (P.w <= 0.0) continue;
+    if (uLampP[i].w <= 0.0) continue;
     vec4 q = uLampM[i] * vec4(p + n * 0.03, 1.0);
-    if (q.w <= 0.0) continue;
+    if (q.w > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < q.w && q.y < q.w) hit = ivec2(i, hit.x);
+  }
+  for (int h = 0; h < uTaps[2]; h++) {
+    int i = h == 0 ? hit.x : hit.y;
+    if (i < 0) break;
+    vec4 P = uLampP[i];
+    vec4 q = uLampM[i] * vec4(p + n * 0.03, 1.0);
     q.xyz /= q.w;
-    if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) continue;
     vec3 d = P.xyz - p;
     float d2 = dot(d, d), dl = sqrt(d2);
     vec3 L = d / dl;
@@ -384,6 +400,7 @@ export class Shadows {
         depthTexture: depth,
         generateMipmaps: false,
       });
+      this.dropColour();
     }
     const R = (x: number, y: number, s: number) => new THREE.Vector4(s / W, s / H, x / W, y / H);
     this.rects = {
@@ -411,6 +428,22 @@ export class Shadows {
     this.rt?.dispose();
     this.rt = null;
     SHADOW_U.tShadow.value = NONE;
+  }
+
+  /** three.js gives every target a colour picture; nothing here is ever drawn into it, and it is a third of the atlas. */
+  private dropColour(): void {
+    const { gl } = this,
+      ctx = gl.getContext() as WebGL2RenderingContext;
+    const was = gl.getRenderTarget(),
+      at = gl.properties.get(this.rt!.texture) as { __webglTexture?: WebGLTexture };
+    gl.setRenderTarget(this.rt);
+    if (at.__webglTexture) {
+      ctx.framebufferTexture2D(ctx.FRAMEBUFFER, ctx.COLOR_ATTACHMENT0, ctx.TEXTURE_2D, null, 0);
+      if (ctx.checkFramebufferStatus(ctx.FRAMEBUFFER) === ctx.FRAMEBUFFER_COMPLETE)
+        ctx.deleteTexture(at.__webglTexture);
+      else ctx.framebufferTexture2D(ctx.FRAMEBUFFER, ctx.COLOR_ATTACHMENT0, ctx.TEXTURE_2D, at.__webglTexture, 0);
+    }
+    gl.setRenderTarget(was);
   }
 
   private into(x: number, y: number, w: number, h: number, draw: () => void): void {

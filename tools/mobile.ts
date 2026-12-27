@@ -3,8 +3,9 @@
 // and iPhone SE (667 x 375 @2):
 //  - `flow` (default): the whole front end by touch only: tap the title, BATTLE, a stage, the match card (a value,
 //    the rulebook and back), the car select (next car, a part, a new tag typed on the on-screen keyboard, LOCK IN),
-//    then the battle: multi-touch driving (stick + GAS, a thumb sliding from GAS onto FIRE keeps the gas down, BRAKE,
-//    WINGS, look back, drop), the pause screen (every row on screen; RESUME, OPTIONS and HOW TO PLAY and their BACK,
+//    then the battle: driving on the default STICK layout (gas, brake and steering on the stick, FIRE, the one button
+//    that is SLIDE or WINGS, the first battle's hints), then on CLASSIC (stick + GAS, a thumb sliding from GAS onto
+//    FIRE keeps the gas down, BRAKE, WINGS, look back, drop), the pause screen (every row on screen; RESUME, OPTIONS and HOW TO PLAY and their BACK,
 //    RESTART MATCH / QUIT / CHANGE ARENA / CHANGE CARS, each asked twice), the options' TOUCH section, ONLINE's
 //    letter pad.
 //    Every menu screen gets the layout check (tools/uilayout.ts) and a tap-target report; the battle HUD's panels
@@ -259,6 +260,7 @@ async function pausePanels(p: Page, tag: string) {
   ]) {
     await tapRow(p, row);
     check((await panel()) === id, `${tag}: ${row.toUpperCase()} opens by a tap`);
+    await p.screenshot({ path: `runs/mobile/ui/pause-${id}-${tag}.png` });
     await tapRow(p, "Back");
     check(
       (await panel()) === "main" && (await ev<string | null>(p, "fe.overlay")) === "pause",
@@ -441,6 +443,84 @@ const spy = (p: Page) =>
     "(() => { const s = { ...rb.__spy }; for (const k in rb.__spy) rb.__spy[k] = 0; return s; })()",
   );
 
+/** The default layout in a battle: the stick drives, FIRE, the button that is SLIDE or WINGS, the two hints. */
+async function stickBattle(page: Page, d: Device, f: Fingers) {
+  const pl = await plan(page);
+  const B = (k: string) => pl.buttons.find((b) => b.key === k)!;
+  const T = <X>(code: string) => ev<X>(page, `rb.controls.touch.${code}`);
+  const z = pl.stick.zone,
+    R = pl.stick.radius;
+  const sx = z.x + z.w * 0.45,
+    sy = z.y + z.h * 0.6;
+  check(
+    pl.buttons
+      .map((b) => b.key)
+      .sort()
+      .join() === "drop,fire,look,pause,shiftDown,shiftUp,slide",
+    `${d.name}: STICK has no GAS, BRAKE or WINGS button`,
+  );
+  check((await T<number>("coach")) === 0, `${d.name}: the first battle shows both hints`);
+  const a = await car(page);
+  await f.down(1, sx, sy);
+  await f.move(1, sx, sy - R * 0.9, 5);
+  await sleep(1400);
+  const b = await car(page);
+  check(
+    b.speed > 5 && Math.hypot(b.x - a.x, b.z - a.z) > 3,
+    `${d.name}: pushing forward drives (${b.speed.toFixed(1)} m/s)`,
+  );
+  check(
+    (await T<number>("coach")) === 1 && (await ev<number>(page, "fe.save.settings.touchCoach")) === 1,
+    `${d.name}: ... and that hint is gone, and saved`,
+  );
+  await f.move(1, sx + R * 0.95, sy - R * 0.7, 5);
+  await spy(page);
+  await f.down(2, B("fire").x, B("fire").y);
+  await sleep(500);
+  const s1 = await spy(page);
+  check(
+    s1.steerMax > 0.95 && s1.both > s1.n * 0.7,
+    `${d.name}: full lock, on the gas and firing with two thumbs (${s1.both}/${s1.n})`,
+  );
+  await shot(page, d, "40a-stick-driving", 0, false);
+  await f.up(2);
+  // back and to the side: brake + lock (the thumb lands afresh: `up` puts the other fingers down again where they are)
+  await f.upAll();
+  await f.down(1, sx, sy);
+  await f.move(1, sx + R * 0.9, sy + R * 0.9, 6);
+  await sleep(150);
+  await spy(page);
+  await sleep(250);
+  const s2 = await spy(page);
+  check(s2.brake > s2.n * 0.9 && s2.gas === 0 && s2.steerMax > 0.9, `${d.name}: back and to the side: brake + lock`);
+  await f.move(1, sx, sy - R * 0.9, 6);
+  await f.down(2, B("slide").x, B("slide").y);
+  await sleep(300);
+  await spy(page);
+  await sleep(200);
+  const s3 = await spy(page);
+  check(s3.slide > s3.n * 0.9 && s3.wings === 0, `${d.name}: the button slides on the ground`);
+  await f.up(2);
+  await sleep(200);
+  check((await T<number>("coach")) === 3, `${d.name}: ... and its hint is gone`);
+  // lifted into the air: the same button is WINGS
+  await ev(
+    page,
+    "(() => { const b = rb.world.cars[0].body; b.pos = { ...b.pos, y: b.pos.y + 14 }; b.vel = { ...b.vel, y: 4 }; })()",
+  );
+  await sleep(350);
+  check((await T<string>("drive.context.shows")) === "wings", `${d.name}: in the air it says WINGS`);
+  await spy(page);
+  await f.down(2, B("slide").x, B("slide").y);
+  await sleep(250);
+  const s4 = await spy(page);
+  const w = await car(page);
+  check(s4.wings > 3 && s4.slide === 0 && w.wings > 0, `${d.name}: ... and opens the wings (${w.wings.toFixed(2)})`);
+  await shot(page, d, "40b-stick-wings", 0, false);
+  await f.upAll();
+  await sleep(200);
+}
+
 async function flow(browser: Browser, d: Device) {
   dev = d.name;
   log(`── ${d.name} ${d.w}x${d.h} @${d.dpr} ──`);
@@ -465,7 +545,7 @@ async function flow(browser: Browser, d: Device) {
     page,
     `(() => { const b = fe.tags.book; b.add("QUEENBEE", fe.save.players[0]); const id = b.add("WOLFGANG", fe.save.players[1]); const id2 = b.ids()[0]; const s = b.get(id).stats;
       Object.assign(s, { matches: 14, wins: 6, kills: 71, deaths: 40, score: 66, streak: 5, time: 2400, dist: 51000, air: 300, glide: 120 });
-      s.weapons = { rocket: { kills: 20, shots: 80, hits: 31 }, gatling: { kills: 9, shots: 900, hits: 200 }, crash: { kills: 3, shots: 0, hits: 9 } };
+      s.weapons = Object.fromEntries(["pea", "gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram", "crash"].map((k, i) => [k, { kills: 2345 - i * 90, shots: k === "ram" || k === "crash" ? 0 : 98765 - i * 900, hits: 34567 - i * 700 }]));
       s.cars = { vortex: 9 }; s.arenas = { melee: 7 }; s.vs = { [id2]: { matches: 5, wins: 3, losses: 2, kills: 12, deaths: 9 } }; })()`,
   );
   await shot(page, d, "01-title", 2200);
@@ -495,6 +575,11 @@ async function flow(browser: Browser, d: Device) {
   await shot(page, d, "05-options-controls");
   await tap(page, ".opts .tabs .tab", "TOUCH");
   await shot(page, d, "06-options-touch");
+  const layoutRow = () => tap(page, ".opts .rl .r:not([style*=none]) .st.up");
+  await layoutRow();
+  check(await ev<boolean>(page, "rb.controls.touch.opts.classic"), `${d.name}: LAYOUT steps to CLASSIC`);
+  await layoutRow();
+  check(!(await ev<boolean>(page, "rb.controls.touch.opts.classic")), `${d.name}: ... and back to STICK`);
   await tap(page, ".opts .rl .r:not([style*=none]) .sw");
   check(
     await ev<boolean>(page, "fe.save.settings.touchAutoGas && rb.controls.touch.opts.autoGas"),
@@ -769,6 +854,15 @@ async function flow(browser: Browser, d: Device) {
   await shot(page, d, "40-battle", 300, false);
   await hudCheck(page, d, "battle");
   await ev(page, SPY);
+  await stickBattle(page, d, f);
+  // ── CLASSIC, the separate buttons ──
+  await ev(page, "(() => { fe.save.settings.touchClassic = true; fe.applySettings(); })()");
+  await sleep(400);
+  await shot(page, d, "40c-classic", 200, false);
+  await hudCheck(page, d, "battle, CLASSIC");
+  await ev(page, "rb.newMatch()");
+  await sleep(1500);
+  await spy(page);
   const pl = await plan(page);
   const B = (k: string) => pl.buttons.find((b) => b.key === k)!;
   const z = pl.stick.zone;
@@ -942,12 +1036,12 @@ async function flow(browser: Browser, d: Device) {
   // left-handed: everything mirrors, the HUD still clear
   await ev(
     page,
-    "(() => { fe.save.settings.touchAutoGas = false; fe.save.settings.touchLefty = true; fe.save.settings.touchSize = 10; fe.applySettings(); })()",
+    "(() => { fe.save.settings.touchClassic = false; fe.save.settings.touchAutoGas = false; fe.save.settings.touchLefty = true; fe.save.settings.touchSize = 10; fe.applySettings(); })()",
   );
   await sleep(500);
   const pl2 = await plan(page);
   check(
-    pl2.buttons.find((x) => x.key === "gas")!.x < d.w / 2 && pl2.stick.zone.x > d.w / 2,
+    pl2.buttons.find((x) => x.key === "fire")!.x < d.w / 2 && pl2.stick.zone.x > d.w / 2,
     `${d.name}: left-handed mirrors the controls`,
   );
   await shot(page, d, "47-lefty-large", 300, false);
@@ -1039,13 +1133,20 @@ async function flow(browser: Browser, d: Device) {
   await lockIn();
   await ev(
     page,
-    "(() => { const w = rb.world; w.cars.forEach((c, i) => { c.score = [10, 6, 3, 1][i]; c.kills = [11, 7, 4, 2][i]; c.deaths = [3, 6, 9, 7][i]; }); const m = fe.screens.match; m.fired = [140, 220, 90, 60]; m.hits = [61, 70, 22, 9]; m.weaponKills = { rocket: 9 }; w.over = { team: 0 }; fe.go('results'); })()",
+    "(() => { const w = rb.world; w.cars.forEach((c, i) => { c.score = [10, 6, 3, 1][i]; c.kills = [11, 7, 4, 2][i]; c.deaths = [3, 6, 9, 7][i]; }); fe.kills.grid = [[0, 5, 4, 2], [4, 0, 2, 1], [2, 1, 1, 1], [0, 1, 1, 0]]; fe.kills.arena = [0, 0, 1, 3]; fe.kills.causes.add('falls'); const m = fe.screens.match; m.fired = [140, 220, 90, 60]; m.hits = [61, 70, 22, 9]; m.weaponKills = { rocket: 9 }; w.over = { team: 0 }; fe.go('results'); })()",
   );
   await screenIs(page, "results");
   await shot(page, d, "52-results", 1500);
   check(
     await visible(page, ".results .rl.next"),
     `${d.name}: REMATCH / CHANGE CARS / CHANGE ARENA / MAIN MENU stay on screen`,
+  );
+  check(
+    await ev<boolean>(
+      page,
+      "(() => { const e = document.querySelector('.results .right'); return e.scrollHeight <= e.clientHeight; })()",
+    ),
+    `${d.name}: ... with the whole table and the award tiles above them`,
   );
   await tap(page, ".results .rl .r", "Main menu");
   await screenIs(page, "main");
@@ -1176,16 +1277,15 @@ async function online(browser: Browser, d: Device) {
   const B = (k: string) => pl.buttons.find((b) => b.key === k)!;
   const z = pl.stick.zone;
   await host.keyboard.down("ArrowUp");
-  await f.down(2, B("gas").x, B("gas").y);
   await f.down(1, z.x + z.w / 2, z.y + z.h / 2);
   for (let k = 0; k < 6; k++) {
-    await f.move(1, z.x + z.w / 2 + pl.stick.radius * (k % 2 ? -0.8 : 0.8), z.y + z.h / 2, 5);
+    await f.move(1, z.x + z.w / 2 + pl.stick.radius * (k % 2 ? -0.8 : 0.8), z.y + z.h / 2 - pl.stick.radius * 0.8, 5);
     await sleep(700);
     if (k === 2) {
-      await f.move(2, B("fire").x, B("fire").y, 5);
+      await f.down(2, B("fire").x, B("fire").y);
       await shot(page, d, "63-online-battle", 200, false);
     }
-    if (k === 4) await f.move(2, B("gas").x, B("gas").y, 5);
+    if (k === 4) await f.move(2, B("slide").x, B("slide").y, 5);
   }
   await f.upAll();
   await host.keyboard.up("ArrowUp");

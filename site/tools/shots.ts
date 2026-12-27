@@ -6,7 +6,7 @@
 // encoded twice (AV1 10-bit in MP4 for browsers that have it, H.264 as the fallback; one GOP per loop, faststart) with
 // a WebP poster of its first frame; index.html's <source> codecs strings are stamped from the files.
 //   hero     the centrepiece: four players in split screen at the Stadium (random spawn weapons, double ammo). P1 is
-//            put on the bunker roof at speed and drives the roof kicker, wings out, through the scoreboard hoop; the
+//            put on the bunker's south ramp at speed and drives over the roof's crown, wings out, through the scoreboard hoop; the
 //            rest is the CPUs' own fight. Several seeds / start times are simulated first (no frames) and the window
 //            with the most going on (rockets, mines going off, rams, kills) is the one filmed. -> hero.av1.mp4, hero.mp4,
 //            hero.webp (poster)
@@ -98,21 +98,20 @@ const DIRECTOR = `(() => {
     upAt: 0,
     upEnd: 0,
     flop: 0,
-    // on the bunker roof at speed, facing the roof kicker and the hoop beyond it
+    // on the south ramp at speed, facing the crown on the bunker's roof and the hoop beyond it
     hoop(i, arm) {
       // the others' weapons for the window (hero: a rocket, mines, a ram), so it has a bit of everything
       (arm ?? []).forEach((w, k) => {
         const o = rb.world.cars[k];
         if (w && k !== i && o) { o.weapon = w; o.ammo = rb.world.T.weapons[w].ammo; }
       });
-      // a whole car at its ride height: one with a wheel knocked off rolls off the kicker into the ring, one put
-      // lower bounces into it. 20 m/s in (26 at the lip) crosses the hoop 2.5 m above its middle, level, and comes
-      // down past the north kicker
+      // a whole car at its ride height (one with a wheel knocked off rolls into the ring). 28 m/s up the ramp crosses the
+      // hoop 1.5 m under its middle after 2.15 s, level, and comes down past the north kicker
       const c = rb.world.cars[i];
       const b = c.body;
       c.hp = c.T.car.hp;
-      b.pos = { x: 0, y: 5.75, z: -12 };
-      b.vel = { x: 0, y: 0, z: 20 };
+      b.pos = { x: 0, y: 3.4, z: -32 };
+      b.vel = { x: 0, y: 3.4, z: 28 };
       b.q = { x: 0, y: 0, z: 0, w: 1 };
       b.w = { x: 0, y: 0, z: 0 };
       b.steer = 0; b.knockT = 0; b.drift = 0; b.driftOn = false; b.wingsOpen = 0; b.boostT = 0;
@@ -142,7 +141,7 @@ const DIRECTOR = `(() => {
       if (r) {
         const c = rb.world.cars[r.i];
         const p = c.body.pos;
-        if (Math.abs(p.z - 40) < 1.5 && Math.hypot(p.x, p.y - 10) < 6.5) {
+        if (Math.abs(p.z - 40) < 1.5 && Math.hypot(p.x, p.y - 12.5) < 7) {
           this.thru = true;
           this.upAt = this.up(c);
         }

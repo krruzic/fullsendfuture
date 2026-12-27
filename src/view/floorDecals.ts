@@ -3,6 +3,7 @@
 // over the flat tops you drive on, skid marks gathered where cars brake and turn (ramp feet, boost pads, spawns).
 // One draw, multiplied into the lit floor (so it takes the baked light, headlights and fog); per-arena mix, count and
 // strength in data/textures.json `decals`.
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { Mat, type Arena, type Tri } from "../sim/arena.ts";
@@ -185,7 +186,7 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
       uniforms: { map, fogDensity: { value: fogDensity }, k: { value: d.k } },
       vertexShader: `varying vec2 vUv; varying float vD; void main(){ vUv = uv;
         vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; uniform float fogDensity; uniform float k; varying vec2 vUv; varying float vD;
+      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; uniform float k; varying vec2 vUv; varying float vD;
         void main(){ vec3 c = texture2D(map, vUv).rgb;
           gl_FragColor = vec4(mix(vec3(1.0), c, k * exp(-fogDensity * max(vD - 8.0, 0.0))), 1.0); }`,
       transparent: true,

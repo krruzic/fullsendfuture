@@ -90,6 +90,9 @@ export function makeHiriseMood(
         halos.push({ p: [x, y - 0.3, z], c, s: [2.0, 2.0], fx: 0, k: 0.3 });
         cones.push({ p: [x, y - 0.3, z], c, s: [9.5, 6.3], fx: 0, k: 0.045 });
         break;
+      case "flood":
+        halos.push({ p: [x, y + 0.2, z], c, s: [2.6, 2.6], fx: 0, k: 0.5 });
+        break;
       case "lobby":
         halos.push({ p: [x, y, z], c, s: [3.4, 3.0], fx: 0, k: 0.22 });
         break;

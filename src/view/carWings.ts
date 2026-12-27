@@ -7,6 +7,7 @@
 // swept-back-and-drooped to spread with a little overshoot; the anchor is found on each body (cars.json `wing`
 // overrides: y, z, scale).
 import * as THREE from "three";
+import { leafTexture } from "./leaf.ts";
 import { carMask } from "./carMask.ts";
 import { carDef, carTuning } from "../sim/cars.ts";
 import { defaultTuning } from "../sim/tuning.ts";
@@ -319,9 +320,17 @@ function maskTexture(): THREE.Texture {
 let geos: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
 let mask: THREE.Texture | null = null;
 
+/** The leaf's size on a wing's skin (metres at scale 1). */
+const LEAF_SKIN = 0.62;
+
 /** The two wing meshes of a car (left, right): matrices set by poseWings. `lights`: the body material's uLocal / uRim
- * uniforms (the baked light where the car is and its rim light), shared so the wings match the body. */
-export function makeWings(zones: THREE.Color[], lights?: Record<string, { value: unknown }>): THREE.Mesh[] {
+ * uniforms (the baked light where the car is and its rim light), shared so the wings match the body. `leaf`: a maple leaf
+ * on the skins and end plates (src/view/leaf.ts), on plain paint. */
+export function makeWings(
+  zones: THREE.Color[],
+  lights?: Record<string, { value: unknown }>,
+  leaf = false,
+): THREE.Mesh[] {
   if (!geos) {
     const l = build();
     geos = [l, mirror(l)];
@@ -333,8 +342,21 @@ export function makeWings(zones: THREE.Color[], lights?: Record<string, { value:
     sh.uniforms.uZ = { value: zones };
     sh.uniforms.uLocal = lights?.uLocal ?? { value: new THREE.Color(0, 0, 0) };
     sh.uniforms.uRim = lights?.uRim ?? { value: new THREE.Color(0, 0, 0) };
+    sh.uniforms.uLeaf = { value: leafTexture() };
+    sh.uniforms.uLeafOn = { value: leaf ? 1 : 0 };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWP;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWP = position;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uZ[3];\nuniform vec3 uLocal, uRim;")
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform vec3 uZ[3];
+        uniform vec3 uLocal, uRim;
+        uniform sampler2D uLeaf;
+        uniform float uLeafOn;
+        varying vec3 vWP;`,
+      )
       .replace(
         "#include <lights_fragment_end>",
         "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uLocal;",
@@ -348,7 +370,16 @@ export function makeWings(zones: THREE.Color[], lights?: Record<string, { value:
         `vec4 wm = texture2D(map, vMapUv);
         vec3 skin = (wm.r * uZ[0] + wm.g * uZ[1] + wm.b * uZ[2]) / max(1e-3, wm.r + wm.g + wm.b) * (0.4 + 0.6 * wm.a);
         vec3 metal = vec3(0.3, 0.31, 0.34) * vColor.b;
-        diffuseColor.rgb = vColor.r > 0.75 ? skin : vColor.r > 0.25 ? uZ[1] * vColor.b : metal;`,
+        vec3 plate = uZ[1] * vColor.b;
+        // (its derivatives before any branch)
+        vec2 onSkin = vec2(abs(vWP.x) - ${(SPAN * 0.5).toFixed(3)}, vWP.z - ${((ROOT.le + ROOT.te + TIP.le + TIP.te) / 4).toFixed(3)}) / ${LEAF_SKIN.toFixed(2)} + 0.5;
+        vec2 onPlate = vec2(vWP.z - ${((TIP.le + TIP.te) / 2 - 0.05).toFixed(3)}, vWP.y - ${(DIHEDRAL + 0.01).toFixed(3)}) / 0.33 + 0.5;
+        float a = texture2D(uLeaf, onSkin).r, b = texture2D(uLeaf, onPlate).r;
+        if (uLeafOn > 0.5) {
+          if (vMapUv.x < 0.9) skin = mix(uZ[0], uZ[1], a) * (0.4 + 0.6 * wm.a);
+          plate = mix(plate, uZ[0], b);
+        }
+        diffuseColor.rgb = vColor.r > 0.75 ? skin : vColor.r > 0.25 ? plate : metal;`,
       )
       .replace("#include <color_fragment>", "")
       .replace("#include <specularmap_fragment>", "float specularStrength = vColor.r > 0.25 ? 0.5 + 0.5 * wm.a : 0.8;")

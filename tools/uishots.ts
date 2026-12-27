@@ -148,6 +148,28 @@ for (const [name, w, hh] of SIZES) {
   await shot("05-credits", 2500);
   await fe(`fe.go("records")`);
   await shot("05b-records", 900);
+  // every weapon used, more rivals than the panel holds, more tags than the list shows
+  await fe(`
+    const b = fe.tags.book, r = fe.screens.records;
+    const ids = Array.from({ length: 14 }, (_, i) => b.add("RIVAL " + i, fe.save.players[0]));
+    const s = b.get(ids[0]).stats;
+    Object.assign(s, { matches: 1284, wins: 1017, kills: 12873, deaths: 10412 });
+    for (const k of ["pea", "gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram", "crash", "lava", "ring", "meteor", "bomb", "chain"])
+      s.weapons[k] = { kills: 2345, shots: 98765, hits: 34567 };
+    for (const id of ids.slice(1)) s.vs[id] = { matches: 1284, wins: 1017, losses: 260, kills: 3210, deaths: 2890 };
+    window.__rivals = ids;
+    r.build(ids[0]); r.turn(1); r.draw();
+  `);
+  await shot("05c-records-weapons", 500);
+  await fe(`const r = fe.screens.records; r.turn(2); r.draw()`);
+  await shot("05d-records-rivals", 500);
+  await fe(`for (const id of window.__rivals) fe.tags.book.remove(id); fe.go("online")`);
+  await fe(
+    `const o = fe.screens.online; o.setStatus("THE HOST RUNS ANOTHER VERSION (261227.1234 VS 261226.0958). REFRESH BOTH"); o.menu.index = 1; o.menu.render()`,
+  );
+  await shot("05e-online", 900);
+  await fe(`fe.screens.online.openPad()`);
+  await shot("05f-online-code", 500);
   await fe(`fe.go("setup")`);
   await shot("06-setup", 4500);
   await press(page, 0, A);
@@ -188,7 +210,7 @@ for (const [name, w, hh] of SIZES) {
   await fe(`fe.openPause(1)`);
   await shot("12-pause", 600);
   await fe(
-    `fe.closePause(); const w = fe.game.world; w.cars.forEach((c, i) => { c.score = [10, 6, 3, 1][i]; c.kills = [11, 7, 4, 2][i]; c.deaths = [3, 6, 9, 7][i]; }); const m = fe.screens.match; m.fired = [140, 220, 90, 60]; m.hits = [61, 70, 22, 9]; w.over = { team: 0 }; fe.go("results")`,
+    `fe.closePause(); const w = fe.game.world; w.cars.forEach((c, i) => { c.score = [10, 6, 3, 1][i]; c.kills = [11, 7, 4, 2][i]; c.deaths = [3, 6, 9, 7][i]; }); fe.kills.grid = [[0, 5, 4, 2], [4, 0, 2, 1], [2, 1, 1, 1], [0, 1, 1, 0]]; fe.kills.arena = [0, 0, 1, 3]; fe.kills.causes.add("falls"); const m = fe.screens.match; m.fired = [140, 220, 90, 60]; m.hits = [61, 70, 22, 9]; w.over = { team: 0 }; fe.go("results")`,
   );
   await shot("13-results", 2500);
   await page.close();

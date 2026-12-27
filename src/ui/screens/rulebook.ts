@@ -8,6 +8,7 @@
 // with switches and steppers, and a FIND box filters every rule by name or description.
 import type { FrontEnd } from "../frontend.ts";
 import { h, ui } from "../dom.ts";
+import { HintBar, type Hint } from "../hints.ts";
 import { ListMenu, type Item } from "../list.ts";
 import { Book, GROUPS, formatValue, stepEntry, type RuleEntry } from "../mutators.ts";
 import { schemaSources } from "../rulesSchema.ts";
@@ -42,6 +43,7 @@ export class Rulebook {
   private sideD = h("div", "d ml");
   private sideF = h("div", "f");
   private warn = h("div", "warn");
+  private hints = new HintBar("foot");
   private menu: ListMenu | null = null;
   private rows: RuleEntry[] = [];
   /** A phone's FIND box: rules whose name or description has the text, from every group. */
@@ -66,6 +68,7 @@ export class Rulebook {
       this.tabsEl,
       this.body,
       h("div", "rside", h("div", "k", "What it does"), this.sideT, this.sideD, this.sideF, this.warn),
+      this.hints.el,
     );
     if (ui.phone) {
       this.el.append(this.find);
@@ -97,10 +100,7 @@ export class Rulebook {
       this.tab = this.tabs().includes(tab) ? tab : "PRESETS";
       this.build();
       this.fe.ticker.set("RULEBOOK", [
-        `${this.fe.btn("prev")} / ${this.fe.btn("next")} change group`,
-        "Left / right change a rule",
-        `${this.fe.btn("ok")} toggles, or puts a preset on air`,
-        `${this.fe.btn("back")} back to the venue`,
+        "Rules that don't matter with the others are greyed out",
         { brand: "razorbolt" },
         "Razorbolt: sharpen your reflexes",
       ]);
@@ -241,6 +241,15 @@ export class Rulebook {
 
   /** This frame's input while open. */
   update(n: Nav): void {
+    const it = this.menu?.cur.item;
+    const row: Hint[] = !it
+      ? []
+      : it.activate
+        ? [["ok", "put on air"]]
+        : it.toggle
+          ? [[["x", "ok"], it.toggle() ? "off" : "on"]]
+          : [["x", "change"]];
+    this.hints.set(this.fe, [...row, [["prev", "next"], "group"], ["back", "match card"]]);
     if (n.back) {
       uiSound("back");
       this.show(false);

@@ -10,23 +10,27 @@
 // lead, a swipe is the d-pad (left / right steps a value, up / down moves), prompts say TAP; a tap anywhere seats
 // the touch player. The stage keeps inside the safe area (notch, home bar).
 import "./fe.css";
-import { MenuNavigator, type Glyph } from "@kindling/input";
+import { MenuNavigator, keyLabel, type Glyph } from "@kindling/input";
 import type { Game } from "../app/game.ts";
 import type { Action } from "../app/controls.ts";
-import type { World } from "../sim/world.ts";
+import { KillLog } from "../app/killLog.ts";
+import type { GameEvent, World } from "../sim/world.ts";
 import { CAR_IDS } from "../sim/cars.ts";
 import { LIVERIES, RIMS, carsLoaded, loadedCars } from "../view/carModels.ts";
+import { SPECIAL_LIVERIES } from "../view/liveries.ts";
 import { loadCarModels } from "../view/cars.ts";
 import { RENDER } from "../view/renderer.ts";
 import { AttractCam } from "./attract.ts";
 import { botAutopilot } from "../sim/bot.ts";
-import { h, ui } from "./dom.ts";
+import { SHAPES, h, ui } from "./dom.ts";
 import { loadFonts } from "./btext.ts";
 import { ARENA_ACCENT, Bug, LiveBug, SIGNAL, Ticker, loadBroadcastFonts } from "./broadcast.ts";
 import type { Nav, Screen, ScreenName } from "./screen.ts";
 import {
   ARENA_IDS,
   ARENA_INFO,
+  RANDOM,
+  rollArena,
   COLOURS,
   passesOf,
   QUALITY,
@@ -86,7 +90,7 @@ export class FrontEnd {
   readonly live = new LiveBug();
   readonly ticker = new Ticker();
   private wipeEl = h("div", "wipe", h("i"), h("i"));
-  private toastEl = h("div", "toast");
+  private toastEl = h("div", "toast ml");
   /** Touch: the BACK slab over the ticker's lead. */
   private backEl = h("div", "tback", h("b", "", "‹ Back"));
   /** Touch: flat bars over the safe-area margins (the notch, the home bar) beside the stage. */
@@ -98,6 +102,8 @@ export class FrontEnd {
   save: Save;
   /** The tags (named drivers with saved stats) and who's driving tonight (src/ui/tags.ts). */
   readonly tags: TagSession;
+  /** Who destroyed whom in the battle on (the results). */
+  readonly kills = new KillLog();
   /** Online play: rooms, the mirrored menus, the lockstep battle (src/ui/online.ts). */
   readonly online: Online;
   private nav = new MenuNavigator<Action>({ ...NAV, confirm: [...NAV.confirm], back: [...NAV.back] });
@@ -203,9 +209,10 @@ export class FrontEnd {
     game.onPause = (seat) => this.openPause(seat);
     game.menuUp = () => !!this.overlay;
     game.onOver = (w: World) => {
-      safe(() => this.tags.over(w, game.players, this.save.rules.arena))();
+      safe(() => this.tags.over(w, game.players, this.playing))();
       this.go("results");
     };
+    game.onStep = safe((w: World, ev: readonly GameEvent[]) => this.kills.step(w, ev));
     game.onEvents = (w, ev) => {
       (this.screens.match as MatchScreen).events(w, ev);
       if (this.current === "match" && game.mode === "match") this.tags.events(w, ev);
@@ -234,6 +241,22 @@ export class FrontEnd {
   /** The colour of the moment (an arena's accent, or the network's orange): wipes, kickers, selection bars. */
   setAccent(css: string): void {
     this.root.style.setProperty("--acc", css);
+  }
+
+  /** The arena of the battle loading or on (or just over): the real one when the stage is RANDOM. */
+  private playingArena = "";
+  get playing(): string {
+    const pick = this.save.rules.arena;
+    return this.playingArena || (pick === RANDOM ? ARENA_IDS[0] : pick);
+  }
+  set playing(id: string) {
+    this.playingArena = id;
+  }
+
+  /** The arena the next battle runs in: the stage picked, or RANDOM's roll (not the one just played). */
+  nextArena(): string {
+    const pick = this.save.rules.arena;
+    return pick === RANDOM ? rollArena(this.playingArena) : pick;
   }
 
   arenaAccent(arena = this.save.rules.arena): string {
@@ -268,7 +291,7 @@ export class FrontEnd {
       kills: "999",
       cars: cars.join(","),
       paint: cars.map(() => `${pickN(COLOURS)}-${pickN(["white", "black", "silver", "yellow"])}-gunmetal`).join(","),
-      livery: cars.map(() => (Math.random() < 0.35 ? "special" : pickN(LIVERIES))).join(","),
+      livery: cars.map(() => pickN(Math.random() < 0.35 ? SPECIAL_LIVERIES : LIVERIES)).join(","),
       rims: cars.map(() => pickN(RIMS)).join(","),
       seed: String(Math.floor(Math.random() * 1e6)),
     });
@@ -470,13 +493,29 @@ export class FrontEnd {
     }
   }
 
+  /** The prompt for Start: the keyboard's is always Enter (its left half pauses on Escape, which goes back here). */
+  startGlyph(): Glyph | null {
+    const g = this.glyph("pause");
+    return g?.kind === "key" ? { ...g, label: "ENTER" } : g;
+  }
+
+  /** The prompt for confirm on a screen where Start does something else: on a keyboard, a confirm key but Enter. */
+  openGlyph(): Glyph | null {
+    const g = this.glyph("ok");
+    const d = this.input.deviceList().find((x) => x.handle === this.input.lastDevice);
+    if (g?.kind !== "key" || !d) return g;
+    const b = this.input.bindingsOf(d);
+    const code = b.ok.find((c) => !b.pause.includes(c));
+    return code ? { ...g, label: keyLabel(code) } : g;
+  }
+
   /** The label of the button that does an action (a seat's device, else the one used last): for text hints. */
   btn(action: Action, seat?: number): string {
     if (this.byTouch(seat)) return TOUCH_PROMPT[action] ?? "TAP";
     const g = this.glyph(action, seat);
     const l = g?.label ?? "";
     if (!l || l === "-") return { ok: "A", back: "B", prev: "LB", next: "RB", pause: "START" }[action as string] ?? "";
-    return l === "CROSS" ? "✕" : l === "CIRCLE" ? "○" : l === "SQUARE" ? "□" : l === "TRIANGLE" ? "△" : l;
+    return SHAPES[l] ?? l;
   }
 
   /** A seat's device, as a short name ("XBOX PAD", "KEYS LEFT"). */
@@ -499,7 +538,8 @@ export class FrontEnd {
     const devs = this.input.deviceList().map((d) => ({ handle: d.handle, state: d.state }));
     const merged = this.nav.readDevices(devs, now);
     const each = this.seatNav.readEach(this.input.players, now);
-    const nav: Nav = { ...merged, each };
+    // (Escape is the left keyboard half's pause and its back: in the menus it goes back)
+    const nav: Nav = { ...merged, each, start: !!merged.pressed.pause && !merged.back };
     if (!this.booted) {
       this.tapped = null;
       return;
@@ -523,7 +563,7 @@ export class FrontEnd {
     if (merged.pressed.pause && !merged.confirm && this.current !== "match") nav.confirm = true;
     if (this.input.session) {
       nav.dx = nav.dy = 0;
-      nav.confirm = nav.back = false;
+      nav.confirm = nav.back = nav.start = false;
       for (const e of each) e.dx = e.dy = 0;
     }
     this.online.frame(dt, nav);
@@ -551,7 +591,14 @@ export class FrontEnd {
     this.game.setQuality(s.quality, s);
     this.game.renderer.setBrightness(s.brightness * BRIGHTNESS.stops);
     const t = this.game.controls.touch;
-    if (t) t.opts = touchOpts(s);
+    if (t) {
+      t.opts = touchOpts(s);
+      t.coach = s.touchCoach;
+      t.onCoach = (done) => {
+        this.save.settings.touchCoach = done;
+        this.persist();
+      };
+    }
     setLevels({ master: s.master, sfx: s.sfx, music: s.music });
   }
 

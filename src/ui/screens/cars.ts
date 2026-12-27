@@ -18,17 +18,18 @@ import type { FrontEnd } from "../frontend.ts";
 import { CAR_DEFS, CAR_IDS, carDef } from "../../sim/cars.ts";
 import { PARTS, PART_SLOTS, applyParts, carStats, part, type Stats } from "../../sim/parts.ts";
 import { defaultTuning } from "../../sim/tuning.ts";
-import { LIVERIES, PALETTE, RIM_DESIGNS, RIM_FINISHES } from "../../view/carModels.ts";
+import { PALETTE, RIM_DESIGNS, RIM_FINISHES } from "../../view/carModels.ts";
+import { isSpecial } from "../../view/liveries.ts";
 import { CarSelectState, ROW_LABEL, type Row } from "../carSelect.ts";
-import { SPECIALS } from "../../view/specials.ts";
+import { SPECIALS, skinOf } from "../../view/specials.ts";
 import { PCOL, liveryEl, rimEl, segBar, setSegBar, sponsorItems } from "../broadcast.ts";
 import { fitText, glyphEl, h, swatch, ui } from "../dom.ts";
 import { showValue } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { ARENA_INFO, COLOURS, TEAMS, teamPaint, type PlayerSetup } from "../setup.ts";
+import { ARENA_INFO, COLOURS, TEAMS, teamPaint, type PlayerSetup, LIVERY_OPTIONS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { TagEntry } from "../../tags/entry.ts";
-import { TagEntryView } from "../tagEntry.ts";
+import { TagEntryView, entryPrompts } from "../tagEntry.ts";
 
 const T0 = defaultTuning();
 const ALL_CARS = CAR_DEFS.map((c) => ({ ...T0.car, ...c.tune }));
@@ -69,7 +70,7 @@ interface Col {
 }
 
 /** A livery's name; a special goes by its own. */
-const liveryName = (car: string, l: string | null) => (l === "special" ? (SPECIALS[car]?.name ?? l) : (l ?? "none"));
+const liveryName = (car: string, l: string | null) => SPECIALS[skinOf(car, l) ?? ""]?.name ?? l ?? "none";
 
 export class CarsScreen implements Screen {
   readonly el = h("div", "cars");
@@ -298,7 +299,15 @@ export class CarsScreen implements Screen {
                 chip(p.name, p.id === s.parts[slot], () => this.pick((x) => (x.parts = { ...x.parts, [slot]: p.id }))),
               ),
             ),
-            h("div", "pdesc ml", part(slot, s.parts[slot]).desc),
+            h(
+              "div",
+              "pdesc ml",
+              part(slot, s.parts[slot]).desc,
+              // (its buttons are only on the screen with a manual box)
+              ...(slot === "trans" && i === fe.touchSeat && applyParts(T0.car, s.parts).manual > 0
+                ? [" ", h("b", "", "Shift with ▲ ▼, right thumb.")]
+                : []),
+            ),
           ),
         );
     } else if (this.ptab === "PAINT")
@@ -306,7 +315,7 @@ export class CarsScreen implements Screen {
         const locked = z === 0 && st.teams;
         body.push(
           sect(
-            `${ROW_LABEL[`paint${z + 1}` as Row]}${s.livery === "special" ? " · under the special skin" : locked ? " · your team's colour" : ` · ${s.zones[z]}`}`,
+            `${ROW_LABEL[`paint${z + 1}` as Row]}${isSpecial(s.livery) ? " · under the special skin" : locked ? " · your team's colour" : ` · ${s.zones[z]}`}`,
             h(
               "div",
               `pswatches${locked ? " off" : ""}`,
@@ -324,7 +333,7 @@ export class CarsScreen implements Screen {
     else if (this.ptab === "LIVERY")
       body.push(
         chips(
-          ...[null, ...LIVERIES, "special"].map((l) =>
+          ...LIVERY_OPTIONS.map((l) =>
             chip(h("span", "chipv", liveryEl(l), h("span", "", liveryName(s.car, l))), l === s.livery, () =>
               this.pick((p) => (p.livery = l)),
             ),
@@ -470,7 +479,7 @@ export class CarsScreen implements Screen {
       case "paint2":
       case "paint3": {
         const z = Number(row[5]) - 1;
-        if (s.livery === "special") return h("span", "chipv", h("span", "", "special skin"));
+        if (isSpecial(s.livery)) return h("span", "chipv", h("span", "", "special skin"));
         const locked = z === 0 && this.state.teams;
         const id = locked ? TEAMS[s.team].id : s.zones[z];
         return h("span", "chipv", swatch(PALETTE[id]), h("span", "", locked ? `${id} · team` : id));
@@ -490,6 +499,7 @@ export class CarsScreen implements Screen {
 
   /** A manual gearbox's buttons for this seat: MANUAL [up] UP [down] DOWN (pads: the right stick / C-stick flicks). */
   private shiftHint(seat: number): HTMLElement {
+    if (seat === this.fe.touchSeat) return h("span", "mshift", h("b", "", "Manual"), "▲ ▼ shift, right thumb");
     const one = (a: "shiftUp" | "shiftDown", arrow: string) => {
       const g = this.fe.glyph(a, seat);
       const dpad = g && g.kind !== "key" && (g.label === "UP" || g.label === "DOWN");
@@ -623,22 +633,7 @@ export class CarsScreen implements Screen {
   private drawTags(seat: number): void {
     const fe = this.fe;
     const c = this.cols[seat];
-    if (c.entry) {
-      const g = (a: "ok" | "back" | "pause", f: string) => glyphEl(fe.glyph(a, seat), f);
-      const typing = c.entry.entry.mode === "type";
-      c.entry.render(
-        typing
-          ? [
-              g("ok", "A"),
-              h("span", "", "type"),
-              g("back", "B"),
-              h("span", "", "delete"),
-              g("pause", "START"),
-              h("span", "", "done"),
-            ]
-          : [g("ok", "A"), h("span", "", "pick"), g("back", "B"), h("span", "", "keep")],
-      );
-    }
+    if (c.entry) c.entry.render(entryPrompts(fe, c.entry.entry, seat, this.tags[seat] ? "keep" : "guest"));
     const remote = fe.online.remoteSeat(seat);
     const name = remote ? fe.online.remoteName(seat) : fe.tags.book.name(this.tags[seat]);
     const y = fe.glyph("look", seat);
@@ -875,7 +870,8 @@ export class CarsScreen implements Screen {
       c.spinV *= Math.exp(-dt * 3);
       if (!this.pdrag) this.pyaw += dt * (0.4 + c.spinV);
       const setup = seat ? { ...teamPaint(seat.setup, st.teams), number: String(Math.max(0, i) + 1) } : null;
-      this.fe.cars3d.draw(this.ptt, "phone", setup, this.pyaw, PCOL[Math.max(0, i)], acc, seat ? 0 : 1);
+      const team = seat && st.teams ? TEAMS[seat.setup.team].css : undefined;
+      this.fe.cars3d.draw(this.ptt, "phone", setup, this.pyaw, PCOL[Math.max(0, i)], acc, seat ? 0 : 1, "column", team);
       return;
     }
     this.cols.forEach((c, i) => {
@@ -883,7 +879,8 @@ export class CarsScreen implements Screen {
       c.spinV *= Math.exp(-dt * 3);
       c.yaw += dt * (0.45 + c.spinV);
       const setup = seat.joined ? { ...teamPaint(seat.setup, st.teams), number: String(i + 1) } : null;
-      this.fe.cars3d.draw(c.tt, `seat${i}`, setup, c.yaw, PCOL[i], acc, seat.joined ? 0 : 1);
+      const team = seat.joined && st.teams ? TEAMS[seat.setup.team].css : undefined;
+      this.fe.cars3d.draw(c.tt, `seat${i}`, setup, c.yaw, PCOL[i], acc, seat.joined ? 0 : 1, "column", team);
     });
   }
 }

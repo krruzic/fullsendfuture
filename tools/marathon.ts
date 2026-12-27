@@ -5,7 +5,7 @@
 // does not start, a page error, an unhandled rejection, a console error, a lost WebGL context or memory that climbs.
 // Usage: node --experimental-transform-types tools/marathon.ts [url] [--matches=8] [--online=2] [--secs=2] (of battle
 //        before it is ended) [--seed=1] [--players=N] (always N; else 1 to 4 in turn) [--quality=high] [--verbose] [--angle=gl] (Chromium's
-//        desktop default, which compiles shaders in parallel; vulkan otherwise) [--firefox] (default url https://fsf.couchbox.games/)
+//        desktop default, which compiles shaders in parallel; vulkan otherwise) [--firefox] [--chrome=--a-flag,--another] (default url https://fsf.couchbox.games/)
 import { firefox, type Browser, type Page } from "playwright-core";
 import { launchBrowser } from "./lib/capture.ts";
 import { heavy } from "./lib/queue.ts";
@@ -25,6 +25,7 @@ const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "ro
 // standard-mapping button indices; a Switch pad's A is the east button, its B the south one
 const A = 1,
   B = 0,
+  START = 9,
   DOWN = 13,
   RIGHT = 15;
 
@@ -131,7 +132,8 @@ class Player {
     await this.until(`fe.save.rules.arena === "${arena}"`, `picks ${arena}`, () => this.press(0, DOWN));
     await this.until(`fe.screens.setup.flow.step === "rules"`, "the match card", () => this.press(0, A));
     await this.eval("fe.save.rules.kills = 1");
-    await this.until(`fe.current === "cars"`, "the car select", () => this.press(0, A));
+    // (A changes the row it is on; Start goes on from any)
+    await this.until(`fe.current === "cars"`, "the car select", () => this.press(0, START));
   }
 
   /** The car select: seats this many pads, maybe other cars, all locked in. */
@@ -262,6 +264,7 @@ const launchChromium = () =>
       "--disable-background-timer-throttling",
       "--disable-renderer-backgrounding",
       "--disable-backgrounding-occluded-windows",
+      ...arg("chrome", "").split(",").filter(Boolean),
     ],
   });
 const browser = await (FIREFOX ? launchFirefox() : launchChromium());

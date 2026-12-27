@@ -11,7 +11,14 @@
 import * as THREE from "three";
 import { GLOW } from "../glow.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ATOMIC_BEACONS, ATOMIC_LAMPS, ATOMIC_PUMPS, ATOMIC_SUMPS } from "../../sim/arenas/battle.ts";
+import {
+  ATOMIC_BEACONS,
+  ATOMIC_BOWL,
+  ATOMIC_LAMPS,
+  ATOMIC_PUMPS,
+  ATOMIC_SUMPS,
+  ATOMIC_TOWER_R,
+} from "../../sim/arenas/battle.ts";
 import { layerIndex, whenArenaArrays } from "../arenaTextures.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import {
@@ -47,7 +54,7 @@ const YARD = { x: 245, z: -40 };
 const STACK = { x: 150, z: -290 };
 const FARM = { x: -140, z: -250 };
 /** Ground starts at the wall's outer face. */
-const R_IN = 118.6;
+const R_IN = ATOMIC_BOWL.back - 0.6;
 const ROAD = { r: 146, hw: 6 };
 const FENCE_R = 178;
 const N_LAMPS = 20;
@@ -223,7 +230,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
           float hw = ${ROAD.hw.toFixed(1)};
           float road = 1.0 - smoothstep(hw - 0.25, hw + 0.25, dR + edge * 0.18);
           // concrete: the apron at the wall, tower basins, the dome's ring, hall / farm / gatehouse slabs
-          float dC = r - 126.5;
+          float dC = r - 133.0;
           for (int i = 0; i < 4; i++) dC = min(dC, length(p - PAD[i].xy) - PAD[i].z);
           for (int i = 0; i < 3; i++) dC = min(dC, box(p, RECT[i]));
           float conc = 1.0 - smoothstep(-0.5, 0.5, dC + edge * 0.35);
@@ -971,16 +978,16 @@ export function atomic(c: EnvCtx): Surround {
     const col = mul(lin(ATOMIC_LAMPS.cols[k]), flood ? 3.4 : 1.5);
     for (let i = 0; i < ATOMIC_LAMPS.n; i++) {
       const a = ((off + (i * 360) / ATOMIC_LAMPS.n) * Math.PI) / 180;
-      const r = ATOMIC_LAMPS.r - 0.45;
-      const p: V3 = [Math.sin(a) * r, ATOMIC_LAMPS.y - 0.34, Math.cos(a) * r];
+      const r = ATOMIC_LAMPS.r - 0.1;
+      const p: V3 = [Math.sin(a) * r, ATOMIC_LAMPS.y - 0.24, Math.cos(a) * r];
       lights.push({ p0: p, col, size: flood ? 1.0 : 0.5 });
       if (flood && !c.lite)
         coneList.push({
           p: [p[0] * 0.995, p[1], p[2] * 0.995],
           w: 0.8,
           d: 0.8,
-          h: 7,
-          spread: 5,
+          h: 11,
+          spread: 7,
           col: mul(sodium, 0.06),
         });
     }
@@ -996,9 +1003,9 @@ export function atomic(c: EnvCtx): Surround {
   }
   for (const a0 of ATOMIC_SUMPS.angles) {
     const a = ((a0 + ATOMIC_SUMPS.off) * Math.PI) / 180;
-    const p: V3 = [Math.sin(a) * 113.75, 8.4, Math.cos(a) * 113.75];
+    const p: V3 = [Math.sin(a) * 122.2, ATOMIC_LAMPS.y - 0.24, Math.cos(a) * 122.2];
     lights.push({ p0: p, col: mul(lin("#ffb050"), 3.4), size: 1.0 });
-    if (!c.lite) coneList.push({ p, w: 0.9, d: 0.9, h: 8, spread: 5, col: mul(sodium, 0.05) });
+    if (!c.lite) coneList.push({ p, w: 0.9, d: 0.9, h: 11, spread: 7, col: mul(sodium, 0.05) });
   }
   // warning beacons on the coping (fixtures: atomicBeacons; their light on the arena: themes.ts atomic `beacons`)
   const beams: { p: V3; phase: number }[] = [];
@@ -1010,8 +1017,8 @@ export function atomic(c: EnvCtx): Surround {
     beams.push({ p, phase: k * 2.4 });
   }
   for (const a of [45, 225]) {
-    const x = Math.sin((a * Math.PI) / 180) * 97,
-      z = Math.cos((a * Math.PI) / 180) * 97;
+    const x = Math.sin((a * Math.PI) / 180) * ATOMIC_TOWER_R,
+      z = Math.cos((a * Math.PI) / 180) * ATOMIC_TOWER_R;
     const rl = 11 * (0.62 + 0.38 * (0.28 / 0.72) ** 1.6 * 0.55) + 0.1;
     for (let k = 0; k < 6; k++) {
       const t = ((k * 60 + 30 + a + 180) * Math.PI) / 180;

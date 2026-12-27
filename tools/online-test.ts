@@ -222,7 +222,7 @@ try {
     `(() => { const r = window.fe.save.rules; r.kills = ${KILLS}; r.bots = 1; r.botSkill = 2;
       r.mutators = { spawnWeapon: "random", ammo: "infinite", roulette: 10, meteors: "heavy", respawnDelay: 1 }; })()`,
   );
-  // --arena=N: N steps down the stage list first (8 = HIRISE: its lift is in the state hash)
+  // --arena=N: N steps down the stage list first (8 = HIRISE: its lift is in the state hash; 9 = RANDOM)
   for (let i = 0; i < Number(arg("arena", "0")); i++) await tap(host.page, "ArrowDown");
   await tap(host.page, "Enter");
   await until("guests see the match card", async () => {
@@ -378,6 +378,14 @@ try {
     },
     20000,
   );
+  // the kill sheet and the arena are the same on every machine, and the sheet adds up
+  const sheet = (c: Client) => W(c.page, "JSON.stringify([fe.playing, fe.kills.grid, fe.kills.arena])");
+  const first = (await sheet(host)) as string;
+  for (const g of guests) check((await sheet(g)) === first, `${g.name}: same arena and kill sheet as the host`);
+  check(
+    (await W(host.page, "fe.game.world.cars.every((c, i) => c.kills === fe.kills.kills(i))")) as boolean,
+    `the kill sheet adds up to the kills (${first})`,
+  );
   await shot(host, "results");
   await shot(guests[0], "results");
   const resWant = hudWant.map((n, c) => (c < humans && !byCar[c] ? `Player ${c + 1}` : n)).sort();
@@ -442,6 +450,13 @@ try {
     60000,
   );
   await names("rematch");
+  const again = await Promise.all(all.map((c) => W(c.page, "fe.playing + '/' + fe.game.world.spec.arena.name")));
+  check(new Set(again).size === 1, `the rematch is in one arena everywhere (${again.join(", ")})`);
+  if ((await W(host.page, "fe.save.rules.arena")) === "random")
+    check(
+      !String(again[0]).startsWith(`${JSON.parse(first)[0]}/`),
+      `RANDOM: the rematch rolled another arena (${JSON.parse(first)[0]} -> ${again[0]})`,
+    );
   await sleep(4000);
   if (DROP) {
     // a guest's tab goes away mid-battle: WAITING on the host, then a CPU drives its car after 10 s

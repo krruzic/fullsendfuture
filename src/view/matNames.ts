@@ -49,7 +49,7 @@ export function matOf(mats: Record<string, MatMap>, name: string): MatMap {
 
 /** Faces of a skin: a layer for all of them, or by where they look; what is left out draws the material's own. */
 export type Skin =
-  string | { top?: string; side?: string; under?: string; /** Keep the piece's tint. */ tint?: boolean };
+  string | { top?: string; side?: string; under?: string; /** Keep the piece's tint. */ tint?: boolean; kind?: number };
 
 /** Which of the arena's skins (textures.json "skins", in order) a face wears: the first of skin/mat, skin, tag/mat,
  * tag that has an entry; -1 none. */

@@ -64,6 +64,16 @@ const CAMS: Cam[] = [
   { name: "sumpA", p: [60, 2.5, -8], at: [81, 2, 13], fov: 70 },
   { name: "sumpAir", p: [55, 16, 30], at: [81, 1, 13], fov: 60 },
   { name: "wallWear", p: [30, 2.5, 92], at: [38, 4.5, 113], fov: 70 },
+  { name: "bowlIn", p: [30, 2.6, 96], at: [70, 6, 100], fov: 75 },
+  { name: "bowlOn", p: [52, 8, 103], at: [96, 7, 72], fov: 75 },
+  { name: "bowlFar", p: [-30, 6, 40], at: [40, 6, 118], fov: 70 },
+  { name: "bowlLip", p: [20, 13, 108], at: [60, 12, 106], fov: 65 },
+  { name: "bowlOut", p: [60, 34, 40], at: [90, 10, 90], fov: 65 },
+  { name: "rimEdge", p: [27, 2.4, 14], at: [10, -2, 20], fov: 75 },
+  { name: "jump", p: [-22, 3, 55], at: [-8, 5, 20], fov: 70 },
+  { name: "under", p: [22, 2.4, 40], at: [-10, 3, 34], fov: 75 },
+  { name: "strut", p: [20, 5, 26], at: [2, 2, 14], fov: 70 },
+  { name: "bankSpot", p: [66, 4, -70], at: [84, 4, -84], fov: 70 },
   { name: "orbit", p: [130.7, 62, -69.5], at: [0, 0, 0], fov: 50 },
 ];
 

@@ -64,7 +64,7 @@ type's faces against its surface.
 
 Every pickup and power-up spot has a way there (owner: "check that all power-ups are reasonably obtainable"):
 on wheels (a path on the drive graph), a jump you can make over a wide speed range, or by wing for the spots meant
-for flyers (the repair spots on high: Stadium's hoop crown, Melee's crane cab, Tundra's ski-jump tower, Downtown's
+for flyers (the repair spots on high: Stadium's hoop crown, Tundra's ski-jump tower, Downtown's
 elevator tower, Plaza's canopy, Dungeon's beam; Atomic's missile / sonic / repair pads also by their kickers; Tundra's
 arch and Plaza's canopy also by their boost ramps: CPU drivers take both, 3 of 3 in ~19 s).
 `node --experimental-transform-types tools/pickups.ts [arena|all]` lists per spot the route (ground / jump / none on
@@ -86,7 +86,7 @@ at it." The rules every arena follows (docs/handoff/pickups.md has the moves and
   and every spawn has a weapon within ~75 m.
 - **Power weapons and power-ups on the exposed / committed spots** (decks, roofs, bridges, the pit rim, a basin);
   common weapons on the main lines. The deliberate special spots stay: the wing-only repair spots, Atomic's sonic pad,
-  Melee's wing, Stadium's hoop.
+  Melee's wing, Stadium's hoop. (Melee's repair is no longer wing-only: map changes 3.)
 - Counts: 8 weapons + 5 power-up spots everywhere, except Road Kill (10 + 5: half again the floor of the others, so a
   second gatling and a second mine) and Dungeon (8 + 4: half the floor of the others).
 
@@ -102,82 +102,93 @@ Owner: "Stadium needs boost pads ... add a few small boost pad ramps ... the wid
 car at like a 30 degree angle. Really small." Two pieces (src/sim/arena.ts `boostPad`, src/sim/arenas/kit.ts
 `boostRamp`; tuning `boost`):
 
-- **Arrow strip** (flat, Rush's): a push of 27 m/s^2 along the arrows while a wheel is on it. A strip can carry a
-  **cap** (the speed it pushes up to and no further): Stadium's.
+- **Arrow strip** (flat, Rush's): a push of 27 m/s^2 along the arrows while a wheel is on it (a crawl leaves at ~34 m/s,
+  45 m/s at ~49). A strip can carry a **cap** (the speed it pushes up to and no further): Stadium's, 40 m/s.
 - **Boost ramp**: a wedge 2.8 m wide (the widest car is 2.25) and 6.9 m up a 30 degree slope (6.0 m run, lip 3.45 m),
-  with a 3 m strip on the floor before it. The strip **sets the launch**: it brings the speed along the slope to the
-  ramp's own launch speed (a push of 90 m/s^2 from below it, a drag of 260 from above it), takes the sideways slide
-  off, holds the car to the slope's line until its middle is past the lip and holds that flight for 0.12 s more (the
-  chassis scraping over the lip). So the hop is the same from a crawl or flat out, for a 900 kg car or a 1700 kg one:
-  the landing spread is 1.5-2.5 m per ramp, and a ramp can be aimed at a pickup. Without the drag a flat-out car left
-  the lip at 35 m/s and flew 90 m (the Stadium's old failure); without the rest the launch angle was 17-32 degrees by
-  car and approach and the landing spread 10-14 m. The push and the centring need the car's middle over the strip
-  and travel within 45 degrees of the arrows; the drag acts on any wheel. Collision is what is drawn
-  (tools/hitbox.ts: 0.00 m over): skirts that flare 0.8 m to the back (walls: a car that clips one slides along it)
-  and a raked bow behind the lip (a car that meets it from behind is turned aside). Deco: rails in the arena's accent,
-  a lip plate, hazard blocks along the skirts' feet, lit chevron strips on the floor beside them. Off line: up to 1 m
-  off or 20 degrees across, the same hop; 1.5 m off (half on), a short one (10-17 m, on the wheels); 2.2 m off (one
-  side's wheels up the wedge), the car tips onto its side and rights itself. BOOST PADS off: no push, the drag stays
-  (a plain wedge, a hop of under 12 m); MEGA: 1.3x the launch speed.
+  with a 3 m strip on the floor before it. It **throws you**: the strip pushes the speed along the slope up to the
+  ramp's launch speed (default 24 m/s) + 0.2 x the approach speed (a push of 90 m/s^2), and never slows a car that is
+  faster (what the 30 degree slope itself takes is all it loses: 45 m/s in, 33-40 m/s off the lip). It takes the
+  sideways slide off, holds the car to the slope's line until its middle is past the lip and holds that flight for
+  0.12 s more, so every car leaves at 30 degrees and level enough to come down on its wheels. The push and the centring
+  need the car's middle over the strip and travel within 45 degrees of the arrows. Wings open in the flight as in any.
+  Collision is what is drawn (tools/hitbox.ts: 0.00 m over): skirts that flare 0.8 m to the back (walls: a car that
+  clips one slides along it) and a raked bow behind the lip (a car that meets it from behind is turned aside). Deco:
+  rails in the arena's accent, a lip plate, hazard blocks along the skirts' feet, lit chevron strips on the floor
+  beside them. Off line: up to 1 m off or 10 degrees across, the same flight; 20 degrees across or 1.5 m off, usually a
+  shorter one on the wheels; 2.2 m off at a crawl, the car can tip onto its side. BOOST PADS off: no push and a drag
+  (`boost.ramp.brake`), a plain wedge with a hop of under 12 m; MEGA: 1.2x the launch.
+- **Per ramp**: `boostRamp(x, z, yaw, { launch, len, angle, y, tint })`. `launch` is the strength; `len` 4.6 gives a
+  2.3 m lip and nearly the same flight.
 
-Launch speed to hop, on a flat floor, six cars from 0 to 45 m/s (`tools/boostramp.ts --launch=N`; apex = the car's
-middle over the floor):
+Approach speed to flight, on a flat floor, light / stock / heavy (`tools/boostramp.ts --launch=N`; apex = the car's
+middle over the floor). 0-25 m/s: the same for every car to 1 m; from 40 up a heavy car keeps more of its own speed:
 
-| launch m/s | 14        | 16        | 18        | 20        | 22        | 24        | 26        | 28        |
-| ---------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- |
-| lands (m)  | 19.3-20.8 | 23.7-25.7 | 28.7-30.5 | 34.1-36.3 | 40.1-42.4 | 46.4-49.3 | 53.1-56.1 | 60.4-63.3 |
-| apex (m)   | 7.0-7.5   | 7.6-8.1   | 8.2-8.8   | 9.0-9.7   | 9.9-10.6  | 10.8-11.6 | 11.9-12.6 | 12.9-13.6 |
+| launch 24 (default) | 0    | 12   | 25   | 40    | 45     |
+| ------------------- | ---- | ---- | ---- | ----- | ------ |
+| off the lip (m/s)   | 25.6 | 28   | 30   | 32-37 | 33-40  |
+| apex (m)            | 12   | 13.4 | 14.3 | 16-19 | 17-22  |
+| lands (m)           | 52   | 61   | 68   | 78-97 | 82-115 |
+
+| stock car, lands (m) | 0   | 12  | 25  | 40  |
+| -------------------- | --- | --- | --- | --- |
+| launch 16            | 28  | 35  | 47  | 58  |
+| launch 20            | 39  | 47  | 53  | 62  |
+| launch 24            | 52  | 61  | 68  | 78  |
+| launch 28            | 67  | 77  | 85  | 96  |
 
 Every placement, flown in its arena by `tools/boostcheck.ts` (light / stock / heavy = Apex 900 kg, Interceptor
 1300, Stomper 1700; from 0, 12, 25 and 45 m/s, on line and 1 m off either side, throttle held / coasting / braking
-after the landing; it fails on a hit in the air, a hard hit within 15 m of the landing, a roof landing, a wreck,
-leaving the fence). Ramp rows: speed off the lip / apex over the foot / distance from the lip to the wheels coming
-down, the same for the three cars to 0.3 m, so one figure each:
+after the landing). It fails on no launch, a roof landing, a car left on its roof, a wreck or leaving the fence; walls
+met in the air or after the landing are counted and reported (the owner: "it's fine if you hit a wall"). As the kit
+pass left them, 2026-12-26 (the map agents re-aim them): no wrecks, no hit points lost, no roof landings:
 
-| arena     | piece (x, z), heading          | launch | lip m/s   | apex m    | lands m   | what for                                                                      |
-| --------- | ------------------------------ | ------ | --------- | --------- | --------- | ----------------------------------------------------------------------------- |
-| Stadium   | 4 pads before the big kickers  | cap 30 | -         | -         | r 92-96   | a crawl makes the same flight as a lap; from 30 m/s up the pad adds nothing   |
-| Stadium   | ramp (-12, 24), south          | 16     | 15.9-16.4 | 7.7-8.1   | 16.3-17.9 | onto the bunker's roof over its west shoulder, off it toward the ram          |
-| Stadium   | ramp (12, -24), north          | 16     | 15.9-16.4 | 7.7-8.1   | 16.3-17.7 | the same over the east shoulder, off it north past the hoop                   |
-| Melee     | ramp (-20, -14), north         | 17     | 16.9-17.5 | 8.1-8.5   | 26.2-27.7 | over the pool, down on the power-up at -20, 15                                |
-| Melee     | ramp (16, 14), south           | 17     | 16.9-17.5 | 8.1-8.5   | 26.2-27.7 | over the pool the other way (a loop)                                          |
-| Tundra    | ramp (22, -32), north          | 22     | 21.9-22.6 | 10.1-10.7 | 28.2-30.6 | onto the ice arch (7 m), through its repair, off the north end                |
-| Tundra    | ramp (-38, 16), south          | 18     | 17.9-18.5 | 8.5-8.9   | 28.8-30.4 | over the river (20 m of ice 3 m down)                                         |
-| Plaza     | ramp (40, -58), east           | 24     | 23.9-24.6 | 11.0-11.6 | 31.5-34.7 | onto the canopy (8 m), 9 m before its repair                                  |
-| Road Kill | pad (0, 82) on the flyover     | -      | 36-50     | -         | z -30..-68 | southbound over the gap, down on the 150 m south span                        |
-| Road Kill | ramp (-80, 43), north          | 18     | 17.9-18.5 | 8.5-8.9   | 28.8-30.4 | over the north-west lot's container stack, down beside the power-up           |
-| Dungeon   | ramp (20, 17), south           | 18     | 17.9-18.5 | 8.5-8.9   | 28.8-30.4 | over the chasm east of the bridge, toward the south bank's power-up           |
-| HIRISE    | ramp (22, 15) on the roof, south | 18   | 17.9-18.5 | 8.5-8.9   | 28.8-30.4 | over the atrium                                                               |
-| Atomic    | 4 pads (unchanged)             | -      | 34-49     | -         | -         | the kickers' run-ups to the pylon pads                                        |
-| Downtown  | 2 pads (unchanged)             | -      | 35-49     | -         | -         | the bastion kickers                                                           |
+| arena     | piece (x, z), heading                       | lands m | into a wall |
+| --------- | ------------------------------------------- | ------- | ----------- |
+| Stadium   | ramp (-16, 34), south                       | 52-111  | 8 of 54     |
+| Stadium   | ramp (16, -34), north                       | 52-111  | 6 of 54     |
+| Melee     | ramp (-17, 24), east                        | 52-111  | 9 of 54     |
+| Melee     | ramp (17, -24), west                        | 52-111  | 10 of 54    |
+| Tundra    | ramp (30, 58), south, onto the ice arch     | 40-111  | 1 of 54     |
+| Tundra    | ramp (-36, -44), north                      | 53-111  | 8 of 54     |
+| Plaza     | ramp (40, -58), east                        | 37-61   | 21 of 54    |
+| Road Kill | ramp (-76, 34), south                       | 37-111  | 11 of 54    |
+| Road Kill | ramp (86, -36), north                       | 37-111  | 21 of 54    |
+| Dungeon   | ramp (22, 31), south                        | 52-86   | 14 of 54    |
+| Dungeon   | ramp (-16, -21), north, onto the gallery    | 55-75   | 24 of 54    |
+| HIRISE    | ramp (32, 7) on the roof, west              | 52-94   | 13 of 54    |
+| HIRISE    | ramp (-19, -35.5) on the roof, east         | 52-80   | 19 of 54    |
+| Atomic    | ramps (37, 15) and (-15, 37), to the middle | 43-111  | 11 of 108   |
+
+Pads: Stadium 4 before the big kickers (cap 40), Atomic 4 and Downtown 2 on the kickers' run-ups, Road Kill 1 on the
+flyover (0, 82), HIRISE one on a long lane of each covered deck: P1 (6, -30) east, P2 (24, 22) west, P3 (16, -24) east.
+
+(The reasons below were written for the old, fixed 16-24 m/s hop.)
 
 Why there, and why not elsewhere:
 
-- **Stadium.** Flat pads: measured and dropped, a boosted lap inside the jersey ring (four pads on r 50). The lap is
-  already at the tyres' limit without them (28-40 m/s, clean); with them every car ran wide into the jersey run's end
-  at the west gap (-23 m/s). Kept: the four run-up pads, capped at 30 m/s. From 10-20 m/s a car lands at r 92-96 on
-  its wheels, where a lap's 31 m/s lands it with no pad; from 30 m/s up the flight is identical with and without the
-  pad (same landing to the metre). Boost ramps: onto the bunker's roof beside the roof kicker (x +-12), not into it:
-  a ramp from the south onto the roof's middle fed the roof kicker at 21-25 m/s, which goes through the hoop and then
-  into the back of the north kicker (-18 m/s, in the air), every car.
+- **Stadium.** Since map changes 3: real boost before the big kickers (they are aimed further in, 28 degrees, so the
+  long flight stays on the track), a capped strip (30 m/s) on each run-up to the hoop and on the crown of the
+  bunker's roof, and the two boost ramps clear of the hoop's line, over the bunker's side ramps.
 - **Plaza.** The owner's: the canopy's repair. From the ground south of the deck, east along the canopy's length (the
   tower stands behind it, the wall at its east end). It lands 10-14 m onto the canopy at 21 m/s with 30 m to the
   wall: brake, or turn left off the north edge. Throttle held all the way meets the parapet wall (flowcheck: a
   corner, reported). A launch taken half off the strip comes in low: the canopy's nose is for that.
-- **Melee.** Over the pool both ways. The crane cab (16 m) and the mezzanines (landing 19 m deep, facing the wall)
-  are not hops.
+- **Melee.** Down the hall both ways, over the gantry (map changes 3): the length is the only 110 m of clear flight. The
+  ramps stand 11 m from the gantry's edge, so cars pass over its deck and under the crane girder.
 - **Tundra.** The arch was wing-only and had spires across its north end. The river ramp is a crossing between the
   bridges that needs no bank ramp.
 - **Road Kill.** The lots are its open floor; the roofs are 6-13 m with walls or the scaffold in every run-out, the
   catwalk's repair is 4 m above the flyover and 10 m off its side.
-- **Dungeon.** A crossing that works from a crawl (the bridge wants speed, the ram's kicker a line). The ram's stone
-  keeps its kicker (a 3.45 m lip passes 5 m over the pickup); the beam's repair is 12 m up.
+- **Dungeon.** Two flights over the chasm, one each way: southward onto the open south bank, northward onto the
+  gallery (at racing speed; slower, under it onto the north floor). The ram's
+  stone keeps its kicker; the beam's repair is 12 m up.
 - **HIRISE.** The roof only: under the covered decks' beams there are 6.4 m, the smallest hop's roof line is 7.6 m.
-- **Atomic: none added.** Its four pad-fed kickers are its launches, the sump caps are jumps from any side, and the
-  middle is the shaft: a launcher near it fires careless cars in.
-- **Downtown: none added.** Every roof is level with a terrace (you drive on), the elevator tower's top is 8 x 9 m
-  with the south wall 27 m behind it, the bottom streets are 20 m wide with spawns at their feet; it has its two
-  pad-fed kickers.
+- **Atomic** (map changes 3): two ramps over the core (r 40, at 67.5 and 337.5 degrees, heading for the middle, launch
+  27). From a crawl you come down on the apex; faster, you clear it and the shaft (81 m from 12 m/s, up to 111 m flat
+  out, at the foot of the bowl). A slow heavy car clips the apex. Its four pad-fed kickers stay.
+- **Downtown** (map changes 3): five ramps. Two launch at 34 across Union Square, roof to roof (90 m; the roof's 27 m
+  keep the run-up slow), one from the square onto the lift tower's deck (the shaft behind it stops the fast ones), one
+  from the south street onto the east bottom roof, one from the garage's roof over the west street.
 
 Checks (after / before, where there is a before): `tools/flowcheck.ts` on the seven changed arenas: the same issue
 lists as master except Plaza's canopy corner (above). `tools/hitbox.ts`: boost ramps 0.00 m over, 0.18 m under.
@@ -194,20 +205,23 @@ counts their launches and landings. Sheet: runs/boostpads/sheet.jpg (`tools/boos
 ## 1. Stadium (Rush Battle 1): the hoop
 
 A floodlit stunt bowl. Outer track: eight kickers all facing counter-clockwise (a loop of jumps, 2.4 m and 2 m
-by turns). Four grandstand decks (6 m) stand against the wall, ramped from the track, open bays underneath and a
-gap in the inner rail as a launch lip. An infield ring of jersey barriers and tyre walls opens on the diagonals.
-In the middle a concrete bunker (doors north and south, sonic inside) with a roof you drive onto from east and
-west; its roof kicker fires you north **through the scoreboard hoop**, and the north kicker fires you back
-through it the other way (it is also the landing slope). Repair on the hoop's crown, by wing.
+by turns; a boost pad before each big one). Four grandstand decks (6 m) stand against the wall, each with a 16 m wide
+ramp up from the track, open bays underneath, no railings. The infield is open floor all the way in from the track
+(map changes 3: no jersey ring). In the middle a concrete bunker (doors north, south-east and south-west, sonic
+inside) with a roof you drive onto from east, west and south. **The line through the hoop** runs north-south through
+the middle, both ways: from the south, between two tyre walls, over a boost strip, up a 36 m ramp (its upper part a
+bridge you can drive under), over the crown on the roof and its strip, through the hoop, down on the north kicker's
+back or the track behind it; from the north, off a boost strip and the north kicker, through the hoop, over the bunker
+and down the south ramp. **The repair floats in the ring** and is taken by going through (`powerReach` 6 m).
 
 ```
               #####=M=#####
-           K      ##K##      K
-        =         | O |  <- hoop (R on top)
-      =   (o)  ---/ ^ \---  (o)   =
-     ==  jersey  [bunker S]  jersey ==  invis / shield decks E / W
-      =   (o)  ---\   /---  (o)   =
-        =          ###          =
+           K      ##v##      K
+        =         | R |  <- hoop
+      =     m     / ^ \     G     =
+     ==      P [bunker S] i       ==  invis / shield decks E / W
+      =           | ^ |     r     =
+        =       oo  ^  oo       =
            K      =r=        K
 ```
 
@@ -217,27 +231,29 @@ lattice floodlight towers, pennants round the rim; the crowd stands up for kills
 jump. The floor carries a dressing layer (src/view/stadiumGround.ts): grime where things meet the ground, worn track
 paint.
 
-Layout fixes: outer kickers aimed 12 degrees in from the tangent (a flat-out launch flew into the wall); the big ones
-2.4 m, not 2.8, and the pads in their run-ups capped at 30 m/s (off an uncapped pad the flight was 87 m: into the next
-deck's ramp or the wall, in the air; now 60-65 m, down on the track, from a crawl or flat out); the decks' backs and their ramps sit on the wall, legs only at the bay's corners; wreck piles in rounded
-ghosts; the hoop is lower (centre 10 m) so the north kicker's slow launch goes through it; no tyre walls east and
-west (down the bunker's ramps you met them head-on).
+Hoop: centre 12.5 m up at z 40, 14 m clear, a channel ring on a lattice rim and two legs, 3.5 m of air under it
+(`HOOP` in battle.ts; its lights: src/view/stadiumHoop.ts). `tools/hoopcheck.ts` flies the lines (three cars, a crawl
+to 44 m/s, up to 7 m aside and 12 degrees across): from the south 124 of 126 go through and take the repair, from the
+roof 125, from the north 126. Run it after touching anything on the line. The two run-up strips and the crown's push up
+to 30 m/s (`STADIUM_RUN`), which is what makes a crawl fly the same line.
 
-Signature: bunker roof -> kicker -> through the hoop -> land on the north kicker's slope. Weapons: M / r on the
-north / south decks (long sightlines over the bowl), S in the bunker, P in the east infield at the foot of the bunker's
-ramp, G / g on the track between kickers, m at a diagonal entry, B in the south infield. Power-up spots: the hoop,
-the east and west decks, the west infield, the south-west track (the bunker's roof has none: it sat over the sonic
-and under the hoop). Boost: a capped pad before each big kicker, two boost ramps over the bunker's shoulders.
+Outer kickers: the small ones aimed 12 degrees in from the tangent, the big ones 28 with an uncapped pad (70-90 m of
+flight, down on the track in front of the next deck). Two boost ramps, (-16, 34) south and (16, -34) north, fly over
+the bunker's side ramps and across the infield (52-110 m).
+
+Weapons: M / r on the north / south decks, S in the bunker, P in the east infield at the foot of the bunker's ramp,
+G / g on the track between kickers, m at the north-east diagonal, B (ram) in the south infield beside the south ramp.
+Power-up spots: the hoop, the east and west decks, the west infield, the south-west track.
 
 ## 2. Melee (Battle 2): the gantry gap
 
-An aircraft hangar. Office mezzanines (6 m) along the north and south walls on legs (garage bays below), each
-reached by a long ramp up a side wall (north from the east, south from the west, so the upper level is a
-loop). A steel gantry bridge crosses the hangar between them, **broken over the glowing blue pool**: kickers on
-both broken ends. Above the gap hangs the overhead crane; its cab deck (repair) is reached by wing off the
-gantry kickers. Ground floor: a parked jet (drive under its wings, or up the maintenance ramp onto the south
-wing: invis there), container stacks three wide with three leaning containers as a ramp onto them (ram on top),
-crate piles in the corners, fuel tanks.
+An aircraft hangar. Office mezzanines (6 m) along the north and south walls (garage bays below), each reached by a long
+ramp up a side wall (north from the east, south from the west, so the upper level is a loop). A steel gantry bridge
+crosses the hangar between them, **broken over the glowing blue pool**: kickers on both broken ends. **The crane holds a
+pallet in the gap with the repair over it: jump the gap and you have it.** No rails anywhere: every edge is a 6 m drop,
+marked by a lit kerb line, red-and-white paint and studs. Ground floor: a parked jet (drive under its wings, or up the
+maintenance ramp onto the south wing: invis there), one container yard with three leaning containers as a ramp onto it
+(ram on top), fuel tanks with crates by the end walls.
 
 The jet is a generated model (owner: "improve the airplane"): greybox at the game's size
 (tools/blender/jet_greybox.py) -> Nano Banana 3 concept -> Tripo H3.5 (tools/jetgen.ts, assets/env/jet/) ->
@@ -255,7 +271,7 @@ can also stop on the wing.
   #   G (bays)          |gantry|                 / #
   #                     |  K   |       [cont]B    #
   #  [ jet ]   ~~~~~~~~~  gap  ~~~~~~~~  [cont]    #
-  #   (shield) ~~~ S ~~~  (crane R above)          #
+  #   (shield) ~~~ S ~~~  (R in the gap)           #
   #/                    |  K   |                   #
   #/ = = = = = = = = = = S mezz = = = M = = = = = #
   ##################################################
@@ -271,66 +287,67 @@ south-west floor at +-46, +-36, each with an item on its deck; the crate piles t
 lay in the ramps' landing lanes); the mezzanine rails run up to the wall ramps' tops (a 6 m gap beside each let a
 car turning off the ramp drop over the inside edge).
 
-Signature: the gap jump over the pool, the crane deck above it for flyers. Weapons: M on the south mezzanine (west of
+Map changes 3 (docs/handoff/map3-melee.md): rails gone; 6 columns on the floor instead of 44 (brackets off the walls, a
+deep edge girder, one pier per gantry half); corner plates where the wall ramps and the gantry meet the decks; the four
+crate piles off the open floor; boost ramps over the gantry instead of the pool.
+
+Signature: the gap jump over the pool, through the repair. Weapons: M on the south mezzanine (west of
 the gantry), r on the north one (east of it), each away from the spawn on its deck; P on the gantry, S at the bottom
-of the pool (slippery, everyone sees you), m on the east apron behind the containers, g on the south-west service
-ramp, G in the north garage bays, B on the container tops. Power-up spots: the crane cab, the jet's wing, the south
-bays (east), the north-east service ramp, between the pool and the jet. Boost: two boost ramps over the pool (a loop;
-the northbound one comes down on the power-up between the pool and the jet).
+of the pool (slippery, everyone sees you), m on the east apron south of the tanks, g on the south-west service
+ramp, G in the north garage bays, B on the container tops. Power-up spots: the gantry gap, the jet's wing, the south
+bays (east), the north-east service ramp, between the pool and the jet. Boost: two boost ramps
+over the gantry, one each way down the hall.
 
 ## 3. Tundra (Battle 3): the ski jump
 
 A winter-games hall open to the sky (light banks over the long walls; outside a moonlit valley, src/view/env/
-tundra.ts). The frozen river (3 m deep ice) runs east-west; two bridges (legs on the ice, you
-drive under them) and six escape ramps on alternating banks keep it from being a trap. **The ski jump**: a long
-ramp up the south wall to a 12 m tower (missile), the in-run down to a take-off lip at the river, a landing hill
-on the north bank that is itself a launch back south. East of the jump an ice arch spans the river (repair, by
-wing from the jump or the landing hill). Quarter-pipe on the east wall, two frozen lakes ringed by ice spires and
-pines, red/white barrier runs on the south bank, a research station (domes, mast; sonic between the domes).
+tundra.ts), 240 x 176 m since map changes 3. **The river** (src/sim/arenas/tundraRiver.ts) runs east-west: a trough
+36 m wide and 3 m deep, 21 m of flat bed (12 m of ice, snow either side to steer on), banks you drive up or down
+anywhere (27 degrees), a banked bowl at each end to come round in without lifting much, a 16 m lane past the bowls. At
+the two hump bridges (1.6 m crown, no railings, 4 m clear) the banks steepen into abutments by drawing back from the
+bed, so nothing sticks out into it. Lamps set flush along the rim draw its line. **The ski jump**: a ramp up the south
+wall to a 12 m tower, the in-run (16 m wide, a boost strip down its west lane, the east lane is the way up), a take-off
+that bends up to 5.6 m, 23 m of air over the river, a landing hill that is itself a launch back. **The tunnel** (13 m
+wide, 6.2 m high) goes east-west through the in-run; **the gallery** (5.1 m clear, two columns) carries the landing
+hill's head over the north bank's lane. So each bank can be raced end to end, and both close into loops over the
+bridges, or round the walls. An ice arch over the river east of the jump (its feet on the banks' slopes), a
+quarter-pipe on the east wall ending in a horn you can ride from the south, two frozen lakes, a research station, a
+drill rig to drive under.
 
 ```
   ###############################################
-  #  [station S]            r   pines          q#
-  #   ~~lake~~          landing hill         q#  <- quarter-pipe
-  #==bridge G==~~~~~~~~~~~~ ^ ~~~~[arch R]~~==bridge m==~~~
-  #   river (g, invis)       K take-off       #
-  #  barriers          in-run |   [booth]  ~~lake~~ B
-  #                    tower M /=================/   <- ramp up the south wall
+  # [station S]           P                     #
+  #  ~~lake~~          landing hill      rig  q# #  <- quarter-pipe + horn
+  #                  ==gallery=== <-(boost to arch)
+  # (bowl ~~~G bridge~~~g~~ ^ ~~[arch R]~m bridge~~ bowl)
+  #      (boost north)-> take-off               #
+  #                  ==TUNNEL====    ~~lake B~~ #
+  #                    tower M /=====/          #  <- ramp up the south wall
   ###############################################
 ```
 
-Layout fixes: the bridges were solid blocks that cut the river into three dead-end pieces (now on legs at the banks);
-the river ends in snow turning basins, has snow lanes along the banks (grip to steer off a bank) and escape ramps
-at x +-30 / +-78; the take-off is a table whose front is a ramp up from the ice (river -> take-off -> in-run -> tower ->
-access ramp is a loop, and a short jump off the landing hill lands on it); the tower is solid with an open west lip;
-the landing hill is 5.5 m, the take-off kicker 1.4 m; the arch has no kicker (it launched cars into the deck's end);
-spire clusters (gap fills between spires closer than a car), the quarter-pipe runs to the north wall, deflectors in the corners. Second pass:
-the escape ramps meet the bank at 45 degrees (down one you used to face the far bank 13 m on), the tower top runs
-to the wall with a low deflector turning in-run climbers onto the access ramp, the barrier runs stand clear of the
-escape ramps. Quality pass 2: an ice cutwater under the landing hill's end turns a car that rolls off the take-off
-and down the table along the river (it met the bank head-on 13 m on); the lakes have uneven shores; the snowfields
-carry a yard (src/sim/arenas/tundraYard.ts): a drill rig to drive under and a pipeline with two snow crossings in the
-north-east, snowcats towing sledges (north-east, south-west), fuel tanks off the north wall, drifts and mounds to
-drive over, cut ice in the south-east, a weather mast. Known: falling short off the landing hill at low speed lands
-on the table's up-slope. Boost ramps: the spires that stood on the arch's north end are gone (off the south bank's
-ramp you land on the arch, run its length through the repair and drop off there) and three pines moved out of that
-drop and the approach; the south bank's middle barrier run ends at x -44 (the river ramp's landing).
+The long walls (src/sim/arenas/tundraWalls.ts): one orange station module to every 15 m bay between the posts (hatch and
+lamp, one lit window band, one vent, a stencilled number, snow on the roof), the same way round every time, against a
+corrugated steel windbreak; the end walls are the bare windbreak.
 
-Signature: the ski jump over the river (and the landing hill's jump back). Weapons: M on the tower, r on the
-landing hill top, g in the river west of the jump (it bounces down the channel), G / m on the bridges, B on the
-south-east lake, P on the north bank behind the landing hill. Power-up spots: the ice arch, the floors of both river
-basins, the quarter-pipe's corner, the south-west barriers.
+`tools/riverrun.ts` races lines (the river, the tunnel loop, round the walls) with a line-following driver and lists every
+hit: run it after moving anything here.
+
+Signature: the ski jump over the river (and the landing hill's jump back). Weapons: M on the tower, r on the landing
+hill's head, g in the river west of the jump, G / m on the bridges, B on the south-east lake, S between the domes, P on
+the north bank behind the landing hill. Power-up spots: the ice arch, both river bowls, the tunnel, the quarter-pipe's
+foot, the south-west field.
 
 ## 4. Atomic (Battle 4): over the core
 
-A reactor plant at night. The middle is the open reactor shaft, fenced at ground level (fall in and you're
-gone, so only flyers and jumpers risk it). Four bridge ramps climb to **the apex**, a platform on the glowing
+A reactor plant at night, and a bowl to ride. The middle is the open reactor shaft: no railing (owner), a lit red kerb
+line, hazard plate and red studs mark the edge; drive in and you're gone. Four bridge ramps climb to **the apex**, a platform on the glowing
 core column (rocket and the shield, like Rush's power-ups in the centre). From the apex you glide out over the
 core to four pads on pylons (repair, missile, ram, invis); kickers on the outer ring are aimed at them. Two
-cooling towers, two tank farms with coolant spills (slippery, glowing; sonic on one) and overhead pipe gantries
+cooling towers, two tank farms with coolant spills (slippery, glowing; sonic on one) and overhead pipes
 break up the outer ring's diagonals. Its four open quarters (a bare ring road before quality pass 2) each hold a set
 piece: north and south a **pump house** on the bridge ramp's line (two plant rooms under one roof, a 6.4 m
-drive-through between them with chamfered mouths, a power-up inside it, pipes over to the wall), east and west a
+drive-through between them with chamfered mouths, a power-up inside it), east and west a
 **sump cap** (a 2.2 m octagonal mound of grating just off the ramp's line: a slope on every side, so it stops nobody
 and is a jump from any direction; mine / grenade on its crown).
 
@@ -344,12 +361,25 @@ and is a jump from any direction; mine / grenade on its crown).
         o pad invis              o pad M
 ```
 
+**The bowl** (map changes 3; owner: "make the border wall like a bowl, so you can wall-ride around it";
+`ATOMIC_BOWL` in src/sim/arenas/battle.ts): the whole perimeter is a bank from the floor at r 107.7 to a lip at r 122,
+11.2 m up. The curve tightens from an 18 m radius at the foot to 8.5 m at 81 degrees, then 1.2 m straight; 128 facets
+round. Slopes: 20 degrees 1 m up, 32 at 2.7 m, 55 at 5.4 m, 72 at 8.3 m, 81 at the lip. Over the lip a 1.4 m flared cap
+too steep and slick to stand on; the air fence stands 0.8 m in from the lip. Its surface is `Surface.Bank` (tuning
+`bank`): full tyre grip however steep, no righting hop while riding, the air assist lines a car up with the slope and
+its nose with its flight so it comes back down on its wheels, and upward speed is held to 19 m/s so the lip throws a
+car about 15 m over it at most. `tools/bowlride.ts` prints the ride table, `test/bowl.ts` keeps it.
+
+**Flow** (same pass): the bridge ramps and the ram pad's ramp are open underneath from half way up and the bridges hang
+on raked struts out of the shaft's wall, so the ring round the shaft (r 24-46) runs on under all four; the pipe
+gantries' eight posts are gone; the cooling towers stand 4 m further in (r 93), clear of the bank.
+
 Layout fix: the bridges' legs stand on the rim (they pinched the passage round the rim under each bridge to 3 m).
 
 Signature: launching off the apex and gliding over the core to a pad. Weapons: r alone on the apex, P / G half way
 up the north / south bridge ramps (the apex had four things within 20 m), M / S / repair on pads (air or a kicker: 24-40 m/s off it carries you through the pickup), B on the
 south-west pad, which also has a ramp up from the ring along its tangent (owner: bots never took the ram; they do
-now), m / g on the sump caps east / west. Power-up spots: the repair pad, the pit rim south-east and north-west, the
+now), m / g on the sump caps east / west. Power-up spots: the repair pad, on the bank behind the two tank farms (2.6 m up), the
 pump houses' drive-throughs north and south (at the wall behind them the CPU drivers from the east spawns drove against
 the kicker's boost pad to reach it).
 
@@ -374,45 +404,52 @@ at their far end down onto the bottom blocks' roofs (level with the square), who
               bay      under-garage     bay
 ```
 
+Map changes 3 (docs/handoff/map3-downtown.md): no rails anywhere, every terrace and roof edge is an open lip; the square
+holds only the statue; the bastions' faces are stone beds that steer; the garage's lift tower carries a 12 x 22 m
+landing deck. **The skyline loop**: west middle roof -> over the square -> east middle roof -> north -> back over the
+top streets. The boundary is a street wall of 30 buildings (src/sim/arenas/downtownWall.ts).
+
 Signature: the rooftop run (and the garage-roof jump up the middle street). Weapons: M / r on the rooftops, S in the
 square, P at the top of the middle street between the bastion kickers, g by the billboard, B on the top terrace's
 west wing, G / m on the bottom streets west / east. Power-up spots: the elevator tower (the garage's only item: it had
-three), both bottom roofs, the south street, the top terrace's east wing.
+three), both bottom roofs, the south street (-14, -122), the top terrace's east wing.
 
 ## 6. Plaza (Battle 6): the dive
 
 A corporate plaza at dusk. A raised civic deck (5 m) with the lit tunnel running under it (sonic in the tunnel). A
 three-level car park in the north-west (missile on the roof, nothing else in it) whose roof kicker is **the dive**
 over the tunnel's west mouth. An office tower in the south-east with a glowing canopy over its drive (repair on top,
-by wing from the deck). Parking lots of wrecks, a loading dock of containers (grenade).
-Also: plasma in the north-east lot's far corner, gatling in the south-west lot, mine on the west plaza, ram south of
-the deck; power-up spots on the north, west, south-east and east plazas.
+by the boost ramp or by wing). Parking lots of wrecks, a loading dock of containers (grenade).
+Also: plasma in the north-east lot's far corner, gatling in the south-west lot, mine on the west plaza (-80, -44), ram
+south of the deck; power-up spots on the north, west, south-east and east plazas.
 
-**The civic deck** (quality pass 2; owner: "it's just an empty square ... nothing to drive around"; `plazaDeck()`):
+**The civic deck** (map changes 3; owner: "too crowded and saps all speed and is hard to navigate"; `plazaDeck()`), built
+round ten lines every car holds flat out, straight across it (`tools/plazalines.ts`):
 
-- North half: a **sunken court** (x -20..20, z 12..36, 2 m down) with a ramp on each of its four sides and a planted
-  seat wall on each corner block. The north ramp's line and the east / west ramps' lane all run straight through it
-  (down, across, up), so nothing dead-ends; the **rocket** sits in the middle of its floor (the deck's one pickup:
-  you are seen from every rim). East of it a **pavilion** (a lit slab on four columns) stands over the lane: you
-  drive through it. West of it two long planters line the lane.
-- The court's south-east corner block carries the **armillary** (three bronze rings round a lit core, on a drum).
-- The spine over the tunnel: the **fountain** (west), a paved **mound** (r 7.5, 1.2 m: any heading rides over it, a
-  hop at speed) in the middle of the north-south line; its east end is kept clear: the run off the deck's east edge
-  is the wing line to the canopy's repair (`pnpm soak wings plaza`).
-- South half: a **pergola** over the east-west lane, two wings of six columns with seat walls in alternate bays
-  (inner bay of the north row, outer bay of the south row: you weave), the middle 28 m open for the south ramp.
-- Ways on and off as before: six ramps and any edge.
+- **Upper terrace** (5 m, z -40..8): the south lane (z -22, 22 m wide) between its two ramps, the south ramp, and the two
+  landmarks you turn round: the **fountain** (-30, 2.5) and the **armillary** (30, 2.5).
+- **The slope** (z 8..20, the deck's whole width): northbound you drop off it, southbound it launches you to the south
+  ramp. In-ground markers run along its top and its foot.
+- **Sunken court** (3 m, z 20..40): the north lane (z 30, 20 m wide) with the **rocket**. Its three ramps climb 3 m, not 5,
+  so nothing on it goes down and up again. A planted seat wall round a lamp in each north corner.
+- **Lines**: north-south, both lanes, and two diagonals (south-west ramp to north-east, north-west to south-east) that pass
+  between the landmarks. Six ramps, 20-22 m wide and straight, on the lines; every edge is open.
+- **Turning round** takes one lift or a brake an end: the deck loop (both lanes, radius 26) and the figure eight (both
+  diagonals, turned on the east and west plazas). A flat-out half turn needs a radius of 55 m or more; banked ends were
+  tried in the sim and every car climbed over them.
+- **Pergola**: one row of three columns a wing, 11 m apart, along the south edge: a slalom beside the lane.
 
 ```
   ####################################################
-  # [car park  M]           ramp           lot P     #
-  # [          ]K\      [pl] /==\ [pavil]            #
-  #               \ ==  [pl] 
-=/ [ ion ] ==    dock g
-  #  tunnel  -->  S  == (~)   ()  O     ==      [cont]#
-  #                 == o o o      o o o ==            #
-  #   lot G         == o o o ramp o o o  [canopy R]   #
-  #                        B          [office tower]  #
+  # [car park  M]          ramp            lot P     #
+  # [          ]K\    [pl]-----------[pl]            #
+  #              ===   sunken court  r  ===          #
+  #                    ~~~~ slope ~~~~          dock g
+  #  tunnel  -->       (~)     S     (O)        [cont]#
+  #              ===    upper terrace   ===          #
+  #   B                o  o  o   o  o  o    r         #
+  #   lot G                 ramp      B/r=>[canopy R] #
+  #                                    [office tower]#
   ####################################################
 ```
 
@@ -420,11 +457,8 @@ Layout fixes: ramps (not stairs) up the civic deck's east and west ends, four mo
 runs to the walls and its roof ramp climbs the west wall onto a solid corner block (no lane beside it, no pocket
 under it); the office tower stands in the corner (a 5 m lane behind it was a dead end); the dock's containers sit on
 the wall; the dive aims 172 degrees (at 160 a flat-out launch hit the deck's west face); two spawns moved off walls; the
-fountain stands off the deck ramps' lines; deflectors at the top and foot of the car park's roof ramp. The court's
-ramp wedges start 1.2 m down inside its floor block (an underside flush with the floor's top read as a cavity to
-flowcheck). The canopy's west edge is a 4 m nose (a 0.6 m rise): the boost ramp south of the deck lands you on the
+fountain stands off the deck ramps' lines; deflectors at the top and foot of the car park's roof ramp. The canopy's west edge is a 4 m nose (a 0.6 m rise): the boost ramp south of the deck lands you on the
 canopy, and a launch that comes in low rides up the nose instead of meeting the slab's edge.
-
 
 ## 7. Road Kill (Battle 7): the overpass gap
 
@@ -453,14 +487,18 @@ down the other; they were T junctions with a rail 16-18 m past the top), with 38
 both broken ends of the gap have full-width kickers (southbound used to drive off onto the scaffold) and the gap is
 14 m; its boost pad is on the north span, southbound (northbound it flew every car the 75 m north span into the end
 wall, in the air; the south span is 150 m); the scaffold fills the gap's floor, the cones stand clear of it; the outer warehouses sit on the walls and meet
-at the corners (2 m slots behind them stopped wall slides); wrecks on the viaduct's middle line, none on the flyover;
+at the corners (2 m slots behind them stopped wall slides); wrecks against the viaduct's rails, none on the flyover;
 the warehouse roof ramp is linear (its steep middle threw cars over the roof).
+
+Since map changes 3 (docs/handoff/map3-roadkill.md): 16 openings in the overpass rails, 10 piers where there were 40 (two
+portals and two hammerheads under the flyover, four hammerheads under the viaduct), no handrails on the ramps, the
+barriers down to two short runs at the south portal, lamps on wall brackets, a boost ramp over the viaduct each way.
 
 Size (`node --experimental-transform-types tools/arenasize.ts`: drivable area on wheels, median distance between two
 random drivable spots, median sightline at car height):
 
 | arena            | fence m^2 | drivable m^2 | apart p50 / p90 | sightline p50 |
-|------------------|-----------|--------------|-----------------|---------------|
+| ---------------- | --------- | ------------ | --------------- | ------------- |
 | Road Kill (H160) | 102 400   | 105 444      | 156 / 270       | 74            |
 | Road Kill (H124) | 61 504    | 70 506       | 125 / 217       | 50            |
 | Stadium          | 38 013    | 40 446       | 100 / 168       | 49            |
@@ -478,42 +516,51 @@ median p10 25, median 60; the H160 layout had 224 of 1243 under).
 
 ## 8. Dungeon (Battle 8): the broken bridge
 
-A mossy stone vault under a low roof. A bottomless chasm splits it east-west; **the broken bridge** crosses it in
-the middle, its span fallen in (jump it, or fall: plasma on the south half). The safe ways round are the side
-colonnades under the U of the upper gallery (7 m) at the east and west ends (sonic in the west one, mine in the east
-one; missile in the middle of the gallery, rocket and a power-up in its far corners, nothing on the wings over the
-colonnades; four power-up spots, the arena being half the others' size). Ruined
-columns rise from the chasm as stepping stones (ram on one, a low kicker on the south bank lined up on it: 12-40 m/s
-hops onto it and across to the north bank; it was wing-only); a high stone beam under the roof crosses it
-(repair, by wing). Arches, fallen drums and glowing rune blocks fill the floors. Under each bridge head a low
-passage runs along the bank behind the abutment wall (rune-lit, shut on the chasm's side); four pillars stand on the
-north gallery's railed edge under the main beams. A boost ramp on the north bank east of the bridge crosses the chasm
-southward from any speed.
+A mossy stone vault, 160 x 120 m, under a low roof. A bottomless chasm (104 x 16 m) splits it east-west; **the broken
+bridge** crosses it in the middle, its span fallen in (jump the 9 m break, or fall: plasma on the south half).
+
+The lines (docs/handoff/map3-dungeon.md; `tools/dunlap.ts` drives them with every car):
+
+- **The loop**: round the bridge's feet and both ends of the chasm, straights at z +-43 joined by 43 m half circles.
+  Nothing stands in it: every car laps it at about 32 m/s without the brake, either way round.
+- **The lip lanes**: along each bank beside the chasm, through an arch and the low passage under the bridge head,
+  throttle held all the way (34 m/s).
+- **The bridge**, throttle held; **the ram's stone** (a low kicker on the south bank at x 30).
+- **The gallery** (7 m): a U along the north, east and west walls, up a straight ramp against each side wall. It has no
+  legs and no railings: half arches corbelled off the walls carry it, and you drop off it anywhere.
+- **Two boost ramps**: (22, 31) southward over the chasm to the south bank; (-16, -21) northward over it:
+  onto the gallery from about 27 m/s, across to the north floor below that.
 
 ```
   ####################################################
-  # = = = = = = M gallery = = = = = = = = = = = = = = #
-  # =  arch     statue  /  statue   ruin     g      = #
-  # = colonnade  XXXXX  K  XXXXX  o(B) XXXXX  colon. = #  <- chasm, bridge broken in the middle
-  # = S   XX o XXXXXXX  K  XXXXXXX R-beam XXX   m    = #
-  # /     arch(broken) statue/statue  arch          / #
-  #   G                                               #
+  # P = = = = = = = = M gallery = = = = = = = = = = R #
+  # =        p              /                       = #
+  # =      (arch)     s   | b |   v boost  arch G   = #
+  # S    XXXXXXX o XXXXXXXX X XXXXXXX o(B) XXXXXX   m #  <- chasm, bridge broken in the middle
+  # =     arch g    ^boost| K |       k      col    = #
+  # /                     s /       p               / #
+  #                                                   #
   ####################################################
 ```
 
-Layout fixes: kerbs (jersey runs) along the chasm where a wall leads you at it (beside the bridge ramps, at the
-colonnade mouths); the gallery's legs ~22 m apart and none in line with the bridge; legs against walls drawn only;
-deflectors in the corners (20 m ones at the feet of the wing ramps); an arch and two glowing blocks moved out of
-the colonnade exits; the bridge's kickers 1.2 m; the north corner deflectors 14 m on both levels; props moved off
-three pinches and off the south spawn's line to the gatling.
+Weapons: missile on the north gallery 0, 52; rocket in the gallery's north-east corner 71, 51; sonic under the west wing
+-70, 10; mine under the east wing 70, 28; plasma on the bridge's south half; gatling under the south-west arch -34, -17;
+grenade under the north-east arch 34, 17; ram on the chasm's stone 30, 0. Power-ups: the high beam (by wing), the
+gallery's north-west corner, the south bank 22, -34 (where the boost ramp comes down), the north bank -35, 34.
+
+Kerbs stand at the chasm's edge beside each bridge ramp and round both of its ends (the inside of the loop's bends);
+between them the lip is open. A long shallow guide under each wing leads a car running wide along the ramp's side.
+All cover is inside the loop: three arches (one broken), a ruined column, a rune block, the guardians' plinths against
+the bridge ramps.
 
 Masonry (`src/sim/arenas/dungeonStone.ts`): the arches (wedge voussoirs, keystone, hood mould, moulded piers; one
-collision prism per stone) and the bridge heads (abutment wall, the fallen arch's stub on a corbel, the ragged break,
-coped parapets). Dressing (deco, `src/sim/arenas/dungeonDress.ts`, which also owns every baked lamp): a coffered
-ceiling of stone beams, wheel chandeliers and violet lanterns hung close under them (19 m and up), amber lanterns
-under the galleries / on wall brackets / under the arches / off the bridge's parapets, guardians holding crystals on
-the bridge-head plinths, banners and doors on the walls; the chasm is dressed stone under the lip, then bedrock with
-ledges down to a slime river in mist (`src/view/env/dungeon.ts`).
+collision prism per stone), the gallery's half arches (`galleryRib`) and the bridge heads (abutment wall, the fallen
+arch's stub on a corbel, the ragged break, coped parapets). Dressing (deco, `src/sim/arenas/dungeonDress.ts`, which also
+owns every baked lamp): a coffered ceiling of stone beams, wheel chandeliers and violet lanterns hung close under them
+(19 m and up), amber lanterns under the galleries / on wall brackets / off the wing ramps' sides / under the arches /
+off the bridge's parapets, guardians holding crystals beside the bridge ramps, banners and doors on the walls; the
+chasm is dressed stone under the lip, then bedrock with ledges down to a slime river in mist
+(`src/view/env/dungeon.ts`).
 
 ## 9. HIRISE: the car park
 
@@ -525,24 +572,25 @@ green: column bands, the wall band over the blockwork, numerals, a wash of light
 
 Ways up and down (all two-way, no kickers, flowcheck clean):
 
-- **The corkscrew**: a helix in the south-west block (lane 10 m wide round an 8 m core, 6.4 deg, a flat landing and
-  a 14 m mouth facing east at every deck). A swept slab (`sweep` along a rising path), solid under its first turn. Kerbs,
-  a painted dado with the level's stripe, a dark dado and each turn's level colour as a stripe on both walls, a white bulkhead every quarter turn with a lit strip in the turn's colour on the core half way between (light, dark, light), the level's numeral on the core's colour
-  band at each landing, a centre line and arrows; a spire on the core (nothing to land on up there).
-- **Three straight ramps** scissored round the edge (40 x 12 m, eased, solid underneath, a barrier down both sides):
-  P1 -> P2 north along the east edge, P2 -> P3 west along the north edge, P3 -> roof west again (9 m of level deck
-  between ramp 2's top and ramp 3's foot); each top has 20-26 m to a corner stair core whose diagonal face turns you
-  (the cores are the corners' deflectors).
-- **The bridge** (P2 only): a steel deck straight across the atrium (x 10..19), open-sided, a drop to P1 either side.
+- **The corkscrew**: a helix in the south-west block (lane 12 m wide round a 13 m core, 7.7 deg, a flat landing at every
+  deck). Its mouth is a quarter of the turn: the block's whole east side is open, its north corner is cut off and the
+  south jamb is a 45 degree wall, so a car running wide comes out onto the deck. A painted dado with each turn's
+  colour, a white bulkhead every quarter turn, a lit strip on the core between them; a spire on the core.
+- **Three straight ramps** scissored round the edge (12 m wide; ramp 1 40 m long, ramps 2 and 3 36 m): P1 -> P2 north
+  along the east edge, P2 -> P3 west along the north edge, P3 -> roof west again. The outer side has a barrier and a
+  louvre screen up to the deck above; the inner side has a skirt you can cut across at the foot, a guard wall only where
+  the deck above is too close to fall past, and nothing over the last ten metres: ramp and deck run into each other.
+- **Under ramp 1** (P1): the ramp's upper half is hollow. The old dead end behind it is a way through: in from the
+  north-east corner, out west under the ramp (or back).
+- **The bridge** (P2 only): a steel deck straight across the atrium (x 9..20), open-sided, a drop to P1 either side.
 - **The lift** (below): ground <-> roof through a notch at the atrium's west end, driven across north-south.
-- **The roof's boost ramp**: over the atrium north to south (the covered decks have none: 6.4 m under the beams).
-- **Holes**: the atrium (22 x 18 m, roof to ground, railed with gaps on its long sides, the east end open), the lift
-  shaft, the well over each ramp (railed with gaps along its side, its end open) and a missing slab bay on each upper deck (broken through the
-  edge: rebar, chunks, hatching; P2 south, P3 south, the roof west): every drop is one deck onto clear floor, except
-  the atrium (as far as you like).
+- **The roof's boost ramps**: west along the atrium, east along the south parapet; a flat boost pad on each covered deck.
+- **Holes**: the atrium (22 x 18 m, roof to ground, no rails, its edges sloped off into the hole), the lift shaft (a rail on
+  its closed west side only), the well over each ramp (no rails) and a missing slab bay on each upper deck (P2 south, P3
+  south, the roof west): every drop is one deck onto clear floor, except the atrium (as far as you like).
 
 ```
-  one deck (north up; the same plan on all four, what stands on it changes):
+  one deck, before map changes 3 (its columns `o` are gone; the frame is the same: tools/hiplan.ts draws the current one):
 
   /core#####[ ramp P3 > roof ]###[ ramp P2 > P3 ]########core\      P1: ramp 1 rises north on the east edge
   #  NW bays      (P3: wedge;     (P2: wedge; P3: well)       #      P2: its well, ramp 2's wedge on the north edge,
@@ -559,23 +607,21 @@ Ways up and down (all two-way, no kickers, flowcheck clean):
 
 Each deck its own things to drive round (quality pass 2; the plan above is the shared frame):
 
-- **P1, long stay** (amber): the fullest deck. Two islands of bays in the middle (two rows nose to nose on a column
-  line, every bay taken): the west hall, and south of the atrium.
-- **P2, the works** (white / red): the bridge over the atrium; by the broken bay a site hut (a container against the
-  south parapet), a run of jersey barriers across the south lane, a store (a short container), cones.
-- **P3, laid up** (green / blue): cars under dust covers (an island of them in the west hall, half the edge bays),
-  bays along the east edge, two tyre walls either side of the east lane (low cover round the plasma).
-- **The roof** (moonlight): the emptiest; two chiller units in the east half (3 x 9 x 2.6 m, drive round or land on),
-  bays along the east edge, pole lamps, the gantry.
-- Parked cars stand in runs of one to three neighbouring bays with two or more bays open between runs (the slot
-  between neighbours is filled: `gap fill`); the islands collide as one block to roof height.
+- **P1, long stay** (amber): an island of bays in the west hall (two rows nose to nose round the hall's column).
+- **P2, the works** (white / red): the bridge over the atrium; a site hut and a store against the south parapet, cones.
+- **P3, laid up** (green / blue): cars under dust covers (an island of them in the west hall, half the edge bays).
+- **The roof** (moonlight): two chiller units (one against the south parapet, one end on to the lane); lamps stand
+  against the parapets, floodlights on the lift mast light the middle.
+- **Columns**: five a deck, none in a lane: four round ones in the atrium's corners, inside the hole, one in the west hall.
+- Parked cars stand against the parapets only, in runs of two to four with four or more bays open between runs (the
+  slot between neighbours is filled: `gap fill`); the islands collide as one block to roof height.
 
 `(( ))` the corkscrew in its block, `LIFT` the lift's notch (the mast on its atrium side), `XX` a missing bay, `o` a column.
 
 **The lift** (src/sim/world.ts `stepLifts`, `ArenaDef.lifts`, tuning `lift`): a 10 x 10 m deck with kerb rails east
 and west and corner posts, its mast a braced lattice wall on the atrium side. A continuous cycle: 3 s at each of the
 four stops, 7 m/s between them under 8 m/s^2 (a car stays on going down), ~30 s a round trip; on the ground it sits
-on a low podium (a frustum you drive over when it is away). It is a *mover*: collision triangles that shift
+on a low podium (a frustum you drive over when it is away). It is a _mover_: collision triangles that shift
 vertically in the static world (src/sim/collide.ts `moveTris`; rays, spheres, shots, mines, the camera and the CPU
 drivers' probes all see it where it is), stepped per physics substep, part of the state hash (`match` section), so
 online lockstep carries it. Cars ride it on their suspension (ride height within 0.2 m, never a wheel off); going
@@ -586,9 +632,9 @@ open side, gate bars that drop while it moves, and a call board on the mast at e
 an arrow: where it goes next; green waiting, amber flashing just before it leaves and while it moves). CPU drivers
 don't plan with it (their nav sees the shaft as a drop) but ride it when they are on it. test/lift.ts.
 
-Dressing as gameplay: 1 m square columns on two rows, parked cars nose to the parapets in every second bay
-(generated saloon / SUV, tinted; a few under dust covers), two trolley bays, a ticket booth with a raised arm at the
-corkscrew's ground mouth and one on the north edge, a pay station at each stair lobby; overhead and soft: beams,
+Dressing as gameplay: parked cars nose to the parapets
+(generated saloon / SUV, tinted; a few under dust covers), two trolley bays, a ticket booth with a raised arm on
+the north edge, a pay station at each stair lobby; overhead and soft: beams,
 pendant tube fittings, cable trays, sprinkler mains, jet fans, height bars at the ramps, the hung signs.
 
 Signature: the atrium: drop a deck (or three) onto someone, or glide from the roof to **the cradle**, a maintenance
@@ -596,7 +642,7 @@ platform hung in the middle of it 5.4 m under the roof (repair: by wing, or a pr
 edge). Three things a deck, in different bays from deck to deck, none under a hole in the slab above, and only the
 cradle in the atrium's column. Weapons: M / r on the roof (west, south-east), S in the corkscrew between P2 and P3
 (enclosed, point blank), g on P1's south lane, G north-west on P1 (beside the island), m at the top of ramp 1 on P2 (north-east),
-B on P2's west lane, P on P3's east lane. Power-up spots: the cradle, P1 east, P2 east, P3 where its ramps meet
+B on P2's west lane, P on P3's east lane. Power-up spots: the cradle, P1 under ramp 1, P2 east, P3 where its ramps meet
 (north), the roof north of the atrium.
 
 Rules on four decks (all kept): KING OF THE HILL uses the spawns' spots (two a deck; the zone is 5 m tall, so a

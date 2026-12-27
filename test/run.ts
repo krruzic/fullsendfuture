@@ -21,6 +21,7 @@ import { stadiumTests } from "./stadium.ts";
 import { coplanarTests, surroundTests } from "./surround.ts";
 import { physicsTests } from "./physics.ts";
 import { flipTests } from "./flips.ts";
+import { bowlTests } from "./bowl.ts";
 import { touchTests } from "./touch.ts";
 import { timed, wanted } from "./select.ts";
 
@@ -499,10 +500,10 @@ test("boost pads add speed like Rush's arrow strips (a push while on the pad, no
 });
 import { boostPieces, boostRamp } from "../src/sim/arenas/kit.ts";
 import { wheelsDown } from "../src/sim/car.ts";
-test("boost ramp: the same hop from a crawl or flat out, light car or heavy, on its wheels", () => {
+test("boost ramp: a big flight from a crawl, further flat out, light car or heavy, on its wheels", () => {
   const hop = (car: string, v0: number, off = 0) => {
     const w = new World({
-      arena: { ...FLAT, prims: [...FLAT.prims, ...boostRamp(0, -100, 0, { launch: 16 })] },
+      arena: { ...FLAT, prims: [...FLAT.prims, ...boostRamp(0, -100, 0)] },
       players: [{ team: 0, car }],
       seed: 1,
       tuning: defaultTuning(),
@@ -521,11 +522,16 @@ test("boost ramp: the same hop from a crawl or flat out, light car or heavy, on 
       if (air > 20 && wheelsDown(b) >= 2) break;
     }
     ok(upOf(b.q).y > 0.85, `${car} at ${v0}: lands on its wheels (up ${upOf(b.q).y.toFixed(2)})`);
-    ok(apex > 6.5 && apex < 9, `${car} at ${v0}: apex ${apex.toFixed(1)} m`);
+    ok(apex > 11 && apex < 24, `${car} at ${v0}: apex ${apex.toFixed(1)} m`);
+    ok(w.cars[0].alive, `${car} at ${v0}: survives the landing`);
     return b.pos.z + 97;
   };
-  const d = [hop("apex", 0), hop("apex", 45), hop("stomper", 0), hop("stomper", 45), hop("monarch", 20, 0.8)];
-  ok(Math.min(...d) > 22 && Math.max(...d) < 27, `lands ${d.map((v) => v.toFixed(1)).join(", ")} m past the lip`);
+  for (const car of ["apex", "stomper", "monarch"]) {
+    const d = [hop(car, 0), hop(car, 20, 0.8), hop(car, 45)];
+    const at = `${car}: lands ${d.map((v) => v.toFixed(1)).join(", ")} m past the lip`;
+    ok(d[0] > 45 && d[0] < 60 && d[2] < 125, at);
+    ok(d[1] > d[0] + 5 && d[2] > d[1] + 5, `${at}: faster in, further`);
+  }
 });
 test("boost ramp: BOOST PADS off leaves a plain wedge that still reins a fast car in", () => {
   const T = defaultTuning();
@@ -644,7 +650,8 @@ for (const [name, def] of Object.entries(BATTLE_ARENAS))
     w.cars.forEach((c, i) =>
       ok(c.alive && c.body.wheels.filter((x) => x.contact).length >= 3, `spawn ${i} at ${def.spawns[i].p}`),
     );
-    for (const p of [...def.weapons.map((x) => x.p), ...def.powerSpots]) {
+    // (a spot with a reach of its own hangs in the air: Stadium's, in the hoop)
+    for (const p of [...def.weapons.map((x) => x.p), ...def.powerSpots.filter((_, i) => !def.powerReach?.[i])]) {
       const hit = w.arena.world.raycast(v3(p[0], p[1], p[2]), v3(0, -1, 0), 3);
       ok(hit && hit.normal.y > 0.5, `pickup ${p} floats`);
       ok(w.arena.world.sphere(v3(p[0], p[1] + 0.5, p[2]), 1.2).length === 0, `pickup ${p} buried`);
@@ -966,6 +973,7 @@ surroundTests(test, ok);
 coplanarTests(test, ok);
 physicsTests(test, ok);
 flipTests(test, ok);
+bowlTests(test, ok);
 touchTests(test, ok, eq);
 import { gearboxTests } from "./gearbox.ts";
 gearboxTests(test, ok, eq);

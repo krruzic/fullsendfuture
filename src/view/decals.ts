@@ -2,6 +2,7 @@
 // blotches, drawn once into a canvas atlas and scattered (seeded, deterministic) over the arena's driveable tops.
 // One draw, multiplied over what's already there (they only darken, so they sit in the baked light for free), faded
 // with distance so they don't fight the fog. Nothing here collides.
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { Mat, type Arena } from "../sim/arena.ts";
 
@@ -215,7 +216,7 @@ export function makeDecals(arena: Arena, fogDensity: number): THREE.Mesh | null 
     },
     vertexShader: `varying vec2 vUv; varying float vD; void main(){ vUv = uv;
       vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 tint; uniform float fogDensity; varying vec2 vUv; varying float vD;
+    fragmentShader: `${RAW}uniform sampler2D map; uniform vec3 tint; uniform float fogDensity; varying vec2 vUv; varying float vD;
       void main(){ float a = texture2D(map, vUv).a * exp(-fogDensity * vD * 1.5);
         gl_FragColor = vec4(mix(vec3(1.0), tint * 2.0, a), 1.0); }`,
     transparent: true,

@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
 import { BLOOM } from "./glow.ts";
+import { RAW, STORE } from "./caps.ts";
 
 export type AA = "off" | "fast" | "full";
 
@@ -49,7 +50,7 @@ void main(){
   vec4 sum = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     vec2 o = vec2(i & 1, i >> 1) * 2.0 - 1.0;
-    vec3 c = texture2D(t, inCell(vUv + px * o, cell, px)).rgb;
+    vec3 c = texture2D(t, inCell(vUv + px * o, cell, px)).rgb * UNSTORE;
     if (bad(c)) continue;
     c = glows(level(c, e));
     // (weighted down by its own brightness: a lamp a pixel wide does not flicker the whole glow)
@@ -126,7 +127,7 @@ void main() {
   // (a pixel that is not a number takes a neighbour's)
   for (int i = 0; i < 4 && bad(src.rgb); i++)
     src = texelFetch(tScene, ivec2(gl_FragCoord.xy) + ivec2(i < 2 ? 1 - 2 * i : 0, i < 2 ? 0 : 5 - 2 * i), 0);
-  vec3 hdr = bad(src.rgb) ? vec3(0.0) : src.rgb;
+  vec3 hdr = bad(src.rgb) ? vec3(0.0) : src.rgb * UNSTORE;
   // (src/view/carMask.ts)
   float car = 1.0 - clamp(src.a, 0.0, 1.0);
   float nr = camP[vi].w, fr = camFar[vi];
@@ -257,6 +258,8 @@ export class Post {
   constructor(
     private gl: THREE.WebGLRenderer,
     look: { saturation: number; contrast: number; vignette: number },
+    /** Half-float pictures (src/view/caps.ts); without them the scene comes as a share of its light in 8 bits. */
+    private float: boolean,
   ) {
     const four = <T>(f: () => T) => [0, 1, 2, 3].map(f);
     const shared = { expo: { value: new THREE.Vector4(1, 1, 1, 1) }, tone: { value: new THREE.Vector4(1, 1, 1, 1) } };
@@ -264,7 +267,7 @@ export class Post {
     const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more = {}) =>
       new THREE.ShaderMaterial({
         vertexShader: quadVert,
-        fragmentShader,
+        fragmentShader: `${RAW}const float UNSTORE = ${(float ? 1 : 1 / STORE).toFixed(3)};\n${fragmentShader}`,
         uniforms,
         depthTest: false,
         depthWrite: false,
@@ -364,7 +367,12 @@ export class Post {
     const n = Math.max(2, Math.min(6, Math.round(Math.log2(s.h / 4 / BLOOM.rows)) + 1));
     while (this.chain.length > n) this.chain.pop()!.dispose();
     while (this.chain.length < n)
-      this.chain.push(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+      this.chain.push(
+        new THREE.WebGLRenderTarget(4, 4, {
+          depthBuffer: false,
+          ...(this.float ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }),
+        }),
+      );
     this.chain.forEach((t, i) => t.setSize(Math.max(1, s.w >> (2 + i)), Math.max(1, s.h >> (2 + i))));
     const scaled = s.w !== s.cw || s.h !== s.ch;
     const need = s.aa === "full" || (s.aa === "fast" && scaled) ? 2 : s.aa === "fast" || scaled ? 1 : 0;

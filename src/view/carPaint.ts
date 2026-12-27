@@ -6,6 +6,7 @@
 // from the theme (sky, the arena's light colours as strips and lamps) in game. tools/carlook.ts measures the result.
 import * as THREE from "three";
 import { carMask } from "./carMask.ts";
+import { capsOf } from "./caps.ts";
 import type { Theme } from "./themes.ts";
 
 /** Palette colours painted as metallics (flake, metal base). */
@@ -28,6 +29,31 @@ export const GAME_LOOK = {
 let gameEnv: THREE.Texture | null = null;
 
 type U = Record<string, THREE.IUniform>;
+
+/** The reflections, as bright as the car's place is. */
+const ENV_LIGHT = `#include <lights_fragment_maps>
+        #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+          float envK = mix(1.0, clamp(0.45 + 1.4 * max(uLocal.r, max(uLocal.g, uLocal.b)), 0.45, 1.4), uEnvLocal);
+          radiance *= envK;
+          #ifdef USE_CLEARCOAT
+            clearcoatRadiance *= envK;
+          #endif
+        #endif
+        #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
+          iblIrradiance *= uEnvDiff;
+        #endif`;
+/** The baked light where the car is, from where it comes. */
+const LOCAL_LIGHT = `#include <lights_fragment_end>
+        {
+          // the baked light where the car is, from where it comes: form on the body, and the lamp in the clear coat
+          vec3 wn = inverseTransformDirection(normal, viewMatrix);
+          float up = max(uToward.y, 0.3);
+          float lit = max(dot(wn, uToward), 0.0) / up;
+          reflectedLight.indirectDiffuse += material.diffuseColor * uLocal * (0.34 + 0.16 * wn.y + 0.62 * min(lit, 1.9));
+          vec3 hv = normalize(uToward + inverseTransformDirection(geometryViewDir, viewMatrix));
+          float nh = max(dot(wn, hv), 0.0);
+          reflectedLight.directSpecular += uLocal / up * (pow(nh, 220.0) * 2.4 + pow(nh, 24.0) * 0.1) * (1.0 - uBurn);
+        }`;
 
 /** The body material: `u` holds the paint uniforms made by makeBody (src/view/carModels.ts). */
 export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMaterial {
@@ -57,7 +83,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         uniform vec3 uZ1, uZ2, uZ3, uLivCol, uLivInk, uLivKeep, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
         uniform vec2 uLivAt[5], uLivSize;
         uniform vec3 uLivMore;
-        uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow;
+        uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow, uLivLit;
         float flakeHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`,
       )
       .replace(
@@ -67,8 +93,11 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         float paintW = min(1.0, zm.r + zm.g + zm.b);
         vec3 zw = zm / max(1e-3, zm.r + zm.g + zm.b);
         vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
+        // (the models' texture keeps traces of its green mock-up at some arches: under a special they are paint)
+        if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
         float metW = dot(zw, uMetal);
         float livA = 0.0;
+        float livLit = 0.0;
         if (uLivOn > 0.5) {
           // the sheet of square-on views (src/view/liveries.ts): the one this surface faces
           vec3 n = normalize(vLN);
@@ -78,7 +107,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
           if (n.y > 0.62 || (abs(vLP.x) < uLivMore.z && abs(n.x) >= abs(n.z))) { q = vec2(lo.z, hi.x); at = uLivAt[2]; }
           else if (abs(n.x) * 1.15 >= abs(n.z)) {
             if (n.x > 0.0) { q = vec2(hi.z, hi.y); at = uLivAt[0]; } else { q = vec2(lo.z, hi.y); at = uLivAt[1]; }
-          } else if (n.z > 0.0) { q = vec2(lo.x, hi.y); at = uLivAt[3]; }
+          } else if (n.z > 0.0 || (uLivOn > 1.5 && vLP.z > 1.0)) { q = vec2(lo.x, hi.y); at = uLivAt[3]; } // (a front bumper's back is no tail)
           else { q = vec2(hi.x, hi.y); at = uLivAt[4]; }
           // (mips from the surface's own size in metres: a jump between views is no edge)
           float mpp = max(length(dFdx(vLP)), length(dFdy(vLP)));
@@ -87,6 +116,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
             paint = lv.rgb;
             livA = 1.0;
             metW = uLivMore.y;
+            livLit = smoothstep(0.3, 0.6, max(lv.r, max(lv.g, lv.b)) - min(lv.r, min(lv.g, lv.b))) * uLivLit;
           } else {
           float keep = uLivKeep.x < 0.5 || (vLP.z < uLivKeep.y && vLP.y > uLivKeep.z) ? 1.0 : 0.0;
           paint = zw.r * uZ1 + zw.g * mix(uZ1, uZ2, keep) + zw.b * uZ3;
@@ -113,6 +143,10 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         "#include <metalnessmap_fragment>\nmetalnessFactor = metW * paintW * 0.65 * (1.0 - uBurn);",
       )
       .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += paint * livLit * paintW * (1.0 - uBurn);",
+      )
+      .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
         {
@@ -135,34 +169,8 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         material.specularColorBlended *= baseSpec;
         material.specularF90 *= baseSpec;`,
       )
-      .replace(
-        "#include <lights_fragment_maps>",
-        `#include <lights_fragment_maps>
-        #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-          float envK = mix(1.0, clamp(0.45 + 1.4 * max(uLocal.r, max(uLocal.g, uLocal.b)), 0.45, 1.4), uEnvLocal);
-          radiance *= envK;
-          #ifdef USE_CLEARCOAT
-            clearcoatRadiance *= envK;
-          #endif
-        #endif
-        #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
-          iblIrradiance *= uEnvDiff;
-        #endif`,
-      )
-      .replace(
-        "#include <lights_fragment_end>",
-        `#include <lights_fragment_end>
-        {
-          // the baked light where the car is, from where it comes: form on the body, and the lamp in the clear coat
-          vec3 wn = inverseTransformDirection(normal, viewMatrix);
-          float up = max(uToward.y, 0.3);
-          float lit = max(dot(wn, uToward), 0.0) / up;
-          reflectedLight.indirectDiffuse += material.diffuseColor * uLocal * (0.34 + 0.16 * wn.y + 0.62 * min(lit, 1.9));
-          vec3 hv = normalize(uToward + inverseTransformDirection(geometryViewDir, viewMatrix));
-          float nh = max(dot(wn, hv), 0.0);
-          reflectedLight.directSpecular += uLocal / up * (pow(nh, 220.0) * 2.4 + pow(nh, 24.0) * 0.1) * (1.0 - uBurn);
-        }`,
-      )
+      .replace("#include <lights_fragment_maps>", ENV_LIGHT)
+      .replace("#include <lights_fragment_end>", LOCAL_LIGHT)
       .replace(
         "#include <opaque_fragment>",
         `outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), uRimPow) * (1.0 - uBurn);
@@ -180,6 +188,78 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
       );
   };
   m.customProgramCacheKey = () => "carpaint";
+  return m;
+}
+
+/** What stands on a body (src/view/skinProps.ts): its own pictures (`mat`: r coat, g roughness, b metal; the vertex colours
+ * are occlusion) in the body's light; `body`: that body's uniforms. */
+export function propLight(
+  map: THREE.Texture,
+  normal: THREE.Texture,
+  mat: THREE.Texture,
+  body: Record<string, { value: unknown }>,
+): THREE.MeshPhysicalMaterial {
+  const none = () => ({ value: new THREE.Color(0, 0, 0) });
+  const u: U = {
+    ...GAME_LOOK,
+    uLocal: body.uLocal ?? none(),
+    uRim: body.uRim ?? none(),
+    uToward: body.uToward ?? { value: new THREE.Vector3(0, 1, 0) },
+    uBurn: body.uBurn ?? { value: 0 },
+    // (the menus' stage knows a body's paint by it)
+    uMetal: { value: new THREE.Vector3() },
+  };
+  const m = new THREE.MeshPhysicalMaterial({
+    map,
+    normalMap: normal,
+    roughnessMap: mat,
+    metalnessMap: mat,
+    clearcoatMap: mat,
+    roughness: 1,
+    metalness: 1,
+    clearcoat: 1,
+    clearcoatRoughness: 0.07,
+    vertexColors: true,
+    envMap: gameEnv,
+    envMapIntensity: 1,
+  });
+  m.userData.u = u;
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform vec3 uLocal, uRim, uToward;
+        uniform float uBurn, uEnvDiff, uEnvLocal, uRimPow;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), uBurn);`,
+      )
+      .replace(
+        "#include <lights_physical_fragment>",
+        `#include <lights_physical_fragment>
+        material.clearcoat *= 1.0 - uBurn;
+        // (metal has no diffuse to take the baked light with: a little of its colour stands in)
+        vec3 metalFill = diffuseColor.rgb * metalnessFactor * 0.35;`,
+      )
+      .replace("#include <lights_fragment_maps>", ENV_LIGHT)
+      .replace(
+        "#include <lights_fragment_end>",
+        `${LOCAL_LIGHT}
+        reflectedLight.indirectDiffuse += metalFill * uLocal * vColor.r;
+        reflectedLight.indirectSpecular *= vColor.r;`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), uRimPow) * vColor.r * (1.0 - uBurn);
+        #include <opaque_fragment>`,
+      );
+  };
+  m.customProgramCacheKey = () => "carprop";
   return m;
 }
 
@@ -201,7 +281,9 @@ function panel(w: number, h: number, mat: THREE.Material, pos: number[], look: n
 }
 
 const targets = new WeakMap<THREE.Texture, THREE.WebGLRenderTarget>();
-function bake(gl: THREE.WebGLRenderer, scene: THREE.Scene, blur: number): THREE.Texture {
+function bake(gl: THREE.WebGLRenderer, scene: THREE.Scene, blur: number): THREE.Texture | null {
+  // (three.js filters it in half floats; no reflections then, the lights alone)
+  if (!capsOf(gl.getContext() as WebGL2RenderingContext).float) return null;
   const pm = new THREE.PMREMGenerator(gl);
   const rt = pm.fromScene(scene, blur);
   pm.dispose();
@@ -231,14 +313,14 @@ function room(top: THREE.Color, horizon: THREE.Color, floor: THREE.Color): THREE
 }
 
 /** The last accent's, per renderer (6 MB each). */
-const studioCache = new Map<string, { accent: string; tex: THREE.Texture }>();
+const studioCache = new Map<string, { accent: string; tex: THREE.Texture | null }>();
 
 /**
  * The menus' studio (per renderer and accent): a dark room, a big overhead softbox, two long strips overhead
  * running front to back (the long highlights down the bonnet and shoulders), tall strip boxes either side for the
  * flanks, a low front fill card, and a low strip in the accent behind (a coloured line along the clear coat's edges).
  */
-export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Texture {
+export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Texture | null {
   const id = (gl.domElement.dataset.envId ??= String(Math.random()));
   const last = studioCache.get(id);
   if (last?.accent === accent) return last.tex;
@@ -258,7 +340,7 @@ export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Textur
   s.add(panel(22, 0.7, emissive(accent, 1.4), [0, 0.5, -13]));
   s.add(panel(0.8, 5, emissive(accent, 0.6), [-11, 1.5, -8]));
   const tex = bake(gl, s, 0.02);
-  if (last) targets.get(last.tex)?.dispose();
+  if (last?.tex) targets.get(last.tex)?.dispose();
   studioCache.set(id, { accent, tex });
   return tex;
 }
@@ -267,19 +349,19 @@ export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Textur
 export function dropStudio(gl: THREE.WebGLRenderer): void {
   const id = gl.domElement.dataset.envId ?? "";
   const last = studioCache.get(id);
-  if (last) targets.get(last.tex)?.dispose();
+  if (last?.tex) targets.get(last.tex)?.dispose();
   studioCache.delete(id);
 }
 
 /** The last arena's, per renderer (6 MB each: another arena's replaces it). */
-const arenaCache = new Map<string, { key: string; tex: THREE.Texture }>();
+const arenaCache = new Map<string, { key: string; tex: THREE.Texture | null }>();
 
 /**
  * An arena's environment from its theme: the sky's colours above, the fog colour below, the arena's light colours
  * as a ring of strips at wall-foot height (neon), lamps overhead (the key colour) and a band of lit windows; dim,
  * so reflections show where the arena's lights are without lighting the car.
  */
-export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture {
+export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture | null {
   const id = (gl.domElement.dataset.envId ??= String(Math.random()));
   const key = [th.skyTop, th.skyHorizon, th.glow, th.fog, th.neonA, th.sun, th.rim, th.windows].join();
   const last = arenaCache.get(id);
@@ -305,7 +387,7 @@ export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture {
     s.add(panel(8, 2.5, win, [Math.sin(a) * 34, 7, Math.cos(a) * 34]));
   }
   const tex = bake(gl, s, 0.035);
-  if (last) targets.get(last.tex)?.dispose();
+  if (last?.tex) targets.get(last.tex)?.dispose();
   arenaCache.set(id, { key, tex });
   return tex;
 }
@@ -315,7 +397,7 @@ export function arenaEnv(gl: THREE.WebGLRenderer, th: Theme): THREE.Texture {
 export function dropArenaEnv(gl: THREE.WebGLRenderer): void {
   const id = gl.domElement.dataset.envId ?? "";
   const last = arenaCache.get(id);
-  if (last) targets.get(last.tex)?.dispose();
+  if (last?.tex) targets.get(last.tex)?.dispose();
   arenaCache.delete(id);
   gameEnv = null;
 }

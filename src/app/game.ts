@@ -41,6 +41,8 @@ import { Poses } from "../view/poses.ts";
 import { dropArenaEnv } from "../view/carPaint.ts";
 import { CarViews, loadCarModels } from "../view/cars.ts";
 import { LIVERIES, PALETTE, RIM_DESIGNS, useCarTextures, type Paint } from "../view/carModels.ts";
+import { isSpecial } from "../view/liveries.ts";
+import { skinOf } from "../view/specials.ts";
 import { CAR_IDS, carDef } from "../sim/cars.ts";
 import { parseParts } from "../sim/parts.ts";
 import { botAutopilot } from "../sim/bot.ts";
@@ -66,6 +68,8 @@ import { settled } from "../view/limit.ts";
 import type { AA } from "../view/post.ts";
 import { litTree, relit } from "../view/gfx/lit.ts";
 import { GFX, setGfx, type Gfx } from "../view/gfx/settings.ts";
+import { fitPasses } from "../view/caps.ts";
+import { playLight } from "./recover.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
 
@@ -83,6 +87,8 @@ export class Game {
   menuUp: (() => boolean) | null = null;
   onOver: ((world: World) => void) | null = null;
   onEvents: ((world: World, events: readonly GameEvent[]) => void) | null = null;
+  /** After every world step, a rejoin's silent replay too (onEvents skips those): only for reading. */
+  onStep: ((world: World, events: readonly GameEvent[]) => void) | null = null;
   /** CPU commands per car (attract mode); null falls through to the pad. */
   autopilot: ((world: World, car: number) => Command | null) | null = null;
   /** CPU drivers in the empty seats (?bots=N &botskill=0..1, src/sim/bot.ts). */
@@ -192,13 +198,14 @@ export class Game {
       ...q.picture,
       aa: (url.get("aa") as AA | null) ?? this.aa ?? q.picture.aa,
       ...(over ? { over: [over, over], least: over, cap: Infinity } : {}),
+      ...(playLight() ? { aa: "off", over: [1, 1], cap: 2.1 } : {}),
     });
   }
 
   /** The scene passes (SHADOWS, AMBIENT OCCLUSION, REFLECTIONS), at once in a running battle too. */
   setPasses(g: Gfx): void {
     const was = { ...GFX };
-    setGfx(g);
+    setGfx(g, (x) => (playLight() ? { shadows: 0, ao: 0, refl: 0 } : fitPasses(x, this.renderer.caps)));
     if (was.shadows === GFX.shadows && was.ao === GFX.ao && was.refl === GFX.refl) return;
     relit();
     const am = this.arenaFx,
@@ -453,6 +460,7 @@ export class Game {
       am.lights([], [], []);
       const set = this.renderer.probes(arena.size, hide);
       am.setProbes(set);
+      if (!set) return;
       this.carViews.root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
         if (m?.isMeshPhysicalMaterial) ((m.envMap = set.car), (m.envMapIntensity = 0.75));
@@ -481,10 +489,10 @@ export class Game {
     return list.length ? list[i % list.length] : ["vortex", "stomper", "brawler", "glider"][i];
   }
 
-  /** The cars that come in their special skin. */
+  /** The special skins the cars come in. */
   private specialsIn(n: number, p = this.params): string[] {
     const liv = (p.get("livery") ?? "").split(",");
-    return Array.from({ length: n }, (_, i) => i).flatMap((i) => (liv[i] === "special" ? [this.carFor(i, p)] : []));
+    return Array.from({ length: n }, (_, i) => i).flatMap((i) => skinOf(this.carFor(i, p), liv[i]) ?? []);
   }
 
   /** Player i's paint: zone 1 in the team colour unless ?paint= says otherwise; a livery and rims per player. */
@@ -501,7 +509,7 @@ export class Game {
       livery:
         liv === "none"
           ? null
-          : liv && (LIVERIES.includes(liv) || liv === "special")
+          : liv && (LIVERIES.includes(liv) || isSpecial(liv))
             ? liv
             : ["stripes", "flames", "chevrons", "lightning"][i % 4],
       number: String(i + 1),
@@ -532,6 +540,7 @@ export class Game {
   step(cmds: Command[], quiet = false): void {
     this.poses.before(this.world);
     this.world.step(cmds);
+    this.onStep?.(this.world, this.world.events);
     if (quiet) return;
     const ev = this.world.events;
     this.hud.handle(this.world, ev);
@@ -596,6 +605,7 @@ export class Game {
     t.mode = match && mine && !menu && !upright ? "play" : "off";
     const c = this.world?.cars[car];
     t.manual = !!c && isManual(c.T.car);
+    t.body = c?.alive ? c.body : null;
     t.accent = this.hud.accent;
     t.update(dt);
     this.touchCar = t.mode === "play" ? car : -1;
@@ -777,8 +787,8 @@ export class Game {
     this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
     this.renderer.render(views, (i) => {
       const car = views[i]?.car ?? i;
-      this.carViews.setViewer(w, car);
       this.fx.setViewer(car);
+      return this.carViews.setViewer(w, car);
     });
     const joined = this.controls.input.players.filter((p) => p.connected).length;
     this.hud.hint =

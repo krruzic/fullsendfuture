@@ -7,6 +7,7 @@ import { CAR_IDS } from "../sim/cars.ts";
 import { PARTS, PART_SLOTS, STOCK_PARTS, partsKey, type Parts } from "../sim/parts.ts";
 import { PICKUP_WEAPONS, type WeaponKind } from "../sim/tuning.ts";
 import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS } from "../view/carModels.ts";
+import { SPECIAL_LIVERIES } from "../view/liveries.ts";
 import { CAR_DEFS } from "../sim/cars.ts";
 import type { TouchOpts } from "../app/touchMap.ts";
 import type { Gfx, Level } from "../view/gfx/settings.ts";
@@ -41,7 +42,30 @@ export const TEAMS = [
   { id: "green", name: "GREEN", css: "#30c040" },
 ];
 export const ARENA_IDS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+/** The stage list's last entry: `rules.arena` keeps this, and each battle rolls its own arena (rollArena). */
+export const RANDOM = "random";
+/** What the stage select offers: the nine arenas, then RANDOM. */
+export const STAGE_IDS = [...ARENA_IDS, RANDOM];
+
+/** An arena at random, never `last` (the one just played). */
+export function rollArena(last: string, rnd: () => number = Math.random): string {
+  const pool = ARENA_IDS.filter((id) => id !== last);
+  return pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))];
+}
+
+/** A stage's number as the menus print it. */
+export const stageNo = (id: string): string => (id === RANDOM ? "?" : String(ARENA_INFO[id].n).padStart(2, "0"));
+
 export const ARENA_INFO: Record<string, { name: string; line: string; n: number; facts: [string, string][] }> = {
+  random: {
+    name: "RANDOM",
+    line: "One of the nine, a new one every match, never the same twice running. The loading card tells you which.",
+    n: 0,
+    facts: [
+      ["STAGES", "NINE"],
+      ["REVEALED", "ON THE LOADING CARD"],
+    ],
+  },
   stadium: {
     n: 1,
     name: "STADIUM",
@@ -143,7 +167,7 @@ export const WEAPON_NAMES: Record<string, string> = {
   rocket: "ROCKETS",
   ram: "RAM",
 };
-export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES, "special"];
+export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES, ...SPECIAL_LIVERIES];
 
 export interface PlayerSetup {
   car: string;
@@ -192,16 +216,20 @@ export interface Settings {
   master: number;
   sfx: number;
   music: number;
-  /** Touch controls (src/app/touchMap.ts): gas held by itself, mirrored, button size and opacity in steps 0..10. */
+  /** Touch controls (src/app/touchMap.ts): the separate GAS / BRAKE buttons, gas held by itself, mirrored, button size
+   * and opacity in steps 0..10, and the first battle's hints already done (bits, src/app/touch.ts COACH). */
+  touchClassic: boolean;
   touchAutoGas: boolean;
   touchLefty: boolean;
   touchSize: number;
   touchAlpha: number;
+  touchCoach: number;
 }
 
 /** The settings' touch rows as the controls' options: size 0.8 .. 1.3 (4 = standard), opacity 0.2 .. 0.95. */
 export function touchOpts(s: Settings): TouchOpts {
   return {
+    classic: s.touchClassic,
     autoGas: s.touchAutoGas,
     lefty: s.touchLefty,
     size: 0.8 + 0.05 * s.touchSize,
@@ -268,10 +296,12 @@ export function defaultSave(): Save {
       master: 0.8,
       sfx: 0.8,
       music: 0.6,
+      touchClassic: false,
       touchAutoGas: false,
       touchLefty: false,
       touchSize: 4,
       touchAlpha: 4,
+      touchCoach: 0,
     },
   };
 }
@@ -308,7 +338,7 @@ export function cleanSave(raw: unknown): Save {
   });
   const rr = (r.rules ?? {}) as Partial<Rules>;
   const rules: Rules = {
-    arena: pick(rr.arena, isIn(ARENA_IDS), d.rules.arena),
+    arena: pick(rr.arena, isIn(STAGE_IDS), d.rules.arena),
     kills: pick(rr.kills, (x) => Number.isInteger(x) && isNum(0, 99)(x), d.rules.kills),
     neg: pick(rr.neg, isBool, d.rules.neg),
     teams: pick(rr.teams, isBool, d.rules.teams),
@@ -349,10 +379,12 @@ export function cleanSave(raw: unknown): Save {
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
     music: pick(rs.music, isNum(0, 1), d.settings.music),
+    touchClassic: pick(rs.touchClassic, isBool, false),
     touchAutoGas: pick(rs.touchAutoGas, isBool, false),
     touchLefty: pick(rs.touchLefty, isBool, false),
     touchSize: pick(rs.touchSize, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchSize),
     touchAlpha: pick(rs.touchAlpha, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchAlpha),
+    touchCoach: pick(rs.touchCoach, isIn([0, 1, 2, 3]), 0),
   };
   return { v: 2, players, rules, cheats, settings };
 }
@@ -498,8 +530,11 @@ export function botSetup(i: number, seed: number): PlayerSetup {
   const p = defaultPlayer(i);
   p.car = CAR_IDS[(seed + i * 5) % CAR_IDS.length];
   p.zones = [COLOURS[(seed + i * 3) % COLOURS.length], "black", "gunmetal"];
-  // (about one in three comes in its car's special skin)
-  p.livery = (seed * 5 + i * 7) % 3 === 0 ? "special" : LIVERIES[(seed + i) % LIVERIES.length];
+  // (about one in three comes in one of its car's special skins)
+  p.livery =
+    (seed * 5 + i * 7) % 3 === 0
+      ? SPECIAL_LIVERIES[(((seed / 3) | 0) + i) % 2]
+      : LIVERIES[(seed + i) % LIVERIES.length];
   p.team = i % 2;
   return p;
 }

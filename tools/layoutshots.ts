@@ -19,9 +19,11 @@ const SHOTS: Record<string, Shot[]> = {
     { p: [31, 9.2, -10], yaw: 180, v: 16, t: 2, note: "down the east street past the bastion" },
   ],
   tundra: [
-    { p: [0, 1.2, 68], yaw: 180, v: 22, t: 3.4, note: "off the landing hill onto the take-off table" },
-    { p: [40, -1.8, 0], yaw: 90, v: 16, t: 2.5, note: "river east, under the bridge to the basin" },
-    { p: [-60, 1.2, 30], yaw: 180, v: 12, t: 2.2, note: "bridge, river under it" },
+    { p: [-34, 1.2, -58], yaw: 90, v: 20, t: 1.4, note: "into the tunnel from the west" },
+    { p: [-34, 1.2, 23], yaw: 90, v: 20, t: 1.5, note: "under the gallery on the north bank" },
+    { p: [-40, -1.8, -8], yaw: 90, v: 28, t: 1.0, note: "river east past the jump" },
+    { p: [70, -1.8, -8], yaw: 90, v: 24, t: 1.1, steer: -0.6, note: "round the east bowl" },
+    { p: [-4.6, 13, -72], yaw: 0, v: 8, t: 4.6, note: "the ski jump, over the river" },
   ],
   melee: [
     { p: [0, 7.2, 40], yaw: 180, v: 24, t: 2.8, note: "gantry gap jump, no pad" },

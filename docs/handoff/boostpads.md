@@ -7,6 +7,9 @@ and boost ramps"; the why in docs/decisions.md (same title). Sheet: `runs/boostp
   pads + 2 boost ramps, Melee 2 ramps, Tundra 2, Plaza 1, Road Kill 1 ramp + its pad moved, Dungeon 1, HIRISE 1;
   Atomic and Downtown unchanged (no bake, no loop).
 
+**2026-12-26: the ramp's launch was reworked (docs/handoff/map3-kit.md): it adds speed and never slows a car. The hop
+figures, `carry` and the flags below about the drag are the old ramp's.**
+
 ## The pieces
 
 - `boostRamp(x, z, yaw, { y, launch, tint })` (src/sim/arenas/kit.ts): the wedge (a `hull` prim, new in arena.ts:

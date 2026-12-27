@@ -24,7 +24,7 @@ pnpm site:check                                  # full-page screenshots at 390 
 python3 site/tools/quality.py                    # old vs new clips at 100% (copies of the old ones in runs/site/quality/old)
 ```
 
-- `hero` and `wings` put P1 on the Stadium's bunker roof at speed (a whole car at its ride height, 20 m/s): it
+- `hero` and `wings` put P1 on the Stadium's bunker's south ramp at speed (a whole car at its ride height, 28 m/s): it
   drives the roof kicker, wings out, through the scoreboard hoop and lands past the north kicker, while CPUs drive
   everyone else. Several seeds and start times are simulated first without frames; only runs that go through level and
   end on their wheels count, with everyone alive at the first frame (the poster), and the busiest one is filmed. If

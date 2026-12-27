@@ -15,6 +15,8 @@ import { Culler } from "./cull.ts";
 import { Post, type AA } from "./post.ts";
 import { carMaskOn } from "./carMask.ts";
 import { SceneGfx } from "./gfx/index.ts";
+import { GhostPass, type Ghost } from "./ghost.ts";
+import { capsOf, STORE, storeShare, videoSafe, watchShaders, type Caps } from "./caps.ts";
 
 export type RenderCfg = typeof cfg;
 export const RENDER = cfg;
@@ -54,8 +56,14 @@ export class Renderer {
   readonly gfx: SceneGfx;
   readonly sun: THREE.DirectionalLight;
   private target: THREE.WebGLRenderTarget;
+  private mend: () => void;
+  /** What this machine can do (src/view/caps.ts). */
+  readonly caps: Caps;
+  /** The menus may play video beside it (videoSafe). */
+  readonly videos: boolean;
   private post: Post;
   private sky: THREE.Mesh;
+  private ghost = new GhostPass();
   private hemi: THREE.HemisphereLight;
   theme: Theme = THEMES.test;
   private sizeKey = "";
@@ -84,6 +92,12 @@ export class Renderer {
 
   constructor(parent: HTMLElement) {
     this.gl = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false });
+    const ctx = this.gl.getContext() as WebGL2RenderingContext;
+    this.caps = capsOf(ctx);
+    this.videos = videoSafe(ctx);
+    this.gl.resetState();
+    if (!this.caps.float) storeShare(ctx);
+    this.mend = watchShaders(this.gl, this.scene);
     carMaskOn(this.gl);
     this.cull = new Culler(this.gl);
     this.gfx = new SceneGfx(this.gl);
@@ -100,14 +114,14 @@ export class Renderer {
     this.gl.domElement.addEventListener("webglcontextlost", () => (this.lost = true));
     this.gl.domElement.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;display:block";
     this.target = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType,
+      ...(this.caps.float ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }),
       depthBuffer: true,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
-    this.post = new Post(this.gl, cfg);
+    this.post = new Post(this.gl, cfg, this.caps.float);
     this.scene.fog = new THREE.Fog(cfg.fogColor, 8, 500);
     this.sky = makeSky(this.theme);
-    this.scene.add(this.sky);
+    this.scene.add(this.sky, this.ghost.quad);
     this.sun = new THREE.DirectionalLight(cfg.sunColor, cfg.sunIntensity);
     this.sun.position.set(cfg.sunDir[0], cfg.sunDir[1], cfg.sunDir[2]).multiplyScalar(100);
     this.scene.add(this.sun, this.sun.target);
@@ -119,6 +133,7 @@ export class Renderer {
   /** Sky, fog and lights for an arena's theme. */
   setTheme(th: Theme): void {
     this.theme = th;
+    this.fogNow.set(th.fog).multiplyScalar(this.caps.float ? 1 : STORE);
     this.scene.remove(this.sky);
     this.sky = makeSky(th);
     this.scene.add(this.sky);
@@ -177,7 +192,7 @@ export class Renderer {
     const w = over === 1 ? cw : 2 * Math.round((cw * over) / 2);
     const h = over === 1 ? ch : 2 * Math.round((ch * over) / 2);
     this.post.resize({ w, h, cw, ch, aa: this.aa }, this.viewsNow);
-    const samples = this.aa === "full" ? 4 : 0;
+    const samples = this.aa === "full" ? Math.min(4, this.caps.samples) : 0;
     const key = `${w}x${h} ${cw}x${ch} ${samples}`;
     if (key === this.sizeKey) return;
     this.sizeKey = key;
@@ -192,6 +207,8 @@ export class Renderer {
     this.height = h;
   }
   private samples = 0;
+  /** The fog's colour as the scene's target holds it. */
+  private fogNow = new THREE.Color();
 
   /**
    * Holds the frame rate by the resolution (every played frame, `dt` s): less when the graphics card needs most of the
@@ -230,8 +247,8 @@ export class Renderer {
     }
   }
 
-  /** The multisampled scene into its plain colour and depth textures, once a frame. */
-  private resolve(): void {
+  /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost. */
+  private resolve(part?: { x: number; y: number; w: number; h: number }): void {
     const t = this.target;
     t.samples = this.samples;
     const at = this.gl.properties.get(t) as {
@@ -243,25 +260,27 @@ export class Renderer {
     const S = this.gl.state;
     S.bindFramebuffer(gl.READ_FRAMEBUFFER, at.__webglMultisampledFramebuffer);
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, at.__webglFramebuffer);
-    const { width: w, height: h } = t;
-    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    const { x, y, w, h } = part ?? { x: 0, y: 0, w: t.width, h: t.height };
+    gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    if (!part) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     S.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
   /**
    * Draws each camera into its rect (device px, top-left origin) and grades. `before(i)` runs before view i
-   * (per-view visibility: your own invisible car, the view's own HUD-only markers). `level`: the baked light where the
+   * (per-view visibility, the view's own HUD-only markers) and returns the view's own car when it is invisible, to be
+   * drawn see-through (src/view/ghost.ts). `level`: the baked light where the
    * view's car is; the exposure follows it a little, as an eye does (Theme.adapt).
    */
   render(
     views: { cam: THREE.PerspectiveCamera; rect: ViewRect; flash: number; level?: number }[],
-    before?: (i: number) => void,
+    before?: (i: number) => Ghost | null | void,
   ): void {
     this.fit(views.length);
     const gl = this.gl;
     prof.gpuBegin(gl.getContext() as WebGL2RenderingContext);
+    this.mend();
     syncMatrices(this.scene);
     // (the target still has the last frame: what the reflections are coloured from)
     this.gfx.begin(this.target.texture, this.width, this.height, this.over);
@@ -285,7 +304,7 @@ export class Renderer {
       v.cam.updateProjectionMatrix();
       this.sky.position.copy(v.cam.position);
       syncMatrices(this.sky);
-      before?.(i);
+      const ghost = before?.(i);
       this.view = i;
       v.cam.updateMatrixWorld();
       this.cull.view(i, v.cam);
@@ -296,12 +315,35 @@ export class Renderer {
       this.target.samples = 0;
       prof.mark("screen");
       // (binding the target again put its own viewport and scissor back)
-      gl.setScissorTest(true);
-      gl.setViewport(r.x, y, r.w, r.h);
-      gl.setScissor(r.x, y, r.w, r.h);
-      gl.setClearColor(this.theme.fog, 1);
-      gl.clear(true, true, false);
+      const G = this.ghost;
+      const at = { x: r.x, y, w: r.w, h: r.h };
+      const start = (clear: THREE.ColorRepresentation) => {
+        gl.setScissorTest(true);
+        gl.setViewport(r.x, y, r.w, r.h);
+        gl.setScissor(r.x, y, r.w, r.h);
+        gl.setClearColor(clear, 1);
+        gl.clear(true, true, false);
+      };
+      G.quad.visible = false;
+      // (the ghost's picture holds distances, which only half floats can: its driver sees the car solid without them)
+      if (ghost && !this.caps.float) ghost.car.visible = true;
+      else if (ghost && G.frame(ghost, v.cam, at)) {
+        start(0);
+        G.only(this.scene, ghost);
+        // (the wheels' buffers are per view: this drawing has its own)
+        this.view = i + 4;
+        gl.render(this.scene, v.cam);
+        this.view = i;
+        G.restore(ghost);
+        this.resolve(at);
+        G.take(gl, this.target, v.cam, ghost, this.theme.exposure);
+        gl.setRenderTarget(this.target);
+        this.target.samples = 0;
+        G.quad.visible = true;
+      }
+      start(this.fogNow);
       gl.render(this.scene, v.cam);
+      G.quad.visible = false;
       this.cull.end();
       (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
       (U.flash.value as THREE.Vector4[])[i].w = v.flash;
@@ -328,7 +370,9 @@ export class Renderer {
 
   private probeSet: ProbeSet | null = null;
   /** The arena's reflections, taken from the finished scene (src/view/probes.ts); `hide` stays out of them. */
-  probes(size: number, hide: THREE.Object3D[]): ProbeSet {
+  probes(size: number, hide: THREE.Object3D[]): ProbeSet | null {
+    // (taken in half floats: without them the sky's colours stand in for the reflections)
+    if (!this.caps.float) return null;
     this.probeSet?.dispose();
     const h = size / 2;
     const list = this.theme.probes ?? [{ p: [0, 6, 0], box: [-h, -1, -h, h, 45, h] }];

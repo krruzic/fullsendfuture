@@ -45,6 +45,16 @@ const VIEWS: Cam[] = [
   { name: "archBroken", p: [22, 2.6, -45], at: [30, 7, -32], fov: 70 },
   { name: "orbitE", p: [49.8, 18, 4.3], at: [0, 0, 0], fov: 50 },
   { name: "orbitN", p: [0, 18, 50], at: [0, 0, 0], fov: 50 },
+  // (map changes 3: the main loop's bends, the gallery's ribs, the lip lanes, the boost ramps)
+  { name: "loopSE", p: [22, 2.6, -46], at: [66, 2, -8], fov: 70 },
+  { name: "loopE", p: [64, 2.6, -26], at: [58, 2, 40], fov: 70 },
+  { name: "loopN", p: [44, 2.6, 40], at: [-30, 3, 44], fov: 70 },
+  { name: "ribs", p: [-30, 2.2, 45], at: [10, 4.6, 60], fov: 70 },
+  { name: "lipS", p: [-54, 2.6, -16], at: [0, 2, -12], fov: 65 },
+  { name: "lipN", p: [54, 2.6, 17], at: [0, 2, 12], fov: 65 },
+  { name: "boostN", p: [-16, 2.8, -36], at: [-16, 8, 40], fov: 65 },
+  { name: "boostS", p: [22, 2.8, 46], at: [22, 6, -30], fov: 65 },
+  { name: "chasmEnd", p: [64, 3.4, 22], at: [44, 0, -6], fov: 70 },
   { name: "fly", p: [20, 17, -40], at: [-10, 16, 10], fov: 70 },
 ];
 

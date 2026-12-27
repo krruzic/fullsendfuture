@@ -3,7 +3,9 @@
 //   pnpm check --changed    while iterating: only the test files that import (directly or not) a file changed since
 //                           master (committed on this branch, uncommitted, untracked), and prettier on changed files;
 //                           the typecheck is always whole. Prints what it chose.
-//   pnpm check --release    everything, plus the release gate: no arena may ship a draft lightmap (pnpm bake --draft)
+//   pnpm check --release    everything, plus the release gate: no arena may ship a draft lightmap (pnpm bake --draft), and
+//                           every shader of every quality preset in every arena links in Chromium on OpenGL within the
+//                           preset's budget of uniforms (tools/shadercheck.ts; the light presets on SwiftShader too)
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -96,24 +98,39 @@ if (release) {
 }
 
 const t0 = Date.now();
-await Promise.all(
-  jobs.map(
-    (j) =>
-      new Promise<void>((done) => {
-        const c = spawn(j.cmd[0], j.cmd.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
-        let out = "";
-        c.stdout.on("data", (d) => (out += d));
-        c.stderr.on("data", (d) => (out += d));
-        c.on("close", (code) => {
-          if (code) bad++;
-          const secs = ((Date.now() - t0) / 1000).toFixed(0);
-          const tail = out.trim().split("\n");
-          const last = j.name === "tests" ? `: ${tail[tail.length - 1]}` : "";
-          console.log(`${code ? "FAIL" : "ok  "} ${j.name} (${secs} s)${code ? "" : last}`);
-          if (code) console.log(out.trim());
-          done();
-        });
-      }),
-  ),
-);
+const run = (jobs: Job[]) =>
+  Promise.all(
+    jobs.map(
+      (j) =>
+        new Promise<void>((done) => {
+          const c = spawn(j.cmd[0], j.cmd.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
+          let out = "";
+          c.stdout.on("data", (d) => (out += d));
+          c.stderr.on("data", (d) => (out += d));
+          c.on("close", (code) => {
+            if (code) bad++;
+            const secs = ((Date.now() - t0) / 1000).toFixed(0);
+            const tail = out.trim().split("\n");
+            const last = j.name === "tests" || j.name.startsWith("shaders") ? `: ${tail[tail.length - 1]}` : "";
+            console.log(`${code ? "FAIL" : "ok  "} ${j.name} (${secs} s)${code ? "" : last}`);
+            if (code) console.log(out.trim());
+            done();
+          });
+        }),
+    ),
+  );
+await run(jobs);
+if (release) {
+  // (after the rest, one at a time: they take the graphics card)
+  const shaders = (name: string, ...a: string[]): Job => ({ name, cmd: [...NODE, "tools/shadercheck.ts", ...a] });
+  await run([shaders("shaders (OpenGL, five presets, nine arenas)", "--angle=gl")]);
+  await run([
+    shaders(
+      "shaders (SwiftShader, LOW and MOBILE)",
+      "--angle=swiftshader",
+      "--presets=low,mobile",
+      "--arenas=stadium,downtown,dungeon",
+    ),
+  ]);
+}
 process.exitCode = bad ? 1 : 0;

@@ -369,6 +369,8 @@
 #fe .toast {
   position: absolute;
   left: 50%;
+  width: max-content;
+  max-width: 88%;
   bottom: 96px;
   transform: translateX(-50%);
   background: var(--paper);
@@ -442,6 +444,9 @@
   width: 28px;
   clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 96%, 50% 72%, 19% 96%, 31% 58%, 0 36%, 38% 36%);
 }
+#fe .liv.special.two {
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
 #fe .liv.none {
   -webkit-mask: none;
   mask: none;
@@ -484,6 +489,39 @@
 }
 #fe .seg10 i.down {
   background: rgba(255, 60, 40, 0.75);
+}
+
+/* what the buttons do on the highlighted row (src/ui/hints.ts) */
+#fe .hints {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font: 700 14px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .hints .hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#fe .hints .hint i {
+  font-style: normal;
+}
+#fe .hints .note {
+  opacity: 0.65;
+}
+#fe .pad.arr {
+  font-size: 11px;
+}
+#fe .hints.foot {
+  position: absolute;
+  left: 96px;
+  bottom: 78px;
+}
+#fe.touch .hints {
+  display: none;
 }
 
 /* ── rows (rundown, match card, options) ─────────── */
@@ -1235,6 +1273,33 @@
   color: var(--ink);
   font: 900 32px "Big Shoulders";
   text-transform: uppercase;
+  cursor: pointer;
+}
+#fe .setup .go.sel {
+  background: var(--ink);
+  color: var(--acc);
+}
+#fe .setup .gp {
+  display: contents;
+}
+#fe .setup.guest .cardbox .r.sel .v::before,
+#fe .setup.guest .cardbox .r.sel .v::after {
+  display: none;
+}
+#fe .setup .chint {
+  height: 48px;
+  padding: 0 20px;
+  gap: 16px;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+#fe .setup .chint .pad {
+  box-shadow: none;
+}
+#fe .setup .chint .pad.key {
+  background: var(--ink);
+  color: var(--paper);
 }
 #fe .sheet {
   position: absolute;
@@ -1799,7 +1864,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 1010px;
+  width: 600px;
   bottom: 56px;
   background: var(--w);
   color: var(--ink);
@@ -1814,23 +1879,23 @@
 }
 #fe .results .bignum {
   position: absolute;
-  left: 560px;
+  left: 210px;
   top: 30px;
   font: 900 900px/0.72 "Big Shoulders";
   color: rgba(10, 11, 15, 0.3);
 }
 #fe .results .stage {
   position: absolute;
-  left: 20px;
-  top: 470px;
-  width: 980px;
-  height: 540px;
+  left: 0;
+  top: 560px;
+  width: 600px;
+  height: 440px;
   z-index: 2;
 }
 #fe .results .headline {
   position: absolute;
   left: 72px;
-  right: 60px;
+  right: 24px;
   top: 150px;
   z-index: 3;
 }
@@ -1852,8 +1917,11 @@
 #fe .results .sum {
   position: absolute;
   left: 72px;
+  right: 24px;
   top: 470px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
   z-index: 3;
 }
 #fe .results .sum span {
@@ -1867,9 +1935,9 @@
 }
 #fe .results .right {
   position: absolute;
-  left: 1070px;
+  left: 640px;
   right: 72px;
-  top: 150px;
+  top: 122px;
 }
 #fe .results .right > .t {
   font: 900 66px "Big Shoulders";
@@ -1878,27 +1946,132 @@
   margin-top: 6px;
 }
 #fe .results .table {
-  margin-top: 20px;
+  --kw: 88px;
+  --rh: 88px;
+  margin-top: 12px;
+}
+#fe .results .table.n3 {
+  --kw: 112px;
+  --rh: 108px;
+}
+#fe .results .table.n2 {
+  --kw: 150px;
+  --rh: 130px;
+}
+#fe .results .table.strips {
+  --rh: 74px;
 }
 #fe .results .tr {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) 56px 56px 80px 110px;
+  grid-template-columns:
+    44px minmax(0, 1fr) repeat(4, var(--kw))
+    132px 52px 52px 66px 84px;
+  column-gap: 6px;
   align-items: center;
-  height: 86px;
+  height: var(--rh);
   border-top: 1px solid var(--hair);
-  padding: 0 14px;
+  padding: 0 12px;
   font: 700 26px "JetBrains Mono";
 }
-#fe .results .tr > span:nth-child(n + 3) {
+#fe .results .n3 .tr {
+  grid-template-columns:
+    44px minmax(0, 1fr) repeat(3, var(--kw))
+    132px 52px 52px 66px 84px;
+}
+#fe .results .n2 .tr {
+  grid-template-columns:
+    44px minmax(0, 1fr) repeat(2, var(--kw))
+    132px 52px 52px 66px 84px;
+}
+#fe .results .tr .num,
+#fe .results .tr .pts {
   text-align: right;
 }
 #fe .results .tr.hd {
-  height: 32px;
+  height: 58px;
   border: 0;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  opacity: 0.55;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: rgba(242, 239, 232, 0.7);
   text-transform: uppercase;
+}
+#fe .results .tr .dest {
+  text-align: right;
+  padding-right: 10px;
+  color: var(--acc);
+}
+/* a victim's column, in their colour */
+#fe .results .tr .vic {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding: 0 5px;
+  background: var(--c);
+  color: var(--ct);
+}
+#fe .results .tr .vic b {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  font: 900 34px/1.2 "Big Shoulders";
+  letter-spacing: 0;
+}
+/* kills of that victim: tinted, the row's favourite solid */
+#fe .results .tr .kc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: calc(100% - 10px);
+  background: color-mix(in srgb, var(--c) 34%, transparent);
+}
+#fe .results .tr .kc em {
+  font: 900 52px/1 "Big Shoulders";
+}
+#fe .results .strips .tr .kc em {
+  font-size: 46px;
+}
+#fe .results .tr .kc small {
+  font: 700 13px "JetBrains Mono";
+  text-transform: uppercase;
+}
+#fe .results .tr .kc.top {
+  background: var(--c);
+  color: var(--ct);
+}
+#fe .results .tr .kc.no {
+  background: none;
+  opacity: 0.35;
+}
+#fe .results .tr .kc.own {
+  background: repeating-linear-gradient(-45deg, transparent 0 8px, rgba(127, 127, 127, 0.28) 8px 10px);
+  opacity: 1;
+}
+#fe .results .tr .kc.mate:not(.no) {
+  outline: 2px dashed currentColor;
+  outline-offset: -4px;
+}
+#fe .results .tr .nem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+#fe .results .tr .nem em {
+  min-width: 0;
+  max-width: 88px;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--c);
+  color: var(--ct);
+  font: 900 26px/1.35 "Big Shoulders";
+  white-space: nowrap;
+}
+#fe .results .tr .nem small {
+  font: 700 20px "JetBrains Mono";
 }
 #fe .results .tr .pos {
   font: 900 62px "Big Shoulders";
@@ -1906,7 +2079,8 @@
 #fe .results .tr .who {
   min-width: 0;
 }
-#fe .results .tr .who b {
+#fe .results .tr .who b,
+#fe .results .tr .who strong {
   white-space: nowrap;
   display: flex;
   align-items: center;
@@ -1916,39 +2090,73 @@
 }
 #fe .results .tr .who b::before {
   content: "";
+  flex: none;
   width: 12px;
   height: 30px;
   background: var(--c);
 }
 #fe .results .tr .who i {
   display: block;
-  font: 600 12px "JetBrains Mono";
+  font: 600 14px "JetBrains Mono";
   font-style: normal;
-  letter-spacing: 0.14em;
-  opacity: 0.65;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
   margin: 4px 0 0 24px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 #fe .results .tr .pts {
-  font: 900 58px "Big Shoulders";
+  font: 900 58px/1 "Big Shoulders";
   color: var(--sig);
 }
 #fe .results .tr.win {
   background: var(--paper);
   color: var(--ink);
 }
+#fe .results .tr.arena {
+  height: 60px;
+}
+#fe .results .tr.arena .who strong {
+  font-size: 30px;
+}
+#fe .results .tr.arena .who i {
+  margin-left: 0;
+  margin-top: 1px;
+}
+#fe .results .tr.arena .kc {
+  --c: #8a8f9c;
+}
+#fe .results .tr.arena .kc em {
+  font-size: 40px;
+}
+/* a team's totals over its drivers */
+#fe .results .tr.strip {
+  grid-template-columns: minmax(0, 1fr) 52px 52px 66px 84px;
+  height: 40px;
+  border: 0;
+  background: var(--c);
+  color: var(--ct);
+}
+#fe .results .tr.strip b {
+  font: 900 30px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe .results .tr.strip .pts {
+  font-size: 36px;
+  color: inherit;
+}
 #fe .results .tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 14px;
 }
 #fe .results .tile {
   position: relative;
   background: rgba(242, 239, 232, 0.06);
-  padding: 16px 18px;
+  padding: 12px 18px;
   border-top: 4px solid var(--c);
-  min-height: 138px;
+  min-height: 112px;
 }
 #fe .results .tile .wimg {
   position: absolute;
@@ -1967,9 +2175,9 @@
 }
 #fe .results .tile b {
   display: block;
-  font: 900 46px/1 "Big Shoulders";
+  font: 900 42px/1 "Big Shoulders";
   text-transform: uppercase;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 #fe .results .tile span {
   display: block;
@@ -1979,9 +2187,9 @@
 }
 #fe .rl.next {
   position: absolute;
-  left: 1070px;
+  left: 640px;
   right: 72px;
-  bottom: 96px;
+  bottom: 84px;
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 1fr;
   gap: 6px;
@@ -2132,6 +2340,86 @@
 }
 #fe .setup .window::after {
   z-index: 1;
+}
+
+/* RANDOM: the nine posters shuffling in three slanted strips behind a question mark; the field in paper white */
+#fe .setup .qm {
+  width: 40px;
+  text-align: center;
+  font: 900 40px/1 "Big Shoulders";
+  color: var(--k);
+}
+#fe .setup .venues .v.sel .qm {
+  color: var(--ink);
+}
+#fe .setup .shuffle {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: var(--ink);
+}
+#fe .setup.random .shuffle {
+  display: block;
+}
+#fe .setup .reel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+#fe .setup .reel:nth-child(1) {
+  left: 0;
+  width: 39%;
+  clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%);
+}
+#fe .setup .reel:nth-child(2) {
+  left: 32.6%;
+  width: 41%;
+  clip-path: polygon(17.5% 0, 100% 0, 82.5% 100%, 0 100%);
+}
+#fe .setup .reel:nth-child(3) {
+  left: 67.2%;
+  width: 32.8%;
+  clip-path: polygon(21.5% 0, 100% 0, 100% 100%, 0 100%);
+}
+#fe .setup .reel img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+#fe .setup .reel img.on {
+  visibility: visible;
+  animation: fe-reel 0.16s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@keyframes fe-reel {
+  from {
+    transform: translateY(-40%);
+  }
+}
+#fe .setup .shuffle b {
+  position: absolute;
+  left: 32%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 44px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 900 300px/1.05 "Big Shoulders";
+}
+#fe .setup.random .field .bigplan {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+#fe .setup.random .field .bigplan .plan {
+  height: 76px;
+}
+#fe .setup.random .step1 .a,
+#fe .setup.random .go:not(.sel) {
+  background: var(--sig);
 }
 
 /* ── the rulebook (mutators) ─────────────────────── */
@@ -2532,9 +2820,6 @@
   width: 760px;
   transform: translate(-50%, -50%) scale(1.75);
   box-shadow: 0 0 0 4000px rgba(10, 11, 15, 0.72);
-}
-#fe.touch .records .rhint {
-  display: none;
 }
 #fe.touch .setup.rules .field .words {
   visibility: hidden;

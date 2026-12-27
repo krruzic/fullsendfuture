@@ -186,7 +186,7 @@ export function arch(span: number, h: number, depth = 3, pier = 2.4, broken = fa
     out.push(slab("x", [0.12, h - 0.1, 0.15], w, -depth / 2 + 0.5, depth / 2 - 0.2, { bevel: 0.2, deco: true }));
     out.push(slab("x", [0.12, h - 0.1, 0.15], w, -depth / 2 + 0.5, depth / 2 - 0.2, { ghost: true }));
     // two voussoirs lying where they fell beside the stump, a few chunks
-    const xo = span / 2 + pier + 0.95;
+    const xo = span / 2 + pier + 0.6;
     const mid = (rIn + rOut) / 2;
     const fallen = wedge(rIn, rOut, Math.PI / 2 - da / 2, Math.PI / 2 + da / 2).map(([u, v]) => [u, v - mid] as P2);
     out.push({
@@ -203,7 +203,7 @@ export function arch(span: number, h: number, depth = 3, pier = 2.4, broken = fa
     for (let i = 0; i < 4; i++) {
       const s = 0.45 + R() * 0.5;
       const c = block(
-        [span / 2 + pier / 2 + (R() - 0.5) * 2.6, 0, (R() < 0.5 ? -1 : 1) * (depth / 2 + 0.7 + R() * 0.5)],
+        [span / 2 + pier / 2 + (R() - 0.5) * 2.6, 0, (R() < 0.5 ? -1 : 1) * (depth / 2 + 0.35 + R() * 0.25)],
         [s * 1.4, s, s],
         R() * 180,
         [(R() - 0.5) * 16, (R() - 0.5) * 16],
@@ -372,4 +372,75 @@ export function bridgeHead(sz: number, W: number, z0: number, z1: number, lip: n
     );
   }
   return out;
+}
+
+/**
+ * A half arch corbelled off a wall under a gallery `depth` deep (top 7 m, soffit 5.8): a web of stones over a curve
+ * springing at 2.9 m (over a car's roof) and out 9 m, a moulded rib along the curve, a joist on to the gallery's edge.
+ * `side` = the wall ("n" at z = face, "e" / "w" at x = +-face), at = where along it. All of it collides as drawn.
+ */
+export function galleryRib(side: "n" | "e" | "w", at: number, face: number, depth: number): Prim[] {
+  const soffit = 5.8,
+    y0 = 2.9,
+    reach = 9,
+    rise = soffit - y0 - 0.5,
+    N = 6;
+  const axis = side === "n" ? "z" : "x";
+  const s = side === "w" ? -1 : 1;
+  const o: P3 = side === "n" ? [at, 0, 0] : [0, 0, at];
+  // (u = the distance out from the wall's face)
+  const U = (pts: P2[]) => pts.map(([u, v]) => [s * (face - u), v] as P2);
+  const on = (i: number, k = 0): P2 => {
+    const t = ((i / N) * Math.PI) / 2;
+    return [reach - dm.cos(t) * (reach - k), y0 + dm.sin(t) * rise + k * 0.55];
+  };
+  const out: Prim[] = [];
+  const cut = (pts: P2[], half: number, look: Partial<Prim> = {}) => out.push(slab(axis, o, U(pts), -half, half, look));
+  for (let i = 0; i < N; i++) {
+    const [ua, va] = on(i),
+      [ub, vb] = on(i + 1);
+    cut(
+      [
+        [ua, va],
+        [ub, vb],
+        [ub, soffit],
+        [ua, soffit],
+      ],
+      0.5,
+    );
+    const [uc, vc] = on(i, 0.45),
+      [ud, vd] = on(i + 1, 0.45);
+    cut(
+      [
+        [ua, va],
+        [ub, vb],
+        [ud, Math.min(soffit, vd)],
+        [uc, Math.min(soffit, vc)],
+      ],
+      0.7,
+      { mat: Mat.Trim, topMat: Mat.Trim },
+    );
+  }
+  // the corbel it springs from, the joist from its crown to the gallery's edge beam
+  cut(
+    [
+      [0, y0 - 0.7],
+      [0.35, y0 - 0.45],
+      [0.75, y0],
+      [0.75, y0 + 0.3],
+      [0, y0 + 0.3],
+    ],
+    0.85,
+    { mat: Mat.Trim, topMat: Mat.Trim },
+  );
+  cut(
+    [
+      [reach, soffit - 0.5],
+      [depth - 1.2, soffit - 0.5],
+      [depth - 1.2, soffit],
+      [reach, soffit],
+    ],
+    0.5,
+  );
+  return named("gallery rib", out);
 }

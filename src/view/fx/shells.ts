@@ -11,7 +11,9 @@ varying vec3 vP;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vP = position;
-  vN = normalize(mat3(modelMatrix) * normal);
+  // (a stretched ball's normals lean the other way: the shield is fitted to each car)
+  mat3 M = mat3(modelMatrix);
+  vN = normalize(M * (normal / vec3(dot(M[0], M[0]), dot(M[1], M[1]), dot(M[2], M[2]))));
   vV = normalize(cameraPosition - wp.xyz);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;

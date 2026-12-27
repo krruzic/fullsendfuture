@@ -42,14 +42,28 @@ const keyName = (l: string) =>
     .replace(/^Arrow/, "")
     .toUpperCase();
 
+/** PlayStation's face buttons as they are printed. */
+export const SHAPES: Record<string, string> = { CROSS: "✕", CIRCLE: "○", SQUARE: "□", TRIANGLE: "△" };
+
+const luma = (hex: string): number => {
+  const n = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0xffffff;
+  return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11;
+};
+
+/** Light type on a dark button (Start, the bumpers), ink on a bright one. */
+const inkOn = (hex: string): string => (luma(hex) < 105 ? ";color:#f2efe8" : "");
+
+/** Type that reads on a player's or team's colour: white on blue and red, ink on yellow and green. */
+export const onColor = (hex: string): string => (luma(hex) < 120 ? "#ffffff" : "#0a0b0f");
+
 /** The prompt glyph for an action: a pad button in its colour, or a keyboard key cap. */
 export function glyphEl(g: Glyph | null, fallback = "A"): HTMLSpanElement {
   const key = g?.kind === "key";
-  const label = g ? keyName(g.label) : fallback;
+  const label = g ? (SHAPES[g.label] ?? keyName(g.label)) : fallback;
   return h(
     "span",
-    { class: `pad${key ? " key" : ""}`, style: key || !g ? "" : `--c:${g.color}` },
-    label.length > 5 ? label.slice(0, 5) : label,
+    { class: `pad${key ? " key" : ""}`, style: key || !g ? "" : `--c:${g.color}${inkOn(g.color)}` },
+    label.slice(0, 7),
   );
 }
 
@@ -63,7 +77,7 @@ export function fitText(el: HTMLElement, base: number, min = base * 0.45): void 
     el.style.fontSize = "";
     const want = parseFloat(getComputedStyle(el).getPropertyValue("--fit"));
     base = want || parseFloat(getComputedStyle(el).fontSize) || base * 0.35;
-    min = base * 0.5;
+    min = base * 0.38;
   }
   el.style.fontSize = `${base}px`;
   if (!el.clientWidth) return;
@@ -72,6 +86,16 @@ export function fitText(el: HTMLElement, base: number, min = base * 0.45): void 
     s = Math.max(min, s * 0.92);
     el.style.fontSize = `${s}px`;
   }
+}
+
+/** A name in a narrow cell: shrinks to 60% of its stylesheet size, then loses letters at the end until it fits. */
+export function fitName(el: HTMLElement): void {
+  el.style.fontSize = "";
+  if (!el.clientWidth) return;
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  const over = () => el.scrollWidth > el.clientWidth + 1;
+  for (let s = base; over() && s > base * 0.6;) el.style.fontSize = `${(s = Math.max(base * 0.6, s * 0.92))}px`;
+  while (over() && el.textContent!.length > 2) el.textContent = el.textContent!.slice(0, -1).trimEnd();
 }
 
 /** A flat colour chip. */

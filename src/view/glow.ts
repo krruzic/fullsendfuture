@@ -42,11 +42,22 @@ export const GLOW = {
   /** Cars: tail lights, headlamps. */
   tail: 0.9,
   head: 0.7,
+  /** A special livery's shining paint. */
+  trim: 0.9,
+  /** The team underglow at its strongest (src/view/underglow.ts; the special skins' was 0.8). */
+  under: 0.56,
+  /** A special livery's bulbs and steady lamps (a light bar's flash is full strength). */
+  bulb: 0.6,
+  /** The halo in the air round one of its lamps, and the light it lays on the panel by it. */
+  lampHalo: 0.65,
+  lampPool: 0.3,
   /** Reflector studs on open edges. */
   stud: 0.55,
-  /** Pickups: the beam, its ring on the floor. */
-  beam: 1.7,
-  ring: 0.55,
+  /** Pickups: the beam, its rings on the floor, the halo behind the floating model, the model's lit edges. */
+  beam: 1.9,
+  ring: 0.6,
+  pickupHalo: 0.8,
+  pickupRim: 1.5,
   /** The owner's ring on the mines held in the dropper; their lamps wait at half of it. */
   held: 0.5,
 };

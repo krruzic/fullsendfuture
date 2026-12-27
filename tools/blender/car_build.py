@@ -287,6 +287,10 @@ def build(cid, preview):
     print(f"CAR {cid} tris {tris0} -> {tris}, size {tuple(round(v, 2) for v in (mx - mn))}")
     if preview:
         render_preview(cid, o, geo, preview)
+    import car_unbar  # (the bars the game mounts itself: src/view/specials.ts STOCK)
+
+    if cid in car_unbar.BARS and OUT == car_unbar.CARS:
+        car_unbar.strip(cid)
 
 
 def render_preview(cid, body, geo, outdir):

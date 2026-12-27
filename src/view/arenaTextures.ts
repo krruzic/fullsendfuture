@@ -230,7 +230,8 @@ export function texTable(name: string): TexTable {
     const f = typeof s === "string" ? { top: s, side: s, under: s } : s;
     [f.top, f.side, f.under ?? f.side].forEach((l, k) => {
       if (l && idx(l) < 0) throw new Error(`${name}: skin ${n}: layer ${l}?`);
-      skin[i * 3 + k] = idx(l);
+      // (a facade kind rides in the fraction: eighths)
+      skin[i * 3 + k] = idx(l) + (k === 1 && typeof s !== "string" ? (s.kind ?? 0) / 8 : 0);
     });
   });
   for (const m of MATS) {

@@ -11,6 +11,7 @@ import type { Board } from "./billboards.ts";
 import { SKY_TIME } from "./backdrop.ts";
 import { lin, type Air, type V3 } from "./env/kit.ts";
 import { tundra } from "./env/tundra.ts";
+import { ATOMIC_BOWL } from "../sim/arenas/battle.ts";
 import { atomic } from "./env/atomic.ts";
 import { downtown, downtownBoards } from "./env/downtown.ts";
 import { plaza } from "./env/plaza.ts";
@@ -92,7 +93,22 @@ export function surroundBoards(name: string): Board[] {
     plaza: [{ p: [-60, 34, 160], yaw: 180, w: 20, h: 8, kind: "wide", lit: 0.9, frame: 0.5, legs: 2 }],
     // rooftop frames on the neighbours, facing the decks
     hirise: hiriseBoards(),
-    atomic: [{ p: [30, 3, -196], yaw: 0, w: 14, h: 5, kind: "wide", lit: 0.5, frame: 0.4, legs: 3 }],
+    // (the gate, and three on the bowl's cap between the lamp masts)
+    atomic: [
+      { p: [30, 3, -196], yaw: 0, w: 14, h: 5, kind: "wide", lit: 0.5, frame: 0.4, legs: 3 },
+      ...[35, 155, 275].map((a): Board => {
+        const r = ATOMIC_BOWL.back + 0.2;
+        return {
+          p: [Math.sin((a * Math.PI) / 180) * r, ATOMIC_BOWL.h + 1.7, Math.cos((a * Math.PI) / 180) * r],
+          yaw: a + 180,
+          w: 13,
+          h: 3.4,
+          kind: "wide",
+          lit: 0.2,
+          frame: 0.4,
+        };
+      }),
+    ],
   };
   return B[name] ?? [];
 }

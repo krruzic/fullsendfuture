@@ -23,6 +23,8 @@
 #fe .netwait {
   position: absolute;
   left: 50%;
+  width: max-content;
+  max-width: 88%;
   top: 42%;
   transform: translate(-50%, -50%);
   background: rgba(10, 11, 15, 0.9);
@@ -49,6 +51,23 @@
   opacity: 0.8;
 }
 
+/* (wider than the rundown: these rows are longer) */
+#fe .online-menu .rd {
+  width: 940px;
+}
+#fe .online-menu .veil {
+  background:
+    linear-gradient(90deg, rgba(10, 11, 15, 0.88) 0, rgba(10, 11, 15, 0.7) 940px, rgba(10, 11, 15, 0) 1240px),
+    linear-gradient(0deg, rgba(10, 11, 15, 0.7) 0, rgba(10, 11, 15, 0) 120px);
+}
+#fe .online-menu .rl .r:not(.sel) .d {
+  color: rgba(242, 239, 232, 0.75);
+}
+#fe .online-menu .netstatus.on {
+  width: fit-content;
+  padding: 8px 14px;
+  background: rgba(10, 11, 15, 0.88);
+}
 #fe .online-menu .netstatus {
   margin-top: 22px;
   font: 700 16px "JetBrains Mono";
@@ -58,7 +77,7 @@
 }
 #fe .online-menu .netcode {
   position: absolute;
-  left: 920px;
+  left: 1090px;
   top: 430px;
   width: 640px;
   background: rgba(10, 11, 15, 0.88);
@@ -112,8 +131,9 @@
 #fe .netcode .khint {
   margin-top: 14px;
   font: 600 13px "JetBrains Mono";
-  letter-spacing: 0.14em;
-  opacity: 0.7;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  opacity: 0.8;
   text-transform: uppercase;
 }
 

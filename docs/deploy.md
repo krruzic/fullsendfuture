@@ -46,8 +46,11 @@ too), or `pnpm build && pnpm serve` (PORT, default 8080: the page at `/`, the ga
 ## Redeploy (after a change)
 
 ```sh
-pnpm check --release                         # everything + the release gate: no draft lightmaps (pnpm bake --draft)
+pnpm check --release                         # everything + the release gate: no draft lightmaps, every shader links (~6 min)
 pnpm build                                   # python3 + PIL for the lightmaps (cached by hash after the first run)
+PORT=8080 pnpm serve &                       # the build, for the next two
+node --experimental-transform-types tools/weakcheck.ts http://127.0.0.1:8080             # slow line, no float targets, lost context, ...
+node --experimental-transform-types tools/marathon.ts http://127.0.0.1:8080/ --angle=gl  # as most Linux players' Chromium draws
 docker build -f deploy/Dockerfile --build-context kindling=../kindling -t rushbattle:latest .
 # copy the image to the host and recreate the game's container there: the exact commands are in docs/deploy.local.md
 node --experimental-transform-types tools/smoke.ts    # landing page, title (/play) + a 2-player CPU battle, no errors
@@ -56,6 +59,19 @@ node --experimental-transform-types tools/marathon.ts # 8 matches in one page th
 
 Recreating the game's container takes a second or two; rooms open at that moment are lost. The proxy does not need a
 reload for a new game build.
+
+## Shader limits, weak machines
+
+- **Budget** (src/view/caps.ts): at most 900 fragment uniform vectors on ULTRA, HIGH and MEDIUM, 200 on LOW and MOBILE.
+  Chromium has 1,024 on Direct3D, Metal and OpenGL; the tools' usual Vulkan has 4,096 and hides it. WebGL2 promises 224,
+  and four Android phones in ten report 256 (web3dsurvey.com). A big table goes into the shader as constants
+  (foldUniforms.ts) or into a texture, not into uniforms.
+- `tools/shadercheck.ts` (in `pnpm check --release`): links every shader of every preset in every arena on OpenGL, and LOW
+  and MOBILE on SwiftShader; fails on one that does not link, a console error, a lost context or a budget exceeded.
+- `tools/weakcheck.ts <url>`: at 9 Mbit/s floor and walls are there from the first frame the card lifts; a battle without
+  half-float targets, without multisampling, with 256 uniform vectors, with the shadow shaders broken on purpose, and after
+  the graphics context is taken away twice. Look at the pictures in runs/weak/ too.
+- To see a weaker machine: `?caps=nofloat,nomsaa,frag256,tex4096`.
 
 ## Checks before a release
 

@@ -2391,3 +2391,145 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   direct part left the bake (`<arena>.b.*`) and is drawn live through one shadow atlas for all views; each car also has a
   shadow from the lamp that lights it most. Screen-space occlusion and reflections run at half size per view. Three rows in
   OPTIONS > VIDEO, set by the quality preset: all on HIGH, shadows and occlusion low on MEDIUM, none on LOW and MOBILE.
+- 2026-12-26 **Boost ramps throw you** (owner: "they should send you flying and be fun. It's fine if you hit a wall";
+  docs/handoff/map3-kit.md): the strip adds speed (24 m/s + 0.2 x the approach) and never slows a car, instead of setting
+  one modest speed for all. Flights went from 25 m to 52-115 m, so a ramp is aimed at an area, not at a pickup. No hit
+  in a wall fails `tools/boostcheck.ts` any more; roof landings and wrecks do. Stadium's capped pads push to 40 m/s (30).
+  Flat pads keep Rush's measured push. Old and new builds desync online.
+- 2026-12-26 The battering ram's pickup is magenta (owner: "you can't see its glow"): its colour was Rush's black, and black
+  light is no light, so it had no beam, ring or glow at all. Every pickup now has a halo behind its model (circle = weapon,
+  diamond = power-up, since repair / mine, shield / rocket and invisibility / sonic share a hue) and a steady floor ring.
+- 2026-12-26 **Mobile controls 2: the stick drives** (owner: "too many buttons"; docs/handoff/mobile-controls-2.md). The
+  default touch layout STICK has two big buttons, FIRE and one that is SLIDE on the ground and WINGS in the air; the left
+  stick is gas (forward), brake / reverse (back) and steering. LOOK, DROP and PAUSE are small at the edge; CLASSIC (OPTIONS
+  > TOUCH > LAYOUT) is the old set of buttons with its old rules. Commands only: the sim is untouched, so is online.
+  - Stick (src/app/touchStick.ts, `STICK` in touchMap.ts): each axis on its own, full gas at 60% and full lock at 90% of
+    a 10 mm travel, so both fit under one thumb; the origin is where the thumb lands and follows only well past full travel
+    (Kindling's follows at the radius: easing off the gas would have braked). At rest or let go: coast. Rolling from forward
+    to the side keeps the gas; the steering dead zone widens with the brake so that a crooked pull still reverses.
+  - The button: the bots' flights (8 arenas, 396) are under 0.18 s about 45% of the time, so a flight counts from 0.18 s;
+    a slide held into one opens the wings after 0.4 s, a press just before the lip at 0.18 s; wings held into a landing do
+    nothing until pressed again (no surprise handbrake); sliding off WINGS onto FIRE keeps them open.
+  - Air: the push still held from the ground isn't a dive until it is eased; a pull held through a landing brakes only
+    after 0.35 s.
+  - AUTO-GAS stays an option, off: with a scripted thumb (tools/touchfeel.ts) it laps like the stick when the thumb is
+    tidy, but its rest is right beside the brake, and a thumb that dips as it swings sideways got lost on it. Keeping the
+    gas to the side gains little there (gas lost 4% of the time against 4-7%). A model, not a player.
+  - Not verified, needs a real phone: whether the travel, dead zones and gas-to-the-side feel right, reach and size of the
+    two buttons, whether players notice the label change in time, thumbs covering the hints.
+- 2026-12-26 **Atomic: a bowl for a wall, no railings** (owner; docs/handoff/map3-atomic.md, docs/arenas.md "The bowl"): the
+  perimeter is a curved bank cars ride at 15-55 m/s. It needed a surface of its own (`Surface.Bank`, tuning `bank`): steep
+  faces count as walls elsewhere (0.6 grip), the righting hop fired on cars that were riding it, and a head-on climb at
+  45 m/s would have flown some 70 m up. No other arena uses it, so their cars drive as before.
+- 2026-12-26 **CPU drivers look for pits**: with the rail gone they drove into the shaft (26 falls in 48 bot-minutes).
+  Drive-graph nodes within 4 m of a pit cost double, and a driver steering straight at an enemy looks for one all the way
+  there: 9 falls. Every arena with a pit gets this (Dungeon 31 -> 28 between the two steps).
+- 2026-12-27 **Melee, map changes 3** (docs/handoff/map3-melee.md): the repair hangs in the gantry gap over a crane pallet, at
+  the height every car crosses (8.8-9.6 m from 8 to 40 m/s), because a boost ramp's 50 m of spread cannot be aimed at an
+  item. Rails gone, columns 44 -> 6 (brackets and a girder rather than hangers: rods at an open edge are new things to
+  hit). Boost ramps run down the hall over the gantry: across the pool their flight ends in a mezzanine.
+- 2026-12-27 CPU drivers know items hung in a jump line (`NavGrid.through`: the lip whose launch passes the item) and take a
+  shortcut beside a drop only with floor under both sides of the car. A higher path cost along edges was tried and
+  dropped: no gain on Melee, more falls in the Dungeon (72 / 96 bot-minutes against 53).
+
+## Map changes 3: Downtown (2026-12-26)
+
+- **Ramps where the run-up is short.** The kit's ramp adds the approach speed, so the two 90 m jumps over Union Square
+  start on 27 m wide roofs: nobody arrives fast enough to overshoot by much, and the wall behind drops them on the roof.
+- **The lift tower's shaft is the catch** for the repair: a flight 5 m too high still ends on the deck.
+- **The bastions keep their open lips**; their faces got wedge beds instead of a prow, which would have shortened the
+  kickers' run.
+- **The boundary is modelled building by building** instead of cut out of one wall by a hash in the shader: heights,
+  party walls, cornices and window grids then agree by construction. Collision stays one plain wall.
+
+## Map changes 3: Road Kill (2026-12-27; docs/handoff/map3-roadkill.md)
+
+- Owner: "remove the railings in some parts of the overpasses so you can fall down off it", fewer barriers and pillars.
+  16 rail openings, each over open floor; the middle ones drop from the flyover onto the viaduct. 40 piers became 10.
+- The ramps' handrails had no collision: removed, not made solid (dropping off a ramp's side is the same fun).
+- The flyover's northbound kicker went from 1.6 to 1.25 m, so that fewer fast cars fly into the end wall.
+- 2026-12-26 **Stadium, map changes 3** (docs/handoff/map3-stadium.md): the hoop is a line you drive, not a wing trick. A
+  straight run from either side, a strip that lifts any approach to the same speed and a crown on the bunker's roof
+  without a crest before it (a flat roof there threw fast cars over the lip and slow ones into the ring's foot). The
+  repair hangs in the opening and reaches 6 m (`ArenaDef.powerReach`): through the hoop = the repair. The jersey ring is
+  gone; the deck ramps are 16 m wide, since without the ring cars come at them from every angle and slid off a 10 m one.
+- 2026-12-27 **Plaza's deck is built round lines, not places** (owner: "too crowded and saps all speed";
+  docs/handoff/map3-plaza.md): ten straight lines across it that all 13 cars hold flat out, with everything else beside
+  them. The court is now a lower half open at its ramps instead of a pit you drop into and climb out of; ramps are straight
+  and longer. The pavilion, mound, planters, seat walls and half the pergola went. No banked turns: with our tyres and
+  throttle every car climbed over them. Old and new builds desync online.
+- 2026-12-27 **Tundra: a river to race in, a tunnel under the ski jump, walls that are something** (map changes 3;
+  docs/handoff/map3-tundra.md). The river's vertical banks were the trap (20 m between walls, 5.3 m at the cutwater,
+  dead-end basins): now a 36 m trough with banks you drive anywhere and a banked bowl at each end; the map is 16 m wider
+  for it. The banks are a new prim, `patch` (arena.ts: a smooth graded surface). A 13 m tunnel goes through the in-run
+  and the landing hill's head stands over the bank lane. The wider river needed a faster jump: a boost strip on the
+  in-run and a curved take-off. The random sci-fi panel texture is deleted: the long walls are numbered station modules.
+  Old and new builds desync online.
+- 2026-12-27 **Menus: hints follow the highlighted row** (docs/handoff/menu-fixes-4.md, runs/menufix/sheet.jpg). The match card's
+  A used to mean "pick cars" on some rows and "open" on others. Now PICK CARS is the list's last row, Start (Enter on a
+  keyboard) goes there from any row, and A changes or opens the row it is on; on the right keyboard half that is `.`,
+  because Enter is Start. One hint bar (src/ui/hints.ts) serves the match card, the rulebook, the options and the records:
+  a screen lists only what a button does on this row. Button hints left the ticker (it crawls and went stale).
+- 2026-12-27 **An online guest's setup says who is in charge**: the prompts read THE HOST PICKS / SETS and the results offer only
+  LEAVE THE ROOM, instead of buttons that did nothing for a guest.
+- 2026-12-27 **Records: every weapon on one page** in two columns (15 kinds with the hazards), without the accuracy bars: the
+  percentage says the same in a quarter of the width. Rivals show all of them in a scrolling list (it stopped at 8).
+
+- 2026-12-27 A second special livery for every car (docs/cars.md "Special liveries"), livery id `special2`: an older build
+  cleans an id it does not know to its default, so saves and online seats are safe both ways, and nothing in the sim changed.
+  None repeats a theme of the first thirteen. The art is designed by Nano Banana 3 on the square-on views; only words,
+  lamps, signs and props are ours by hand (the owner: "Use fal!!! WHY make it procedural!").
+- The Hauler's second was a fireworks stand in navy with stars and stripes; the owner wanted "a Canadiana one that's bold
+  and RED AND WHITE and not shy about what it is". Its big top leaves point to the nose, upright from the chase camera.
+- Under a special, faces at a front bumper's back take the front view, not the tail's (its words showed there).
+
+## Dungeon, map changes 3 (2026-12-27; docs/handoff/map3-dungeon.md, runs/map3/dungeon/sheet.jpg)
+
+- The hall is laid out from its lines out: a loop of 43 m half circles (the tightest the cars hold at ~33 m/s without
+  the brake; above ~38 m/s nothing in the game turns inside this hall), and everything that stands is inside it.
+- No gallery legs at all: half arches corbelled off the walls (`galleryRib`), springing over a car's roof. The galleries
+  are 16 m deep on the north side, 18 m on the wings (were 22) and lost their railings.
+- The wing ramps stand against the side walls and the chasm is 104 m long (was 120): the gap between the two, which every
+  lap goes through, is 15 m (was 10). 12 m ramps and 18 m wings are the least that works without railings: at 10 and
+  16 m the driving line lay half a metre from the open edge and cars slid off.
+- Bridge and wing ramps are straight slopes: the eased ones bottomed cars out at their feet.
+- A boost ramp onto the gallery, launch 25: from 27 m/s it lands you up there, slower on the north floor. Stronger, the
+  CPU drivers planned every trip to the gallery through it and missed its run-up; the chasm's ends are kerbed (five of sixteen falls were cars clipping the inside of the
+  bend), its lips between the kerbs stay open.
+- 2026-12-27 **HIRISE map changes 3: a car park you can race** (docs/handoff/map3-hirise.md, runs/map3/hirise/sheet.jpg). Columns
+  12 -> 5 a deck, none in a lane (four inside the atrium's corners, one in the west hall). Every rail round the atrium and
+  the ramp wells is gone: cars get knocked down a level. The corkscrew's lane is 12 m (10) and its mouths a quarter of the
+  turn. P1's dead end behind ramp 1 is a way through under the ramp (its upper half is hollow). Two roof boost ramps, a flat
+  pad on each covered deck. `tools/hirace.ts` (13 cars flat out over 14 lines) is the check for "race round it without
+  braking or bumping". Old and new builds desync online.
+- 2026-12-27 **The underglow means team** (owner): off the special liveries, onto every car when teams are on, none when they
+  are off, and 30% weaker than it was (0.8 -> 0.56, "a bit less intense"). It widens with distance instead of being
+  brighter, so it still tells teams apart in a quarter view.
+- 2026-12-27 **Your own invisible car is a ghost** (owner): drawn alone and solid first, then laid into the view at 40% as one
+  picture. See-through materials would show the seats through the doors and sort against smoke and beams; a dither would
+  look grainy without multisampling (LOW, MOBILE).
+- 2026-12-27 **The shield bubble is fitted to each car** (owner): one size left the big cars' corners and every open wing
+  outside. The sim is untouched: the shield is a damage scale on the car's own hit box.
+- 2026-12-27 **Results: who destroyed whom** (owner). The standings table is the kill sheet: a column per victim in their colour,
+  the row's favourite solid, the diagonal own wrecks, THE ARENA as the last "killer", so rows add up to kills and columns
+  to deaths. One table rather than a second page: from the couch nobody turns pages after a match. `src/app/killLog.ts` reads
+  the kill events after every tick (a rejoin's replay too); the sim and its hash are untouched. It stops at the deciding
+  kill, so deaths in the seconds after the win no longer count in the results. RECORDS already keeps head-to-heads (its
+  nemesis); the arena / own-wreck split could go there from the same log.
+- 2026-12-27 **RANDOM stage** (owner): `rules.arena` stays "random" and each battle rolls its own arena on the loading card, never the
+  one just played (src/ui/setup.ts rollArena). Online the host rolls and the battle's spec carries the arena, so guests
+  never roll. `fe.playing` is the real arena; anything about a battle reads that, not the rules.
+- 2026-12-27 The special skins' roof props were boxes and cones; the owner: "way, way higher quality". All of them are modelled
+  now (docs/cars.md "Solid extras"). The monster truck's yellow roof board with red ends had been read as a pencil: it has
+  a real one, strapped across its rear deck, and a proper school-bus header on the roof.
+- 2026-12-27 A car has one light bar: the bars that were part of the Interceptor's and the Hauler's bodies are gone. Standard
+  colours wear the new bar unlit (the roof weapon's ring needs something to stand on, and a bare roof looked unfinished).
+- 2026-12-27 **Phone results fit without scrolling**: the table's rows shrink (34 to 23 px) and the award tiles go to one line by the
+  height that is left (container queries), so toolbars and the home bar are covered. Before, the tiles ran under the menu.
+- 2026-12-27 **Nothing is assumed about the graphics card** (src/view/caps.ts, docs/deploy.md "Shader limits"): limits are read
+  at the start and features fitted to them; the arena waits for its textures in a small shader of its own (the one for all
+  arenas needed more uniforms than most browsers allow); a shader that does not link gives way to a plainer one; without
+  half-float targets the scene is kept in 8 bits; a lost context starts the page again. `pnpm check --release` links every
+  shader on OpenGL.
+- 2026-12-27 **No arena loops in the menus on Linux Chromium with OpenGL**, the still pictures instead: its hardware video
+  decoding now and then takes the whole graphics process down, and the game with it (9 of 14 test runs; 0 of 16 without).

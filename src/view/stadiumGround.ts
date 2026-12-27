@@ -2,15 +2,15 @@
 // the whole floor disc and blended into what is already drawn, so it sits in the baked light and under headlights
 // like the asphalt itself.
 //  - dirt: a skirt of dark, oily grime where anything meets the ground (wall cove, bunker, ramp and kicker feet, deck
-//    legs, jersey runs, the hoop's cradle, wrecks), made from the arena's own triangles, so it follows the layout;
+//    legs, tyre walls, the hoop's feet, wrecks), made from the arena's own triangles, so it follows the layout;
 //  - paint: worn track markings (the outer track's edge lines and a dashed centre line, chevrons running the way the
-//    kickers face, numbered grid boxes at the spawns, hatched keep-clear boxes at the bunker's ramps and the north
-//    kicker), flaked away by noise;
+//    kickers face, numbered grid boxes at the spawns, hatched keep-clear boxes at the bunker's ramps), flaked away by noise;
 //  - wear that follows use (a second map): twin tyre ruts fanning into every kicker and ramp foot, through the ring's
 //    gaps and the bunker's doors and off the grid boxes, churned soil where cars come down (the kickers' landings, the
-//    ramp feet, south of the bunker under the hoop jump), clay packed pale along the loop's line and dust drifted
+//    ramp feet, the hoop line's run-ups), clay packed pale along the loop's line and dust drifted
 //    against the wall and whatever stands on the floor.
 // The blend is dst * (1 + src): src below 0 darkens (dirt), above 0 lightens (paint), in the HDR target.
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { Mat, type Arena } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
@@ -168,8 +168,6 @@ function groundTexture(arena: Arena, S: number): [THREE.CanvasTexture, THREE.Can
   };
   hatch(-41.9, 0, 6, 11);
   hatch(41.9, 0, 6, 11);
-  hatch(0, 82, 15, 5);
-  hatch(0, -17.5, 9, 4);
   hatch(0, 17.5, 9, 4);
 
   const [out, og] = layer();
@@ -325,7 +323,7 @@ function wearMap(
     // under the deck: little driven, dust lies
     patch(lg, ...pol(103, c), c + 90, 26, 13, 0.5);
   }
-  // through the ring: the wide gaps on the diagonals, the open sides east and west onto the bunker's ramps
+  // into the infield on the diagonals, and east and west onto the bunker's ramps
   for (const c of [45, 135, 225, 315]) {
     ruts(seg(pol(78, c - 4), pol(44, c + 3)), 16, () => 5.5, 0.26);
     ruts(seg(pol(78, c + 5), pol(44, c - 4)), 12, () => 5.5, 0.22);
@@ -346,12 +344,26 @@ function wearMap(
       );
   }
   // the bunker: in one door and out the other
-  ruts(seg([0, -34], [0, 34], 14), 18, (t) => 1.2 + 5 * Math.abs(t - 0.5) * Math.abs(t - 0.5) * 4, 0.3);
-  for (const sz of [-1, 1]) patch(cg, 0, sz * 16, 0, 8, 9, 0.5);
+  for (const sx of [-1, 1])
+    ruts(
+      [
+        [0, 34],
+        [0, 12],
+        [sx * 3, 2],
+        [sx * 9, -9],
+        [sx * 30, -30],
+      ],
+      12,
+      () => 2,
+      0.3,
+    );
+  patch(cg, 0, 16, 0, 8, 9, 0.5);
   // the north kicker: its run-up from the wall, and where the jump back through the hoop comes down
   ruts(seg([0, 106], [0, 78.5]), 16, (t) => 1.8 + 3 * (1 - t), 0.34);
   patch(cg, 0, 81, 0, 9, 13, 0.7);
-  patch(cg, 0, -30, 0, 22, 13, 0.6);
+  // the south run-up, between the tyres and onto the strip
+  ruts(seg([0, -92], [0, -50]), 18, (t) => 1.6 + 5 * (1 - t), 0.34);
+  patch(cg, 0, -66, 0, 9, 12, 0.6);
   // wheelspin off the grid boxes
   for (const sp of arena.def.spawns) {
     const d: P2 = [Math.sin(sp.yaw * RAD), Math.cos(sp.yaw * RAD)];
@@ -402,7 +414,7 @@ export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolea
     },
     vertexShader: `varying vec3 vW; varying float vD; void main(){ vW = position;
       vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D tWear; uniform sampler2D tNoise; uniform float fogDensity; varying vec3 vW; varying float vD;
+    fragmentShader: `${RAW}uniform sampler2D map; uniform sampler2D tWear; uniform sampler2D tNoise; uniform float fogDensity; varying vec3 vW; varying float vD;
       void main(){
         vec3 t = texture2D(map, vW.xz / ${(2 * R2).toFixed(1)} + 0.5).rgb;
         vec4 n0 = texture2D(tNoise, vW.xz / 23.0), n1 = texture2D(tNoise, vW.xz / 5.3 + 0.41);

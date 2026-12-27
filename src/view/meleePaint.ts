@@ -1,11 +1,12 @@
 // Melee's hangar floor paint (src/view/floorPaint.ts): the aircraft stand round the parked jet (nose-wheel line, stop
 // bar, the red-and-white equipment restraint line, STAND 2), the hazard border along the pool's long sides and the
-// ramp ends, hazard boxes round the four hangar columns, numbered parking bays under both mezzanines (lines on the
+// ramp ends, hazard boxes round the columns, numbered parking bays under both mezzanines (lines on the
 // leg grid), a walkway in front of each row of bays with crossings under the gantry, zone letters on the open floor,
 // stencils; and what years of use leave: grime along the wall feet and round the columns, oil under the engines and
 // by the fuel tanks, rubber where cars land and turn. Lettering from our fonts.
 import type { Painter } from "./floorPaint.ts";
 import { FONTS } from "./env/kit.ts";
+import { MELEE_POSTS } from "../sim/arenas/battle.ts";
 
 const YEL = "#d9aa1a",
   WHT = "#9aaca8",
@@ -93,7 +94,12 @@ function rubber(g: G, cx: number, cz: number, rad: number, a0: number, a1: numbe
   }
 }
 
-/** The mezzanines' leg lines (deck(): 200 m wide, a leg every 197 / 15 m from x = -98.5). */
+/** Every column that stands on the floor: the mezzanines' four, the gantry's two. */
+const POSTS: [number, number][] = [];
+for (const s of [-1, 1])
+  POSTS.push([0, s * MELEE_POSTS.gantry], ...MELEE_POSTS.x.map((x): [number, number] => [x, s * MELEE_POSTS.z]));
+
+/** The parking bays' lines (deck(): 200 m wide, a leg every 197 / 15 m from x = -98.5). */
 const LEG_X = Array.from({ length: 16 }, (_, i) => -98.5 + (197 * i) / 15);
 
 function draw(g: G): void {
@@ -124,7 +130,7 @@ function draw(g: G): void {
     const [x, z] = s === 0 ? [t, -69] : s === 1 ? [t, 69] : s === 2 ? [-99, t] : [99, t];
     stain(g, R, x, z, 2.2, 3, 0.16);
   }
-  for (const x of [-40, 40]) for (const z of [-26, 26]) stain(g, R, x, z, 3.2, 14, 0.14);
+  for (const [x, z] of POSTS) stain(g, R, x, z, 2.6, 12, 0.14);
   // oil under the jet's engines and along its belly, drips by the fuel tanks, the container stack
   stain(g, R, -69, -5, 2.6, 16, 0.3, "5,7,6");
   stain(g, R, -58, -5, 4, 12, 0.14, "5,7,6");
@@ -180,12 +186,11 @@ function draw(g: G): void {
       g.fill();
     }
   }
-  // ---- hangar columns: a hazard box round each base
-  for (const x of [-40, 40])
-    for (const z of [-26, 26]) {
-      stripes(g, x - 2.6, z - 2.6, x + 2.6, z + 2.6, YEL, "#161a1a", 0.8);
-      g.clearRect(x - 2.05, z - 2.05, 4.1, 4.1);
-    }
+  // ---- columns: a hazard box round each base
+  for (const [x, z] of POSTS) {
+    stripes(g, x - 2.0, z - 2.0, x + 2.0, z + 2.0, YEL, "#161a1a", 0.8);
+    g.clearRect(x - 1.5, z - 1.5, 3, 3);
+  }
 
   // ---- the aircraft stand: nose-wheel line, stop bar, restraint line (red with white), wing-tip marks, STAND 2
   line(g, -80, -5, -33, -5, 0.3, YEL);
@@ -328,9 +333,9 @@ function draw(g: G): void {
 const DOORS = [-76, -52, -28, 28, 52, 76].map((x) => x - 1.6);
 
 /** The mezzanines' and the gantry's decks (strips of the map, drawn here in world metres): a walkway along the
- * offices with hatched door thresholds, a lane line, a yellow line behind the rails and red-and-white bands with
- * arrows where the edge is open (the drop-offs), a box junction and GANTRY at the bridge, RAMP at the wall ramp's
- * top; on the gantry edge lines, chevrons to the gap, a hazard bar before the kicker. */
+ * offices with hatched door thresholds, a lane line, a red-and-white band with arrows along the open edge (all of it:
+ * there are no rails), a box junction and GANTRY at the bridge, RAMP at the wall ramp's
+ * top; on the gantry hazard edges, chevrons to the gap, a hazard bar before the kicker. */
 function decks(g: G, R: () => number): void {
   const arrow = (x: number, z: number, dx: number, dz: number, len: number, col: string) => {
     // (dx, dz): unit direction it points
@@ -357,20 +362,16 @@ function decks(g: G, R: () => number): void {
     const Z = (d: number) => s * (52 + d);
     const band = (x0: number, x1: number, d0: number, d1: number) =>
       [x0, Math.min(Z(d0), Z(d1)), x1 - x0, Math.abs(d1 - d0)] as const;
-    // rails (kit deck(): the open edge between them is a drop-off), the walkway's run between the corner deflectors
-    const rails =
+    // the open edge: from the far wall to the wall ramp's corner plate, but the gantry's flared mouth
+    const open =
       s > 0
         ? [
-            [-88, -52],
-            [-22, -8],
-            [8, 22],
-            [40, 89.6],
+            [-99, -17],
+            [17, 81],
           ]
         : [
-            [-89.6, -40],
-            [-22, -8],
-            [8, 22],
-            [52, 88],
+            [-81, -17],
+            [17, 99],
           ];
     const [a, b] = s > 0 ? [-91, 83] : [-83, 91];
     // grime at the wall foot, drips at the doors, rubber along the lane
@@ -405,23 +406,16 @@ function decks(g: G, R: () => number): void {
     // lane line
     line(g, a + 4, Z(8.6), -10, Z(8.6), 0.18, WHT, [3, 3]);
     line(g, 10, Z(8.6), b - 4, Z(8.6), 0.18, WHT, [3, 3]);
-    // the edge: yellow behind the rails, red and white with arrows where it is open
-    let x0 = -100;
-    for (const [r0, r1] of [...rails, [100, 100]]) {
-      if (r0 - x0 > 3 && Math.abs((x0 + r0) / 2) > 7 && Math.abs(x0 + r0) / 2 < 86) {
-        stripes(
-          g,
-          ...([x0 + 0.3, Math.min(Z(0.5), Z(1.5)), r0 - 0.3, Math.max(Z(0.5), Z(1.5))] as const),
-          RED,
-          "#c8d0cc",
-          1.0,
-        );
-        for (let x = x0 + 3; x <= r0 - 3 + 0.01; x += Math.max(4, (r0 - x0 - 6) / Math.round((r0 - x0 - 6) / 5 || 1)))
-          arrow(x, Z(5.2), 0, -s, 3, WHT);
-        text(g, "DROP", (x0 + r0) / 2, Z(6.6), 0.9, s > 0 ? 0 : Math.PI, RED, true);
+    // the edge: red and white all along, arrows and DROP every 20 m or so
+    for (const [x0, x1] of open) {
+      stripes(g, x0, Math.min(Z(0.4), Z(1.5)), x1, Math.max(Z(0.4), Z(1.5)), RED, "#c8d0cc", 1.0);
+      line(g, x0, Z(1.8), x1, Z(1.8), 0.14, YEL);
+      const n = Math.round((x1 - x0) / 20);
+      for (let i = 0; i < n; i++) {
+        const x = x0 + ((i + 0.5) * (x1 - x0)) / n;
+        for (const dx of [-3, 3]) arrow(x + dx, Z(5.2), 0, -s, 3, WHT);
+        text(g, "DROP", x, Z(3.4), 0.9, s > 0 ? 0 : Math.PI, RED, true);
       }
-      if (r1 > r0) line(g, r0, Z(1.0), r1, Z(1.0), 0.2, YEL);
-      x0 = r1;
     }
     // the gantry: a box junction, its name
     g.strokeStyle = YEL;
@@ -452,7 +446,11 @@ function decks(g: G, R: () => number): void {
   g.clip();
   g.transform(0, 1, 1, 0, -48, 115);
   for (const s of [1, -1]) {
-    for (const x of [-5.3, 5.3]) line(g, x, s * 15.2, x, s * 52, 0.18, YEL);
+    for (const e of [-1, 1]) {
+      const [x0, x1] = e > 0 ? [4.9, 5.8] : [-5.8, -4.9];
+      stripes(g, x0, Math.min(s * 15.2, s * 43), x1, Math.max(s * 15.2, s * 43), RED, "#c8d0cc", 1.0);
+      line(g, e * 4.7, s * 15.2, e * 4.7, s * 52, 0.14, YEL);
+    }
     line(g, 0, s * 22, 0, s * 50, 0.16, WHT, [2.5, 2.5]);
     stripes(g, -5.2, Math.min(s * 15.6, s * 16.8), 5.2, Math.max(s * 15.6, s * 16.8), YEL, "#161a1a", 0.9);
     for (const z of [26, 31, 36]) {

@@ -7,6 +7,7 @@
 //              game's own typeface (Big Shoulders Display); blended as dst x (1 + paint), so it sits in the baked light
 //   signs      lit boxes hung from the ceilings (above car height): EXIT at the stair cores, LIFT, UP / DOWN at the
 //              ramps and the corkscrew, the level's number
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { dressing } from "./assets.ts";
 import { HASH_GLSL } from "./env/kit.ts";
@@ -323,8 +324,17 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       mark((LIFT.x0 + LIFT.x1) / 2, y, sz * (LIFT.z1 + 1.6), 10, 2.4, 0, "hatch", yellow, [4, 1]);
     if (lv > 0) {
       mark(ATRIUM.x1 + 1.3, y, 0, 1.8, 18, 0, "hatch", yellow, [1, 8]);
-      mark(ATRIUM.x0 + 11, y, ATRIUM.z1 + 1.3, 9.4, 1.8, 0, "hatch", yellow, [4, 1]);
-      mark(ATRIUM.x0 + 10, y, ATRIUM.z0 - 1.3, 9.4, 1.8, 0, "hatch", yellow, [4, 1]);
+      for (const sz of [-1, 1])
+        mark((ATRIUM.x0 + ATRIUM.x1) / 2, y, sz * (ATRIUM.z1 + 1.3), 22, 1.8, 0, "hatch", yellow, [9, 1]);
+      // ... and along the well of the ramp that comes up here
+      for (const rp of RAMPS) {
+        if (rp.lv !== lv - 1) continue;
+        const [x0, x1, z0, z1] = rp.r;
+        const L = rp.up === "n" ? z1 - z0 : x1 - x0;
+        // (its open part: over the last ten metres the ramp and the deck are one floor)
+        if (rp.up === "n") mark(x0 - 1.1, y, z0 + L * 0.38, 1.6, L * 0.76, 0, "hatch", yellow, [1, 9]);
+        else mark(x1 - L * 0.38, y, z0 - 1.1, L * 0.76, 1.6, 0, "hatch", yellow, [9, 1]);
+      }
     }
     for (const [b, x0, x1, z0, z1] of BAYS) {
       if (b !== lv) continue;
@@ -366,11 +376,14 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
     // on the walls (the painted blockwork to 4 m): the level's numeral and a P on the corkscrew block's two faces,
     // the numeral and STAIRS beside the stair lobbies; green walkways out from the lobbies
     const wy = y + 2.6;
-    const bx1 = HELIX.x + HELIX.half + 0.13,
-      bz1 = HELIX.z + HELIX.half + 0.13;
-    wall([bx1, wy, HELIX.z + 13], [0, 0, -1], digit, 1.7, 2.5, tint);
-    wall([bx1, wy, HELIX.z - 13.4], [0, 0, -1], digit, 1.7, 2.5, tint);
-    for (const x of [-4, -20, 8]) wall([HELIX.x + x, wy, bz1], [1, 0, 0], digit, 1.7, 2.5, tint);
+    const bz1 = HELIX.z + HELIX.half + 0.13;
+    // (and on the mouth's south jamb, the diagonal wall out to the building's edge)
+    {
+      const c = HELIX.x + HELIX.half - 3 + 0.09,
+        cz = HELIX.z - HELIX.half + 3 + 0.09;
+      wall([c, wy, cz], [Math.SQRT1_2, 0, -Math.SQRT1_2], digit, 1.7, 2.5, tint);
+    }
+    for (const x of [-4, -14, 7]) wall([HELIX.x + x, wy, bz1], [1, 0, 0], digit, 1.7, 2.5, tint);
     wall([HELIX.x + 2, wy, bz1], [1, 0, 0], "LEVEL", 2.6, 1.0, lin("#30343c"));
     for (const [sx, sz, leg] of [
       [1, 1, 13],
@@ -468,7 +481,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
       vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; void main(){ vUv = uv; vC = color;
       vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD;
+      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){ float a = texture2D(map, vUv).a;
         // worn: flakes and scuffs eat the paint

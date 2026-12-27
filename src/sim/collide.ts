@@ -16,8 +16,10 @@ export const enum Surface {
   Ice = 2,
   Pad = 3,
   Dirt = 4,
-  /** A boost ramp's strip: the car's speed along the slope is brought to the strip's launch speed (dirs' length). */
+  /** A boost ramp's strip: the car's speed along the slope is pushed up to the strip's launch speed (dirs' length) and more. */
   Launch = 5,
+  /** A bank made to be ridden (Atomic's bowl): full grip however steep, and the car's assists follow its slope. */
+  Bank = 6,
 }
 
 export interface Hit {

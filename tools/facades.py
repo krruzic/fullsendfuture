@@ -209,6 +209,28 @@ def frosted(img, tint, seed):
     return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
 
 
+def steel_window(tint, seed, cols=6, rows=5):
+    """A wide industrial window drawn square: six panes by five of dirty wired glass in `tint`, each its own shade,
+    a transom across and a hinged middle light, dark steel bars."""
+    rng = np.random.default_rng(seed)
+    h, w = 600, 675
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    px, py = x / w * cols, y / h * rows
+    shade = rng.uniform(0.72, 1.12, (rows, cols)).astype(np.float32)
+    g = shade[np.minimum(py.astype(int), rows - 1), np.minimum(px.astype(int), cols - 1)]
+    fx, fy = px % 1, py % 1
+    g = g * (1 - 0.35 * fy**3) * (0.94 + 0.12 * blur(rng.random((h, w)).astype(np.float32), 30))
+    out = g[..., None] * np.array(tint, np.float32)
+    ex = np.minimum(fx, 1 - fx) * w / cols
+    ey = np.minimum(fy, 1 - fy) * h / rows
+    bar = (ex < 5) | (ey < 5)
+    X, Y = cols, rows
+    heavy = (np.abs(px - 2) * w / X < 9) | (np.abs(px - 4) * w / X < 9) | (np.abs(py - 1) * h / Y < 9)
+    edge = (x < 14) | (x > w - 15) | (y < 14) | (y > h - 15)
+    out[bar | heavy | edge] = (0.05, 0.052, 0.058)
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
+
 def stencil(text, px, col=(0.86, 0.82, 0.7)):
     """Stencilled paint from our own typeface (never generated lettering): RGBA, worn."""
     from PIL import ImageDraw, ImageFont
@@ -315,6 +337,21 @@ def downtown():
             m.drips(x, 0.1, 1.1, 0.74, 0.15, i * 2 + k)
         m.stone_band(0.0, 3.82, 4.0, 0.18, proud=0.3)
         out.append((f"brick_{i + 1}", m))
+    # the perimeter's warehouses (src/sim/arenas/downtownWall.ts): a wide steel window lit through dirty wired glass,
+    # the same dark, and a loading door
+    fw = [steel_window((0.95, 0.66, 0.36), 3), steel_window((0.3, 0.35, 0.44), 5)]
+    for k, md in enumerate([lit(0.16, 0.4, 1.0), None]):
+        m = Module(brick, stone)
+        m.soot(0.5, 3.35, 3.0, 0.5, 0.3)
+        m.paste(fw[k], 0.65, 0.8, 2.7, 2.4, emit=md, frame=bars, rough=0.25)
+        m.stone_band(0.5, 3.2, 3.0, 0.24)
+        m.stone_band(0.55, 0.66, 2.9, 0.14)
+        m.drips(0.6, 0.0, 2.8, 0.66, 0.2, k + 21)
+        out.append((f"wh_{k + 1}", m))
+    m = Module(brick, stone)
+    m.paste(quad(4, 0), 0.5, 0.0, 3.0, 3.3, depth=-0.3, rough=0.45, frame=lambda a: (lum(a) - 0.4) * 0.4)
+    m.stone_band(0.35, 3.3, 3.3, 0.3)
+    out.append(("wh_door", m))
     return out
 
 

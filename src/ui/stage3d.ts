@@ -6,10 +6,12 @@
 // a dark gloss floor (a mirrored pass under a fading floor disc) with a contact shadow and the player's colour
 // pooled round it. Neutral tone mapping (Khronos PBR Neutral) keeps the paint's hue and saturation.
 import * as THREE from "three";
+import { carTuning } from "../sim/cars.ts";
 import { defaultTuning, type Tuning } from "../sim/tuning.ts";
 import { dropStudio, studioEnv } from "../view/carPaint.ts";
 import { displayCar } from "./turntable.ts";
-import { carEpoch, carsLoaded, loadCarModels, restCarTextures } from "../view/carModels.ts";
+import { displayGlow, footprint } from "../view/underglow.ts";
+import { bodyBox, carEpoch, carsLoaded, loadCarModels, restCarTextures } from "../view/carModels.ts";
 import type { PlayerSetup } from "./setup.ts";
 
 function disposeCar(o: THREE.Object3D): void {
@@ -57,7 +59,7 @@ function textures() {
 }
 
 /** The studio look on a display car's body: the stage's environment, its own paint uniforms (not the game's). */
-function studioPaint(car: THREE.Object3D, env: THREE.Texture): void {
+function studioPaint(car: THREE.Object3D, env: THREE.Texture | null): void {
   car.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
     const u = m?.userData?.u as Record<string, THREE.IUniform> | undefined;
@@ -213,7 +215,8 @@ export class CarStage {
 
   /**
    * One car on its stage in a canvas: `yaw` turns it, `color` is the player's pool, `accent` the arena's rim light,
-   * `dim` (0..1) darkens an empty / waiting stage; `frame` = "column" (car select) or "hero" (results).
+   * `dim` (0..1) darkens an empty / waiting stage; `frame` = "column" (car select) or "hero" (results);
+   * `team`: its underglow, with teams on.
    */
   draw(
     canvas: HTMLCanvasElement,
@@ -224,6 +227,7 @@ export class CarStage {
     accent: string,
     dim = 0,
     frame: "column" | "hero" = "column",
+    team?: string,
   ): void {
     if (!canvas.isConnected || canvas.clientWidth < 4) return;
     const [w, h] = this.sizeCanvas(canvas);
@@ -234,7 +238,7 @@ export class CarStage {
       void loadCarModels(undefined, [setup.car]);
       setup = null;
     }
-    const ck = setup ? JSON.stringify(setup) + this.T.wheels.tyreScale + "/" + carEpoch() : "";
+    const ck = setup ? JSON.stringify(setup) + (team ?? "") + this.T.wheels.tyreScale + "/" + carEpoch() : "";
     if (ck !== s.carKey || accent !== s.accent) {
       if (s.car) {
         s.spin.remove(s.car);
@@ -248,6 +252,8 @@ export class CarStage {
         s.car.scale.setScalar(Math.min(1.15, 5.4 / len));
         const b2 = new THREE.Box3().setFromObject(s.car);
         s.shadow.scale.set((b2.max.x - b2.min.x) * 1.6, (b2.max.z - b2.min.z) * 1.3, 1);
+        if (setup && team)
+          s.car.add(displayGlow(team, footprint(setup.car, carTuning(this.T, setup.car), bodyBox(setup.car))));
         s.spin.add(s.car);
       }
       s.carKey = ck;

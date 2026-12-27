@@ -3,10 +3,30 @@
 // key. Re-renders only when its state changes.
 import { KEYS, KEY_COLS, TagEntry } from "../tags/entry.ts";
 import { TAG_MAX } from "../tags/book.ts";
-import { h } from "./dom.ts";
+import type { FrontEnd } from "./frontend.ts";
+import { glyphEl, h } from "./dom.ts";
 import { uiSound } from "./sfx.ts";
 
 const LIST_ROWS = 7;
+
+/** What the buttons do now, for a seat (its own glyphs) or whoever drives the menus. */
+export function entryPrompts(fe: FrontEnd, e: TagEntry, seat?: number, keep = "back"): Node[] {
+  const out: Node[] = [];
+  const add = (a: "ok" | "back" | "pause", f: string, what: string) =>
+    out.push(glyphEl(fe.glyph(a, seat), f), h("span", "", what));
+  if (e.mode === "list") {
+    if (!e.row.taken) add("ok", "A", "pick");
+    add("back", "B", keep);
+    return out;
+  }
+  const k = KEYS[e.key];
+  add("ok", "A", k === "OK" ? "done" : k === "DEL" ? "delete" : "type");
+  add("back", "B", e.text ? "delete" : e.renaming ? "cancel" : "back");
+  // (a keyboard half has Start on its confirm or its back key: there the OK key is how to finish)
+  const p = fe.btn("pause", seat);
+  if (p !== fe.btn("ok", seat) && p !== fe.btn("back", seat)) add("pause", "START", "done");
+  return out;
+}
 
 export class TagEntryView {
   readonly el = h("div", "tagentry");
@@ -21,7 +41,15 @@ export class TagEntryView {
 
   render(prompts: Node[] = []): void {
     const e = this.entry;
-    const k = JSON.stringify([e.mode, e.focus, e.text, e.key, e.error, e.rows.length]);
+    const k = JSON.stringify([
+      e.mode,
+      e.focus,
+      e.text,
+      e.key,
+      e.error,
+      e.rows.length,
+      prompts.map((p) => p.textContent),
+    ]);
     if (k === this.key) return;
     this.key = k;
     if (e.mode === "list") {

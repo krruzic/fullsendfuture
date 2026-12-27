@@ -11,7 +11,7 @@ import type { EnvCtx, Surround } from "../surround.ts";
 import { noiseTexture } from "../noise.ts";
 import { cones, envGroup, lin, rng, type V3 } from "./kit.ts";
 
-const CX = 60,
+const CX = 52,
   CZ = 8,
   BED = -41;
 /** Drains: x, the face (z sign), the spout's height. Matches dungeonDress.ts DRAINS. */

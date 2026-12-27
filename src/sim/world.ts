@@ -1514,7 +1514,7 @@ export class World {
       for (const pw of this.powers) {
         if (this.time < pw.readyAt) continue;
         const spot = v3(...this.spec.arena.powerSpots[pw.spot]);
-        if (dist(p, spot) > R.pickupRadius) continue;
+        if (dist(p, spot) > (this.spec.arena.powerReach?.[pw.spot] ?? R.pickupRadius)) continue;
         if (pw.kind === "repair") {
           car.hp = car.T.car.hp;
           for (const w of car.body.wheels) w.lost = false;

@@ -12,7 +12,8 @@ import type { Tuning } from "../sim/tuning.ts";
 import { loadTyres, tyreGeometry, tyreMaterial } from "./tyres.ts";
 import { bodyMaterial, metalZones } from "./carPaint.ts";
 import { LIVERIES, SheetPlan, layoutOf, liverySheet, restLiveries } from "./liveries.ts";
-import { SPECIALS, SpecialLights, loadSpecial, restSpecials, specialSheet } from "./specials.ts";
+import { SPECIALS, STOCK, SpecialLights, loadSpecial, restSpecials, skinOf, specialSheet } from "./specials.ts";
+import { loadProps } from "./skinProps.ts";
 
 export { LIVERIES };
 
@@ -41,6 +42,8 @@ export const RIM_FINISHES: Record<string, [number, number, number]> = {
   black: [0.2, 0.2, 0.23],
 };
 /** All rims: design x finish (27). */
+/** Wheel paint only a special skin comes with (its `rim`). */
+const SKIN_RIMS: Record<string, [number, number, number]> = { red: [1.5, 0.02, 0.03], white: [2.1, 2.1, 2.1] };
 export const RIMS = Object.keys(RIM_FINISHES).flatMap((f) => RIM_DESIGNS.map((d) => `${d}-${f}`));
 
 export interface Paint {
@@ -116,6 +119,8 @@ export async function loadCarModels(base = BASE, ids: readonly string[] = CAR_ID
           const [g, mask] = await Promise.all([
             loadGlb(`${base}${id}.glb`),
             tex(`${base}${id}_mask.webp`, false, false, true),
+            // (its standard roof bar; without it the roof is bare)
+            STOCK[id] ? loadProps(STOCK[id]).catch(() => null) : null,
           ]);
           let mesh: THREE.Mesh | null = null;
           g.scene.traverse((o) => {
@@ -125,9 +130,11 @@ export async function loadCarModels(base = BASE, ids: readonly string[] = CAR_ID
           m.updateWorldMatrix(true, false);
           const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
           geo.computeBoundingBox();
+          const box = geo.boundingBox!.clone();
+          box.max.y = Math.max(box.max.y, layoutOf(id).top0 ?? box.max.y);
           const map = (m.material as THREE.MeshStandardMaterial).map!;
           map.anisotropy = 8;
-          bodies.set(id, { geo, map, mask, box: geo.boundingBox!.clone(), lite });
+          bodies.set(id, { geo, map, mask, box, lite });
           epoch++;
         })();
         loading.set(key, p);
@@ -225,19 +232,28 @@ blank.needsUpdate = true;
 
 /** The colours a car's other parts take (wings, weapon mount): its paint's, or its special skin's. */
 export function zonesOf(id: string, paint: Paint): [string, string, string] {
-  return (paint.livery === "special" && SPECIALS[id]?.zones) || paint.zones;
+  return SPECIALS[skinOf(id, paint.livery) ?? ""]?.zones ?? paint.zones;
 }
+
+/** The rim a car rolls on: its own, or that design in its special skin's colour. */
+export function rimOf(id: string, livery: string | null, rim: string): string {
+  const f = SPECIALS[skinOf(id, livery) ?? ""]?.rim;
+  return f ? `${rim.split("-")[0]}-${f}` : rim;
+}
+/** Whether its glide wings carry the leaf. */
+export const leafOn = (id: string, livery: string | null): boolean => !!SPECIALS[skinOf(id, livery) ?? ""]?.leaf;
 
 /** The body: one mesh, one material with the paint, livery and a burn uniform (wrecks). */
 export function makeBody(id: string, paint: Paint): THREE.Mesh {
   const tpl = bodyOf(id);
-  const special = paint.livery === "special" ? SPECIALS[id] : undefined;
+  const skin = skinOf(id, paint.livery);
+  const special = skin ? SPECIALS[skin] : undefined;
   if (special) paint = { ...paint, zones: special.zones };
   const on = !!paint.livery && LIVERIES.includes(paint.livery);
   const sheet = on
     ? liverySheet(id, paint.livery!, tpl.box, paint.number ?? "7")
     : special
-      ? { tex: specialSheet(id), plan: new SheetPlan(tpl.box) }
+      ? { tex: specialSheet(skin!), plan: new SheetPlan(tpl.box) }
       : null;
   const lay = layoutOf(id);
   const at = (v: "left" | "right" | "top" | "front" | "rear") =>
@@ -252,6 +268,8 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
     uLivOn: { value: on ? 1 : sheet?.tex ? 2 : 0 },
     /** x: plates and ink show on the trim too (numbers); y: a special's metal flake; z: its `inner`. */
     uLivMore: { value: new THREE.Vector3(paint.livery === "number" ? 1 : 0, special?.flake ?? 0, special?.inner ?? 0) },
+    /** How much a special's strong colours shine (its SpecialLights set it). */
+    uLivLit: { value: 0 },
     /** The five views' corners on the sheet (metres; left, right, top, front, rear) and its size. */
     uLivAt: { value: [at("left"), at("right"), at("top"), at("front"), at("rear")] },
     uLivSize: { value: new THREE.Vector2(sheet?.plan.w ?? 1, sheet?.plan.h ?? 1) },
@@ -275,22 +293,29 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
   const m = bodyMaterial(tpl.map, u);
   m.userData.u = u;
   const mesh = new THREE.Mesh(tpl.geo, m);
-  if (special) {
+  const stock = skin ? null : SpecialLights.stock(id, u);
+  if (stock) {
+    mesh.add(stock.root);
+    mesh.userData.lights = stock;
+    stock.update(0, 0);
+  }
+  if (skin) {
     // (the sheet was not asked for ahead: the skin's plain colours until it lands)
+    const lights = SpecialLights.for(skin, u);
     if (!sheet?.tex)
-      void loadSpecial(id).then(
+      void loadSpecial(skin).then(
         (t) => {
           if (t) ((u.uLiv.value = t), (u.uLivOn.value = 2));
+          lights?.attach();
         },
         () => undefined,
       );
-    const lights = SpecialLights.for(id);
     if (lights) {
       mesh.add(lights.root);
       mesh.userData.lights = lights;
       // (a display car's: its lamps flash by the clock; a battle steps them itself)
       let last = 0;
-      lights.root.children[0].onBeforeRender = () => {
+      mesh.onBeforeRender = () => {
         if (mesh.userData.stepped) return;
         const now = performance.now() / 1000;
         lights.update(Math.min(0.1, now - last), 1.1);
@@ -312,7 +337,7 @@ export function rimCell(rim: string): { cell: THREE.Vector2; tint: THREE.Color }
   const d = Math.max(0, RIM_DESIGNS.indexOf(design));
   return {
     cell: new THREE.Vector2((d % 3) / 3, (2 - Math.floor(d / 3)) / 3),
-    tint: new THREE.Color(...(RIM_FINISHES[finish] ?? RIM_FINISHES.chrome)),
+    tint: new THREE.Color(...(RIM_FINISHES[finish] ?? SKIN_RIMS[finish] ?? RIM_FINISHES.chrome)),
   };
 }
 

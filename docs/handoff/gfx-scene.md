@@ -59,6 +59,9 @@ budget in `Renderer.pace`. Not measured: a real phone, an integrated GPU, 4K.
 - A texture that outlives a match and sits in a scene material's uniforms needs `userData.cached`: teardown frees the rest.
 - A new opaque lit material that moves goes through `litBy` (or stands under the cars or effects when `litTree` runs).
 
+- Uniform budgets, fallbacks and the checks for them: docs/deploy.md "Shader limits, weak machines". A loop over filter reads
+  ends at `uTaps`, not at a constant: compilers write constant loops out in full.
+
 ## Dropped
 
 - Cascades: a fitted 4096 map is already 6-7 cm a texel. A shadow filter that tested each tap along the light's cone:

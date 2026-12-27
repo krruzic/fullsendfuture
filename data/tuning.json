@@ -580,7 +580,7 @@
       "ammo": 5,
       "killSpeed": 14,
       "killSpeed_": "closing speed (m/s) a ram needs to kill; slower hits do double crash damage. Was 11 (25 mph): nearly every bump killed, 30-50% of all kills in the bot soaks; 14 (31 mph) still kills any real hit",
-      "color": "#20242c"
+      "color": "#ff2ec0"
     }
   },
   "aim": {
@@ -675,13 +675,13 @@
     "capScale": 1,
     "capScale_": "multiplies a capped strip's top speed (Stadium's pads before the big kickers push up to 33 m/s and no further); MEGA boost pads raises it",
     "ramp": {
-      "about_": "Boost ramps (kit.ts boostRamp; docs/arenas.md 'Boost pads and boost ramps'): a car-wide 30 degree wedge whose strip brings the speed along the slope to the ramp's own launch speed, so the hop is the same from any approach",
+      "about_": "Boost ramps (kit.ts boostRamp; docs/arenas.md 'Boost pads and boost ramps'): a car-wide 30 degree wedge whose strip pushes the speed along the slope up to the ramp's launch speed + carry x the approach speed; a car already faster keeps its own",
       "accel": 90,
-      "accel_": "m/s^2 of push up the slope while below the launch speed (from a crawl a 6 m strip still reaches it)",
+      "accel_": "m/s^2 of push up the slope while below the launch speed (from a crawl the strip still reaches it)",
       "brake": 260,
-      "brake_": "m/s^2 of drag while above it (a flat-out car is on the strip ~0.15 s; without it the 30 degree lip threw it 90 m)",
-      "carry": 0.03,
-      "carry_": "share of the launch speed a fast approach keeps on top (all of it from twice the launch speed): flat out flies a little longer than a crawl",
+      "brake_": "m/s^2 of drag, only with BOOST PADS off (scale 0): the bare wedge stays a small hop",
+      "carry": 0.2,
+      "carry_": "share of the approach speed added to the launch speed: faster in = further (24 m/s ramp: 24 from a crawl, 32 from 40 m/s)",
       "centre": 9,
       "centre_": "1/s the sideways slide across the strip is taken off (a car that comes on at an angle leaves along the arrows)",
       "hold": 60,
@@ -691,6 +691,19 @@
       "scale": 1,
       "scale_": "multiplies every ramp's launch speed (BOOST PADS mega; 0 = off: no push, the drag stays so the wedge is still a small hop)"
     }
+  },
+  "bank": {
+    "_": "banks made to be ridden (Surface.Bank: Atomic's bowl): full grip however steep, no righting hop while the wheels are on it",
+    "climb": 19,
+    "climb_": "m/s of upward speed a car keeps on the steep part (the lip throws it ~14 m up at most, not 70)",
+    "brake": 150,
+    "brake_": "m/s^2 taken off the upward speed above that",
+    "yaw": 14,
+    "yaw_": "rad/s^2 per rad: in the air over a bank the nose turns toward the flight, so the car comes back down nose first",
+    "yawDamp": 6,
+    "yawMax": 14,
+    "grace": 0.8,
+    "grace_": "s after the wheels leave a bank that the righting hop stays off while the car is moving"
   },
   "wheels": {
     "tyreScale": 1.0,
@@ -789,7 +802,7 @@
     "gripSlippy": 0.6,
     "gripSticky": 1.6,
     "boostMega": 2.5,
-    "boostRampMega": 1.3,
+    "boostRampMega": 1.2,
     "boostRampMega_": "MEGA boost pads: every boost ramp's launch speed times this",
     "superLift": 2.2,
     "wheelsAlwaysHit": 8,

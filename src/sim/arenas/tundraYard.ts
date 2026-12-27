@@ -19,7 +19,7 @@ const OXIDE = "#b8482c",
   RED = "#ff3020";
 
 /** A straight member from a to b, th m square (a box along the line). */
-function strut(a: P3, b: P3, th: number, o: Partial<Prim> = {}): Prim {
+export function strut(a: P3, b: P3, th: number, o: Partial<Prim> = {}): Prim {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
     dz = b[2] - a[2];
@@ -260,13 +260,13 @@ const bulkhead = (x: number, y: number, z: number, nx: number): Prim[] => [
 
 /** World placements shared with the view (beacons, halos) and data/lights.json. */
 export const TUNDRA_YARD = {
-  rig: [78, 64] as P2,
+  rig: [78, 72] as P2,
   /** Snowcats: x, z, yaw (the blade's heading), sledges in tow. */
   cats: [
-    [89, 47, 195, 1],
-    [-88, -52, 90, 2],
+    [89, 55, 195, 1],
+    [-88, -60, 90, 2],
   ] as [number, number, number, number][],
-  masts: [[104, -30, 13]] as [number, number, number][],
+  masts: [[98, -34, 13]] as [number, number, number][],
 };
 
 /** Everything on the snowfields. */
@@ -275,10 +275,9 @@ export function tundraYard(): Prim[] {
   const Y = TUNDRA_YARD;
   // north-east: the rig, the pipeline running south from it with two snow crossings, a snowcat and sledge
   out.push(...xf(drillRig(), Y.rig[0], 0, Y.rig[1]));
-  // (the pipeline runs south from the rig toward the river; the east spawn's lane crosses it on the first crossing)
-  // and the hump's run-out on the second, where the pipe goes under toward the rig)
-  out.push(...xf(pipeline(34, false), 78, 0, 33));
-  for (const z of [30, 50])
+  // (short: the bank lane and the east spawn's lane pass south of it, the hump's run-out goes over its snowed-in end)
+  out.push(...xf(pipeline(14, false), 78, 0, 51));
+  for (const z of [58])
     out.push(
       named("drift", {
         t: "lathe",
@@ -329,26 +328,23 @@ export function tundraYard(): Prim[] {
       );
     }
   }
-  out.push(...xf([mound(7, 1.2)], 62, 0, 26));
-  // north bank west of the landing hill: a long drift, the station's fuel tanks out from the north wall (a lane behind them)
-  out.push(...xf(drift(9, 26, 1.25, 1), -19, 0, 44));
-  for (const x of [-58, -51.4]) out.push(...xf(fuelTank(), x, 0, 67, 90));
+  out.push(...xf([mound(7, 1.2)], 60, 0, 36));
+  // north-west: the station's fuel tanks along the north wall
+  for (const x of [-68, -61.4]) out.push(...xf(fuelTank(), x, 0, 84.8, 90));
   // south-west: the sledge train (above), a windrow where cars come down off the tower's west lip, a mound
-  out.push(...xf(drift(28, 9, 1.25, 2), -42, 0, -72, 0));
-  out.push(...xf([mound(6, 1.05)], -96, 0, -28));
-  // south-east: cut ice by the lake, a drift along the east wall, the weather mast
-  out.push(...xf(iceBlocks(), 90, 0, -70, 12));
-  out.push(...xf(drift(9, 24, 1.25, 3), 111, 0, -44));
+  out.push(...xf(drift(28, 9, 1.25, 2), -42, 0, -80, 0));
+  out.push(...xf([mound(6, 1.05)], -92, 0, -38));
+  // south-east: cut ice by the lake, the weather mast
+  out.push(...xf(iceBlocks(), 79, 0, -68, 12));
   for (const [x, z, h] of Y.masts) out.push(...xf(metMast(h), x, 0, z, 20));
   // lamps on the tower's shaded east face (data/lights.json)
   // (and the landing hill's and the take-off table's: the moon never reaches them)
   out.push(
     ...named("fitting", [
-      ...bulkhead(8.3, 3.4, -63.8, 1),
-      ...bulkhead(8.3, 8.4, -63.8, 1),
-      ...bulkhead(8, 2.6, 21, 1),
-      ...bulkhead(8, 1.5, 37, 1),
-      ...bulkhead(12, 1.6, -12, 1),
+      ...bulkhead(8, 8.4, -71.8, 1),
+      ...bulkhead(8, 2.8, 38, 1),
+      ...bulkhead(8, 1.4, 52, 1),
+      ...bulkhead(8, 1.7, -34, 1),
     ]),
   );
   return out;

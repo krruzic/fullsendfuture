@@ -223,6 +223,14 @@ export class PauseScreen implements Screen {
       });
       if ("touchAutoGas" in s)
         rows.push(
+          {
+            label: () => "Layout",
+            value: () => (s.touchClassic ? "CLASSIC" : "STICK"),
+            change: () => {
+              s.touchClassic = !s.touchClassic;
+              save();
+            },
+          },
           flag("touchAutoGas", "Auto-gas"),
           flag("touchLefty", "Left-handed"),
           step("touchSize", "Button size"),
@@ -255,6 +263,7 @@ export class PauseScreen implements Screen {
       : keys
         ? () => h("span", "pz-ks", glyphEl(fe.glyph("left", seat)), glyphEl(fe.glyph("right", seat)))
         : text("Left stick");
+    if (touch && !fe.save.settings.touchClassic) return this.stickRows(manual);
     const rows: Row[] = [
       { label: () => "Gas", value: touch ? text("GAS · right thumb") : g("gas") },
       { label: () => "Brake / reverse", value: touch ? text("BRAKE") : g("brake") },
@@ -273,6 +282,26 @@ export class PauseScreen implements Screen {
     rows.push({ label: () => "Pause", value: touch ? text("II") : g("pause") });
     rows.push({ label: () => "Back", act: () => this.open("main") });
     return rows;
+  }
+
+  /** The controls list for the touch layout STICK. */
+  private stickRows(manual: boolean): Row[] {
+    const auto = this.fe.save.settings.touchAutoGas;
+    const row = (label: string, t: string): Row => ({ label: () => label, value: () => h("span", "pz-k", t) });
+    return [
+      row("Gas", auto ? "By itself" : "Stick forward"),
+      row("Brake / reverse", "Stick back"),
+      row("Steer", "Stick left / right"),
+      row("Slide · wings in the air", "SLIDE / WINGS"),
+      row("Fire", "FIRE"),
+      row("Spin round", "Stick back + side"),
+      row("Tilt with wings out", "Stick"),
+      row("Look back", "LOOK"),
+      row("Drop weapon", "DROP"),
+      ...(manual ? [row("Shift up / down", "▲ ▼")] : []),
+      row("Pause", "II"),
+      { label: () => "Back", act: () => this.open("main") },
+    ];
   }
 
   private open(p: Panel): void {
@@ -407,13 +436,15 @@ export class PauseScreen implements Screen {
   private drawHint(): void {
     const fe = this.fe;
     const seat = this.seat;
-    const key = `${fe.btn("ok", seat)}|${fe.btn("back", seat)}|${fe.btn("pause", seat)}|${this.panel}`;
+    const r = this.rows[this.index];
+    const what = r?.act ? (this.armed ? "Confirm" : "Select") : r?.change ? "Change" : "";
+    const key = `${fe.btn("ok", seat)}|${fe.btn("back", seat)}|${fe.btn("pause", seat)}|${this.panel}|${what}`;
     if (key === this.hintKey) return;
     this.hintKey = key;
-    const back = this.panel === "main" ? "Resume" : "Back";
+    const back = this.panel !== "main" ? "Back" : this.armed ? "Cancel" : "Resume";
     const same = fe.btn("pause", seat) === fe.btn("ok", seat) || fe.btn("pause", seat) === fe.btn("back", seat);
     const kids = [
-      h("span", "", glyphEl(fe.glyph("ok", seat)), "Select"),
+      ...(what ? [h("span", "", r?.act ? glyphEl(fe.glyph("ok", seat)) : h("span", "pad key arr", "◀ ▶"), what)] : []),
       h("span", "", glyphEl(fe.glyph("back", seat), "B"), back),
     ];
     if (!same) kids.push(h("span", "", glyphEl(fe.glyph("pause", seat), "START"), "Resume"));
@@ -435,7 +466,7 @@ export class PauseScreen implements Screen {
     this.lastMain = "resume";
     const car = this.world.cars[this.seat];
     const col = car ? this.color(this.seat) : PCOL[this.seat % 4];
-    this.el.style.setProperty("--acc", fe.arenaAccent());
+    this.el.style.setProperty("--acc", fe.arenaAccent(fe.playing));
     this.el.style.setProperty("--pc", col);
     this.el.classList.toggle("online", this.online);
     this.who.replaceChildren(

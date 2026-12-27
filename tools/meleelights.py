@@ -55,14 +55,10 @@ spots.append({"p": [-88, 14, -5], "at": [-62, 3, -5], "color": "#8fd0ff", "power
 # stood in their own shadow under the high-bays
 for x, z in ((64.7, 10.9), (51.3, 10.9), (64.7, 2.1), (51.3, 2.1)):
     lamps.append({"p": [x, 6.5, z], "color": "#ffe2bc", "power": 5200, "r": 0.25})
-# accents: amber beacons on the fuel tanks and the crane cab, red obstruction lamps on the four columns
+# accents: amber beacons on the fuel tanks, the crane's lamps on the pallet it holds in the gantry gap
 for x, z in ((-90, -8), (90, 8)):
     lamps.append({"p": [x, 7.2, z], "color": "#ff9a20", "power": 1400, "r": 0.3})
-# (a beacon 2 m over the cab deck: at 1500 W it burnt the repair pad out to white)
-lamps.append({"p": [7.4, 17.6, 0], "color": "#ff9a20", "power": 420, "r": 0.3})
-for x in (-40, 40):
-    for z in (-26, 26):
-        lamps.append({"p": [x, 12.9, z], "color": "#ff2a1c", "power": 900, "r": 0.3})
+spots.append({"p": [0, 12.4, 0], "at": [0, 6, 0], "color": "#c8ffe0", "power": 16000, "angle": 100, "r": 0.8})
 # the apron's floodlight through the open east doors (z -13..13 over the 12 m wall): a long cool wedge down the hall
 # (from far out on the apron, so the wedge fans to +-18 m at the pool, not +-26: the moon's band from the north
 # skylight lies at z -39..-32, the clerestory's patches at z 30..41, and the three stay apart on the floor)

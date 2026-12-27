@@ -17,6 +17,7 @@ export const ARENA_ACCENT: Record<string, string> = {
   roadkill: "#ff3b2f",
   dungeon: "#9a7cff",
   hirise: "#2b78ff",
+  random: "#f2efe8",
   test: SIGNAL,
 };
 

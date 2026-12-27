@@ -90,7 +90,7 @@ export class TitleScreen implements Screen {
   update(dt: number, n: Nav): void {
     const fe = this.fe;
     this.shown += dt;
-    drawSlots(this.slots, names(fe));
+    drawSlots(this.slots, names(fe), fe.btn("ok"));
     joinHint(fe, this.joinK);
     onScreen(fe, this.nowT, this.nowS);
     fe.live.update(`${ARENA_INFO[fe.attractOn]?.name ?? ""} · ATTRACT`);
@@ -160,7 +160,7 @@ export class MainScreen implements Screen {
 
   update(dt: number, n: Nav): void {
     const fe = this.fe;
-    drawSlots(this.slots, names(fe));
+    drawSlots(this.slots, names(fe), fe.btn("ok"));
     joinHint(fe, this.joinK);
     const hh = fe.touchLive ? "Tap to select" : `${fe.btn("ok")} select · ${fe.btn("back")} back`;
     if (this.hdHint.textContent !== hh) this.hdHint.textContent = hh;
@@ -198,6 +198,7 @@ const CREDITS: [string, string[]][] = [
 export class CreditsScreen implements Screen {
   readonly el = h("div", "credits");
   private inner = h("div", "inner");
+  private hint = h("div", "hint");
   private y = 0;
 
   constructor(private fe: FrontEnd) {
@@ -205,7 +206,7 @@ export class CreditsScreen implements Screen {
     for (const [head, lines] of CREDITS)
       this.inner.append(h("div", "blk", h("div", "k", head), ...lines.map((l) => h("div", "l", l))));
     this.inner.append(h("div", "fine", "Working title. Not affiliated with Atari, Midway or Warner Bros."));
-    this.el.append(h("div", "roll", this.inner), h("div", "hint", "Any button · back to the rundown"));
+    this.el.append(h("div", "roll", this.inner), this.hint);
     this.el.addEventListener("click", () => fe.tap({ back: true }));
   }
 
@@ -222,6 +223,10 @@ export class CreditsScreen implements Screen {
   update(dt: number, n: Nav): void {
     this.y += dt * (n.dy > 0 ? 260 : 46);
     if (this.y > this.inner.offsetHeight) this.y = ui.phone ? -this.el.clientHeight * 0.7 : -700;
+    const t = this.fe.touchLive
+      ? "Tap · back to the rundown"
+      : `${this.fe.btn("ok")} or ${this.fe.btn("back")} · back to the rundown`;
+    if (this.hint.textContent !== t) this.hint.textContent = t;
     this.inner.style.transform = `translateY(${-Math.round(this.y)}px)`;
     if (n.back || n.confirm) {
       uiSound("back");

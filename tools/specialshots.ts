@@ -1,11 +1,15 @@
 // The special skins in use (docs/cars.md "Special liveries"): a burst of a battle with the lights flashing, a wreck, and
-// the car select with SPECIAL picked: specialshots [dir] [car,car,car,car] [arena] -> <dir>/burst.jpg, select.png
+// the car select with SPECIAL picked: specialshots [dir] [car,car,car,car] [arena] [special|special2] -> <dir>/burst.jpg, select.png
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
 
-const [dir = "runs/liveries/special", cars = "interceptor,freighter,cabbie,hauler", arena = "plaza"] =
-  process.argv.slice(2);
+const [
+  dir = "runs/liveries/special",
+  cars = "interceptor,freighter,cabbie,hauler",
+  arena = "plaza",
+  livery = "special",
+] = process.argv.slice(2);
 mkdirSync(dir, { recursive: true });
 const base = await captureUrl();
 const browser = await launchBrowser();
@@ -17,7 +21,7 @@ const watch = (p: import("playwright-core").Page) => {
 const page = await browser.newPage({ viewport: { width: 1000, height: 1125 } });
 watch(page);
 await page.goto(
-  `${base}/?players=2&field=4&arena=${arena}&cars=${cars}${process.env.EXTRA ?? "&livery=special,special,special,special&teams=1&team=0,1,0,1"}`,
+  `${base}/?players=2&field=4&arena=${arena}&cars=${cars}${process.env.EXTRA ?? `&livery=${Array(4).fill(livery)}&teams=1&team=0,1,0,1`}`,
 );
 await page.waitForFunction("window.rb?.world", null, { timeout: 120000 });
 await page.evaluate("window.rb.arenaLoaded");
@@ -69,9 +73,9 @@ for (const b of [1, 0])
     await menu.waitForTimeout(150);
   }
 await menu.evaluate(`(() => { const c = window.fe.screens.cars; const ids = ${JSON.stringify(cars)}.split(",");
-  c.state.seats.forEach((s, i) => { s.joined = true; s.setup.car = ids[i]; s.setup.livery = "special"; s.row = 8; });
+  c.state.seats.forEach((s, i) => { s.joined = true; s.setup.car = ids[i]; s.setup.livery = ${JSON.stringify(livery)}; s.row = 8; });
   c.cols.forEach((x) => (x.key = "")); })()`);
-await menu.waitForTimeout(3500);
+await menu.waitForTimeout(6000);
 await menu.screenshot({ path: `${dir}/select.png` });
 await browser.close();
 console.log(errs.length ? errs.slice(0, 8).join("\n") : "no page errors");

@@ -1,13 +1,14 @@
 // Touch controls (phones, tablets): @kindling/input's TouchPad as one more pad (family `touch`: a normal seat, the
 // same Commands, so online lockstep sees nothing special), laid out by src/app/touchMap.ts and drawn in the HUD's
-// broadcast style: flat translucent discs with a hairline ring and Big Shoulders labels, white when pressed, GAS
-// ringed in the match's accent; the stick is a ring where the thumb landed and a knob under it.
+// broadcast style: flat translucent discs with a hairline ring and Big Shoulders labels, white when pressed, the main
+// button ringed in the match's accent; the stick is a ring where the thumb landed and a knob under it (its rim lights
+// with the gas in front and the brake behind). The context button's label and icon follow the car: SLIDE or WINGS.
+// A first battle has two hints (COACH), each gone for good once its control has been used.
 // One canvas over the game is both the touch surface and the drawing (redrawn only when something changed). It is
 // up only while a battle is being played by touch: in the menus it steps aside and taps reach the DOM (a tap
 // anywhere seats the touch player, like a pad's first press). Haptics through navigator.vibrate where there is one
 // (Android; iOS Safari has none): a tick under each button press, pulses on hits, crashes and kills.
-import { TouchPad } from "@kindling/input";
-import { INK, PAPER } from "./hudKit.ts";
+import { INK, PAPER, RED, SLAB } from "./hudKit.ts";
 import { TOUCH_PARAM, safeArea, touchCapable } from "./mobile.ts";
 import {
   TOUCH_BUTTON,
@@ -16,20 +17,26 @@ import {
   TOUCH_LABEL,
   TouchDrive,
   touchPlan,
+  type CarAir,
   type Insets,
   type TouchKey,
   type TouchOpts,
   type TouchPlan,
 } from "./touchMap.ts";
+import { StickPad } from "./touchStick.ts";
 
 export const TOUCH_HANDLE = "touch-1";
-/** The letters the owner asked for, small over the label. */
+/** The first battle's hints, as bits of what has been done. */
+export const COACH = { drive: 1, button: 2, all: 3 } as const;
+/** s of driving that counts as having found the stick. */
+const COACH_DRIVE = 0.5;
+/** CLASSIC: the letters the owner asked for, small over the label. */
 const LETTER: Partial<Record<TouchKey, string>> = { gas: "A", brake: "B", wings: "X" };
 /** A finger's hit area over a button's drawn radius. */
 const HIT = 1.12;
 
 export class TouchControls {
-  readonly pad: TouchPad;
+  readonly pad: StickPad;
   readonly el = document.createElement("canvas");
   readonly drive = new TouchDrive();
   opts: TouchOpts = { ...TOUCH_DEFAULTS };
@@ -37,6 +44,11 @@ export class TouchControls {
   mode: "play" | "off" = "off";
   /** The touch seat's car has a manual gearbox (the shift pair shows). */
   manual = false;
+  /** The touch seat's car (null: none, or a wreck): what the context button does depends on it. */
+  body: CarAir | null = null;
+  /** The hints already done (COACH); `onCoach` hears of each one as it's done. */
+  coach: number = COACH.all;
+  onCoach: ((done: number) => void) | null = null;
   /** The match's accent (GAS's ring, pressed rings). */
   accent = "#ff5b14";
   /** When a pad or the keyboard was last used (s): the controls fade out while touch isn't the input in hand. */
@@ -51,9 +63,11 @@ export class TouchControls {
   private fade = 0;
   private wasHeld = new Set<TouchKey>();
   private fontsAt = 0;
+  private drove = 0;
+  private pressed = false;
 
   constructor() {
-    this.pad = new TouchPad({
+    this.pad = new StickPad({
       handle: TOUCH_HANDLE,
       name: "TOUCH",
       mouse: TOUCH_PARAM,
@@ -108,9 +122,14 @@ export class TouchControls {
     const o = this.opts;
     if (play) {
       const s = (this.safe = safeArea());
-      const pk = `${w}x${h}|${s.l},${s.t},${s.r},${s.b}|${o.lefty}|${o.size}|${this.manual}`;
+      const pk = `${w}x${h}|${s.l},${s.t},${s.r},${s.b}|${o.classic}|${o.lefty}|${o.size}|${this.manual}`;
       if (pk !== this.planKey || !this.plan) {
         this.planKey = pk;
+        if (this.pad.drive === o.classic) {
+          this.pad.releaseAll();
+          this.drive.reset();
+          this.pad.drive = !o.classic;
+        }
         const p = (this.plan = touchPlan(w, h, s, o, this.manual));
         this.pad.setLayout({
           stick: { ...p.stick, mode: "floating", deadzone: 0.1 },
@@ -138,7 +157,27 @@ export class TouchControls {
         this.buzz(b.small ? 6 : 9);
       } else if (!on) this.wasHeld.delete(b.key);
     }
+    if (play) this.coachStep(dt);
     this.draw(w, h);
+  }
+
+  /** What the context button does now, or null on CLASSIC. */
+  private get context() {
+    return this.opts.classic ? null : this.drive.context;
+  }
+
+  /** Ticks the hints off: the stick once it has driven a moment, the button once it has been used and let go. */
+  private coachStep(dt: number): void {
+    if (this.opts.classic || (this.coach & COACH.all) === COACH.all) return;
+    let done = this.coach;
+    if (this.pad.stickView().active && (this.opts.autoGas || this.drive.gas > 0)) this.drove += dt;
+    if (this.drove > COACH_DRIVE) done |= COACH.drive;
+    const used = this.drive.context.slide || this.drive.context.wings;
+    if (this.pressed && !used) done |= COACH.button;
+    this.pressed = used;
+    if (done === this.coach) return;
+    this.coach = done;
+    this.onCoach?.(done);
   }
 
   private draw(w: number, h: number): void {
@@ -146,7 +185,11 @@ export class TouchControls {
     const sv = this.pad.stickView();
     const dpr = Math.min(2, devicePixelRatio || 1);
     const heldKey = p.buttons.map((b) => (this.held(b.key) ? 1 : 0)).join("");
-    const key = `${this.planKey}|${heldKey}|${sv.active}|${Math.round(sv.cx)},${Math.round(sv.cy)},${Math.round(sv.x)},${Math.round(sv.y)}|${this.fade.toFixed(2)}|${this.opts.opacity}|${this.opts.autoGas}|${this.drive.carry}|${this.accent}|${this.fontsAt}|${dpr}`;
+    const ctx = this.context;
+    const gas = ctx ? Math.round(this.drive.gas * 12) / 12 : 0,
+      brake = ctx ? Math.round(this.drive.brake * 12) / 12 : 0;
+    const state = ctx ? `${ctx.shows}${ctx.slide || ctx.wings}|${gas}|${brake}|${this.coach}` : "";
+    const key = `${state}|${this.planKey}|${heldKey}|${sv.active}|${Math.round(sv.cx)},${Math.round(sv.cy)},${Math.round(sv.x)},${Math.round(sv.y)}|${this.fade.toFixed(2)}|${this.opts.opacity}|${this.opts.autoGas}|${this.drive.carry}|${this.accent}|${this.fontsAt}|${dpr}`;
     if (key === this.key) return;
     this.key = key;
     const c = this.el;
@@ -173,15 +216,34 @@ export class TouchControls {
     g.strokeStyle = PAPER;
     g.lineWidth = hair;
     g.stroke();
-    // lock marks left and right
-    g.fillStyle = PAPER;
-    for (const d of [-1, 1]) {
+    // lock marks left and right; the driving stick's gas in front and brake behind, their rims lit by how much is on
+    const mark = (dx: number, dy: number, colour: string) => {
+      const x = cx + dx * (R - hair * 2),
+        y = cy + dy * (R - hair * 2);
+      const k = hair * 4;
+      g.fillStyle = colour;
       g.beginPath();
-      g.moveTo(cx + d * (R - hair * 2), cy);
-      g.lineTo(cx + d * (R - hair * 6), cy - hair * 3);
-      g.lineTo(cx + d * (R - hair * 6), cy + hair * 3);
+      g.moveTo(x, y);
+      g.lineTo(x - dx * k - dy * k * 0.75, y - dy * k - dx * k * 0.75);
+      g.lineTo(x - dx * k + dy * k * 0.75, y - dy * k + dx * k * 0.75);
       g.closePath();
       g.fill();
+    };
+    mark(-1, 0, PAPER);
+    mark(1, 0, PAPER);
+    if (ctx) {
+      mark(0, -1, this.accent);
+      mark(0, 1, RED);
+      const rim = (at: number, v: number, colour: string) => {
+        if (v <= 0) return;
+        g.strokeStyle = colour;
+        g.lineWidth = hair * 2.5;
+        g.beginPath();
+        g.arc(cx, cy, R, at - v * 0.9, at + v * 0.9);
+        g.stroke();
+      };
+      rim(-Math.PI / 2, gas, this.accent);
+      rim(Math.PI / 2, brake, RED);
     }
     g.beginPath();
     g.arc(sv.active ? sv.x : cx, sv.active ? sv.y : cy, R * 0.42, 0, Math.PI * 2);
@@ -190,29 +252,115 @@ export class TouchControls {
     for (const b of p.buttons) {
       const on = this.held(b.key);
       // AUTO-GAS: the gas is on by itself (the button shows it); a carried gas stays lit too
-      const lit = on || (b.key === "gas" && (this.drive.carry || (this.opts.autoGas && !this.held("brake"))));
+      const does = ctx && b.key === "slide" ? ctx : null;
+      const main = b.key === (ctx ? "fire" : "gas");
+      const lit = does
+        ? does.slide || does.wings
+        : on || (b.key === "gas" && (this.drive.carry || (this.opts.autoGas && !this.held("brake"))));
       g.globalAlpha = lit ? Math.min(1, base + 0.4) : base;
       g.beginPath();
       g.arc(b.x, b.y, b.r, 0, Math.PI * 2);
       g.fillStyle = lit ? PAPER : "rgba(10,11,15,0.62)";
       g.fill();
-      g.lineWidth = b.key === "gas" ? hair * 2 : hair;
-      g.strokeStyle = b.key === "gas" || lit ? this.accent : b.key === "brake" ? "#ff3b2f" : PAPER;
+      g.lineWidth = main ? hair * 2 : hair;
+      g.strokeStyle = main || on || lit ? this.accent : b.key === "brake" ? "#ff3b2f" : PAPER;
       g.stroke();
       g.fillStyle = lit ? INK : PAPER;
       g.textAlign = "center";
       g.textBaseline = "middle";
-      const label = b.key === "gas" && this.opts.autoGas ? "AUTO" : TOUCH_LABEL[b.key];
-      const letter = LETTER[b.key];
+      const label = b.key === "gas" && this.opts.autoGas ? "AUTO" : TOUCH_LABEL[does ? does.shows : b.key];
+      const letter = ctx ? undefined : LETTER[b.key];
       const px = b.small ? b.r * 0.62 : b.r * (label.length > 4 ? 0.5 : 0.62);
       g.font = `900 ${px}px HudBS, "Big Shoulders Display", sans-serif`;
-      g.fillText(label, b.x, b.y + (letter ? b.r * 0.14 : 0) + px * 0.04);
+      g.fillText(label, b.x, b.y + (letter ? b.r * 0.14 : does ? b.r * 0.3 : 0) + px * 0.04);
+      if (does) this.icon(does.shows, b.x, b.y - b.r * 0.3, b.r, lit ? INK : PAPER);
       if (letter) {
         g.font = `700 ${b.r * 0.26}px HudJB, "JetBrains Mono", monospace`;
         g.globalAlpha *= 0.8;
         g.fillText(letter, b.x, b.y - b.r * 0.42);
       }
     }
+    if (ctx) this.hints(p, hair);
     g.globalAlpha = 1;
+  }
+
+  /** The context button's picture: a pair of skid marks, or a pair of swept wings. */
+  private icon(what: "slide" | "wings", x: number, y: number, r: number, colour: string): void {
+    const g = this.g;
+    g.fillStyle = g.strokeStyle = colour;
+    if (what === "wings") {
+      for (const d of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(x + d * r * 0.08, y - r * 0.16);
+        g.lineTo(x + d * r * 0.62, y + r * 0.06);
+        g.lineTo(x + d * r * 0.56, y + r * 0.2);
+        g.lineTo(x + d * r * 0.08, y + r * 0.12);
+        g.closePath();
+        g.fill();
+      }
+      return;
+    }
+    g.lineWidth = r * 0.11;
+    for (const d of [-0.16, 0.16]) {
+      g.beginPath();
+      g.moveTo(x + (d - 0.3) * r, y + r * 0.22);
+      g.bezierCurveTo(x + (d - 0.25) * r, y - r * 0.1, x + (d + 0.2) * r, y + r * 0.1, x + (d + 0.3) * r, y - r * 0.24);
+      g.stroke();
+    }
+  }
+
+  /** The first battle's two hints: over the stick's rest, and under the context button. */
+  private hints(p: TouchPlan, hair: number): void {
+    const g = this.g;
+    const px = Math.max(12, Math.min(15, p.unit * 2.6));
+    const pad = px * 0.7;
+    const card = (lines: string[], x: number, y: number, align: "center" | "left" | "right") => {
+      g.font = `800 ${px}px HudAR, "Archivo", sans-serif`;
+      const w = Math.max(...lines.map((l) => g.measureText(l).width)) + pad * 2;
+      const h = lines.length * px * 1.3 + pad;
+      const x0 = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
+      g.globalAlpha = this.fade;
+      g.fillStyle = SLAB;
+      g.fillRect(x0, y, w, h);
+      g.fillStyle = this.accent;
+      g.fillRect(x0, y, hair * 2, h);
+      g.fillStyle = PAPER;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      lines.forEach((l, i) => g.fillText(l, x0 + pad, y + pad / 2 + px * 1.3 * (i + 0.5)));
+      return h;
+    };
+    const two = px * 2.6 + pad;
+    if (!(this.coach & COACH.drive)) {
+      const auto = this.opts.autoGas;
+      const { zone, cx, cy, radius } = p.stick;
+      card(
+        auto
+          ? ["The car drives by itself", "Pull back to brake"]
+          : ["Push the stick forward to drive", "Pull back to brake"],
+        Math.max(zone.x + px * 9.5, Math.min(zone.x + zone.w - px * 9.5, cx)),
+        Math.max(zone.y, cy - radius - two - 8),
+        "center",
+      );
+    }
+    const b = p.buttons.find((k) => k.key === "slide");
+    const f = p.buttons.find((k) => k.key === "fire");
+    if (b && f && !(this.coach & COACH.button)) {
+      const lefty = this.opts.lefty;
+      const y = Math.min(b.y + b.r + 10, f.y + f.r + 12 - two);
+      card(
+        ["This button slides on the ground", "and opens your wings in the air"],
+        lefty ? f.x + f.r + 8 : f.x - f.r - 8,
+        y,
+        lefty ? "left" : "right",
+      );
+      g.fillStyle = this.accent;
+      g.beginPath();
+      g.moveTo(b.x, b.y + b.r + 2);
+      g.lineTo(b.x - 7, y + 1);
+      g.lineTo(b.x + 7, y + 1);
+      g.closePath();
+      g.fill();
+    }
   }
 }

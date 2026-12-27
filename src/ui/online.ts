@@ -35,7 +35,7 @@ const IN_ROOM: ScreenName[] = ["setup", "cars", "loading", "match", "results"];
 export class Online {
   readonly net: Net;
   private chip = h("div", "netchip");
-  private wait = h("div", "netwait", h("b"), h("i"));
+  private wait = h("div", "netwait ml", h("b"), h("i"));
   private waitText = "";
   /** Guest: this machine's own rules, put back when it leaves the room. */
   private own: { rules: string; cheats: string } | null = null;
@@ -162,8 +162,10 @@ export class Online {
     const fe = this.fe;
     this.hostReport();
     fe.tags.saved = [];
+    // (RANDOM is rolled here, on the host alone: everyone builds the arena the spec names)
+    const rules = { ...fe.save.rules, arena: fe.nextArena() };
     const spec = this.net.prepare((players) =>
-      matchParams(players, fe.save.rules, fe.save.cheats, Math.floor(Math.random() * 1e6)),
+      matchParams(players, rules, fe.save.cheats, Math.floor(Math.random() * 1e6)),
     );
     this.driverNames(spec);
     this.hostReport();
@@ -250,7 +252,7 @@ export class Online {
     if (fe.current === "setup") {
       const back = nav.back;
       nav.dx = nav.dy = 0;
-      nav.confirm = false;
+      nav.confirm = nav.start = false;
       nav.back = false;
       nav.pressed = {} as Nav["pressed"];
       for (const e of nav.each) {

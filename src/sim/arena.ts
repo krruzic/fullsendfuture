@@ -56,7 +56,7 @@ type Flags = {
   tag?: string;
   skin?: string;
   mover?: string;
-  /** With surf Launch (a boost ramp's strip): the speed (m/s) a car leaves it at. With surf Pad: the speed the
+  /** With surf Launch (a boost ramp's strip): the speed (m/s) a crawling car leaves it at. With surf Pad: the speed the
    * strip pushes up to and no further (none: tuning boost.speed). */
   launch?: number;
 };
@@ -82,6 +82,8 @@ export type Prim = Look &
         yaw?: number;
         top?: number;
         base?: number;
+        /** Open underneath from u (0..1 of the rise) on: a slab `slab` m thick there instead of a solid wedge. */
+        open?: { u: number; slab: number };
       }
     /** Cylinder (pillar): base centre p, radius r, height h. */
     | { t: "cyl"; p: P3; r: number; h: number; seg?: number }
@@ -95,7 +97,18 @@ export type Prim = Look &
      * the full turn). The face's outside is to the right walking along the profile (r right, y up): bottom to top
      * faces out, top to bottom faces in. Smooth normals except at creases.
      */
-    | { t: "lathe"; p: P3; prof: P2[]; seg?: number; a0?: number; a1?: number; yaw?: number; tilt?: P2 }
+    | {
+        t: "lathe";
+        p: P3;
+        prof: P2[];
+        seg?: number;
+        a0?: number;
+        a1?: number;
+        yaw?: number;
+        tilt?: P2;
+        /** Texture laid along the curve on every face, flat to upright, without a seam; metres round at this radius. */
+        wrap?: number;
+      }
     /**
      * Sweep: profile points (s, y) extruded along a path (world points; mitred corners). s is the horizontal offset
      * to the right of travel. The outside is to the right walking along the profile (s right, y up); a closed
@@ -111,6 +124,11 @@ export type Prim = Look &
     | { t: "mesh"; p: P3; model: MeshModel; part: "draw" | "col"; yaw?: number; tilt?: P2; scale?: P3; mark?: number }
     /** Convex polyhedron: its faces as loops of local points (any winding; turned outward from the centroid). */
     | { t: "hull"; p: P3; faces: P3[][]; yaw?: number }
+    /**
+     * Patch: a smooth surface through a grid of local points (rows of equal length), facing up: graded ground (Tundra's
+     * river banks). Only the surface: nothing under it.
+     */
+    | { t: "patch"; p: P3; rows: P3[][]; yaw?: number }
   );
 
 /**
@@ -143,6 +161,9 @@ export interface ArenaDef {
   spawns: { p: [number, number, number]; yaw: number }[];
   weapons: { p: [number, number, number]; kind: WeaponKind }[];
   powerSpots: [number, number, number][];
+  /** How far (m) a power-up on that spot reaches, by spot; none: tuning rules.pickupRadius (the Stadium's hoop: its whole
+   * opening). */
+  powerReach?: (number | undefined)[];
   powers: PowerKind[];
   /** Theme name (src/view/themes.ts). */
   theme?: string;
@@ -219,6 +240,8 @@ export interface Tri {
   ns?: [V3, V3, V3];
   /** Lightmap chart key and corner coordinates in metres (curved pieces unroll into one chart). */
   lm?: { k: number; uv: [number, number, number, number, number, number] };
+  /** Texture coordinates (m) along a curved piece at a, b, c (a lathe's `wrap`). */
+  wrap?: [number, number, number, number, number, number];
   /** A model's triangle: its texture name and corner uvs (MeshModel). */
   tex?: { name: string; uv: [number, number, number, number, number, number]; mark?: number };
   /** The piece's skin and tag (view only: src/view/matNames.ts skinOf). */
@@ -275,7 +298,14 @@ function mk0(a: V3, b: V3, c: V3, surf: Surface | undefined, col: string): Tri {
   const ny = e1.z * e2.x - e1.x * e2.z;
   const l = dm.hypot(e1.y * e2.z - e1.z * e2.y, ny, e1.x * e2.y - e1.y * e2.x) || 1;
   const steep = ny / l < 0.5;
-  return { a, b, c, surface: steep ? Surface.Wall : (surf ?? Surface.Road), color: col, mat: Mat.Floor };
+  return {
+    a,
+    b,
+    c,
+    surface: steep && surf !== Surface.Bank ? Surface.Wall : (surf ?? Surface.Road),
+    color: col,
+    mat: Mat.Floor,
+  };
 }
 
 const faceN = (a: V3, b: V3, c: V3): V3 => {
@@ -305,6 +335,7 @@ function curved(
   k: number,
   surf: Surface | undefined,
   col: string,
+  wrap?: [number, number, number, number, number, number],
 ): void {
   if (area(p[0], p[1], p[2]) < 1e-6) return;
   const n = faceN(p[0], p[1], p[2]);
@@ -312,10 +343,12 @@ function curved(
     p = [p[0], p[2], p[1]];
     ns = [ns[0], ns[2], ns[1]];
     uv = [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]];
+    if (wrap) wrap = [wrap[0], wrap[1], wrap[4], wrap[5], wrap[2], wrap[3]];
   }
   const t = mk(p[0], p[1], p[2], surf, col);
   t.ns = ns;
   t.lm = { k, uv };
+  if (wrap) t.wrap = wrap;
   out.push(t);
 }
 
@@ -641,6 +674,7 @@ function addPrim(out: Tri[], p: Prim): void {
     return;
   }
   if (p.t === "lathe") return lathe(out, p, T, s, col);
+  if (p.t === "patch") return patch(out, p, T, s, col);
   if (p.t === "hull") {
     let cx = 0,
       cy = 0,
@@ -666,18 +700,31 @@ function addPrim(out: Tri[], p: Prim): void {
   if (shape === "hump") pts[pts.length - 1][1] = base;
   if (topLen > 0) pts.push([z0 + p.d + topLen, pts[pts.length - 1][1]]);
   const zEnd = pts[pts.length - 1][0];
+  const from = p.open ? Math.max(1, Math.round(p.open.u * n)) : pts.length;
   for (let i = 0; i < pts.length - 1; i++) {
     const [za, ya] = pts[i],
       [zb, yb] = pts[i + 1];
     quad(out, T(hw, ya, za), T(-hw, ya, za), T(-hw, yb, zb), T(hw, yb, zb), s, col);
-    // side caps (strips to y = 0 of the base)
-    quad(out, T(hw, 0, za), T(hw, ya, za), T(hw, yb, zb), T(hw, 0, zb), undefined, col);
-    quad(out, T(-hw, 0, zb), T(-hw, yb, zb), T(-hw, ya, za), T(-hw, 0, za), undefined, col);
+    // side caps (strips to y = 0 of the base, or a slab's edge where it is open underneath)
+    const slab = p.open && i >= from ? p.open.slab : 0;
+    const la = slab ? ya - slab : 0,
+      lb = slab ? yb - slab : 0;
+    quad(out, T(hw, la, za), T(hw, ya, za), T(hw, yb, zb), T(hw, lb, zb), undefined, col);
+    quad(out, T(-hw, lb, zb), T(-hw, yb, zb), T(-hw, ya, za), T(-hw, la, za), undefined, col);
+    if (slab) quad(out, T(-hw, la, za), T(hw, la, za), T(hw, lb, zb), T(-hw, lb, zb), undefined, col);
   }
   const yEnd = pts[pts.length - 1][1];
-  if (yEnd > 0.01) quad(out, T(hw, 0, zEnd), T(hw, yEnd, zEnd), T(-hw, yEnd, zEnd), T(-hw, 0, zEnd), undefined, col);
+  const yLow = p.open ? yEnd - p.open.slab : 0;
+  if (yEnd > 0.01)
+    quad(out, T(hw, yLow, zEnd), T(hw, yEnd, zEnd), T(-hw, yEnd, zEnd), T(-hw, yLow, zEnd), undefined, col);
   if (base > 0.01) quad(out, T(-hw, 0, z0), T(-hw, base, z0), T(hw, base, z0), T(hw, 0, z0), undefined, col);
-  quad(out, T(-hw, 0, z0), T(hw, 0, z0), T(hw, 0, zEnd), T(-hw, 0, zEnd), undefined, col);
+  // (open: the solid part ends in a wall under the slab)
+  const zFoot = p.open ? pts[from][0] : zEnd;
+  if (p.open) {
+    const yw = pts[from][1] - p.open.slab;
+    quad(out, T(hw, 0, zFoot), T(hw, yw, zFoot), T(-hw, yw, zFoot), T(-hw, 0, zFoot), undefined, col);
+  }
+  quad(out, T(-hw, 0, z0), T(hw, 0, z0), T(hw, 0, zFoot), T(-hw, 0, zFoot), undefined, col);
 }
 
 function centroid(pts: P2[], y: number): [number, number, number] {
@@ -757,9 +804,67 @@ function lathe(
         nB = N(tb, j, j),
         nC = N(tb, j + 1, j),
         nD = N(ta, j + 1, j);
-      curved(out, [A, B, C], [nA, nB, nC], [ua0, v[j], ub0, v[j], ub1, v[j + 1]], want, k, s, col);
-      curved(out, [A, C, D], [nA, nC, nD], [ua0, v[j], ub1, v[j + 1], ua1, v[j + 1]], want, k, s, col);
+      const [v0, v1] = [v[j], v[j + 1]];
+      const w = p.wrap ? [ta * p.wrap, tb * p.wrap] : null;
+      const w1 = w ? ([w[0], v0, w[1], v0, w[1], v1] as Tri["wrap"]) : undefined,
+        w2 = w ? ([w[0], v0, w[1], v1, w[0], v1] as Tri["wrap"]) : undefined;
+      curved(out, [A, B, C], [nA, nB, nC], [ua0, v0, ub0, v0, ub1, v1], want, k, s, col, w1);
+      curved(out, [A, C, D], [nA, nC, nD], [ua0, v0, ub1, v1, ua1, v1], want, k, s, col, w2);
     }
+  }
+}
+
+function patch(
+  out: Tri[],
+  p: Extract<Prim, { t: "patch" }>,
+  T: (x: number, y: number, z: number) => V3,
+  s: Surface | undefined,
+  col: string,
+): void {
+  const P = p.rows.map((r) => r.map((q) => T(q[0], q[1], q[2])));
+  const m = P.length,
+    n = P[0].length;
+  const up = (v: V3): V3 => (v.y < 0 ? { x: -v.x, y: -v.y, z: -v.z } : v);
+  const N = P.map((r) => r.map((): V3 => ({ x: 0, y: 0, z: 0 })));
+  for (let j = 0; j < m - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const a = up(faceN(P[j][i], P[j][i + 1], P[j + 1][i + 1])),
+        b = up(faceN(P[j][i], P[j + 1][i + 1], P[j + 1][i]));
+      for (const [f, js] of [
+        [a, [j, i, j, i + 1, j + 1, i + 1]],
+        [b, [j, i, j + 1, i + 1, j + 1, i]],
+      ] as [V3, number[]][])
+        for (let k = 0; k < 6; k += 2) {
+          const q = N[js[k]][js[k + 1]];
+          ((q.x += f.x), (q.y += f.y), (q.z += f.z));
+        }
+    }
+  const ns = N.map((r) => r.map((v) => (v.x || v.y || v.z ? norm(v) : { x: 0, y: 1, z: 0 })));
+  const len = (a: V3, b: V3) => dm.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  // unrolled: u along the rows (the longer of the two edge rows, so no strip is squeezed), v across at each column
+  let k = CHART++,
+    u = 0;
+  const V = (i: number): number[] => {
+    const v = [0];
+    for (let j = 1; j < m; j++) v.push(v[j - 1] + len(P[j - 1][i], P[j][i]));
+    return v;
+  };
+  for (let i = 0; i < n - 1; i++) {
+    const du = Math.max(len(P[0][i], P[0][i + 1]), len(P[m - 1][i], P[m - 1][i + 1]));
+    if (u > 0 && u + du > CHART_MAX) ((k = CHART++), (u = 0));
+    const va = V(i),
+      vb = V(i + 1);
+    for (let j = 0; j < m - 1; j++) {
+      const A = P[j][i],
+        B = P[j][i + 1],
+        C = P[j + 1][i + 1],
+        D = P[j + 1][i];
+      const w1 = up(faceN(A, B, C)),
+        w2 = up(faceN(A, C, D));
+      curved(out, [A, B, C], [ns[j][i], ns[j][i + 1], ns[j + 1][i + 1]], [u, va[j], u + du, vb[j], u + du, vb[j + 1]], w1, k, s, col); // prettier-ignore
+      curved(out, [A, C, D], [ns[j][i], ns[j + 1][i + 1], ns[j + 1][i]], [u, va[j], u + du, vb[j + 1], u, va[j + 1]], w2, k, s, col); // prettier-ignore
+    }
+    u += du;
   }
 }
 
@@ -891,7 +996,7 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
     if (p.ghost || p.mover) for (let i = n0; i < out.length; i++) out[i].hidden = true;
     if (p.tint) for (let i = n0; i < out.length; i++) out[i].tint = p.tint;
     if (!colOnly && (p.skin || p.tag)) for (let i = n0; i < out.length; i++) out[i].part = [p.skin, p.tag];
-    if (p.t === "lathe" || p.t === "sweep" || p.t === "poly") {
+    if (p.t === "lathe" || p.t === "sweep" || p.t === "poly" || p.t === "patch") {
       let lo = Infinity,
         hi = -Infinity;
       for (let i = n0; i < out.length; i++)

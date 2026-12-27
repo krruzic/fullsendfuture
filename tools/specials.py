@@ -1,9 +1,11 @@
-"""The thirteen special skins (docs/cars.md "Special liveries"): full-body sheets painted on each car's own square-on views.
+"""The special skins, two per car (docs/cars.md "Special liveries"): full-body sheets painted on each car's own square-on
+views. A car's first goes by its id, its second by its id and a 2 (pip2); its
+words and marks are in tools/specials2.py.
 
-python3 tools/specials.py refs [car...]    runs/liveries/gen/<car>-ref.png (the paint job's canvas) from tools/liveryortho.ts
-python3 tools/specials.py prompt [car...]  runs/liveries/gen/<car>.txt
+python3 tools/specials.py refs [skin...]    runs/liveries/gen/<car>-ref.png (the paint job's canvas) from tools/liveryortho.ts
+python3 tools/specials.py prompt [skin...]  runs/liveries/gen/<car>.txt
   then: pnpm fal runs/liveries/gen/<car>.png --prompt .. --ref <car>-ref.png --ref <car>-mock.png --aspect 1:1
-python3 tools/specials.py build [car...]   public/models/cars/special/<car>.webp (raw kept in assets/cars/<car>/special.webp)
+python3 tools/specials.py build [skin...]   public/models/cars/special/<skin>.webp (raw kept in assets/cars/<car>/special[2].webp)
 
 The canvas is four views in metres (left flank, top, front, rear); the right flank is the left one mirrored. The build
 lines each view up with the render it was painted on, keeps only what lies on painted panels (the rest is filled from
@@ -42,13 +44,37 @@ LOOK = {
     "glider": "an ORBITAL SHUTTLE: white ceramic tiles with fine thin grey tile seams on all upper surfaces and pod sides, black heat-shield tiles on the nose edge, the pod fronts and the lowest part of the body, one thin red stripe and one thin navy stripe along the pods and flank, black fins with white and red bands",
     "apex": "a FACTORY RACE TEAM formula car: hot orange-red nose and front half fading through a sharp halftone dot and speed-line pattern into dark navy at the rear, thin white edge lines, navy wings with orange-red endplates",
 }
+# the seconds: no mockup, the words are the design
+LOOK2 = {
+    "vortex": "a DRIFT CAR rebuilt from scrapyard panels of different cars, every panel its own flat colour with the join exactly on the panel lines: front bumper bubblegum pink, bonnet plain white, front wings mint teal, doors pink, rear quarters grey primer with rough sanded edges, engine cover and rear bumper white, big rear wing mint teal; long strips of silver duct tape across some panel joins, rows of small black zip-tie stitches along cracks at the bumper corners and wheel arches, a few tyre-rubber smudges at the arches",
+    "brawler": "a POP-ART COMIC BOOK car, as if inked on paper: every panel edge and body crease drawn over with a bold uneven black ink outline, paper white base, the bonnet and boot in flat primary yellow with big radiating red action-burst rays, the lower flank flat primary red with rows of black ink speed lines, the upper flank white with cyan-blue Ben-Day halftone dots growing toward the tail, the roof cyan with white halftone dots, black hatching in the shaded corners",
+    "interceptor": "a retired black-and-white patrol car that its new owner has BADLY PAINTED OVER at home in pale mint green house paint: visible roller and brush strokes, drips running down the flanks, patches missed so that old black (wings, bonnet edge) and old white (door) show through with ragged brushed edges, the bonnet only half covered, one plain bare-metal grey primer front wing, light rust freckles along the sills",
+    "sandstorm": "a SAFARI PARK zebra buggy: bold flowing black and white zebra stripes over the whole tub, nose and rear bodywork, like a real zebra's coat (thick on the flank, finer toward the nose), the nose tip solid black like a muzzle, all the roll cage tubes solid leaf green, sills leaf green",
+    "freighter": "an ICE CREAM VAN: the upper half soft strawberry pink with thick glossy strawberry icing running down in a wavy dripping edge over a vanilla cream lower half, scattered long rainbow sprinkles in the pink icing, the big side panel framed as a serving hatch with a pink and white striped scalloped awning PAINTED FLAT along its top edge and plain vanilla cream below it, the lowest sill band in a golden waffle-cone crisscross, the rear face vanilla with pink icing dripping from the top, sprinkles and waffle at the bottom",
+    "inferno": "a vintage STEAM LOCOMOTIVE: deep Brunswick green bodywork with rows of small brass rivets, each panel edged in a fine double lining of gold and thin black, the front face and front beam vivid signal red with a black centre, the cab upper parts and roof black with a cream roof top, brass bands across the long side panels like boiler bands, signal red lowest edge along the frames, light coal soot toward the rear",
+    "monarch": "a 1970s FAMILY WAGON with fake WOOD PANELLING: harvest-gold mustard paint on the bonnet, boot, upper body and fins, the entire middle and lower flank and the whole rear face below the lights in warm brown walnut wood-grain planks framed by a pale blond ash wood border with thin dark edges, a creamy off-white roof, thin burnt-orange and brown retro stripes running along the bonnet's sides",
+    "cabbie": "a DRIVING SCHOOL car whose learners have been in a car-combat arena: glossy white upper body and turquoise-teal lower body with a dynamic wavy ribbon border edged in a red pinstripe, bold black and yellow hazard-striped bumpers front and rear, turquoise roof; comic evidence of bad driving painted as graphics: tyre-track prints running up over the bonnet and across the boot lid, squashed orange traffic cones painted along the lower flank ahead of the rear wheel, white cartoon dent-and-plaster (sticking plaster) patches on the wings and front corner, small red and yellow warning triangles; plain calm areas in the middle of the doors, the bonnet, the roof and the rear face between the lights.",
+    "stomper": "an American-style yellow SCHOOL BUS turned monster truck by its last-day-of-school pupils: deep school-bus yellow body with thick black rub rails along the flanks, white roof, matt black bonnet centre panel; and over it wild SCHOOL'S-OUT graffiti in white chalk and bright marker colours: chalk doodles of rockets, lightning, skulls with crossed pencils, paper planes, flames made of yellow pencils licking back from the front wheel arches, red ink splats, a torn exercise-book paper edge along the rear quarters; black and white chevrons on the front and rear lower panels; a plain yellow area in the middle of the door and the middle of the rear face.",
+    "pip": "a glowing 1980s ARCADE CABINET turned hatchback: deep midnight-indigo base; side art like a classic cabinet flank with a huge chunky PIXEL-ART alien monster (original design, one big eye, tentacles) in hot magenta and cyan bursting from the rear quarter over the door, pixel explosions in yellow and orange, pixel laser bolts, a neon magenta perspective grid floor with a cyan horizon line along the lower body; on the bonnet a big yellow pixel-art spaceship pointing to the nose with shots flying ahead of it; on the roof a neon maze pattern in cyan and magenta; every neon colour fully saturated on near-black indigo; a plain indigo area in the middle of the rear face.",
+    "glider": "a STEALTH night interceptor: matt black and charcoal faceted radar-absorbing panels in angular low-poly polygons like folded origami over every surface (tones from pure black to dark graphite), with razor-thin glowing ultraviolet-VIOLET (#A040FF) energy seams running between selected facets like cracks with light behind them: a sharp arrowhead on the bonnet, lines racing back along the shoulders, a violet hexagon scale pattern fading out on the four wheel pods; only blacks, graphites and saturated violet, no other colours.",
+    # (six candidates, the best refined twice, its top leaves laid the right way round first: runs/liveries2/candidates)
+    "hauler": "a bold pure red and white CANADIAN race livery: a huge eleven-point maple leaf on the white bonnet and one on the red roof, tips to the nose, another across each door, shattering into shards that fly to a red tail of cut-gem leaf facets",
+    "apex": "a living KOI CARP in the shape of a racing car, as a master Japanese woodblock-print artist would ink it: glossy pearl-white belly along the lowest flanks and sidepod sides; the whole back (nose, cockpit surround, engine cover, sidepod tops) in brilliant orange covered with LARGE bold overlapping round fish SCALES, each scale outlined in gold and dark ink, scales as wide as a hand so they read from far away; sweeping calligraphic ink-black wave patches (Showa pattern) flowing diagonally over it; a gill cover curve behind the front suspension; the front and rear wings and end plates are the FINS: translucent white to orange with strong fanned fin rays in ink; the nose tip white with two nostril marks and fine whisker lines",
+}
+PROMPT2 = """This image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the right) under it, then the front face and the rear face.
+Repaint it as {look}.
+Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine and grey background EXACTLY where they are, pixel for pixel. Only change the painted panels (white, light grey, black and dark blue-grey painted metal); leave glass, lights, engines, jets and chrome alone. The four views must agree where they meet. The top view is symmetrical left to right. FLAT, evenly lit saturated paint colours: no reflections, no highlights, no shadows, no gradients from lighting. NO letters, NO numbers, NO words, NO logos and NO badges anywhere. Crisp edges, bold shapes that read from far away."""
 PROMPT = """The FIRST image is a technical sheet of one car body without wheels, seen exactly square-on (orthographic): the left flank (nose to the left) on top, the view from above (nose to the right) under it, then the front face and the rear face. The SECOND image is the approved paint design on the same car, front and rear three-quarter views.
 Repaint the first image with that design: {look}. Match the second image's colours, graphics and character as closely as possible and put every graphic on the same panel of the body.
 Rules: keep the sheet's layout, scale, position and every outline, panel line, window, light, engine and grey background EXACTLY where they are, pixel for pixel. Only change the painted panels (white, light grey and dark blue-grey painted metal). The four views must agree where they meet. The top view is symmetrical left to right. FLAT, evenly lit paint colours: no reflections, no highlights, no shadows, no gradients from lighting. NO letters, NO numbers, NO words, NO logos, NO stickers and NO badges anywhere: leave those places as plain paint. Crisp vinyl-cut edges."""
 
 
+def car(skin):
+    return skin.removesuffix("2")
+
+
 def plan(cid):
-    mn, mx = BOX[cid]
+    mn, mx = BOX[car(cid)]
     L, W, H = mx[2] - mn[2], mx[0] - mn[0], mx[1] - mn[1]
     at = {"left": (GAP, GAP), "top": (GAP, H + 2 * GAP), "front": (GAP, H + W + 3 * GAP), "rear": (2 * GAP + W, H + W + 3 * GAP)}
     size = {"left": (L, H), "top": (L, W), "front": (W, H), "rear": (W, H)}
@@ -57,7 +83,7 @@ def plan(cid):
 
 
 def render(cid, v, zones=False):
-    return Image.open(f"{ORTHO}/{cid}-{v}{'-zones' if zones else ''}.png").convert("RGB")
+    return Image.open(f"{ORTHO}/{car(cid)}-{v}{'-zones' if zones else ''}.png").convert("RGB")
 
 
 def refs(cid):
@@ -67,12 +93,17 @@ def refs(cid):
     for v, (x, y) in at.items():
         w, h = size[v]
         im.paste(render(cid, v).resize((round(w * k), round(h * k)), Image.Resampling.LANCZOS), (round(x * k), round(y * k)))
+    if cid.endswith("2"):
+        # (the models' texture keeps traces of its green mock-up: grey, or they come back as paint)
+        n = np.asarray(im).astype(np.int16)
+        g = np.clip((n[..., 1] - np.maximum(n[..., 0], n[..., 2]) - 3) / 6, 0, 1)[..., None]
+        im = Image.fromarray((n * (1 - g) + n[..., 1:2] * g).astype(np.uint8))
     os.makedirs(GEN, exist_ok=True)
     im.save(f"{GEN}/{cid}-ref.png")
 
 
 def prompt(cid):
-    open(f"{GEN}/{cid}.txt", "w").write(PROMPT.format(look=LOOK[cid]))
+    open(f"{GEN}/{cid}.txt", "w").write(PROMPT2.format(look=LOOK2[car(cid)]) if cid.endswith("2") else PROMPT.format(look=LOOK[cid]))
 
 
 # ── build ──
@@ -80,7 +111,7 @@ def prompt(cid):
 SS = 2  # graphics are drawn at twice the size
 FONTS = os.path.join(ROOT, "assets/fonts")
 # repainted without the render's light (nothing to take out)
-UNLIT = {"interceptor", "pip"}
+UNLIT = {"interceptor", "pip", "vortex2", "brawler2", "freighter2", "monarch2", "hauler2", "cabbie2", "stomper2", "pip2", "glider2", "apex2"}
 
 
 def lin(a):
@@ -131,6 +162,15 @@ def shift_of(a, b):
     return at
 
 
+# roof light bars that were on the bodies when these were painted (tools/blender/car_unbar.py): z from, to, half x; the
+# paint runs on over them
+BARRED = {"interceptor": (-0.72, -0.2, 0.7), "hauler": (0.07, 0.34, 0.7)}
+
+
+def mn_z(cid):
+    return BOX[car(cid)][0][2]
+
+
 def view_art(cid, v, px):
     """One view's paint at px a metre: aligned, light taken out, everything that is no painted panel filled in."""
     at, size, side = plan(cid)
@@ -148,6 +188,11 @@ def view_art(cid, v, px):
     hard = Image.fromarray(paint)
     inner = hard.filter(ImageFilter.MinFilter(5))
     wt = np.asarray(inner, np.float32) / 255
+    if v == "top" and car(cid) in BARRED:
+        a, b, x = BARRED[car(cid)]
+        z = mn_z(cid) + np.arange(dst[0]) / px
+        off = np.abs(np.arange(dst[1]) / px - h / 2) < x
+        wt = wt * ~(((z > a) & (z < b))[None, :] & off[:, None])
     c = lin(art)
     if cid not in UNLIT:
         # the light: the white panels (zones 1 and 2) of the render it was painted on, smoothed
@@ -158,6 +203,21 @@ def view_art(cid, v, px):
         sh = fill(ref[..., None], white)[..., 0]
         sh = np.asarray(Image.fromarray((np.clip(sh, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(px * 0.03)), np.float32) / 255
         c = c * np.clip(0.8 / np.maximum(sh, 0.05), 0.85, 2.6)[..., None]
+    if cid == "hauler2":  # its reds to full strength
+        red = np.clip((c[..., 0] - np.maximum(c[..., 1], c[..., 2])) * 4, 0, 1)[..., None]
+        c = c * (1 - red) + red * np.stack([np.clip(c[..., 0] * 1.35, 0, 0.86), c[..., 1] * 0.2, c[..., 2] * 0.3], -1)
+    if cid == "pip2" and v == "top":  # the crumbs along the roof's lanes go
+        lone = (c[..., 0] > 0.35) & (c[..., 2] > 0.1) & (c[..., 1] < 0.45)
+        n = round(px * 0.035)
+        solid = Image.fromarray((lone * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.BoxBlur(n))
+        z = mn_z(cid) + np.arange(dst[0]) / px
+        roof = ((z > -1.35) & (z < 0.1))[None, :]
+        x = np.abs(np.arange(dst[1]) / px - h / 2)[:, None] < 0.68
+        dots = lone & (np.asarray(solid) < 255 * 0.3) & roof & x
+        grow = np.asarray(Image.fromarray((dots * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+        c = np.where(grow[..., None], np.array([0.03, 0.012, 0.12], np.float32), c)
+    if cid == "inferno2":
+        c = c * 1.5
     print(f"  {v}: moved {dx},{dy}")
     return Image.fromarray((np.clip(srgb(fill(c, wt)), 0, 1) * 255).astype(np.uint8))
 
@@ -167,7 +227,7 @@ _gen = {}
 
 def GENS(cid):
     if cid not in _gen:
-        raw, kept = f"{GEN}/{cid}.png", f"{ROOT}/assets/cars/{cid}/special.webp"
+        raw, kept = f"{GEN}/{cid}.png", f"{ROOT}/assets/cars/{car(cid)}/special{'2' if cid.endswith('2') else ''}.webp"
         if os.path.exists(raw):
             im = Image.open(raw).convert("RGB")
             im.resize((3072, 3072), Image.Resampling.LANCZOS).save(kept, quality=90)
@@ -187,7 +247,7 @@ class Art:
 
     def __init__(self, cid, sheet, at, px):
         self.cid, self.im, self.at, self.px = cid, sheet, at, px
-        self.mn, self.mx = BOX[cid]
+        self.mn, self.mx = BOX[car(cid)]
 
     def put(self, v, a, b, tile, turn=0):
         mn, mx, px = self.mn, self.mx, self.px
@@ -369,7 +429,7 @@ def dress(cid, a):
 
 def build(cid):
     print(cid)
-    mn, mx = BOX[cid]
+    mn, mx = BOX[car(cid)]
     L, W, H = mx[2] - mn[2], mx[0] - mn[0], mx[1] - mn[1]
     w, h = L + W + 3 * PAD, 2 * H + W + 4 * PAD
     at = {"left": (PAD, PAD), "right": (PAD, H + 2 * PAD), "top": (PAD, 2 * H + 3 * PAD), "front": (L + 2 * PAD, PAD), "rear": (L + 2 * PAD, H + 2 * PAD)}
@@ -383,7 +443,13 @@ def build(cid):
         # (the edge texels run on into the gutter)
         n = np.pad(np.asarray(t), ((e, e), (e, e), (0, 0)), mode="edge")
         im.paste(Image.fromarray(n), (x - e, y - e))
-    dress(cid, Art(cid, im, at, px))
+    words = Art(cid, im, at, px)
+    if cid.endswith("2"):
+        import specials2
+
+        specials2.dress(cid, words)
+    else:
+        dress(cid, words)
     os.makedirs(OUT, exist_ok=True)
     f = f"{OUT}/{cid}.webp"
     im.convert("RGB").save(f, quality=86, method=6)
@@ -391,6 +457,6 @@ def build(cid):
 
 
 if __name__ == "__main__":
-    what, ids = sys.argv[1], sys.argv[2:] or list(LOOK)
+    what, ids = sys.argv[1], sys.argv[2:] or [*LOOK, *(f"{c}2" for c in LOOK)]
     for c in ids:
         {"refs": refs, "prompt": prompt, "build": build}[what](c)

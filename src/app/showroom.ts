@@ -1,7 +1,7 @@
 // Showroom (showroom.html): every car on a turntable in a grid of viewports, for reviewing models, paint, liveries,
 // rims and the big-tyres cheat (and later the car select). URL: ?scheme=0..2 (paint schemes) &livery=flames|none
 // &tyres=1.5 &yaw=deg (fixed angle; default turning) &only=vortex,stomper &cols=5
-// &wings=0..1 (glide wings out) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
+// &wings=0..1 (glide wings out) &studio (the menus' reflections) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
 // when the models are loaded.
 import * as THREE from "three";
 import { CAR_IDS, carDef, carTuning, tyreRadius } from "../sim/cars.ts";
@@ -14,11 +14,15 @@ import {
   RIM_DESIGNS,
   bodyBox,
   loadCarModels,
+  leafOn,
   makeBody,
+  rimOf,
   staticWheels,
+  zonesOf,
 } from "../view/carModels.ts";
-import { loadSpecial } from "../view/specials.ts";
+import { loadSpecial, skinOf } from "../view/specials.ts";
 import { liveryFont } from "../view/liveries.ts";
+import { studioEnv } from "../view/carPaint.ts";
 import { makeWings, poseWings } from "../view/carWings.ts";
 import { TYRE_KINDS } from "../view/tyres.ts";
 
@@ -87,6 +91,7 @@ async function main(): Promise<void> {
   ): Stand => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(o.bg ?? 0x10182a);
+    if (P.has("studio")) scene.environment = studioEnv(gl, "#ff7a2a");
     const sun = new THREE.DirectionalLight(RENDER.sunColor, RENDER.sunIntensity);
     sun.position.set(-4, 8, 6);
     scene.add(sun, new THREE.HemisphereLight(RENDER.ambientSky, RENDER.ambientGround, RENDER.ambientIntensity));
@@ -104,13 +109,17 @@ async function main(): Promise<void> {
       ...staticWheels(
         id,
         CT,
-        rim,
+        rimOf(id, livery, rim),
         yc,
         P.get("tyre") === "all" ? TYRE_KINDS[i % TYRE_KINDS.length] : (P.get("tyre") ?? "stock"),
       ),
     );
     if (P.has("wings")) {
-      const wings = makeWings(z.map((n) => new THREE.Color(PALETTE[n] ?? n)));
+      const wings = makeWings(
+        zonesOf(id, { zones: z, livery, rim }).map((n) => new THREE.Color(PALETTE[n] ?? n)),
+        undefined,
+        leafOn(id, livery),
+      );
       poseWings(id, wings, Number(P.get("wings")));
       car.add(...wings);
     }
@@ -123,7 +132,11 @@ async function main(): Promise<void> {
     disc.position.y = ground - 0.01;
     scene.add(car, disc);
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    const view = VIEWS[o.view ?? P.get("view") ?? ""];
+    // (or a camera of its own: x:y:z:lookx:looky:lookz:fov in the car's frame)
+    const at = o.view ?? P.get("view") ?? "";
+    const own = at.includes(":") ? at.split(":").map(Number) : null;
+    if (own) ((own[1] -= ground), (own[4] -= ground));
+    const view = own ?? VIEWS[at];
     if (view) {
       const [px, py, pz, lx, ly, lz, fov] = view;
       cam.fov = fov;
@@ -137,7 +150,8 @@ async function main(): Promise<void> {
   };
   const stands = P.has("api") ? [] : ids.map((id, i) => stand(id, i));
   one = async (id, livery, view, paint, bg) => {
-    if (livery === "special") await loadSpecial(id);
+    const skin = skinOf(id, livery);
+    if (skin) await loadSpecial(skin);
     const s = stand(id, 0, { livery, view, paint, bg });
     gl.setViewport(0, 0, gl.domElement.width, gl.domElement.height);
     gl.setScissor(0, 0, gl.domElement.width, gl.domElement.height);

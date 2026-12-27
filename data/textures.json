@@ -1100,12 +1100,6 @@
           "barrier",
           "snow"
         ],
-        "tex2/t1": [
-          "panel_1",
-          "panel_2",
-          "panel_3",
-          "panel"
-        ],
         "tundra_c": [
           "boughs",
           "glacier",
@@ -1179,87 +1173,6 @@
           "tint": "#8090a8",
           "pbr": [
             0.5,
-            0.3
-          ]
-        },
-        "panel": {
-          "m": 4,
-          "bump": 1,
-          "rough": 0.4,
-          "emit": {
-            "hue": [
-              170,
-              200
-            ],
-            "sat": 0.35,
-            "val": 0.6
-          },
-          "glow": 0.9,
-          "vary": 0.25,
-          "var": 4,
-          "module": true,
-          "pbr": [
-            0.38,
-            0.3
-          ]
-        },
-        "panel_1": {
-          "m": 4,
-          "bump": 1,
-          "rough": 0.4,
-          "emit": {
-            "hue": [
-              170,
-              200
-            ],
-            "sat": 0.35,
-            "val": 0.6
-          },
-          "glow": 0.9,
-          "vary": 0.25,
-          "module": true,
-          "pbr": [
-            0.38,
-            0.3
-          ]
-        },
-        "panel_2": {
-          "m": 4,
-          "bump": 1,
-          "rough": 0.4,
-          "emit": {
-            "hue": [
-              170,
-              200
-            ],
-            "sat": 0.35,
-            "val": 0.6
-          },
-          "glow": 0.9,
-          "vary": 0.25,
-          "module": true,
-          "pbr": [
-            0.38,
-            0.3
-          ]
-        },
-        "panel_3": {
-          "m": 4,
-          "bump": 1,
-          "rough": 0.4,
-          "emit": {
-            "hue": [
-              170,
-              200
-            ],
-            "sat": 0.35,
-            "val": 0.6
-          },
-          "glow": 0.9,
-          "vary": 0.25,
-          "module": true,
-          "pbr": [
-            0.38,
             0.3
           ]
         },
@@ -1420,7 +1333,7 @@
           "top": "floor"
         },
         "wall": {
-          "side": "panel",
+          "side": "k_wallb",
           "top": "snow",
           "base": "barrier",
           "baseH": 1.5
@@ -1435,7 +1348,7 @@
         },
         "metal": {
           "top": "snow",
-          "side": "panel"
+          "side": "k_steel"
         },
         "brick": {
           "top": "boughs",
@@ -1459,7 +1372,7 @@
         },
         "struct": {
           "top": "snow",
-          "side": "panel"
+          "side": "k_cheek"
         },
         "prop": {
           "top": "snow",
@@ -1467,7 +1380,7 @@
         },
         "prop2": {
           "top": "snow",
-          "side": "panel"
+          "side": "cladding"
         },
         "rail": {
           "top": "k_steel",
@@ -1582,6 +1495,24 @@
         "drift": "snow",
         "deflector": {
           "side": "k_cheek"
+        },
+        "module": {
+          "tint": true,
+          "side": "cladding",
+          "top": "snow",
+          "under": "k_steel"
+        },
+        "modframe": "k_steel",
+        "modroof": {
+          "top": "snow",
+          "side": "k_steel",
+          "under": "k_steel"
+        },
+        "modvent": "shared/k_housing",
+        "stencil": "shared/k_paint",
+        "portal": {
+          "side": "k_basin",
+          "under": "k_basin"
         }
       }
     },
@@ -1738,17 +1669,7 @@
           "bump": 1,
           "rough": 0.75,
           "vary": 0.45,
-          "tint": "#909890",
-          "blend": [
-            [
-              "k_wallb",
-              -0.55
-            ],
-            [
-              "k_wallc",
-              -0.4
-            ]
-          ]
+          "tint": "#9c968c"
         },
         "shell": {
           "m": 8,
@@ -2040,7 +1961,11 @@
           "tint": true
         },
         "plinth/trim": "shared/k_pedestal",
-        "cove": "k_rim",
+        "bowl": {
+          "top": "panel",
+          "side": "panel",
+          "under": "panel"
+        },
         "coping": "k_rim",
         "rib": "k_cheek",
         "railing": "k_rail",
@@ -2186,6 +2111,33 @@
           "glow": 0.35
         },
         "brick_5": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "wh_1": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "wh_2": {
+          "m": 4,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.3,
+          "tint": "#d8ccc8",
+          "gain": 1.5,
+          "glow": 0.35
+        },
+        "wh_door": {
           "m": 4,
           "bump": 1,
           "rough": 0.8,
@@ -2842,6 +2794,24 @@
         "deflector": {
           "side": "k_bed",
           "under": "k_bed"
+        },
+        "tenement": {
+          "side": "brick",
+          "top": "felt",
+          "tint": true,
+          "kind": 1
+        },
+        "gable": {
+          "side": "brick",
+          "top": "felt",
+          "tint": true,
+          "kind": 2
+        },
+        "warehouse": {
+          "side": "brick",
+          "top": "felt",
+          "tint": true,
+          "kind": 3
         }
       }
     },
@@ -3352,50 +3322,6 @@
           ]
         },
         {
-          "layer": "tactile",
-          "rect": [
-            -9,
-            64,
-            9,
-            65.2
-          ]
-        },
-        {
-          "layer": "tactile",
-          "rect": [
-            -9,
-            -65.2,
-            9,
-            -64
-          ]
-        },
-        {
-          "layer": "tactile",
-          "rect": [
-            -9,
-            38.8,
-            9,
-            40
-          ],
-          "y": [
-            4.5,
-            5.5
-          ]
-        },
-        {
-          "layer": "tactile",
-          "rect": [
-            -9,
-            -40,
-            9,
-            -38.8
-          ],
-          "y": [
-            4.5,
-            5.5
-          ]
-        },
-        {
           "layer": "carpark",
           "rect": [
             -109,
@@ -3422,25 +3348,12 @@
           ]
         },
         {
-          "layer": "band",
+          "layer": "floor",
           "rect": [
-            -33,
-            -7,
-            -19,
-            7
-          ],
-          "y": [
-            4.5,
-            5.5
-          ]
-        },
-        {
-          "layer": "band",
-          "rect": [
-            23.5,
-            14,
-            40.5,
-            34
+            -41,
+            -40,
+            -15,
+            -31
           ],
           "y": [
             4.5,
@@ -3450,10 +3363,10 @@
         {
           "layer": "floor",
           "rect": [
-            12.5,
-            -32.5,
-            33.5,
-            -15.5
+            15,
+            -40,
+            41,
+            -31
           ],
           "y": [
             4.5,
@@ -3461,12 +3374,69 @@
           ]
         },
         {
-          "layer": "floor",
+          "layer": "tactile",
           "rect": [
-            -33.5,
-            -32.5,
-            -12.5,
-            -15.5
+            -10,
+            62,
+            10,
+            63.2
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -10,
+            -71.2,
+            10,
+            -70
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -10,
+            38.8,
+            10,
+            40
+          ],
+          "y": [
+            2.5,
+            3.5
+          ]
+        },
+        {
+          "layer": "tactile",
+          "rect": [
+            -10,
+            -40,
+            10,
+            -38.8
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -37,
+            -4.5,
+            -23,
+            8
+          ],
+          "y": [
+            4.5,
+            5.5
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            23,
+            -4.5,
+            37,
+            8
           ],
           "y": [
             4.5,

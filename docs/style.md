@@ -81,7 +81,8 @@ corners, away from the car; everything transient slides in and out like a lower-
   left with the gauge under it, the score tile top right beside PAUSE, the scorebug between, chips and lower-thirds
   beside the gauge, the kill feed under the score tile, on a unit of 0.95% of the height, inside the safe area. The
   on-screen controls are the HUD's own material: flat translucent ink discs with a hairline ring, Big Shoulders
-  labels, white when pressed, GAS ringed in the accent.
+  labels, white when pressed, the corner button (FIRE; GAS on CLASSIC) ringed in the accent; the stick's rim lights in
+  the accent with the gas and in red with the brake.
 - **Cheap**: every text / panel is rasterised once into one 2048 atlas canvas and blitted; numbers that tick (clock,
   ammo, hp, countdowns) are composed from cached digits. `tools/hudperf.ts` measures it, `tools/hudshots.ts` shoots
   every state (runs/hud2/).

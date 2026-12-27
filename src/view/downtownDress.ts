@@ -5,6 +5,7 @@
 //             dst x (1 + paint) so it sits in the baked light, worn by noise
 //   fittings  what carries the baked lights (data/lights.json): tube fittings on the garage ceiling, bracket lamps
 //             on the building fronts, the lenses of the street lamps
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { dressing } from "./assets.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
@@ -12,6 +13,7 @@ import { cones, HASH_GLSL } from "./env/kit.ts";
 import { envMat } from "./env/envTex.ts";
 import { downtownTowerRoofs } from "./env/downtown.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
+import { WALL_BUILDINGS, wallAt, wallLamps } from "../sim/arenas/downtownWall.ts";
 import type { Arena } from "../sim/arena.ts";
 
 const CELLS = 4;
@@ -166,6 +168,8 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
         document.fonts.add(f);
         drawAtlas(cv, "DowntownBS");
         atlas.needsUpdate = true;
+        drawSigns("DowntownBS");
+        signAtlas.needsUpdate = true;
       })
       .catch(() => undefined),
   );
@@ -331,13 +335,73 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   mark(-57, 8, -96, 17, 17, 0, "ring", yellow);
   mark(-57, 8, -96, 9, 9, 0, "X", yellow);
 
-  const paintMesh = new THREE.Mesh(
-    paint.geometry(),
+  // the signs painted on the street wall's gables, in the same worn paint
+  const signs = WALL_BUILDINGS.filter((q) => q.sign);
+  const scv = document.createElement("canvas");
+  const drawSigns = (font: string) => {
+    const W = 512,
+      H = 384;
+    scv.width = W * 2;
+    scv.height = H * 2;
+    const g = scv.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    signs.forEach((q, i) => {
+      g.save();
+      g.translate((i % 2) * W + W / 2, Math.floor(i / 2) * H + H / 2);
+      const words = q.sign![0].split(" ");
+      const fit = (t: string, y: number, px: number, w: number) => {
+        g.font = `900 ${px}px ${font}`;
+        g.save();
+        g.translate(0, y);
+        g.scale(Math.min(1.6, w / Math.max(1, g.measureText(t).width)), 1);
+        g.fillText(t, 0, 0);
+        g.restore();
+      };
+      g.lineWidth = 7;
+      g.strokeStyle = "#fff";
+      g.strokeRect(-W / 2 + 14, -H / 2 + 14, W - 28, H - 28);
+      if (words.length > 1) {
+        fit(words[0], -88, 150, 420);
+        fit(words[1], 48, 150, 420);
+      } else fit(words[0], -26, 230, 430);
+      fit(q.sign![1], 146, 44, 420);
+      g.restore();
+    });
+  };
+  drawSigns("sans-serif");
+  const signAtlas = new THREE.CanvasTexture(scv);
+  signAtlas.anisotropy = 8;
+  const signPaint = new Quads();
+  signs.forEach((q, i) => {
+    const w = q.b - q.a - 4,
+      h = w * 0.75;
+    const [x, z] = wallAt(q.side, (q.a + q.b) / 2, 0.02);
+    const s = q.side === "w" ? -1 : 1;
+    signPaint.add([x, q.n * 4 - 1 - h / 2, z], [0, 0, (s * w) / 2], [0, h / 2, 0], "solid", white, K * 0.8);
+    // (its own cell of the signs' sheet)
+    const uv = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+      [1, 1],
+      [0, 1],
+    ];
+    uv.forEach(([a, b], k) => {
+      const at = signPaint.uv.length - 12 + k * 2;
+      signPaint.uv[at] = ((i % 2) + a) / 2;
+      signPaint.uv[at + 1] = 1 - (Math.floor(i / 2) + 1 - b) / 2;
+    });
+  });
+
+  const painted = (tex: THREE.Texture) =>
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
+      uniforms: { map: { value: tex }, fogDensity: { value: fogDensity } },
       vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW; void main(){ vUv = uv; vC = color;
       vW = position.xz; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW;
+      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -356,8 +420,12 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
       polygonOffset: true,
       polygonOffsetFactor: -3,
       polygonOffsetUnits: -3,
-    }),
-  );
+    });
+  const signMesh = new THREE.Mesh(signPaint.geometry(), painted(signAtlas));
+  signMesh.renderOrder = 2;
+  signMesh.matrixAutoUpdate = false;
+  root.add(signMesh);
+  const paintMesh = new THREE.Mesh(paint.geometry(), painted(atlas));
   paintMesh.renderOrder = 2;
   paintMesh.matrixAutoUpdate = false;
   root.add(paintMesh);
@@ -402,6 +470,17 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
       box(sx * 65.38, y + 2.85, z, 0.16, 0.3, 0.42, steel, 0.6);
       box(sx * 65.24, y + 2.83, z, 0.14, 0.2, 0.32, lin("#ffd9a8"), sx < 0 ? 4.5 : 3.2);
     }
+  // the street wall's door lamps: a bracket, a shade, a lens
+  for (const { q, u, y } of wallLamps()) {
+    const along = q.side === "n" || q.side === "s";
+    const at = (d: number, dy: number, w: number, h: number, t: number, c: THREE.Color, k: number) => {
+      const [x, z] = wallAt(q.side, u, d);
+      box(x, y + dy, z, along ? w : t, h, along ? t : w, c, k);
+    };
+    at(0.3, 0.3, 0.06, 0.06, 0.7, steel, 0.6);
+    at(0.62, 0.22, 0.44, 0.14, 0.44, steel, 0.6);
+    at(0.62, 0.13, 0.34, 0.05, 0.34, lin("#ffcf98"), 4);
+  }
   // the street lamps' lenses (the arena's lamp posts, src/sim/arenas/battle.ts: heads 1.8 m out from the fronts)
   for (const sx of [-1, 1])
     for (const [z, y] of STREET_LAMPS) box(sx * 40.9, y + 6.6, z, 0.74, 0.06, 0.34, lin("#ffa24a"), 4.5);

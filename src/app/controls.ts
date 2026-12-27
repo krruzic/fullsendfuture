@@ -189,7 +189,7 @@ export class Controls {
       shiftDown,
     };
     return p.family === "touch" && this.touch
-      ? this.touch.drive.apply(cmd, p.held, this.touch.opts, shiftUp || shiftDown)
+      ? this.touch.drive.apply(cmd, p.held, this.touch.opts, shiftUp || shiftDown, this.touch.body)
       : cmd;
   }
 }

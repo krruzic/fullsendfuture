@@ -29,7 +29,7 @@ import {
 import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 
 const HX = 124,
-  HZ = 84;
+  HZ = 92;
 const LAKE = { x: 255, z: -20, rx: 85, rz: 125 };
 const LODGE = { x: -200, z: 70 };
 const LIFT = { a: [-175, 0, -30] as V3, b: [-470, 0, -200] as V3 };
@@ -301,22 +301,23 @@ export function tundra(c: EnvCtx): Surround {
   }
   root.add(...b.meshes(envMaterial(c.air, c.time)));
   // the arena's own lamps glowing in the cold air (data/lights.json: every baked lamp gets a halo in its colour),
-  // warning beacons blinking on the barrier runs, the mast and the bank frames, the mast floods' cone
+  // warning beacons blinking on the mast and the bank frames, the mast floods' cone
   const hall = (lightsJson.tundra as unknown as { lamps: { p: V3; color: string; power: number }[] }).lamps;
   hall.forEach((L, i) => {
+    // (the modules' windows are no point lights)
+    if (L.p[1] === 5.4) return;
     const y = L.p[1];
-    const beacon = y === 1.4 || y === 3,
-      mast = y > 20,
-      small = y === -0.6;
+    const mast = y > 20,
+      // (the rim's: a halo on every one, kept small)
+      small = y === 1;
     if (c.lite && small && i % 2) return;
     lights.push({
-      p0: [L.p[0], y + (beacon ? -0.35 : 0), L.p[2]],
+      p0: [L.p[0], small ? 0.15 : y, L.p[2]],
       col: mul(lin(L.color), mast ? 1.6 : small ? 0.45 : 0.6),
-      size: mast ? 5 : small ? 1.2 : beacon ? 1.2 : 1.7,
-      ...(beacon ? { blink: 0.7, duty: 0.4, phase: i * 0.37 } : {}),
+      size: mast ? 5 : small ? 1.2 : 1.7,
     });
   });
-  lights.push({ p0: [-88, 23.9, 52], col: [3.2, 0.12, 0.06], size: 2.2, blink: 0.55, duty: 0.35 });
+  lights.push({ p0: [-88, 23.9, 60], col: [3.2, 0.12, 0.06], size: 2.2, blink: 0.55, duty: 0.35 });
   // the yard's beacons (src/sim/arenas/tundraYard.ts): the rig's crown, the weather mast
   lights.push({
     p0: [TUNDRA_YARD.rig[0], 25.1, TUNDRA_YARD.rig[1]],
@@ -330,7 +331,7 @@ export function tundra(c: EnvCtx): Surround {
     lights.push({ p0: [x, h + 0.15, z], col: [3.2, 0.12, 0.06], size: 1.6, blink: 0.55, duty: 0.35, phase: 0.25 });
   for (const sz of [-1, 1])
     for (let x = -124; x <= 124; x += 62)
-      lights.push({ p0: [x, 30.7, sz * 96.5], col: [2.4, 0.1, 0.05], size: 1.5, blink: 0.4, duty: 0.6, phase: 0.2 });
+      lights.push({ p0: [x, 30.7, sz * 104.5], col: [2.4, 0.1, 0.05], size: 1.5, blink: 0.4, duty: 0.6, phase: 0.2 });
   // the light banks' throw in the snowy air: one leaning cone per bay, from the frame down to where its spot lands
   // (data/lights.json `spots`), and the rig's soffit lamps
   const spots = (lightsJson.tundra as unknown as { spots: { p: V3; at: V3 }[] }).spots;
@@ -338,7 +339,7 @@ export function tundra(c: EnvCtx): Surround {
   root.add(
     cones(
       [
-        { p: [-84.5, 20.3, 52], w: 4.4, d: 0.8, h: 20.3, spread: 9, col: mul(lin("#ffc27a"), c.lite ? 0.05 : 0.07) },
+        { p: [-84.5, 20.3, 60], w: 4.4, d: 0.8, h: 20.3, spread: 9, col: mul(lin("#ffc27a"), c.lite ? 0.05 : 0.07) },
         ...spots
           .filter((_, i) => !c.lite || i % 2 === 0)
           .map((S) => ({

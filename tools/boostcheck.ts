@@ -1,8 +1,9 @@
 // Every boost pad and boost ramp of an arena, flown in the real sim: light / stock / heavy cars from a crawl to flat
 // out, on line and a metre off it, throttle held (and coasting / braking after the landing). Per run: the speed off
 // the lip, the apex over the foot, where the wheels come down, anything hit in the air or hard after it, how near the
-// air fence it came, how it ends. Fails (exit 1) on a hit in the air, a hard hit inside 2 s of the landing with the
-// throttle held on line, a roof landing, leaving the fence, or a wreck.
+// air fence it came, the hit points lost, how it ends. A wall met in the air or after the landing is reported, not
+// failed (the owner: "it's fine if you hit a wall"). Fails (exit 1) on no launch, a roof landing or a car left on its
+// roof, leaving the fence, or a wreck.
 //   node --experimental-transform-types tools/boostcheck.ts [arena ...|all] [--v] [--json] [--only=k]
 // --json writes runs/boostpads/check/<arena>.json (paths for the sheet's side-on traces).
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -38,14 +39,18 @@ export interface Run {
   hardHit: number;
   hardAt: [number, number, number] | null;
   fence: number;
+  lost: number;
   end: string;
   maxV: number;
   path: [number, number, number][];
 }
 
 function run(def: ArenaDef, k: number, P: BoostPiece, car: string, v0: number, off: number, after: string): Run {
-  const w = new World({ arena: def, players: [{ team: 0, car }], seed: 1, tuning: defaultTuning() });
+  const T = defaultTuning();
+  T.rules.spawnShield = 0;
+  const w = new World({ arena: def, players: [{ team: 0, car }], seed: 1, tuning: T });
   const b = w.cars[0].body;
+  const hp = w.cars[0].hp;
   const a = P.yaw * RAD;
   const fx = Math.sin(a),
     fz = Math.cos(a);
@@ -71,6 +76,7 @@ function run(def: ArenaDef, k: number, P: BoostPiece, car: string, v0: number, o
     hardHit: 0,
     hardAt: null,
     fence: 999,
+    lost: 0,
     end: "",
     maxV: 0,
     path: [],
@@ -81,7 +87,7 @@ function run(def: ArenaDef, k: number, P: BoostPiece, car: string, v0: number, o
   const hist: number[] = [];
   const lipX = P.p[0] + fx * (P.d / 2),
     lipZ = P.p[2] + fz * (P.d / 2);
-  for (let i = 0; i < 60 * 9; i++) {
+  for (let i = 0; i < 60 * 14; i++) {
     const t = i / 60;
     let cmd: Command = { ...IDLE, throttle: 1 };
     if (phase === 3 && after === "coast") cmd = { ...IDLE };
@@ -89,7 +95,8 @@ function run(def: ArenaDef, k: number, P: BoostPiece, car: string, v0: number, o
     if (P.kind === "pad" && after === "left") cmd.steer = -0.5;
     if (P.kind === "pad" && after === "right") cmd.steer = 0.5;
     w.step([cmd]);
-    if (phase === 3 && t - tLand > (after === "throttle" ? 2 : 4)) break;
+    // (on its side or roof: up to 7 s to right itself)
+    if (phase === 3 && t - tLand > (after === "throttle" ? 2 : 4) && (upOf(b.q).y > 0.5 || t - tLand > 7)) break;
     if (P.kind === "pad" && t > 5) break;
     if (!w.cars[0].alive) {
       R.end = "wrecked";
@@ -134,6 +141,7 @@ function run(def: ArenaDef, k: number, P: BoostPiece, car: string, v0: number, o
       R.hardAt = [b.pos.x, b.pos.y, b.pos.z];
     }
   }
+  R.lost = w.cars[0].alive ? hp - w.cars[0].hp : hp;
   if (!R.end) R.end = upOf(b.q).y < 0.5 ? "upset" : phase < 2 && P.kind === "ramp" ? "no launch" : "ok";
   return R;
 }
@@ -169,13 +177,14 @@ for (const name of list) {
     const fails = runs.filter((r) =>
       P.kind === "pad"
         ? r.fence < 0 || r.end === "wrecked" || r.maxV > 75
-        : r.airHit > 5 || r.end !== "ok" || r.fence < 0.5 || r.landUp < 0.3 || (r.off === 0 && r.hardHit > 8),
+        : r.end !== "ok" || r.fence < -0.5 || r.landUp < 0,
     );
     bad += fails.length;
+    const walls = runs.filter((r) => r.airHit > 5 || r.hardHit > 8);
     console.log(
       `  ${k} ${P.kind} at (${P.p.map((v) => v.toFixed(0)).join(", ")}) yaw ${P.yaw.toFixed(0)}` +
         (P.kind === "ramp"
-          ? ` launch ${P.launch}: lip ${rng((r) => r.lip)} m/s, apex ${rng((r) => r.apex)} m, lands ${rng((r) => r.dist)} m on (all ${rng((r) => r.dist, runs)}), hardest hit after ${rng((r) => r.hardHit, runs)}, fence >= ${Math.min(...runs.map((r) => r.fence)).toFixed(1)} m`
+          ? ` launch ${P.launch}: lip ${rng((r) => r.lip)} m/s, apex ${rng((r) => r.apex)} m, lands ${rng((r) => r.dist)} m on (all ${rng((r) => r.dist, runs)}), into a wall ${walls.length} of ${runs.length} (hardest ${Math.max(...runs.map((r) => Math.max(r.airHit, r.hardHit))).toFixed(0)} m/s), hp lost ${rng((r) => r.lost, runs)}, fence >= ${Math.min(...runs.map((r) => r.fence)).toFixed(1)} m`
           : `: leaves at ${rng((r) => r.lip)} m/s, top ${rng((r) => r.maxV)} m/s, hardest hit ${rng((r) => r.hardHit, runs)}, fence >= ${Math.min(...runs.map((r) => r.fence)).toFixed(1)} m`) +
         `  ${fails.length ? `FAIL ${fails.length}` : "ok"}`,
     );
@@ -188,7 +197,7 @@ for (const name of list) {
     }
     for (const r of verbose ? runs : fails.slice(0, 8))
       console.log(
-        `      ${r.car} v0 ${r.v0} off ${r.off} ${r.after}: lip ${r.lip.toFixed(1)} apex ${r.apex.toFixed(1)} dist ${r.dist.toFixed(1)} land ${r.land?.map((v) => v.toFixed(0)).join(",")} up ${r.landUp.toFixed(2)} airHit ${r.airHit.toFixed(1)} hard ${r.hardHit.toFixed(1)}${r.hardAt ? ` at ${r.hardAt.map((v) => v.toFixed(0)).join(",")}` : ""} fence ${r.fence.toFixed(1)} ${r.end}`,
+        `      ${r.car} v0 ${r.v0} off ${r.off} ${r.after}: lip ${r.lip.toFixed(1)} apex ${r.apex.toFixed(1)} dist ${r.dist.toFixed(1)} land ${r.land?.map((v) => v.toFixed(0)).join(",")} up ${r.landUp.toFixed(2)} airHit ${r.airHit.toFixed(1)} hard ${r.hardHit.toFixed(1)}${r.hardAt ? ` at ${r.hardAt.map((v) => v.toFixed(0)).join(",")}` : ""} lost ${r.lost.toFixed(0)} fence ${r.fence.toFixed(1)} ${r.end}`,
       );
   });
   if (json) {

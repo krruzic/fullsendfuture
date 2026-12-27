@@ -10,6 +10,7 @@
 //            pole board beside the station, the sponsor board on the catwalk
 import * as THREE from "three";
 import { dressing } from "./assets.ts";
+import { RAW } from "./caps.ts";
 import { loadImage } from "./images.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import type { Arena } from "../sim/arena.ts";
@@ -236,8 +237,8 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   mark(-40, 25.5, 5.4, 2.6, 0, "FUEL", white);
   // the construction site: hazard hatching round the scaffold
   for (const s of [-1, 1]) {
-    mark(0, 39 + s * 11.6, 23.2, 0.8, 0, "hatch", yellow, [14, 1]);
-    mark(s * 11.2, 39, 0.8, 22.4, 0, "hatch", yellow, [1, 14]);
+    mark(0, 39 + s * 11.6, 24.6, 0.8, 0, "hatch", yellow, [14, 1]);
+    mark(s * 11.9, 39, 0.8, 22.4, 0, "hatch", yellow, [1, 14]);
   }
   // the alley between the NE warehouses
   mark(53, 26.6, 7.2, 0.4, 0, "solid", white);
@@ -332,7 +333,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   const vsh = `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW; void main(){
     vUv = uv; vC = color; vW = position.xz;
     vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-  const NOISE = `float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  const NOISE = `${RAW}float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }`;
   const blend = {
@@ -573,9 +574,9 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     { p: [-40, 6.06, 49.01], yaw: 0, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
     { p: [-55.01, 6.06, 40], yaw: 270, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
     { p: [-24.99, 6.06, 40], yaw: 90, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
-    // the pole board beside the station (billboardTower(10, 8, 4) at -66, 20, turned 45): its face and its back
-    { p: [-66, 10, 20], yaw: 225, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
-    { p: [-66 + 0.66 * s45, 10, 20 + 0.66 * s45], yaw: 45, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
+    // the pole board beside the station (billboardTower(10, 8, 4) at -56, 60, turned 45): its face and its back
+    { p: [-56, 10, 60], yaw: 225, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
+    { p: [-56 + 0.66 * s45, 10, 60 + 0.66 * s45], yaw: 45, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
     // the catwalk's board (box 14 x 6 x 0.4 at 18, 22, 59.2)
     { p: [18, 19, 58.99], yaw: 180, w: 14, h: 6, draw: ad, lit: dim, emit: 1.4 },
     { p: [18, 19, 59.41], yaw: 0, w: 14, h: 6, draw: ad, lit: dim, emit: 1.4 },

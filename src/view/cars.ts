@@ -2,25 +2,39 @@
 // placed on the sim's struts every frame (compression, steer, spin, the tyre radius incl. the big-tyres cheat).
 // Wheels are their own objects: a wheel the sim knocks off (wheels.lost) flies away as debris, and when a car blows
 // up its four wheels are flung and the burnt hulk tumbles until the respawn. Wings slide out of the flanks and swing open (src/view/carWings.ts); a blob
-// shadow; a shield bubble; the held weapon on the roof (src/view/weapons.ts), flung with the wheels when the car
-// blows up. Invisible cars are hidden from everyone else's views (setViewer).
+// shadow; with teams on, an underglow in the team's colour (src/view/underglow.ts); the held weapon on the roof
+// (src/view/weapons.ts), flung with the wheels when the car blows up. An invisible car is hidden from everyone else's
+// views and a ghost in its driver's (setViewer, src/view/ghost.ts).
 import * as THREE from "three";
 import type { Car, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { carDef, tyreRadius } from "../sim/cars.ts";
-import { Arms, loadCarModels as loadBodies, makeBody, PALETTE, rimCell, zonesOf, type Paint } from "./carModels.ts";
+import {
+  Arms,
+  loadCarModels as loadBodies,
+  makeBody,
+  PALETTE,
+  leafOn,
+  rimCell,
+  rimOf,
+  zonesOf,
+  type Paint,
+} from "./carModels.ts";
 import { loadWeaponModels, RoofWeapon } from "./weapons.ts";
-import { makeWings, poseWings } from "./carWings.ts";
+import { makeWings, poseWings, wingMatrix } from "./carWings.ts";
+import { fitEllipsoid, hull, pushPoints, type Fit } from "./shieldFit.ts";
 import { wheelSpin } from "./tyres.ts";
 import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
 import { CarLamps } from "./carLamps.ts";
 import { rnd } from "./rand.ts";
-import { loadSpecial, underglow, type SpecialLights } from "./specials.ts";
+import { loadSpecial, type SpecialLights } from "./specials.ts";
+import { footprint, Underglow } from "./underglow.ts";
+import { GHOST, type Ghost } from "./ghost.ts";
 import { RENDER } from "./renderer.ts";
 import { GFX } from "./gfx/settings.ts";
 
-/** Car bodies, wheels and the roof weapons; `specials`: the cars whose special skin is worn. */
+/** Car bodies, wheels and the roof weapons; `specials`: the special skins worn (src/view/specials.ts). */
 export async function loadCarModels(ids?: readonly string[], specials: readonly string[] = []): Promise<void> {
   await Promise.all([
     loadBodies(undefined, ids),
@@ -52,9 +66,14 @@ export interface CarView {
   body: THREE.Mesh;
   wheels: WheelView[];
   wings: THREE.Mesh[];
-  shield: THREE.Mesh;
   shadow: THREE.Mesh;
   shadowOn: boolean;
+  /** The contact shadow's strength: under the solid car, and under its own driver's ghost (which has no live one). */
+  shadowK: [number, number];
+  /** Teams only. */
+  under: Underglow | null;
+  /** How see-through its driver sees it (0..1): the invisibility, eased in and out. */
+  ghost: number;
   lamps: CarLamps;
   alive: boolean;
   /** Burnt hulk after an explosion (view-only physics). */
@@ -97,6 +116,8 @@ const X = new THREE.Vector3(1, 0, 0),
 const HALF = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI);
 const turn = new THREE.Quaternion();
 const rand = (a: number, b: number) => a + rnd() * (b - a);
+/** Seconds a car takes to turn into its driver's ghost, and back. */
+const FADE = 0.3;
 
 export class CarViews {
   views: CarView[] = [];
@@ -114,6 +135,7 @@ export class CarViews {
     world.cars.forEach((car, i) => this.views.push(this.make(car, paints[i % paints.length])));
     RoofWeapon.shareCowls(this.views.map((v) => v.weapon));
     const wheels = new WheelBatches(this.wheelParts);
+    wheels.root.userData.wheels = true;
     this.root.add(wheels.root);
     this.root.userData.beforeView = (cam: THREE.Camera, i: number) => wheels.beforeView(cam, i);
   }
@@ -133,7 +155,7 @@ export class CarViews {
     );
     root.add(weapon.root);
     weapon.seat(body);
-    const { cell, tint } = rimCell(paint.rim);
+    const { cell, tint } = rimCell(rimOf(car.model, paint.livery, paint.rim));
     const wheelsSpin = { blur: 0, k: 1 };
     const wheels: WheelView[] = car.body.wheels.map((sw) => {
       const mesh = new THREE.Object3D();
@@ -154,22 +176,9 @@ export class CarViews {
     const wings = makeWings(
       zones.map((z) => new THREE.Color(PALETTE[z] ?? z)),
       bu,
+      leafOn(car.model, paint.livery),
     );
     root.add(...wings);
-    const shield = new THREE.Mesh(
-      new THREE.SphereGeometry(3.1, 20, 12),
-      new THREE.MeshBasicMaterial({
-        color: 0x4aa0ff,
-        transparent: true,
-        opacity: 0.22,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        fog: false,
-      }),
-    );
-    shield.scale.set(0.75, 0.55, 1);
-    shield.visible = false;
-    root.add(shield);
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 8),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
@@ -180,15 +189,23 @@ export class CarViews {
     const lamps = new CarLamps({ min: bu.uBoxMin.value, max: bu.uBoxMax.value });
     body.add(lamps.lamps);
     shadow.add(lamps.pool);
-    if (paint.livery === "special") shadow.add(underglow(RENDER.playerColors[car.team % RENDER.playerColors.length]));
+    const under = this.T.rules.teams
+      ? new Underglow(
+          RENDER.playerColors[car.team % RENDER.playerColors.length],
+          footprint(car.model, car.T, { min: bu.uBoxMin.value, max: bu.uBoxMax.value }),
+        )
+      : null;
+    if (under) this.root.add(under.mesh);
     return {
       root,
       body,
       wheels,
       wings,
-      shield,
       shadow,
       shadowOn: false,
+      shadowK: [0, 0],
+      under,
+      ghost: 0,
       lamps,
       alive: true,
       hulk: null,
@@ -280,9 +297,9 @@ export class CarViews {
       v.lamps.lamps.visible = car.alive;
       v.lights?.update(dt, this.alarm(world, car), car.alive);
       if (!car.alive) {
-        v.shadow.visible = false;
+        v.shadow.visible = v.shadowOn = false;
+        v.ghost = 0;
         v.wings.forEach((m) => (m.visible = false));
-        v.shield.visible = false;
         if (v.hulk) this.tumble(v.root, v.hulk, dt, 0.7);
         if (v.weaponOff) this.tumble(v.weapon.root, v.weaponOff, dt, 0.3);
         return;
@@ -320,8 +337,8 @@ export class CarViews {
       wheelSpin(fastest, 1 / 60, v.spin);
       poseWings(car.model, v.wings, b.wingsOpen);
       v.weapon.update(car, time, dt);
-      v.shield.visible = time < car.shieldUntil;
-      if (v.shield.visible) (v.shield.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.08 * Math.sin(time * 9);
+      const gone = world.time < car.invisUntil ? 1 : 0;
+      v.ghost += THREE.MathUtils.clamp(gone - v.ghost, -dt / FADE, dt / FADE);
       // blob shadow on whatever is under the car
       const at = v.root.position;
       const hit = world.arena.world.raycast(at, { x: 0, y: -1, z: 0 }, 40);
@@ -331,10 +348,11 @@ export class CarViews {
         v.shadow.position.set(hit.point.x, hit.point.y + 0.04, hit.point.z);
         const yaw = Math.atan2(2 * (b.q.w * b.q.y + b.q.x * b.q.z), 1 - 2 * (b.q.y * b.q.y + b.q.x * b.q.x));
         v.shadow.rotation.set(-Math.PI / 2, 0, yaw);
-        let k = Math.max(0, 1 - h / 18) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, 0.8, 4));
+        const alone = Math.max(0, 1 - h / 18) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, 0.8, 4));
         // (with live shadows only the dark under the sills is left to it, gone as soon as the car leaves the ground)
-        if (GFX.shadows) k = (GFX.ao ? 0.35 : 0.55) * (1 - THREE.MathUtils.smoothstep(h, 0.7, 2.2));
-        (v.shadow.material as THREE.MeshBasicMaterial).opacity = k;
+        const k = GFX.shadows ? (GFX.ao ? 0.35 : 0.55) * (1 - THREE.MathUtils.smoothstep(h, 0.7, 2.2)) : alone;
+        v.shadowK = [k, alone * GHOST];
+        v.under?.lay(world.arena.world, hit, h, yaw);
         v.shadow.scale.setScalar(1 + Math.max(0, h - 0.6) * 0.05);
       } else v.shadow.visible = false;
       v.shadowOn = v.shadow.visible;
@@ -407,14 +425,78 @@ export class CarViews {
     }
   }
 
-  /** Before drawing view `viewer`'s camera: invisible cars vanish for everyone but their driver. */
-  setViewer(world: World, viewer: number): void {
+  private hulls = new Map<string, number[]>();
+  private fits = new Map<string, Fit>();
+  /** The shield bubble round car i as it is now: its body, wheels and weapon, and its wings when they are out. */
+  shieldFit(i: number, wings: number): Fit {
+    const v = this.views[i],
+      car = this.world.cars[i],
+      kind = v.weapon.kind,
+      out = wings > 0.02;
+    const key = `${i} ${kind} ${out}`;
+    let fit = this.fits.get(key);
+    if (fit) return fit;
+    const part = (name: string, fill: (p: number[]) => void): number[] => {
+      let h = this.hulls.get(name);
+      if (!h) {
+        const p: number[] = [];
+        fill(p);
+        this.hulls.set(name, (h = p.length ? hull(p) : p));
+      }
+      return h;
+    };
+    const P = [
+      ...part(`${i} body`, (p) => {
+        // (with what a special skin puts on the roof)
+        const add = (o: THREE.Object3D, m: THREE.Matrix4): void => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh && !(mesh.material as THREE.Material).transparent) pushPoints(p, mesh.geometry, m);
+          for (const c of o.children) {
+            c.updateMatrix();
+            add(c, m.clone().multiply(c.matrix));
+          }
+        };
+        add(v.body, new THREE.Matrix4());
+        // the tyres where they rest
+        const c = car.T.car;
+        const y = c.wheelY - c.suspRest + this.T.sim.gravity / (2 * Math.PI * c.springHz) ** 2;
+        for (const front of [true, false]) {
+          const [r, w] = this.wheelSize(car, front);
+          const x = c.wheelX + (w * this.T.wheels.tyreScale) / 2;
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 6) * Math.PI;
+            p.push(x, y + r * Math.sin(a), (front ? c.wheelFront : c.wheelBack) + r * Math.cos(a));
+          }
+        }
+      }),
+      ...part(`${i} ${kind}`, (p) => v.weapon.points(p)),
+      ...(out
+        ? part(`${i} wings`, (p) =>
+            pushPoints(p, v.wings[0].geometry, wingMatrix(car.model, 1, 1, new THREE.Matrix4())),
+          )
+        : []),
+    ];
+    this.fits.set(key, (fit = fitEllipsoid(P)));
+    return fit;
+  }
+
+  /** Before drawing view `viewer`'s camera: an invisible car is left out of everyone's view but its driver's, who
+   * gets a ghost of it (returned: the renderer lays it in). */
+  setViewer(world: World, viewer: number): Ghost | null {
+    let ghost: Ghost | null = null;
     world.cars.forEach((car, i) => {
+      const v = this.views[i];
+      const own = car.id === viewer,
+        k = own ? v.ghost : 0;
+      const hide = !own && world.invisible(car);
+      v.under?.show(v.shadowOn && !hide, 1 - (1 - GHOST) * k);
       if (!car.alive) return;
-      const hide = world.invisible(car) && car.id !== viewer;
-      this.views[i].root.visible = !hide;
-      this.views[i].shadow.visible = this.views[i].shadowOn && !hide;
+      v.root.visible = !hide && k === 0;
+      v.shadow.visible = v.shadowOn && !hide;
+      (v.shadow.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.lerp(...v.shadowK, k);
+      if (k > 0) ghost = { cars: this.root, car: v.root, k };
     });
+    return ghost;
   }
 }
 

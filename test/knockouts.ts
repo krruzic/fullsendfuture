@@ -2,6 +2,7 @@
 // rule KNOCKOUTS, default on, rules.assistTime): every self-inflicted / arena death cause within the window of an
 // enemy's hit or knock is that enemy's kill (with their weapon, `forced` = the cause), no negative point; the window
 // expiring, a dead attacker, team-mates and the rule off all leave it a self-wreck; the modes' hand-offs follow.
+import { KillLog } from "../src/app/killLog.ts";
 import type { ArenaDef } from "../src/sim/arena.ts";
 import { newCarBody } from "../src/sim/car.ts";
 import { qYaw, v3 } from "../src/sim/math.ts";
@@ -76,6 +77,49 @@ const CAUSES: [string, (w: World) => void, string][] = [
 ];
 
 export function knockoutTests(test: Test, ok: Ok, eq: Eq): void {
+  test("kill log: who destroyed whom agrees with the world's kills and deaths, up to the deciding kill", () => {
+    const w = make(4, { teams: true, friendlyFire: true, kills: 99 }, [0, 0, 1, 1]);
+    const log = new KillLog();
+    const go = (f: () => void) => {
+      const n = w.events.length;
+      f();
+      log.step(w, w.events.slice(n));
+      for (let k = 0; k < 90; k++) {
+        w.step(w.cars.map(() => ({ ...IDLE })));
+        log.step(w, w.events);
+      }
+    };
+    go(() => {});
+    for (let k = 0; k < 3; k++) go(() => w.damage(w.cars[2], 9999, 0, "rocket", v3()));
+    go(() => w.damage(w.cars[1], 9999, 0, "rocket", v3()));
+    go(() => w.damage(w.cars[0], 9999, 3, "mine", v3()));
+    go(() => w.damage(w.cars[0], 9999, 2, "mine", v3()));
+    // knocked off the edge: the hitter's kill
+    go(() => {
+      w.damage(w.cars[3], 5, 1, "pea", v3());
+      w.hazard(w.cars[3], 9999, "lava");
+    });
+    for (let k = 0; k < 200; k++) w.step(w.cars.map(() => ({ ...IDLE })));
+    go(() => w.hazard(w.cars[2], 9999, "lava"));
+    go(() => (w.cars[2].body.pos = v3(0, -80, 0)));
+    go(() => w.kill(w.cars[3], 3, "wreck"));
+    eq(log.grid[0].join(), "0,1,3,0", "car 1's row, the team-mate too");
+    eq(log.grid[1][3], 1, "a knockout is the hitter's");
+    eq(log.arena.join(), "0,0,2,0", "lava and a fall are the arena's");
+    eq([...log.causes].join(), "lava,falls", "and it says which");
+    eq(log.grid[3][3], 1, "a wreck is its own");
+    w.cars.forEach((c, i) => {
+      eq(log.kills(i), c.kills, `car ${i + 1}: the row adds up to its kills`);
+      eq(log.deaths(i), c.deaths, `car ${i + 1}: the column adds up to its deaths`);
+    });
+    eq(log.nemesis(2)?.car, 0, "nemesis: the most kills");
+    eq(log.nemesis(0)?.car, 2, "a tie: the last to do it");
+    w.over = { team: 0 };
+    go(() => {});
+    go(() => w.kill(w.cars[1], 0, "rocket"));
+    eq(log.kills(0), 4, "nothing after the end counts");
+  });
+
   for (const [name, cause, forced] of CAUSES)
     test(`knockouts: ${name} soon after an enemy's hit is the hitter's kill, no negative point`, () => {
       const w = make(2);

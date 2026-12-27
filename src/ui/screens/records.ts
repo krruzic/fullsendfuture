@@ -2,20 +2,22 @@
 // backup rows), the highlighted tag's profile on the right in three pages (LB / RB): THE NUMBERS (matches, wins,
 // kills, deaths, K/D, self-wrecks, streak, air and wing time, distance, wheels, favourites, best match), WEAPONS
 // (kills, shots, hits and accuracy per weapon) and RIVALS (head-to-head against the other tags). A on a tag:
-// rename (the on-screen keyboard) or delete (asks twice). Backups: export downloads the book as JSON (and copies it
+// rename (the on-screen keyboard) or delete (asks twice). Every weapon fits (two columns); a page longer than its
+// panel (many rivals; on a phone, most pages) scrolls: right on the stick / d-pad goes into it, or a finger / wheel. Backups: export downloads the book as JSON (and copies it
 // to the clipboard); import takes a file (picker or dropped on the screen) and merges it in.
 import type { FrontEnd } from "../frontend.ts";
 import { carDef } from "../../sim/cars.ts";
 import { TagEntry } from "../../tags/entry.ts";
 import { accuracy, favourite, favouriteWeapon, kd, type TagStats } from "../../tags/stats.ts";
 import type { Tag } from "../../tags/book.ts";
-import { SIGNAL, planEl, segBar, weaponImg } from "../broadcast.ts";
-import { glyphEl, h } from "../dom.ts";
+import { SIGNAL, planEl, weaponImg } from "../broadcast.ts";
+import { h, ui } from "../dom.ts";
+import { HintBar, type Hint } from "../hints.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
 import { ARENA_IDS, ARENA_INFO, WEAPON_NAMES } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
-import { TagEntryView } from "../tagEntry.ts";
+import { TagEntryView, entryPrompts } from "../tagEntry.ts";
 
 const PAGES = ["The numbers", "Weapons", "Rivals"];
 const ACTIONS = ["Rename", "Delete", "Cancel"];
@@ -44,7 +46,16 @@ export class RecordsScreen implements Screen {
   private tabs = h("div", "rtabs");
   private body = h("div", "rbody");
   private modal = h("div", "rmodal ovl");
-  private hint = h("div", "rhint");
+  private hints = new HintBar("foot");
+  private count = h("div", "lh");
+  /** The rivals' rows (a box that scrolls on the desktop; a phone scrolls the whole profile). */
+  private vsRows = h("div", "vsrows");
+  private vsAt = h("em");
+  /** A phone's "more below" lines under the tag list and the profile. */
+  private moreL = h("div", "rmore l");
+  private moreR = h("div", "rmore");
+  /** The stick / d-pad is in the page, scrolling it. */
+  private inPage = false;
   private file = h("input", { type: "file", accept: ".json,application/json", style: "display:none" });
   private menu!: ListMenu;
   private ids: string[] = [];
@@ -60,8 +71,10 @@ export class RecordsScreen implements Screen {
       h("div", "hd", h("div", "k", "The record book"), h("div", "t", "Records")),
       this.left,
       this.prof,
+      this.moreL,
+      this.moreR,
       this.modal,
-      this.hint,
+      this.hints.el,
       this.file,
     );
     this.file.addEventListener("change", () => {
@@ -98,20 +111,100 @@ export class RecordsScreen implements Screen {
       { label: "Import backup", activate: () => this.file.click(), cls: "io" },
     );
     this.menu = new ListMenu(items, "card tags");
-    this.menu.window = 11;
+    this.menu.window = 9;
     this.menu.rowH = 64;
     this.menu.onChange = () => {
       this.act = null;
+      this.leavePage();
       this.key = "";
     };
     const at = typeof focus === "string" ? this.ids.indexOf(focus) : (focus ?? 0);
     this.menu.index = Math.max(0, Math.min(items.length - 1, at));
     this.menu.render();
-    this.left.replaceChildren(
-      h("div", "lh", `${this.ids.length} tag${this.ids.length === 1 ? "" : "s"}`),
-      this.menu.el,
-    );
+    this.left.replaceChildren(this.count, h("div", "win", this.menu.el));
     this.key = "";
+  }
+
+  private get pager(): HTMLElement {
+    return ui.phone ? this.prof : this.vsRows;
+  }
+
+  /** The page on screen is longer than its panel. */
+  private get scrolls(): boolean {
+    const p = this.pager;
+    return !!this.focusId && p.isConnected && p.scrollHeight > p.clientHeight + 2;
+  }
+
+  private leavePage(): void {
+    this.inPage = false;
+    this.prof.scrollTop = this.vsRows.scrollTop = 0;
+  }
+
+  private turn(page: number): void {
+    this.page = page;
+    this.leavePage();
+    this.key = "";
+  }
+
+  /** What is out of view, and which way. */
+  private drawMore(): void {
+    const n = this.ids.length;
+    const w = this.menu.window;
+    const at = this.menu.index;
+    const long = !ui.phone && n + 3 > w;
+    const t = `${n} tag${n === 1 ? "" : "s"}${long && at < n ? ` · ${at + 1} of ${n}` : ""}${long ? " ▲▼" : ""}`;
+    if (this.count.textContent !== t) this.count.textContent = t;
+    const way = (e: HTMLElement) => {
+      const left = e.scrollHeight - e.clientHeight;
+      if (left <= 2) return "";
+      return e.scrollTop < left - 4 ? "▼ more" : "▲ back to the top";
+    };
+    if (ui.phone) {
+      for (const [m, e] of [
+        [this.moreL, this.left],
+        [this.moreR, this.prof],
+      ]) {
+        const s = way(e);
+        if (m.textContent !== s) m.textContent = s;
+      }
+    } else if (this.vsRows.isConnected) {
+      const rows = this.vsRows.childElementCount;
+      const rh = this.vsRows.scrollHeight / Math.max(1, rows);
+      const a = Math.round(this.vsRows.scrollTop / rh);
+      const b = Math.min(rows, a + Math.round(this.vsRows.clientHeight / rh));
+      const s = this.scrolls ? `${a + 1}–${b} of ${rows} ${a ? "▲" : ""}${b < rows ? "▼" : ""}` : "";
+      if (this.vsAt.textContent !== s) this.vsAt.textContent = s;
+    }
+    this.prof.classList.toggle("inpage", this.inPage);
+  }
+
+  private drawHints(): void {
+    const row = this.menu.index - this.ids.length;
+    const hints: Hint[] =
+      this.act !== null
+        ? [
+            ["x", "choose"],
+            ["ok", ACTIONS[this.act] === "Delete" ? (this.armed ? "really delete" : "delete") : ACTIONS[this.act]],
+            ["back", "cancel"],
+          ]
+        : this.inPage
+          ? [
+              ["y", "scroll"],
+              [["prev", "next"], "page"],
+              ["back", "back to the tags"],
+            ]
+          : row < 0
+            ? [
+                ["ok", "rename or delete"],
+                [["prev", "next"], "page"],
+                ...(this.scrolls ? [["right", "scroll the page"] as Hint] : []),
+                ["back", "back"],
+              ]
+            : [
+                ["ok", ["new tag", "save the file", "pick a file"][row]],
+                ["back", "back"],
+              ];
+    this.hints.set(this.fe, hints, row === 2 ? "Or drop a backup file anywhere here" : "");
   }
 
   private get focusId(): string | null {
@@ -179,11 +272,10 @@ export class RecordsScreen implements Screen {
     fe.ticker.set("RECORDS", [
       "Tags keep their stats: pick yours on the car select",
       "Guests and CPU cars aren't recorded",
-      "LB / RB turn the page",
       { brand: "kronodyne" },
       "Stats by Kronodyne: engineered beyond time",
     ]);
-    this.page = 0;
+    this.turn(0);
     this.act = null;
     this.entry = null;
     this.modal.classList.remove("on");
@@ -197,17 +289,10 @@ export class RecordsScreen implements Screen {
       const r =
         e.take() ??
         e.entry.update(
-          { dx: n.dx, dy: n.dy, confirm: n.confirm, back: n.back, start: !!n.pressed.pause && !n.confirm },
+          { dx: n.dx, dy: n.dy, confirm: n.confirm, back: n.back, start: n.start && !n.pressed.ok },
           uiSound,
         );
-      e.render([
-        glyphEl(fe.glyph("ok"), "A"),
-        h("span", "", "type"),
-        glyphEl(fe.glyph("back"), "B"),
-        h("span", "", "delete"),
-        glyphEl(fe.glyph("pause"), "START"),
-        h("span", "", "done"),
-      ]);
+      e.render(entryPrompts(fe, e.entry));
       if (r) {
         if ("cancel" in r) this.closeEntry();
         else if ("renamed" in r) {
@@ -220,10 +305,9 @@ export class RecordsScreen implements Screen {
       }
       return;
     }
-    if (n.pressed.prev || n.pressed.next) {
-      this.page = (this.page + (n.pressed.next ? 1 : -1) + PAGES.length) % PAGES.length;
+    if (this.focusId && (n.pressed.prev || n.pressed.next)) {
+      this.turn((this.page + (n.pressed.next ? 1 : -1) + PAGES.length) % PAGES.length);
       uiSound("change");
-      this.key = "";
     }
     if (this.act !== null) {
       if (n.back) {
@@ -241,9 +325,26 @@ export class RecordsScreen implements Screen {
       this.draw();
       return;
     }
+    if (this.inPage) {
+      if (n.back || n.dx < 0) {
+        this.leavePage();
+        uiSound("back");
+      } else if (n.dy) {
+        const p = this.pager;
+        const was = p.scrollTop;
+        p.scrollTop += n.dy * (ui.phone ? 48 : p.scrollHeight / Math.max(1, p.childElementCount));
+        if (Math.abs(p.scrollTop - was) > 1) uiSound("move");
+      }
+      return this.draw();
+    }
     if (n.back) {
       uiSound("back");
       return fe.go("main");
+    }
+    if (n.dx > 0 && this.scrolls) {
+      this.inPage = true;
+      uiSound("move");
+      return this.draw();
     }
     this.menu.input({ dx: 0, dy: n.dy, confirm: n.confirm });
     this.draw();
@@ -278,23 +379,14 @@ export class RecordsScreen implements Screen {
   }
 
   private draw(): void {
-    const fe = this.fe;
+    this.drawPage();
+    this.drawMore();
+    this.drawHints();
+  }
+
+  private drawPage(): void {
     const id = this.focusId;
     const key = JSON.stringify([id, this.page, this.act, this.armed, id ? this.book.get(id)?.name : null]);
-    const hintKey = `${fe.glyph("ok")?.label}|${fe.glyph("prev")?.label}`;
-    if (this.hint.dataset.key !== hintKey) {
-      this.hint.dataset.key = hintKey;
-      this.hint.replaceChildren(
-        glyphEl(fe.glyph("ok"), "A"),
-        h("span", "", "select"),
-        glyphEl(fe.glyph("prev"), "LB"),
-        glyphEl(fe.glyph("next"), "RB"),
-        h("span", "", "page"),
-        glyphEl(fe.glyph("back"), "B"),
-        h("span", "", "back"),
-        h("span", "drop", "Drop a backup file anywhere to import it"),
-      );
-    }
     if (key === this.key) return;
     this.key = key;
     const tag = this.book.get(id);
@@ -351,8 +443,7 @@ export class RecordsScreen implements Screen {
           h("b", "", p),
         );
         t.addEventListener("click", () => {
-          this.page = i;
-          this.key = "";
+          this.turn(i);
           this.draw();
         });
         return t;
@@ -450,36 +541,24 @@ export class RecordsScreen implements Screen {
       Object.keys(s.weapons).filter((k) => !WEAPON_ORDER.includes(k)),
     );
     if (!kinds.length) return [h("div", "pnote", "No shots fired yet.")];
-    return [
-      h(
+    const head = () =>
+      h("div", "wr wh", h("span"), ...["Weapon", "Kills", "Shots", "Hits", "Hit %"].map((t) => h("span", "", t)));
+    const row = (k: string) => {
+      const w = s.weapons[k];
+      return h(
         "div",
-        "wt",
-        h(
-          "div",
-          "wr wh",
-          h("span"),
-          h("span", "", "Weapon"),
-          h("span", "", "Kills"),
-          h("span", "", "Shots"),
-          h("span", "", "Hits"),
-          h("span", "", "Accuracy"),
-        ),
-        ...kinds.map((k) => {
-          const w = s.weapons[k];
-          const a = accuracy(w);
-          return h(
-            "div",
-            "wr",
-            k in WEAPON_NAMES ? weaponImg(k) : h("span", "noimg", k === "crash" ? "⟶" : "•"),
-            h("b", "", weaponName(k)),
-            h("span", "", String(w.kills)),
-            h("span", "", k === "crash" || k === "ram" ? "—" : String(w.shots)),
-            h("span", "", String(w.hits)),
-            h("span", "acc", w.shots ? segBar(a) : null, h("em", "", w.shots ? `${Math.round(a * 100)}%` : "—")),
-          );
-        }),
-      ),
-    ];
+        "wr",
+        k in WEAPON_NAMES ? weaponImg(k) : h("span", "noimg", k === "crash" ? "⟶" : "•"),
+        h("b", "", weaponName(k)),
+        h("span", "kl", String(w.kills)),
+        h("span", "sh", k === "crash" || k === "ram" ? "—" : String(w.shots)),
+        h("span", "ht", String(w.hits)),
+        h("span", "acc", w.shots ? `${Math.round(accuracy(w) * 100)}%` : "—"),
+      );
+    };
+    const half = Math.max(5, Math.ceil(kinds.length / 2));
+    const cols = [kinds.slice(0, half), kinds.slice(half)].filter((c) => c.length);
+    return [h("div", `wcols${half > 5 ? "" : " few"}`, ...cols.map((c) => h("div", "wt arms", head(), ...c.map(row))))];
   }
 
   private rivals(tag: Tag, s: TagStats): Node[] {
@@ -490,6 +569,20 @@ export class RecordsScreen implements Screen {
       return [h("div", "pnote", `${tag.name} hasn't met another tag yet. Guests and CPU cars don't count.`)];
     const nem = [...rows].sort((a, b) => b[1].deaths - a[1].deaths)[0];
     const prey = [...rows].sort((a, b) => b[1].kills - a[1].kills)[0];
+    this.vsRows.replaceChildren(
+      ...rows.map(([id, v]) =>
+        h(
+          "div",
+          "wr",
+          h("b", "", this.book.name(id) ?? ""),
+          h("span", "", String(v.matches)),
+          h("span", v.wins > v.losses ? "up" : v.wins < v.losses ? "down" : "", `${v.wins}–${v.losses}`),
+          h("span", "", String(v.kills)),
+          h("span", "", String(v.deaths)),
+          h("span", "", kd(v).toFixed(2)),
+        ),
+      ),
+    );
     return [
       h(
         "div",
@@ -515,27 +608,14 @@ export class RecordsScreen implements Screen {
         h(
           "div",
           "wr wh",
-          h("span", "", "Rival"),
+          h("span", "", "Rival", this.vsAt),
           h("span", "", "Met"),
           h("span", "", "W – L"),
           h("span", "", "Kills"),
           h("span", "", "Deaths"),
           h("span", "", "K / D"),
         ),
-        ...rows
-          .slice(0, 8)
-          .map(([id, v]) =>
-            h(
-              "div",
-              "wr",
-              h("b", "", this.book.name(id) ?? ""),
-              h("span", "", String(v.matches)),
-              h("span", v.wins > v.losses ? "up" : v.wins < v.losses ? "down" : "", `${v.wins} – ${v.losses}`),
-              h("span", "", String(v.kills)),
-              h("span", "", String(v.deaths)),
-              h("span", "", kd(v).toFixed(2)),
-            ),
-          ),
+        this.vsRows,
       ),
     ];
   }

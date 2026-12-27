@@ -36,6 +36,8 @@ export interface Flight {
   upMin: number;
   pitchLand: number;
   vLand: number;
+  /** Hit points lost by the end of the run. */
+  lost: number;
   path: [number, number][];
 }
 
@@ -57,8 +59,14 @@ export function fly(
     powerSpots: [[0, -100, 0]],
     powers: [],
   };
-  const w = new World({ arena, players: [{ team: 0, car }], seed: 1, tuning: tune });
+  const w = new World({
+    arena,
+    players: [{ team: 0, car }],
+    seed: 1,
+    tuning: { ...tune, rules: { ...tune.rules, spawnShield: 0 } },
+  });
   const b = w.cars[0].body;
+  const hp = w.cars[0].hp;
   for (let i = 0; i < 60; i++) w.step([IDLE]);
   const yaw = ((o.yaw ?? 0) * Math.PI) / 180;
   const d = (o.len ?? len) * Math.cos(((o.angle ?? angle) * Math.PI) / 180);
@@ -127,6 +135,7 @@ export function fly(
     upMin,
     pitchLand,
     vLand,
+    lost: w.cars[0].alive ? hp - w.cars[0].hp : hp,
     path,
   };
 }
@@ -135,7 +144,7 @@ if (import.meta.main) {
   const out: Flight[] = [];
   const f1 = (n: number) => n.toFixed(1).padStart(6);
   console.log(`ramp: launch ${launch} m/s, slope ${len} m at ${angle} deg`);
-  console.log("car        v0    lip m/s  angle   apex   dist   air s  side  upMin  pitch  vLand  lands");
+  console.log("car        v0    lip m/s  angle   apex   dist   air s  side  upMin  pitch  vLand  lost  lands");
   const cases: [number, number][] = has("off")
     ? [
         [0.5, 0],
@@ -153,7 +162,7 @@ if (import.meta.main) {
         const f = fly(car, v0, { off, yaw });
         out.push(f);
         console.log(
-          `${car.padEnd(9)}${f1(v0)}  ${f1(f.lip)} ${f1(f.lipAng)} ${f1(f.apex)} ${f1(f.dist)} ${f1(f.air)} ${f1(f.side)} ${f1(f.upMin)} ${f1(f.pitchLand)} ${f1(f.vLand)}  ${f.land}${has("off") ? `  (off ${off} m, yaw ${yaw})` : ""}`,
+          `${car.padEnd(9)}${f1(v0)}  ${f1(f.lip)} ${f1(f.lipAng)} ${f1(f.apex)} ${f1(f.dist)} ${f1(f.air)} ${f1(f.side)} ${f1(f.upMin)} ${f1(f.pitchLand)} ${f1(f.vLand)} ${f1(f.lost)}  ${f.land}${has("off") ? `  (off ${off} m, yaw ${yaw})` : ""}`,
         );
       }
   const json = arg("json", "");

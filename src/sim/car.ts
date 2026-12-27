@@ -113,6 +113,8 @@ export interface CarBody {
   hungT: number;
   /** Hops tried since it last stood clear on its wheels (each one bigger). */
   hungTries: number;
+  /** Counts down from bank.grace after the wheels last stood on a bank (no righting hop at speed). */
+  bankT: number;
   /** Wing boost: armed until used (re-armed on the ground), s of push left. */
   wingArmed: boolean;
   wingBoostT: number;
@@ -189,6 +191,7 @@ export function newCarBody(T: Tuning, pos: V3, q: Quat): CarBody {
     rightCool: 0,
     hungT: 0,
     hungTries: 0,
+    bankT: 0,
     wingArmed: true,
     wingBoostT: 0,
   };
@@ -232,6 +235,7 @@ const SURFACE_GRIP: Record<number, number> = {
   [Surface.Pad]: 1,
   [Surface.Dirt]: 0.8,
   [Surface.Launch]: 1,
+  [Surface.Bank]: 1,
 };
 
 /** Applies an impulse j (world) at world point p. */
@@ -461,8 +465,7 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
     }
   }
   if (launchSides) {
-    // a boost ramp's strip: along the slope, uphill. Any wheel on it and the drag applies (nobody leaves the lip
-    // faster than its launch speed); the push and the centring need the car's middle over the strip and travel
+    // a boost ramp's strip: along the slope, uphill. The push and the centring need the car's middle over the strip and travel
     // roughly along the arrows
     const dx = world.dirs[launchTri * 2],
       dz = world.dirs[launchTri * 2 + 1];
@@ -482,12 +485,13 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
     b.launchRide = b.launchOn && b.boostDir.y > 0.2;
     b.launchOff = b.launchRide && top - launchY < 0.7;
   } else if (b.launchOff) {
-    // the last wheel has left the wedge: the launch itself, along the slope at the launch speed (the nose dropping
+    // the last wheel has left the wedge: the launch itself, along the slope (the nose dropping
     // off the lip and the bounce over the foot had made it 17-32 degrees by car and approach)
     b.launchOff = false;
     const R = T.boost.ramp;
     if (R.scale > 0 && dot(b.vel, b.boostDir) > 0) {
-      b.launchVel = scale(b.boostDir, b.launchV * R.scale * (1 + R.carry * clamp(b.launchIn / b.launchV - 1, 0, 1)));
+      // (never slower than it is going: a fast car keeps what it brought)
+      b.launchVel = scale(b.boostDir, Math.max(launchSpeed(b, T), dot(b.vel, b.boostDir)));
       b.launchT = R.clear;
     }
   }
@@ -601,15 +605,15 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
   // the gain is accel x time on the pad: big from a crawl, ~+10 m/s at speed (Rush); boost.speed is only a cap.
   // Driven against the arrows they brake you and push you back
   if (b.boostT > 0 && b.launchV > 0) {
-    // a boost ramp: the strip brings the speed along the slope to its launch speed (a push from below it, a drag
-    // from above it: the same flight whatever the approach) and takes the sideways slide off, so the launch goes
-    // where the arrows point
+    // a boost ramp: the strip pushes the speed along the slope up to its launch speed plus a share of the approach's
+    // (never down: a faster car keeps its own) and takes the sideways slide off, so the launch goes where the arrows
+    // point. BOOST PADS off: no push, and a drag, so the bare wedge is a small hop
     b.boostT -= dt;
     const R = T.boost.ramp;
     const along = dot(b.vel, b.boostDir);
-    const want = b.launchV * R.scale * (1 + R.carry * clamp(b.launchIn / b.launchV - 1, 0, 1));
-    const dv = want - along;
-    b.vel = addScaled(b.vel, b.boostDir, clamp(dv, -R.brake * dt, (b.launchOn ? R.accel : 0) * dt));
+    const dv = launchSpeed(b, T) - along;
+    const drag = R.scale > 0 ? 0 : R.brake;
+    b.vel = addScaled(b.vel, b.boostDir, clamp(dv, -drag * dt, (b.launchOn ? R.accel : 0) * dt));
     if (b.launchOn) {
       const hl = dm.hypot(b.boostDir.x, b.boostDir.z) || 1;
       const out = { x: b.boostDir.z / hl, y: 0, z: -b.boostDir.x / hl };
@@ -627,6 +631,9 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
     const cap = b.padCap > 0 ? Math.min(T.boost.speed, b.padCap * T.boost.capScale) : T.boost.speed;
     if (along < cap) b.vel = addScaled(b.vel, b.boostDir, Math.min(T.boost.accel * dt, cap - along));
   }
+  // a bank's upper part takes off what climbs faster than its lip should throw a car
+  if (b.vel.y > T.bank.climb && b.wheels.some((w) => w.contact && w.surface === Surface.Bank && w.normal.y < 0.6))
+    b.vel.y = Math.max(T.bank.climb, b.vel.y - T.bank.brake * dt);
   // integrate
   b.vel = addScaled(b.vel, F, dt / m);
   b.w = add(b.w, scale(applyInvInertia(b.q, I, tau), dt));
@@ -651,6 +658,12 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
   b.pos = addScaled(b.pos, b.vel, dt);
   b.q = qIntegrate(b.q, b.w, dt);
   collideBody(b, world, T, I);
+}
+
+/** What a boost ramp pushes this car up to along its slope: the ramp's launch speed plus a share of the approach's. */
+function launchSpeed(b: CarBody, T: Tuning): number {
+  const R = T.boost.ramp;
+  return (b.launchV + R.carry * Math.max(0, b.launchIn)) * R.scale;
 }
 
 const WORLD_UP: V3 = { x: 0, y: 1, z: 0 };
@@ -695,7 +708,22 @@ function stability(
     // air: level toward the ground under the car once the flight is a real one; wings keep their own control
     if (free && c.airAssist > 0 && b.wingsOpen < 0.01 && b.airTime > c.airAssistDelay) {
       const hit = world.raycast(b.pos, { x: 0, y: -1, z: 0 }, 120);
-      const n = hit && hit.normal.y > 0.5 ? hit.normal : WORLD_UP;
+      const bank = !!hit && hit.surface === Surface.Bank;
+      let n = hit && (hit.normal.y > 0.5 || bank) ? hit.normal : WORLD_UP;
+      if (bank) {
+        // (the bank curves: the part it will touch is out and down, not straight under it)
+        const near = world.raycast(b.pos, norm({ x: -n.x, y: -dm.hypot(n.x, n.z), z: -n.z }), 60);
+        if (near && near.surface === Surface.Bank) n = near.normal;
+      }
+      if (bank && T.bank.yaw > 0) {
+        // over a bank: the nose follows the flight, so a car thrown off the lip comes back down it nose first
+        const v = flatten(b.vel, up);
+        if (len(v) > 3) {
+          const off = dm.atan2(dot(cross(fwdOf(b.q), v), up), dot(fwdOf(b.q), v));
+          const a = clamp(off * T.bank.yaw - wb.y * T.bank.yawDamp, -T.bank.yawMax, T.bank.yawMax);
+          b.w = addScaled(b.w, up, a * dt);
+        }
+      }
       const stick = Math.min(1, Math.abs(inp.steer) + Math.abs(inp.pitch));
       level(n, c.airAssist, c.airAssistDamp, c.airAssistMax, 1 - c.airAssistStick * stick);
     }
@@ -709,14 +737,19 @@ function stability(
     } else n = norm(n);
     const tilt = (dm.acos(clamp(dot(up, n), -1, 1)) * 180) / Math.PI;
     const dead = c.tipDeadband;
-    if (tilt > dead && tilt < c.tipAssistMaxDeg && up.y > 0) {
+    if (tilt > dead && tilt < c.tipAssistMaxDeg && (up.y > 0 || b.bankT > 0)) {
       const k = clamp((tilt - dead) / 10, 0, 1);
       level(n, c.tipAssist, c.tipAssistDamp, c.tipAssistMax, k);
     }
   }
   // righting: on the roof / side and stuck there
   const speed = len(b.vel);
-  const upset = up.y < c.rightBelow && (b.bodyContact || contacts > 0) && speed < c.rightMaxSpeed;
+  // (standing on a bank with its wheels down, however steep, is not upset)
+  let banked = 0;
+  for (const wh of b.wheels) if (wh.contact && wh.surface === Surface.Bank) banked++;
+  b.bankT = banked >= 2 ? T.bank.grace : Math.max(0, b.bankT - dt);
+  const riding = banked >= 3 || (b.bankT > 0 && speed > 4);
+  const upset = up.y < c.rightBelow && !riding && (b.bodyContact || contacts > 0) && speed < c.rightMaxSpeed;
   // (a body that rocks off the ground for a substep doesn't start the count again)
   b.upsetT = upset ? b.upsetT + dt : Math.max(0, b.upsetT - 4 * dt);
   const asked = Math.abs(inp.steer) > 0.3 || inp.throttle > 0.3 || inp.brake > 0.3;

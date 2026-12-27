@@ -16,6 +16,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { mountOf, muzzleName, WEAPON_MODELS, weaponMountOf, type Mount } from "../sim/mounts.ts";
 import { TUNING } from "../sim/tuning.ts";
 import { GLOW } from "./glow.ts";
+import { pushPoints } from "./shieldFit.ts";
 import { rpgLoad, type Car } from "../sim/world.ts";
 
 const tpls = new Map<string, THREE.Object3D>();
@@ -69,6 +70,7 @@ function material(paint: THREE.Color, glow: THREE.Color, shared?: Shared): THREE
     uGlowK: { value: 1.6 },
     uPaintK: { value: 0 },
     uBurn: { value: 0 },
+    uLift: { value: 0 },
     uLocal: shared?.uLocal ?? { value: new THREE.Color(0.25, 0.25, 0.28) },
     uRim: shared?.uRim ?? { value: new THREE.Color(0, 0, 0) },
   };
@@ -82,7 +84,7 @@ function material(paint: THREE.Color, glow: THREE.Color, shared?: Shared): THREE
         `#include <common>
         uniform sampler2D uMask;
         uniform vec3 uPaint, uGlow, uLocal, uRim;
-        uniform float uGlowK, uPaintK, uBurn;`,
+        uniform float uGlowK, uPaintK, uBurn, uLift;`,
       )
       .replace(
         "#include <map_fragment>",
@@ -109,7 +111,7 @@ function material(paint: THREE.Color, glow: THREE.Color, shared?: Shared): THREE
       )
       .replace(
         "#include <opaque_fragment>",
-        "outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (1.0 - uBurn);\n#include <opaque_fragment>",
+        "outgoingLight += uGlow * uLift * (0.04 + 5.0 * max(diffuseColor.r - 0.12, 0.0));\noutgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (1.0 - uBurn);\n#include <opaque_fragment>",
       );
   };
   m.customProgramCacheKey = () => "weapon";
@@ -315,6 +317,22 @@ export class RoofWeapon {
     if (this.mines) this.mines.userData.u.uBurn.value = k;
   }
 
+  /** Every point of the weapon on its mount, in the car's frame (for the shield's size). */
+  points(out: number[]): void {
+    const m = this.mount,
+      b = this.cur;
+    if (!m || !b) return;
+    const at = new THREE.Matrix4().makeScale(m.scale, m.scale, m.scale).setPosition(...m.at);
+    for (const [name, o] of Object.entries(b.parts)) {
+      o.updateMatrix();
+      const p = at.clone().multiply(o.matrix);
+      pushPoints(out, (o as THREE.Mesh).geometry, p);
+      // (it punches forward on a hit)
+      if (name === "ram")
+        pushPoints(out, (o as THREE.Mesh).geometry, new THREE.Matrix4().makeTranslation(0, 0, 0.35).multiply(p));
+    }
+  }
+
   private show(kind: string): void {
     if (this.cur) this.cur.root.visible = false;
     let b = this.built.get(kind);
@@ -493,10 +511,16 @@ export class RoofWeapon {
  * one mesh (one draw); null until the models are loaded. */
 export function pickupModel(kind: string, scale = 1.7): THREE.Object3D | null {
   if (!tpls.has(kind)) return null;
-  const c = glowOf(kind);
-  const paint = kind === "ram" ? new THREE.Color("#2a2e38") : new THREE.Color(c);
-  const mat = material(paint, new THREE.Color(c));
+  // (the ram's is the pickup's own colour here, not the amber of its lamps on a car)
+  const c = new THREE.Color(kind === "ram" ? TUNING.weapons.ram.color : glowOf(kind));
+  // lit edges in the pickup's colour and some of it on the whole body: dark steel reads as that weapon from afar
+  const mat = material(c.clone(), c.clone(), {
+    uLocal: { value: new THREE.Color(0.3, 0.3, 0.32).add(c.clone().multiplyScalar(0.35)) },
+    uRim: { value: c.clone().multiplyScalar(GLOW.pickupRim) },
+  });
   mat.userData.u.uGlowK.value = kind === "sonic" || kind === "invis" ? 0.9 : 1.3;
+  // (the ram's plate is flat black steel with no lamps: its hazard stripes shine, the black stays black)
+  mat.userData.u.uLift.value = kind === "ram" ? 0.6 : 0.06;
   // the mines' beam holds a mine, not the dropper: from its back that is a bare plate
   const mine = kind === "mine";
   const b = instance(mine ? "landmine" : kind, mat)!;

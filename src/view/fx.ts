@@ -17,6 +17,7 @@ import { THEMES } from "./themes.ts";
 import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
 import { FX } from "./fx/presets.ts";
 import { cloakMaterial, shieldMaterial } from "./fx/shells.ts";
+import type { Fit } from "./shieldFit.ts";
 import type { CarViews } from "./cars.ts";
 import { wingTip } from "./carWings.ts";
 import { MineViews } from "./fx/mines.ts";
@@ -27,6 +28,8 @@ import { rnd } from "./rand.ts";
 
 /** A pickup beam's height (m). */
 const BEAM_H = 34;
+/** The halo's radius up close (m). */
+const HALO_R = 1.9;
 
 /** Pickup light beams, all in one instanced draw (instance colour = the weapon colour). */
 function beamMaterial(gain: number): THREE.ShaderMaterial {
@@ -59,6 +62,43 @@ function beamMaterial(gain: number): THREE.ShaderMaterial {
         float a = (0.07 * soft + 0.12 * core) * vert * shim * near * far * gain;
         gl_FragColor = vec4(vCol, a); }`,
   });
+}
+
+/** The halo behind each floating pickup: a soft disc in a thin bright ring (weapons) or diamond (power-ups:
+ * instance scale 2), facing the camera and set back from the
+ * model, so its silhouette stands dark-on-light. It grows a little with distance to stay readable in a quarter view. */
+function haloMaterial(gain: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: { gain: { value: gain } },
+    vertexShader: `varying vec2 vP; varying vec3 vCol; varying float vNear; varying float vPower;
+      void main(){ vPower = step(1.5, instanceMatrix[1][1]); vP = position.xy; vCol = instanceColor;
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float d = length(mv.xyz);
+        vNear = smoothstep(4.0, 14.0, d);
+        mv.xyz += normalize(mv.xyz) * 1.3;
+        mv.xy += position.xy * ${HALO_R.toFixed(2)} * (1.0 + 0.2 * vPower) * mix(1.0, 1.6, smoothstep(25.0, 90.0, d));
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float gain; varying vec2 vP; varying vec3 vCol; varying float vNear; varying float vPower;
+      void main(){ float r = mix(length(vP), abs(vP.x) + abs(vP.y), vPower);
+        if (r > 1.0) discard;
+        float ring = smoothstep(0.1, 0.0, abs(r - 0.84));
+        float disc = pow(1.0 - r, 1.5);
+        gl_FragColor = vec4(vCol, (0.55 * disc + 0.6 * ring) * vNear * gain); }`,
+  });
+}
+
+/** A pickup's colour as light: hues the eye sees darker (blue, red, magenta) are lifted to the yellow's and the
+ * white's strength. */
+function lightOf(color: THREE.Color): THREE.Color {
+  const lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  return color
+    .clone()
+    .lerp(WHITE, 0.06)
+    .multiplyScalar(Math.min(2, Math.max(0.8, Math.sqrt(0.45 / Math.max(0.05, lum)))));
 }
 
 function iconGeometry(kind: string): THREE.BufferGeometry {
@@ -118,6 +158,8 @@ interface CarFx {
   shield: THREE.Mesh;
   shieldMat: THREE.ShaderMaterial;
   shieldOn: number;
+  /** The bubble's size now, on its way to the car's (weapon changes, wings). */
+  shieldFit: Fit | null;
   cloak: THREE.Mesh | null;
   repairT: number;
   spawnT: number;
@@ -145,6 +187,8 @@ const DUST: Record<string, string> = {
 };
 
 const v = new THREE.Vector3();
+/** A shield with no car to fit (nothing has attached one). */
+const SHIELD: Fit = { r: new THREE.Vector3(2.2, 1.45, 3.1), y: 0.15, z: 0 };
 const q = new THREE.Quaternion();
 const tint = new THREE.Color();
 const tint2 = new THREE.Color();
@@ -170,6 +214,8 @@ export class Fx {
   private powerViews: { icon: THREE.Object3D; acc: number }[] = [];
   private beams: THREE.InstancedMesh;
   private beamN = 0;
+  private halos: THREE.InstancedMesh;
+  private pickupCols = new Map<string, THREE.Color>();
   private mines: MineViews;
   private sonic: SonicView;
   private boom: BoomView;
@@ -215,6 +261,7 @@ export class Fx {
     this.teamCols = colors.map((c) => new THREE.Color(c));
     for (const [k, w] of Object.entries(T.weapons)) this.weaponCols.set(k, new THREE.Color(w.color));
     for (const [k, p] of Object.entries(T.powerups)) this.weaponCols.set(k, new THREE.Color(p.color));
+    for (const [k, c] of this.weaponCols) this.pickupCols.set(k, lightOf(c));
     this.weaponCols.set("car", new THREE.Color("#ffb050"));
 
     this.rocks = new THREE.InstancedMesh(
@@ -259,6 +306,15 @@ export class Fx {
     this.beams.frustumCulled = false;
     this.beams.renderOrder = 5;
     this.root.add(this.beams);
+    this.halos = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(2, 2),
+      haloMaterial(Math.sqrt(th.beams ?? 1) * GLOW.pickupHalo),
+      Math.max(1, nb),
+    );
+    this.halos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, nb) * 3), 3);
+    this.halos.frustumCulled = false;
+    this.halos.renderOrder = 5;
+    this.root.add(this.halos);
     for (const p of world.pickups) this.pickupViews.push(this.pickupView(p.kind, T.weapons[p.kind].color));
     for (const p of world.powers) this.powerViews.push(this.pickupView(p.kind, T.powerups[p.kind].color));
     this.mines = new MineViews(world, this.teamCols);
@@ -284,6 +340,7 @@ export class Fx {
         shield,
         shieldMat: mat,
         shieldOn: 0,
+        shieldFit: null,
         cloak: null,
         repairT: -10,
         spawnT: -10,
@@ -315,11 +372,10 @@ export class Fx {
     });
   }
 
-  /** Hook into the car views: the shield bubble and cloak shimmer live here now. */
+  /** Hook into the car views: the cloak shimmer sits on their bodies. */
   attach(cv: CarViews): void {
     this.carViews = cv;
     cv.views.forEach((v, i) => {
-      v.shield.removeFromParent();
       const cloak = new THREE.Mesh(v.body.geometry, cloakMaterial());
       cloak.scale.setScalar(1.02);
       cloak.visible = false;
@@ -1194,13 +1250,37 @@ export class Fx {
       if (!on) return;
       pv.icon.position.set(x, y + 0.5 + Math.sin(time * 2.5 + i) * 0.25, z);
       pv.icon.rotation.set(spin * time * 0.7, time * 1.8 + i, 0);
-      const c = this.weaponCols.get(kind) ?? WHITE;
+      const c = this.pickupCols.get(kind) ?? WHITE;
       this.tmp.position.set(x, y - 1.2, z);
       this.tmp.rotation.set(0, 0, 0);
       this.tmp.scale.setScalar(1);
       this.tmp.updateMatrix();
       this.beams.setMatrixAt(this.beamN, this.tmp.matrix);
-      this.beams.setColorAt(this.beamN++, c);
+      this.beams.setColorAt(this.beamN, c);
+      this.tmp.position.copy(pv.icon.position);
+      this.tmp.scale.setScalar(list === this.powerViews ? 2 : 1);
+      this.tmp.updateMatrix();
+      this.halos.setMatrixAt(this.beamN, this.tmp.matrix);
+      this.halos.setColorAt(this.beamN++, c);
+      // a steady ring on the floor, and one that runs out from it
+      this.livePools.put(
+        x,
+        y - 1.1,
+        z,
+        0,
+        1,
+        0,
+        1,
+        4.4,
+        0,
+        FX.ring,
+        FX.ring.tile,
+        0,
+        -1e5,
+        this.now,
+        1,
+        tint.copy(c).multiplyScalar(2 * GLOW.ring),
+      );
       this.livePools.put(
         x,
         y - 1.1,
@@ -1251,6 +1331,10 @@ export class Fx {
     this.beams.visible = this.beamN > 0;
     this.beams.instanceMatrix.needsUpdate = true;
     if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
+    this.halos.count = this.beamN;
+    this.halos.visible = this.beamN > 0;
+    this.halos.instanceMatrix.needsUpdate = true;
+    if (this.halos.instanceColor) this.halos.instanceColor.needsUpdate = true;
   }
 
   private mineDt = 0;
@@ -1319,11 +1403,26 @@ export class Fx {
       const want = car.alive && shieldT > 0 ? (shieldT < 3 ? (Math.sin(time * 30) > -0.3 ? 1 : 0.2) : 1) : 0;
       c.shieldOn += (want - c.shieldOn) * Math.min(1, dt * 10);
       c.shield.visible = c.shieldOn > 0.01;
+      if (!c.shield.visible) c.shieldFit = null;
       if (c.shield.visible) {
-        c.shield.position.set(b.pos.x, b.pos.y + 0.15, b.pos.z);
-        c.shield.quaternion.copy(q);
+        const cv = this.carViews;
+        const fit = cv?.shieldFit(i, b.wingsOpen);
+        if (fit) {
+          const f = (c.shieldFit ??= { r: fit.r.clone(), y: fit.y, z: fit.z });
+          const k = Math.min(1, dt * 14);
+          f.r.lerp(fit.r, k);
+          f.y += (fit.y - f.y) * k;
+          f.z += (fit.z - f.z) * k;
+        }
+        const f = c.shieldFit ?? SHIELD;
+        // (where the car is drawn, which is between ticks)
+        const at = cv?.views[i].root;
+        if (at) c.shield.quaternion.copy(at.quaternion);
+        else c.shield.quaternion.copy(q);
+        c.shield.position.set(0, f.y, f.z).applyQuaternion(c.shield.quaternion);
+        c.shield.position.add(at ? at.position : v.set(b.pos.x, b.pos.y, b.pos.z));
         const pop = 1 + 0.25 * Math.max(0, 1 - c.shieldOn) * Math.sin(c.shieldOn * 9);
-        c.shield.scale.set(2.2 * pop, 1.45 * pop, 3.1 * pop);
+        c.shield.scale.copy(f.r).multiplyScalar(pop);
         c.shieldMat.uniforms.uTime.value = this.now;
         c.shieldMat.uniforms.uAlpha.value = c.shieldOn;
       }

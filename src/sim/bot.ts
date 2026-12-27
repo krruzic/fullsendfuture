@@ -43,7 +43,13 @@ const WANT: Record<WeaponKind, number> = {
 
 const DOWN = { x: 0, y: -1, z: 0 };
 
-type Goal = { kind: "pickup" | "power" | "hunt" | "roam" | "flee" | "hill" | "high"; node: number; id: number };
+type Goal = {
+  kind: "pickup" | "power" | "hunt" | "roam" | "flee" | "hill" | "high";
+  node: number;
+  id: number;
+  /** An item hung in a jump line: `node` is the lip, this is what to fly through. */
+  over?: V3;
+};
 /** A round obstacle in the ground plane (another car, something it got stuck on). */
 type Disc = { x: number; z: number; r: number };
 /** Driving, or one of the ways out of a stuck spot (see `unstick`). */
@@ -176,7 +182,7 @@ export class Bot {
     // air: wings, glide pitch, bank toward the goal
     const high = down === 0 && b.airTime > 0.15 && !w.arena.world.raycast(b.pos, DOWN, 2.2);
     // off a boost ramp: its flight is the route (wings carried it 6 m over the pickup it was launched at)
-    if (b.launchT > 0) this.rampAir = w.time + 4;
+    if (b.launchT > 0) this.rampAir = w.time + 5;
     if (down >= 2 && b.launchT <= 0 && b.airTime <= 0) this.rampAir = Math.min(this.rampAir, w.time);
     if (high && w.time < this.rampAir) {
       cmd.throttle = 1;
@@ -312,10 +318,14 @@ export class Bot {
     // the outline along this heading: the nose / tail or a side
     const ext = this.halfL * Math.abs(c) + this.halfW * Math.abs(s);
     let best = max;
-    // a pit (no floor within 12 m) a couple of metres on counts as a wall there
+    // a pit (no floor within 12 m) a couple of metres on counts as a wall there (all the way, off the graph)
     const step = Math.min(max, 2.5);
-    const edge = { x: b.pos.x + dx * (ext + step), y: b.pos.y + 0.5, z: b.pos.z + dz * (ext + step) };
-    if (!w.arena.world.raycast(edge, DOWN, 12)) best = Math.min(best, step - 1);
+    for (let d = step; d <= (this.direct ? max : step); d += 2.5) {
+      const edge = { x: b.pos.x + dx * (ext + d), y: b.pos.y + 0.5, z: b.pos.z + dz * (ext + d) };
+      if (w.arena.world.raycast(edge, DOWN, 12)) continue;
+      best = Math.min(best, d - 1);
+      break;
+    }
     for (const side of [0, -1, 1, 2]) {
       // (2: the middle again at roof height, for overhangs)
       const y = side === 2 ? b.pos.y + 0.2 : b.pos.y - BUMPER;
@@ -592,16 +602,20 @@ export class Bot {
           if (gain < 0.25) continue;
           want = gain;
         }
-        const node = nav.nearest(pk.pos, 1.6, 1);
-        consider({ kind: "pickup", node, id: pk.id }, pathTo(node) / want);
+        const lip = this.lipTo(pk.pos);
+        const node = lip >= 0 ? lip : nav.nearest(pk.pos, 1.6, 1);
+        consider({ kind: "pickup", node, id: pk.id, ...(lip >= 0 ? { over: pk.pos } : {}) }, pathTo(node) / want);
       }
     }
     for (const pw of w.powers) {
       if (w.time < pw.readyAt || !inRing(w.powerPos(pw))) continue;
-      const node = nav.nearest(w.powerPos(pw), 1.6, 1);
+      const at = w.powerPos(pw);
+      const lip = this.lipTo(at);
+      const node = lip >= 0 ? lip : nav.nearest(at, 1.6, 1);
       const hurt = car.hp / car.T.car.hp;
       const want = pw.kind === "repair" ? (hurt < 0.45 ? 4 : hurt < 0.8 ? 0.6 : 0) : 0.5;
-      if (want > 0) consider({ kind: "power", node, id: pw.id }, pathTo(node) / want);
+      if (want > 0)
+        consider({ kind: "power", node, id: pw.id, ...(lip >= 0 ? { over: at } : {}) }, pathTo(node) / want);
     }
     // hunt: the nearest enemy (armed bots go for it sooner)
     if (nearest) {
@@ -639,6 +653,15 @@ export class Bot {
     }
   }
 
+  private lipCache = new Map<number, number>();
+  /** The lip to jump off for an item hung in a jump line (nav.through), -1 for one on a floor. */
+  private lipTo(p: V3): number {
+    const key = p.x * 1e6 + p.y * 1e3 + p.z;
+    let n = this.lipCache.get(key);
+    if (n === undefined) this.lipCache.set(key, (n = this.nav.through(p)));
+    return n;
+  }
+
   /** The car to keep away from: as IT, the nearest chaser; without the bomb, a bomb carrier close by. */
   private threat(w: World, car: Car): Car | null {
     const M = w.match;
@@ -654,6 +677,8 @@ export class Bot {
 
   private aimAt: V3 | null = null;
   private aimTick = -99;
+  /** Steering at an enemy in sight, off the drive graph: it has to look for pits itself. */
+  private direct = false;
   /** aimPoint, refreshed every few ticks (its sight checks are the bot's main cost). */
   private aim(w: World, car: Car): V3 | null {
     if (w.tick - this.aimTick >= 4 || !this.aimAt) {
@@ -665,6 +690,7 @@ export class Bot {
 
   /** Where to steer: the enemy itself when it's close and in sight, else a few nodes down the goal's field. */
   private aimPoint(w: World, car: Car): V3 | null {
+    this.direct = false;
     const g = this.goal;
     if (!g) return null;
     const b = car.body;
@@ -680,6 +706,7 @@ export class Bot {
       const o = w.cars[g.id];
       if (o?.alive && dist(o.body.pos, b.pos) < 45 && Math.abs(o.body.pos.y - b.pos.y) < 4) {
         if (nav.drivable(feet, { x: o.body.pos.x, y: o.body.pos.y - 0.9, z: o.body.pos.z })) {
+          this.direct = true;
           const d = dist(o.body.pos, b.pos);
           const lead = clamp(d / 60, 0, 0.6);
           const p = { x: o.body.pos.x + o.body.vel.x * lead, y: o.body.pos.y, z: o.body.pos.z + o.body.vel.z * lead };
@@ -693,11 +720,26 @@ export class Bot {
               this.passSide = this.angleTo(car, o.body.pos) < -0.3 ? -1 : 1;
               this.passUntil = w.time + 2;
             }
-            const s = this.passSide > 0 ? -6 : 6;
-            return { x: p.x - uz * s, y: p.y, z: p.z + ux * s };
+            // (not over an edge: the other side then, or straight at it)
+            for (const s of this.passSide > 0 ? [-6, 6] : [6, -6]) {
+              const q = { x: p.x - uz * s, y: p.y, z: p.z + ux * s };
+              if (nav.drivable(feet, { x: q.x, y: q.y - 0.9, z: q.z })) return q;
+            }
           }
-          return p;
+          return nav.drivable(feet, { x: p.x, y: p.y - 0.9, z: p.z }) ? p : { ...o.body.pos };
         }
+      }
+    }
+    if (g.over && Math.abs(feet.y - nav.y[g.node]) < 2.5) {
+      // on the run-up: hold the line through the item, off the lip and across
+      const dx = g.over.x - nav.x[g.node],
+        dz = g.over.z - nav.z[g.node],
+        l = dm.hypot(dx, dz) || 1;
+      const on = ((g.over.x - b.pos.x) * dx + (g.over.z - b.pos.z) * dz) / l,
+        off = Math.abs((g.over.x - b.pos.x) * dz - (g.over.z - b.pos.z) * dx) / l;
+      if (on > 0 && on < 36 && off < 5) {
+        const k = Math.min(on, 12) / l;
+        return { x: g.over.x - dx * (on / l - k), y: g.over.y, z: g.over.z - dz * (on / l - k) };
       }
     }
     let n = nav.nearest(b.pos, 2.5, 2);
@@ -705,11 +747,13 @@ export class Bot {
     const f = nav.fieldBudgeted(g.node, w.tick);
     this.reachable = !f || isFinite(f[n]);
     if (!f || !isFinite(f[n])) {
+      this.direct = true;
       const o = g.kind === "hunt" ? w.cars[g.id] : null;
       return o?.alive ? o.body.pos : nav.pos(g.node);
     }
     const ahead = clamp(Math.round(len(b.vel) / 4), 2, 7);
     let aim = nav.pos(n);
+    let brink = false;
     for (let k = 0; k < ahead; k++) {
       const nx = nav.next(n, f);
       if (nx < 0) break;
@@ -740,13 +784,16 @@ export class Bot {
       this.rampGo = -1;
       const p = nav.pos(nx);
       const far = dm.hypot(p.x - nav.x[n], p.z - nav.z[n]) > nav.cell * 1.6;
+      brink ||= (nav.flags[nx] & 8) > 0;
       if (k > 0 && !nav.drivable(feet, p, 0.8, 0.5, HALF_W)) break;
+      if (k > 0 && brink && !far && !nav.sides(feet, p, HALF_W + 0.5)) break;
       aim = p;
       n = nx;
       if (far) break;
     }
     if (n === g.node && g.kind === "hunt") {
       const o = w.cars[g.id];
+      this.direct = true;
       if (o?.alive) return o.body.pos;
     }
     return aim;

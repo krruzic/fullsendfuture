@@ -1,8 +1,8 @@
 // Melee's light in the air (the hangar on the night shift, docs/handoff/mood-melee.md): moonlight standing in the
 // haze under each skylight bay and each bay of the north clerestory (the same openings and moon direction the bake's
 // blockers use: tools/meleelights.py, so every shaft ends on its baked patch of floor), the two show spots' beams
-// onto the jet, the apron's floodlight as a soft sheet through the east door, and the beacons: red obstruction lamps
-// on the four columns and the door jambs, amber flashers on the fuel tanks, the crane cab and the store rooms.
+// onto the jet, the crane's lamps on its pallet, the apron's floodlight as a soft sheet through the east door, and the
+// beacons: red obstruction lamps on the door jambs, amber flashers on the fuel tanks, the crane and the store rooms.
 // Additive sprites, no lights: nothing here costs more than its fill.
 import * as THREE from "three";
 import { GLOW } from "../glow.ts";
@@ -12,13 +12,12 @@ import { HG, JET_SPOTS } from "./hangar.ts";
 /** Toward the moon (themes.ts melee sky, data/lights.json melee moon). */
 export const MOON: V3 = [-0.5, 0.55, 0.88];
 const ML = Math.hypot(...MOON);
-/** Red lamps on the column heads, amber flashers (x, y, z). */
-export const RED_LAMPS: V3[] = [];
-for (const x of [-40, 40]) for (const z of [-26, 26]) RED_LAMPS.push([x, 12.75, z]);
+/** Amber flashers (x, y, z): the fuel tanks, the crane's spreader. */
 export const AMBER_LAMPS: V3[] = [
   [-90, 7.1, -8],
   [90, 7.1, 8],
-  [7.4, 17.5, 0],
+  [-5.5, 14.3, 0],
+  [5.5, 14.3, 0],
 ];
 
 type Beam = { top: V3[]; bot: V3[]; col: V3; fade: number };
@@ -97,6 +96,23 @@ export function meleeAir(air: Air, lite: boolean): { root: THREE.Group; update(t
       });
     beams.push({ top: ring(1, 0.36), bot: ring(len, len * 0.36), col: [0.085, 0.075, 0.055], fade: 1.6 });
   }
+  // the crane's lamps down onto its pallet in the gantry gap
+  beams.push({
+    top: [
+      [-2.4, 12.5, -0.2],
+      [2.4, 12.5, -0.2],
+      [2.4, 12.5, 0.2],
+      [-2.4, 12.5, 0.2],
+    ],
+    bot: [
+      [-4, 6.35, -2.2],
+      [4, 6.35, -2.2],
+      [4, 6.35, 2.2],
+      [-4, 6.35, 2.2],
+    ],
+    col: [0.05, 0.085, 0.066],
+    fade: 0.8,
+  });
   // the apron's floodlight through the door (z -13..13 over the 12 m wall): a sheet of lit air sloping down the hall
   beams.push({
     top: [
@@ -117,8 +133,6 @@ export function meleeAir(air: Air, lite: boolean): { root: THREE.Group; update(t
   root.add(shafts(beams, air));
 
   const lights: Spark[] = [];
-  for (const p of RED_LAMPS)
-    lights.push({ p0: p, col: [3.2, 0.12, 0.06], size: 0.55, blink: 0.5, duty: 0.7, phase: 0 });
   AMBER_LAMPS.forEach((p, i) =>
     lights.push({ p0: p, col: [3.2, 1.5, 0.1], size: 0.6, blink: 1.1, duty: 0.35, phase: i * 0.37 }),
   );

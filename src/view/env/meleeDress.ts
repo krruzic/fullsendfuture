@@ -1,5 +1,5 @@
 // Melee's dressing inside the play space (deco, nothing collides; flush with the walls, under the decks' slabs or
-// above what a car reaches): what carries the baked lights (batten fittings on a conduit under both mezzanines where
+// above what a car reaches; the lit kerb line hugs the deck edges): what carries the baked lights (batten fittings on a conduit under both mezzanines where
 // data/lights.json's lamps are, blue inspection tubes under the gantry, hooded wall lamps on the end walls' ribs with
 // their conduit drops), service pipe runs round the walls on brackets at the ribs, the offices along the mezzanines'
 // back walls (a steel door, a lit window with its blinds down, a bulkhead lamp over each door), roller shutters on
@@ -21,7 +21,8 @@ import {
   type V3,
 } from "./kit.ts";
 import { hangarBake } from "./hangar.ts";
-import { AMBER_LAMPS, meleeAir, RED_LAMPS } from "./meleeAir.ts";
+import { MELEE_PALLET } from "../../sim/arenas/battle.ts";
+import { AMBER_LAMPS, meleeAir } from "./meleeAir.ts";
 
 /** Under the mezzanines (data/lights.json: x every 17 m, y 4.4, z +-60). */
 export const BATTENS: V3[] = [];
@@ -48,6 +49,38 @@ export const WORK_LIGHTS: V3[] = [
 ];
 
 const SODIUM: V3 = [3.4, 1.5, 0.35];
+const KERB: V3 = [2.8, 1.05, 0.1];
+
+/** The lit kerb line's runs: dashes along every edge you can drive off (battle.ts melee(): decks at 6 m). */
+function kerbs(): [V3, V3][] {
+  const out: [V3, V3][] = [];
+  const run = (p: V3, q: V3) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]),
+      n = Math.max(1, Math.round(L / 6));
+    const on = (t: number): V3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+    for (let i = 0; i < n; i++) out.push([on((i + 0.08) / n), on((i + 0.92) / n)]);
+  };
+  const y = 6.02,
+    d = 0.17;
+  for (const s of [1, -1]) {
+    const z = s * (52 - d);
+    run([-100 * s, y, z], [-17 * s, y, z]);
+    run([17 * s, y, z], [81 * s, y, z]);
+    for (const e of [1, -1]) {
+      run([e * (6 + d), y, s * 15], [e * (6 + d), y, s * 43]);
+      run([e * (6 + d), y, s * 43], [e * 17, y, z]);
+    }
+    // the wall ramp's open side (the kit's "ease" profile) and the plate in its corner
+    const h = (u: number) => 6 * u * u * (3 - 2 * u) + 0.02;
+    for (let k = 1; k < 8; k++)
+      out.push([
+        [s * (90 - d), h(k / 10), s * (22 + 3 * k)],
+        [s * (90 - d), h((k + 0.85) / 10), s * (22 + 3 * (k + 0.85))],
+      ]);
+    run([s * (90 - d), 5.4, s * 46], [s * 81, y, z]);
+  }
+  return out;
+}
 
 export function makeMeleeDress(th: Theme, lite: boolean): { root: THREE.Group; update(t: number): void } {
   const root = envGroup();
@@ -173,11 +206,41 @@ export function makeMeleeDress(th: Theme, lite: boolean): { root: THREE.Group; u
     b.box(x, y - 0.12, z, 0.5, 0.26, 0.5, 45, dark);
     b.box(x, y - 0.16, z, 0.4, 0.04, 0.4, 45, [3.2, 2.7, 2.0], { emit: true, faces: "xXzZy" });
   }
-  // ---- beacons: a red obstruction lamp on each column head, amber flashers on the tanks and the crane cab
-  for (const [x, y, z] of RED_LAMPS) {
-    b.box(x, y - 0.75, z, 0.5, 0.5, 0.5, 0, dark);
-    b.box(x, y - 0.25, z, 0.3, 0.42, 0.3, 0, [2.6, 0.12, 0.06], { emit: true });
+  // ---- the open edges: a lit kerb line along every drop off the mezzanines, the gantry and the wall ramps
+  for (const [p, q] of kerbs()) b.bar(p, q, 0.055, KERB, true);
+  // ---- the crane's load: lamps under the spreader, the pallet's lit rim, POWER UP on both faces of the hoist
+  {
+    const { y, hx, hz } = MELEE_PALLET;
+    b.box(0, 12.53, 0, 5, 0.07, 0.4, 0, [2.6, 3.4, 2.9], { emit: true, faces: "xXzZy" });
+    for (const s of [-1, 1]) {
+      b.bar([-hx, y + 0.03, s * (hz + 0.04)], [hx, y + 0.03, s * (hz + 0.04)], 0.055, KERB, true);
+      list.push({
+        p: [0, 13.35, s * 1.53],
+        yaw: s > 0 ? 0 : 180,
+        w: 3.8,
+        h: 1.75,
+        lit: [0, 0, 0],
+        emit: 1.5,
+        draw: (g, W, H) => {
+          g.fillStyle = "#0a1210";
+          g.fillRect(0, 0, W, H);
+          g.fillStyle = "#7dffc0";
+          g.font = `900 ${H * 0.42}px ${FONTS.display}`;
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText("POWER UP", W / 2, H * 0.32, W * 0.9);
+          for (const u of [0.26, 0.42, 0.58, 0.74]) {
+            g.beginPath();
+            g.moveTo(W * (u - 0.055), H * 0.62);
+            g.lineTo(W * (u + 0.055), H * 0.62);
+            g.lineTo(W * u, H * 0.88);
+            g.fill();
+          }
+        },
+      });
+    }
   }
+  // ---- beacons: amber flashers on the tanks and the crane's spreader
   for (const [x, y, z] of AMBER_LAMPS) {
     b.bar([x, y - 1.3, z], [x, y - 0.2, z], 0.07, dark, true);
     b.box(x, y - 0.2, z, 0.34, 0.36, 0.34, 0, [2.8, 1.3, 0.1], { emit: true });

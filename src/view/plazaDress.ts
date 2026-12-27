@@ -5,7 +5,7 @@
 //   packs    a wall-pack fitting over each of the perimeter's baked wall lamps (data/lights.json), so every pool on
 //            the wall has a source
 //   stairs   the car park's stair tower: a strip of lit glass block up each open face, a steel door, its sign
-//   deck     the fittings of the deck's lights (court step lights, mound markers, pavilion downlights, pergola
+//   deck     the fittings of the deck's lights (in-ground markers along the slope and the south lane, pergola
 //            strips, the armillary's lit core) and the car park's bulkhead lamps
 //   water    the deck fountain's jet and spray (soft sprites), its underwater lights and the caustics they throw
 //            on the deck round it
@@ -15,6 +15,7 @@
 //   paint    parking bays in both lots and on the car park's decks, lane arrows at the ramps, the tunnel's centre
 //            line, hatching at the kicker, the helipad on the tower's roof; one canvas atlas, blended as
 //            dst x (1 + paint) so it sits in the baked light
+import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
 import LIGHTS from "../../data/lights.json" with { type: "json" };
@@ -148,24 +149,22 @@ type Baked = { p: number[]; at?: number[]; color: string; power: number };
 const PLAN = (LIGHTS as unknown as { plaza: { lamps: Baked[]; spots: Baked[] } }).plaza;
 /** The perimeter's wall lamps of data/lights.json (x, y, z of the baked light; the wall is at |x| = 105). */
 const WALL_LAMPS = PLAN.lamps.filter((l) => Math.abs(Math.abs(l.p[0]) - 103.2) < 0.01).map((l) => l.p);
-/** The strip under the deck's coping (x0, z0, x1, z1), broken at the ramps and the tunnel mouths: the same runs
- * as tools/plazalights.py's DECK_STRIPS. */
-const DECK_STRIPS: [number, number, number, number][] = [
-  [-45, 40, -9, 40],
-  [9, 40, 45, 40],
-  [-45, -40, -9, -40],
-  [9, -40, 45, -40],
+/** The strip under the deck's coping (x0, z0, x1, z1, deck height), broken at the ramps and the tunnel mouths: the same
+ * runs as tools/plazalights.py's DECK_STRIPS. */
+const DECK_STRIPS: [number, number, number, number, number][] = [
+  [-45, -40, -10, -40, 5],
+  [10, -40, 45, -40, 5],
+  [-45, 40, -10, 40, 3],
+  [10, 40, 45, 40, 3],
   ...[-1, 1].flatMap((sx) =>
     [
-      [-40, -29],
-      [-19, -8],
-      [8, 19],
-      [29, 40],
-    ].map(([a, b]) => [sx * 45, a, sx * 45, b] as [number, number, number, number]),
+      [-40, -33],
+      [-11, -8],
+    ].map(([a, b]) => [sx * 45, a, sx * 45, b, 5] as [number, number, number, number, number]),
   ),
 ];
-const FOUNTAIN: V3 = [-26, 5, 0];
-const ARMILLARY: V3 = [17, 10.6, 15];
+const FOUNTAIN: V3 = [-30, 5, 2.5];
+const ARMILLARY: V3 = [30, 10.6, 2.5];
 
 /** Caustics on the deck round the fountain: a net of thin bright lines drifting over the stone, fading with
  * distance from the bowl. One additive quad. */
@@ -295,14 +294,14 @@ export function makePlazaDress(
   }
 
   // ── the strip under the deck's coping: a dark channel with the lit strip in it ──
-  for (const [x0, z0, x1, z1] of DECK_STRIPS) {
+  for (const [x0, z0, x1, z1, y] of DECK_STRIPS) {
     const along = z0 === z1;
     const len = Math.abs(along ? x1 - x0 : z1 - z0);
     const cx = (x0 + x1) / 2 + (along ? 0 : Math.sign(x0) * 0.05),
       cz = (z0 + z1) / 2 + (along ? Math.sign(z0) * 0.05 : 0);
     const [w, d] = along ? [len, 0.1] : [0.1, len];
-    b.box(cx, 4.56, cz, w, 0.1, d, 0, lin("#26282e"), { sub: 1e3 });
-    b.box(cx, 4.49, cz, along ? w : 0.06, 0.07, along ? 0.06 : d, 0, mul(lin("#ffd9a8"), 1.5), {
+    b.box(cx, y - 0.44, cz, w, 0.1, d, 0, lin("#26282e"), { sub: 1e3 });
+    b.box(cx, y - 0.51, cz, along ? w : 0.06, 0.07, along ? 0.06 : d, 0, mul(lin("#ffd9a8"), 1.5), {
       emit: true,
       faces: "xXzZy",
       sub: 1e3,
@@ -341,32 +340,15 @@ export function makePlazaDress(
     const dark = lin("#26282e");
     for (const l of PLAN.lamps) {
       const [x, y, z] = l.p;
-      if (y === 3.55) {
-        // the court's step lights: a slot low on the corner blocks' faces (the lamp stands 0.35 m off the face)
-        const cx = Math.sign(x) * 17,
-          cz = 24 + Math.sign(z - 24) * 9;
-        const onX = Math.abs(Math.abs(x - cx) - 3.35) < 0.01;
-        const fx = onX ? cx + Math.sign(x - cx) * 3.0 : x,
-          fz = onX ? z : cz + Math.sign(z - cz) * 3.0;
-        b.box(fx, y - 0.09, fz, onX ? 0.06 : 0.7, 0.18, onX ? 0.7 : 0.06, 0, dark, { sub: 1e3 });
-        b.box(fx, y - 0.05, fz, onX ? 0.1 : 0.56, 0.1, onX ? 0.56 : 0.1, 0, lens, { emit: true, sub: 1e3 });
-      } else if (y === 3.2) {
-        // the court's ramp-foot markers
-        b.box(x, 3, z, 0.3, 0.035, 0.3, 0, dark, { sub: 1e3 });
-        b.box(x, 3.035, z, 0.2, 0.012, 0.2, 0, lens, { emit: true, faces: "Y", sub: 1e3 });
-        glows.push({ p0: [x, 3.12, z], col: mul(warm, 0.3), size: 0.36 });
-      } else if (y === 5.22) {
-        // the mound's markers: a lens flush in the paving
-        b.box(x, 5, z, 0.34, 0.04, 0.34, 0, dark, { sub: 1e3 });
-        b.box(x, 5.04, z, 0.22, 0.012, 0.22, 0, lens, { emit: true, faces: "Y", sub: 1e3 });
-        glows.push({ p0: [x, 5.14, z], col: mul(warm, 0.35), size: 0.4 });
-      } else if (y === 6.9) {
-        glows.push({ p0: [x, 6.4, z], col: mul(warm, 0.3), size: 0.5 });
-      } else if (y === 9.15) {
-        // the pavilion's downlights: a ring in the soffit
-        b.box(x, 9.49, z, 0.5, 0.06, 0.5, 0, dark, { faces: "xXzZy", sub: 1e3 });
-        b.box(x, 9.47, z, 0.36, 0.03, 0.36, 0, lens, { emit: true, faces: "y", sub: 1e3 });
-        glows.push({ p0: [x, 9.4, z], col: mul(warm, 0.4), size: 0.55 });
+      if (y === 3.2 || y === 5.22) {
+        // in-ground markers (the slope's foot and top, the south lane's edge): a lens flush in the paving
+        const y0 = y === 3.2 ? 3 : 5;
+        b.box(x, y0, z, 0.34, 0.04, 0.34, 0, dark, { sub: 1e3 });
+        b.box(x, y0 + 0.04, z, 0.22, 0.012, 0.22, 0, lens, { emit: true, faces: "Y", sub: 1e3 });
+        glows.push({ p0: [x, y0 + 0.14, z], col: mul(warm, 0.35), size: 0.4 });
+      } else if (y === 4.9) {
+        // the court's planted corners
+        glows.push({ p0: [x, 4.4, z], col: mul(warm, 0.3), size: 0.5 });
       } else if (Math.abs(x) === 104.2 || z === 104.2) {
         // the car park's bulkhead lamps on its back walls
         const onX = Math.abs(x) === 104.2;
@@ -383,12 +365,10 @@ export function makePlazaDress(
         glows.push({ p0: [onX ? wx + 0.3 : wx, y, onX ? wz : wz - 0.3], col: mul(lin(l.color), 0.35), size: 0.6 });
       }
     }
-    // the pergola: a lit strip along the inner arris of each beam (beams at z -16.5 / -31.5, x 12.5..33.5 a wing)
+    // the pergola: a lit strip along both arrises of each wing's beam (z -35.5, x 15.5..40.5)
     for (const sx of [-1, 1])
-      for (const z of [-16.5, -31.5]) {
-        const zi = z + (z < -24 ? 0.3 : -0.3);
-        b.box(sx * 23, 9.93, zi, 20.4, 0.07, 0.1, 0, lens, { emit: true, faces: "xXzZy", sub: 1e3 });
-      }
+      for (const z of [-35.05, -35.95])
+        b.box(sx * 28, 9.93, z, 24.4, 0.07, 0.1, 0, lens, { emit: true, faces: "xXzZy", sub: 1e3 });
     // the armillary's core: a lit globe on its mast
     const globe: [number, number][] = Array.from({ length: 13 }, (_, i) => {
       const a = (i / 12) * Math.PI - Math.PI / 2;
@@ -509,9 +489,14 @@ export function makePlazaDress(
     for (let z = 48; z <= 102.1; z += 3) mark(-100.6, 0, z, 5.6, 0.12, 0, "solid", white);
     // the deck's ramps: an arrow up each at its foot
     for (const s of [-1, 1]) {
-      mark(-3.4, 0, s * 68.5, 1.6, 5, s > 0 ? Math.PI : 0, "arrow", white);
-      mark(3.4, 0, s * 68.5, 1.6, 5, s > 0 ? Math.PI : 0, "arrow", white);
-      for (const t of [-1, 1]) mark(s * 61, 0, t * 24, 1.6, 5, s > 0 ? -Math.PI / 2 : Math.PI / 2, "arrow", white);
+      for (const x of [-4.5, 4.5]) mark(x, 0, s > 0 ? 66 : -74, 1.6, 5, s > 0 ? Math.PI : 0, "arrow", white);
+      for (const [x, z] of [
+        [69, 25],
+        [69, 35],
+        [73, -17],
+        [73, -27],
+      ])
+        mark(s * x, 0, z, 1.6, 5, s > 0 ? -Math.PI / 2 : Math.PI / 2, "arrow", white);
     }
     mark(-44.5, 0, 55, 1.6, 5, -Math.PI / 2, "arrow", white);
     // the tunnel: a centre line, edge lines, hatching at its mouths
@@ -529,7 +514,7 @@ export function makePlazaDress(
         uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
         vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW; void main(){ vUv = uv; vC = color;
         vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW;
+        fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -603,8 +588,9 @@ export function makePlazaDress(
   const shafts: Parameters<typeof cones>[0] = [];
   for (const l of posts) {
     // (ground posts, the deck's warm ones, the car park roof's)
-    const ground = l.p[1] > 14 ? 10 : l.p[1] > 9 ? 5 : 0;
-    const c = l.p[1] > 9 && l.p[1] < 14 ? warm : cool;
+    const court = Math.abs(l.p[2] - 37.6) < 0.1;
+    const ground = l.p[1] > 14 ? 10 : l.p[1] > 9 ? 5 : court ? 3 : 0;
+    const c = court || (l.p[1] > 9 && l.p[1] < 14) ? warm : cool;
     shafts.push({
       p: [l.p[0], l.p[1] - 0.1, l.p[2]],
       w: 0.5,

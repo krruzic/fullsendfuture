@@ -97,17 +97,19 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
   // amber lanterns under the gallery soffits (the colonnades and the north arcade)
   const soffit = 7 - 1.2;
   for (const sx of [-1, 1]) {
-    for (const z of [-8, 10, 28]) hang(sx * 66, soffit, z, 10000);
-    hang(sx * 72, soffit, 50, 8000);
+    for (const z of [-6, 10, 28]) hang(sx * 69, soffit, z, 13000);
+    hang(sx * 70, soffit, 52, 8000);
   }
-  for (const x of [-50, -25, 0, 25, 50]) hang(x, soffit, 46, 9000);
-  for (const x of [-40, -20, 0, 20, 40]) hang(x, soffit, 56, 7000);
+  for (const x of [-50, -25, 0, 25, 50]) hang(x, soffit, 49, 9000);
+  for (const x of [-44, -19, 6, 31, 56]) hang(x, soffit, 57, 7000);
   // on brackets off the wall ribs: the south wall, the walls beside the wing ramps, over the galleries
   const rib = 0.32;
   for (const x of [-45, -15, 15, 45]) bracket(x, 7.4, -(HZ - rib), 0, 1, 7500);
   for (const x of [-65, 65]) bracket(x, 7.4, -(HZ - rib), 0, 1, 6000);
   for (const sx of [-1, 1]) {
     for (const z of [-45, -25]) bracket(sx * (HX - rib), 9.5, z, -sx, 0, 6500);
+    // (off the inner side of the wing ramps, over the loop's south bends)
+    for (const z of [-17, -25]) bracket(sx * 68, z < -20 ? 3.9 : 4.6, z, -sx, 0, 9000);
     for (const z of [5, 25]) bracket(sx * (HX - rib), 13, z, -sx, 0, 6000);
   }
   for (const x of [-55, -15, 15, 55]) bracket(x, 13, HZ - rib, 0, -1, 4500);
@@ -117,8 +119,8 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
   for (const sz of [-1, 1]) for (const sx of [-1, 1]) bracket(sx * 5.8, 4.55, sz * 11, sx, 0, 5500);
   // under the crowns of the standing arches (soffit 11 m), on chains
   for (const [x, z] of [
-    [-38, -32],
-    [-42, 24],
+    [-34, -17],
+    [34, 17],
   ]) {
     prims.push(iron([x, 9.4, z], [0.07, 3.2, 0.07]));
     hang(x, 7.8, z, 7000);
@@ -127,8 +129,8 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
   // ── the guardians: carved figures on the bridge-head plinths, each holding a crystal (a lamp) ──
   for (const sz of [-1, 1])
     for (const sx of [-1, 1]) {
-      const x = sx * 12,
-        z = sz * 30,
+      const x = sx * 6.2,
+        z = sz * 20.5,
         s = 0.6;
       prims.push(mesh(GUARDIAN, [x, 4 * s, z], sz > 0 ? 0 : 180));
       // (a crystal's glow on the figure and its plinth, not a purple floor: it was 7000)
@@ -177,7 +179,7 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
       }
     }
   // rock footings round the stepping columns
-  for (const x of [-30, 30, -48])
+  for (const x of [-30, 30, -42])
     prims.push({
       t: "lathe",
       p: [x, -46, 0],
@@ -204,10 +206,10 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
       prims.push({ t: "box", p: [x + s * 0.8, y + 0.4, z], s: [0.3, 1.1, 1.4], mat: Mat.Trim, deco: true });
     prims.push(iron([x, y + 0.4, sz * (CZ - 0.2)], [1.3, 1.1, 0.1]));
   }
-  for (const x of [-45, -15, 15, 45]) lights.push({ p: [x, -40, 0], color: SLIME, power: 22000, r: 3 });
+  for (const x of [-40, -14, 14, 40]) lights.push({ p: [x, -40, 0], color: SLIME, power: 22000, r: 3 });
   // (the slime's light where it reaches the top: thrown across onto the faces under each lip, the kerbs' tops and the
   // bridge's broken ends, from below the kill height; spots, so the vault over the chasm stays dark)
-  for (const x of [-52, -37, -22, -7, 7, 22, 37, 52])
+  for (const x of [-46, -33, -20, -7, 7, 20, 33, 46])
     for (const sz of [-1, 1])
       lights.push({ p: [x, -10, sz * 6], at: [x, -1.5, -sz * CZ], angle: 75, color: SLIME, power: 5000, r: 1.5 });
 

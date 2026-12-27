@@ -10,6 +10,9 @@ import type { CarViews } from "./cars.ts";
 import type { Theme } from "./themes.ts";
 import { GFX } from "./gfx/settings.ts";
 
+/** On a car until the arena's light map is in: it has to be seen on the plain arena (arenaView.ts waitFrag). */
+const NO_MAP = new THREE.Color(0.34, 0.34, 0.36);
+
 export class ArenaLighting {
   private booms: { pos: THREE.Vector3; t: number; k: number; y: THREE.Vector2 }[] = [];
   /** How far each car's headlights get: left of ahead, ahead, right (m). */
@@ -144,7 +147,9 @@ export class ArenaLighting {
       const to = (this.toward[i] ??= new THREE.Vector3(0, 1, 0));
       const got = lm?.lightAt(c.body.pos, this.tmp, this.tmpD.set(0, 1, 0));
       to.lerp(this.tmpD, Math.min(1, dt * 5));
-      const target = got ? got.multiplyScalar(lm!.exposure * 0.5).add(this.floor) : this.floor;
+      const target = got
+        ? got.multiplyScalar(lm!.exposure * 0.5).add(this.floor)
+        : this.tmp.copy(lm ? this.floor : NO_MAP);
       // the theme's moving light, as the arena shader puts it on the ground (arenaView.ts uCoreP / uSweep): the
       // core's breathing, the nearest beacon's beam passing over
       const { corePulse: cp, beacons: bk } = this.th;

@@ -1,17 +1,26 @@
-// The special skins (docs/cars.md "Special liveries"): one per car, a full-body sheet (public/models/cars/special/,
+// The special skins (docs/cars.md "Special liveries"): two per car (liveries `special` and `special2`), a full-body sheet (public/models/cars/special/,
 // tools/specials.py) in place of the paint zones and any livery, with the colours its wings and weapon mount take and,
-// where it has them, working lights: light bars, beacons and the taxi's roof sign. A special hides the player's
-// paint, so in a battle its car stands in a glow of the player's (or team's) colour.
+// where it has them, working lights: light bars, beacons and the taxi's roof sign.
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { word, liveryFont } from "./liveries.ts";
+import { carMask } from "./carMask.ts";
+import { GLOW } from "./glow.ts";
+import { loadProps, propMeshes, propModel, restProps, type Shared } from "./skinProps.ts";
 
-/** A lamp: middle, size (car frame, metres), colour, and which beat it flashes on (0 / 1 alternate, 2 steady). */
-interface Lamp {
+/** A board, or (with no `bg`) writing on the glass: `pitch` leans it back from upright, `back` turns it to the rear.
+ * `lit`: it shines by itself. */
+interface Sign {
+  text: string[];
   at: [number, number, number];
-  size: [number, number, number];
-  color: string;
-  beat: 0 | 1 | 2;
+  size: [number, number];
+  pitch?: number;
+  back?: boolean;
+  bg?: string;
+  ink: string;
+  lit?: boolean;
+  /** Its writing hangs by this much (radians). */
+  tilt?: number;
 }
 export interface Special {
   name: string;
@@ -21,60 +30,56 @@ export interface Special {
   flake?: number;
   /** Flanks nearer the middle than this take the paint from above (a jet pod between fins). */
   inner?: number;
-  lamps?: Lamp[];
-  /** Dark housings under the lamps: middle and size. */
-  bars?: [number, number, number, number, number, number][];
-  /** A lit roof sign: words on its front and back. */
-  sign?: { front: string; back: string };
+  /** The colour its wheels are painted (src/view/carModels.ts SKIN_RIMS). */
+  rim?: "red" | "white";
+  /** Maple leaves on the glide wings and their end plates. */
+  leaf?: boolean;
+  /** Has lamps or other solid parts of its own (src/view/skinProps.ts). */
+  model?: boolean;
+  /** Its lamps stay off. */
+  dark?: boolean;
+  /** The lamps swing from one side to the other (a school bus, a fairground) and do not double flash. */
+  swing?: boolean;
+  /** The sheet's strong colours shine by themselves. */
+  lit?: boolean;
+  signs?: Sign[];
 }
 
-const pair = (x: number, y: number, z: number, s: [number, number, number], a: string, b: string): Lamp[] => [
-  { at: [x, y, z], size: s, color: a, beat: 0 },
-  { at: [-x, y, z], size: s, color: b, beat: 1 },
-];
-const RED = "#ff1420",
-  BLUE = "#1450ff",
-  AMBER = "#ff8a10";
-
+/** The panes of the Cabbie's roof sign (they lean in: 6 cm over their 20 cm). */
+const cabSign = (front: string, back: string, bg: string, ink: string): Sign[] =>
+  [front, back].map((s, i) => ({
+    text: [s],
+    at: [0, 0.905, i ? -0.755 : -0.305],
+    size: [0.7, 0.165],
+    pitch: 0.28,
+    back: i > 0,
+    bg,
+    ink,
+    lit: true,
+  }));
+/** What a car wears on its roof in standard colours (its own model, lamps off): the bodies' modelled bars are gone
+ * (tools/blender/car_unbar.py), so that no car has two. */
+export const STOCK: Record<string, string> = { interceptor: "interceptor0", hauler: "hauler0" };
 export const SPECIALS: Record<string, Special> = {
   freighter: {
     name: "AMBULANCE",
+    model: true,
     zones: ["#cde800", "#0b4d2c", "#16181c"],
-    lamps: [
-      ...pair(0.62, 1.13, 1.14, [0.46, 0.1, 0.15], BLUE, BLUE),
-      ...pair(0.78, 1.1, -2.24, [0.3, 0.1, 0.15], BLUE, BLUE),
-      ...pair(0.42, -0.3, 2.53, [0.16, 0.06, 0.05], BLUE, BLUE),
-    ],
-    bars: [
-      [0, 1.06, 1.14, 1.76, 0.05, 0.19],
-      [0.78, 1.04, -2.24, 0.34, 0.04, 0.19],
-      [-0.78, 1.04, -2.24, 0.34, 0.04, 0.19],
-    ],
   },
   interceptor: {
     name: "POLICE",
+    model: true,
     zones: ["#0d0e12", "#f0f0f0", "#101114"],
-    // the bar's halves sit either side of the roof weapon's ring; strobes in the push bar and on the spoiler
-    lamps: [
-      ...pair(0.57, 0.635, -0.15, [0.26, 0.09, 0.15], RED, BLUE),
-      ...pair(0.31, 0.635, -0.15, [0.22, 0.09, 0.15], BLUE, RED),
-      ...pair(0.2, -0.2, 2.46, [0.16, 0.06, 0.05], RED, BLUE),
-      ...pair(0.55, 0.045, -2.1, [0.2, 0.04, 0.06], RED, BLUE),
-    ],
-    bars: [
-      [0.45, 0.57, -0.15, 0.54, 0.06, 0.19],
-      [-0.45, 0.57, -0.15, 0.54, 0.06, 0.19],
-    ],
   },
-  cabbie: { name: "TAXI", zones: ["#f2a60c", "#141414", "#141414"], sign: { front: "TAXI", back: "FOR HIRE" } },
+  cabbie: {
+    name: "TAXI",
+    zones: ["#f2a60c", "#141414", "#141414"],
+    signs: cabSign("TAXI", "FOR HIRE", "#ffe2a8", "#15120c"),
+  },
   hauler: {
     name: "WRECK & ROLL",
+    model: true,
     zones: ["#f26410", "#f0f0f0", "#1a1c20"],
-    lamps: [
-      ...pair(0.44, 0.88, 0.21, [0.38, 0.09, 0.17], AMBER, AMBER),
-      ...pair(0.13, 0.88, 0.21, [0.18, 0.09, 0.17], AMBER, AMBER),
-    ],
-    bars: [[0, 0.84, 0.21, 1.34, 0.05, 0.2]],
   },
   pip: { name: "BIG SLICE", zones: ["#f4ead0", "#cc2418", "#1d7a35"] },
   stomper: { name: "GATORJAW", zones: ["#6fa818", "#20380c", "#14180e"] },
@@ -85,14 +90,90 @@ export const SPECIALS: Record<string, Special> = {
   inferno: { name: "EIGHT BALL", zones: ["#101012", "#f07818", "#f4ead0"] },
   glider: { name: "ORBITER OV-49", zones: ["#f0f0f0", "#16244e", "#1a1c20"] },
   apex: { name: "FULL SEND WORKS", zones: ["#141d3e", "#f04018", "#f0f0f0"] },
+
+  // the seconds
+  interceptor2: {
+    name: "EX-COP",
+    model: true,
+    zones: ["#a8d0b4", "#17181c", "#8c8e90"],
+    signs: [
+      {
+        text: ["$499", "RUNS GREAT"],
+        at: [0.1, 0.285, 0.31],
+        size: [0.95, 0.5],
+        pitch: 0.89,
+        ink: "#f4f4ee",
+        tilt: 0.07,
+      },
+      {
+        text: ["NOT", "A COP"],
+        at: [0, 0.245, -1.2],
+        size: [1.0, 0.44],
+        pitch: 0.8,
+        back: true,
+        ink: "#ffe23a",
+        tilt: -0.05,
+      },
+    ],
+  },
+  cabbie2: {
+    name: "STUDENT DRIVER",
+    model: true,
+    zones: ["#f4f4ee", "#0c9c9c", "#10282c"],
+    signs: cabSign("STUDENT DRIVER", "PLEASE BE PATIENT", "#fff6dc", "#c80c14"),
+  },
+  freighter2: {
+    name: "BRAIN FREEZE",
+    model: true,
+    zones: ["#ff8fb0", "#fff0d0", "#d89a48"],
+  },
+  hauler2: {
+    name: "CANADIANA",
+    model: true,
+    zones: ["#e6000e", "#ffffff", "#e6000e"],
+    rim: "white",
+    leaf: true,
+  },
+  stomper2: {
+    name: "SCHOOL'S OUT",
+    model: true,
+    zones: ["#f5a000", "#f4f0e4", "#17171a"],
+    swing: true,
+  },
+  inferno2: {
+    name: "THE 10:49",
+    model: true,
+    zones: ["#1c4a2a", "#c81c18", "#d0a040"],
+  },
+  vortex2: {
+    name: "DRIFT MISSILE",
+    zones: ["#ff5cac", "#28a884", "#f2f2f0"],
+    signs: [{ text: ["SEND IT"], at: [0, 0.23, 0.07], size: [1.0, 0.17], pitch: 1.03, bg: "#111114", ink: "#ff7cc0" }],
+  },
+  pip2: { name: "PIXEL PALACE", zones: ["#1a1244", "#ff2ab8", "#18c8f0"], lit: true },
+  glider2: { name: "NIGHT SHIFT", zones: ["#101014", "#1c1c22", "#5a28a0"], lit: true },
+  brawler2: { name: "KNUCKLE SANDWICH", zones: ["#f8cc10", "#e02420", "#f8f4e8"] },
+  sandstorm2: { name: "DO NOT FEED", zones: ["#f4f4f0", "#3a9a30", "#141414"] },
+  monarch2: { name: "WANDERER", zones: ["#d8a020", "#6a3c1c", "#f0e6cc"], inner: 0.5 },
+  apex2: { name: "KOI", zones: ["#f4f2ee", "#ff7a00", "#f4f2ee"] },
 };
+
+/** The skin a car wears under a livery (a key of SPECIALS): its first special, its second (`<car>2`), or null. */
+export function skinOf(car: string, livery: string | null | undefined): string | null {
+  const k = livery === "special" ? car : livery === "special2" ? `${car}2` : "";
+  return SPECIALS[k] ? k : null;
+}
 
 /** The specials that are in. */
 const sheets = new Map<string, THREE.Texture>();
-/** A special's sheet (loaded once; the MOBILE preset has its own smaller file). */
+/** A skin's sheet (loaded once; the MOBILE preset has its own smaller file). */
 export async function loadSpecial(id: string): Promise<THREE.Texture | null> {
   if (!SPECIALS[id]) return null;
-  const t = await loadImage(`models/cars/special/${id}.webp`, { srgb: true, flipY: false, aniso: 8, later: true });
+  const [t] = await Promise.all([
+    loadImage(`models/cars/special/${id}.webp`, { srgb: true, flipY: false, aniso: 8, later: true }),
+    // (a skin whose model does not come goes without)
+    SPECIALS[id].model ? loadProps(id).catch(() => null) : null,
+  ]);
   sheets.set(id, t);
   return t;
 }
@@ -100,49 +181,54 @@ export const specialSheet = (id: string): THREE.Texture | null => sheets.get(id)
 /** Takes the sheets off the GPU (they go up again when something draws them). */
 export function restSpecials(): void {
   for (const t of sheets.values()) t.dispose();
+  restProps();
 }
 
-const lampMat = () =>
-  new THREE.ShaderMaterial({
-    uniforms: { k: { value: new THREE.Vector3(0, 0, 1) } },
-    vertexShader: `attribute vec3 aCol; attribute float aBeat; uniform vec3 k; varying vec3 vC; varying vec3 vN; varying float vOn;
-      void main(){ vC = aCol; vN = normalize(normalMatrix * normal);
-        vOn = aBeat < -0.5 ? -1.0 : aBeat < 0.5 ? k.x : aBeat < 1.5 ? k.y : k.z;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vC; varying vec3 vN; varying float vOn;
-      void main(){ float f = 0.45 + 0.55 * abs(vN.z);
-        // a housing; else a tinted lens, white-hot at its middle when lit
-        vec3 c = vOn < -0.5 ? vC * f : vC * (0.1 + 0.12 * f) + (vC * 2.6 + vec3(0.55) * f) * vOn;
-        gl_FragColor = vec4(c, 1.0); 
-        #include <colorspace_fragment>
-      }`,
-  });
-const haloMat = () =>
-  new THREE.ShaderMaterial({
-    uniforms: { k: { value: new THREE.Vector3() } },
-    vertexShader: `attribute vec3 aCol; attribute vec3 aMid; attribute float aBeat; uniform vec3 k; varying vec2 vUv; varying vec3 vC;
-      void main(){ vUv = uv; vC = aCol * (aBeat < 0.5 ? k.x : aBeat < 1.5 ? k.y : k.z);
-        vec4 mv = modelViewMatrix * vec4(aMid, 1.0);
-        mv.xy += uv * position.x; mv.z += 0.12;
-        gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec2 vUv; varying vec3 vC;
-      void main(){ float a = max(0.0, 1.0 - length(vUv)); gl_FragColor = vec4(vC, a * a * 0.75 * max(vC.r, max(vC.g, vC.b))); }`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-
-function signTexture(s: string): THREE.CanvasTexture {
+function signTexture(s: Sign): THREE.CanvasTexture {
   const c = document.createElement("canvas");
-  c.width = 384;
-  c.height = 96;
+  const k = 540;
+  c.width = Math.round(s.size[0] * k);
+  c.height = Math.round(s.size[1] * k);
   const paint = () => {
     const g = c.getContext("2d")!;
+    const { width: w, height: h } = c;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = "#ffe2a8";
-    g.fillRect(0, 0, 384, 96);
-    g.translate(192, 49);
-    word(g, s, 64, { fill: "#15120c", max: 340 });
+    g.clearRect(0, 0, w, h);
+    if (s.bg) {
+      g.fillStyle = s.bg;
+      g.fillRect(0, 0, w, h);
+    }
+    if (s.lit) {
+      // two tubes behind the pane: brighter over them, darker to the frame, a thin printed border
+      const glow = (x0: number, y0: number, x1: number, y1: number, stops: [number, number][]) => {
+        const f = g.createLinearGradient(x0, y0, x1, y1);
+        for (const [at, a] of stops) f.addColorStop(at, `rgba(70,34,6,${a})`);
+        g.fillStyle = f;
+        g.fillRect(0, 0, w, h);
+      };
+      glow(0, 0, 0, h, [
+        [0, 0.5],
+        [0.24, 0.04],
+        [0.5, 0.14],
+        [0.76, 0.04],
+        [1, 0.5],
+      ]);
+      glow(0, 0, w, 0, [
+        [0, 0.55],
+        [0.09, 0],
+        [0.91, 0],
+        [1, 0.55],
+      ]);
+      g.strokeStyle = s.ink;
+      g.lineWidth = h * 0.035;
+      g.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h * 0.84);
+    }
+    const row = h / s.text.length;
+    s.text.forEach((t, i) => {
+      g.setTransform(1, 0, 0, 1, w / 2, row * (i + 0.5));
+      g.rotate(s.tilt ?? 0);
+      word(g, t, row * (s.bg ? 0.68 : 0.74), { fill: s.ink, max: w * 0.9 });
+    });
   };
   paint();
   const t = new THREE.CanvasTexture(c);
@@ -155,152 +241,119 @@ function signTexture(s: string): THREE.CanvasTexture {
   return t;
 }
 
-/** A special's lamps on a body (null: it has none): the lenses and housings in one draw, their halos in another. */
+/** What stands on the body unlit takes the body's own light (its uLocal, src/view/carPaint.ts). */
+function litLikeBody(m: THREE.MeshLambertMaterial, body: Shared): THREE.MeshLambertMaterial {
+  m.onBeforeCompile = (sh, gl) => {
+    carMask(sh, gl);
+    sh.uniforms.uLocal = body.uLocal;
+    sh.uniforms.uBurn = body.uBurn;
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uLocal;\nuniform float uBurn;")
+      .replace(
+        "#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), uBurn);",
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uLocal * 0.8;",
+      );
+  };
+  m.customProgramCacheKey = () => "special-prop";
+  return m;
+}
+
+/** A special's extras on a body (null: it has none): its model with working lamps, its boards, its shining paint. */
 export class SpecialLights {
   readonly root = new THREE.Group();
   /** How bright each beat is now (0 / 1 alternate, z steady). */
   readonly k = new THREE.Vector3(0, 0, 1);
+  /** The chase: where it is (0..1), how bright. */
+  readonly run = new THREE.Vector2(0, 1);
+  private has = false;
   private phase = 0;
   private signs: THREE.MeshBasicMaterial[] = [];
-  private colors: THREE.Color[] = [];
+  private colors: (THREE.Color | null)[] = [null, null];
+  /** How much the sheet's strong colours shine now (the body material's uLivLit). */
+  readonly trim: { value: number };
   private light = new THREE.Color();
 
-  static for(id: string): SpecialLights | null {
-    const s = SPECIALS[id];
-    return s && (s.lamps || s.sign) ? new SpecialLights(s) : null;
+  /** The standard car's roof bar, or null. */
+  static stock(car: string, body: Shared): SpecialLights | null {
+    return STOCK[car]
+      ? new SpecialLights(STOCK[car], { name: "", zones: ["", "", ""], model: true, dark: true }, body)
+      : null;
+  }
+  /** `body`: the body material's uniforms. */
+  static for(skin: string, body: Shared): SpecialLights | null {
+    const s = SPECIALS[skin];
+    return s && (s.model || s.signs || s.lit) ? new SpecialLights(skin, s, body) : null;
   }
 
-  private constructor(s: Special) {
-    if (s.lamps) {
-      const parts: { g: THREE.BufferGeometry; c: THREE.Color; beat: number }[] = [];
-      for (const [x, y, z, w, h, d] of s.bars ?? [])
-        parts.push({ g: new THREE.BoxGeometry(w, h, d).translate(x, y, z), c: new THREE.Color("#1c1e24"), beat: -1 });
-      for (const l of s.lamps)
-        parts.push({
-          g: new THREE.BoxGeometry(...l.size).translate(...l.at),
-          c: new THREE.Color(l.color),
-          beat: l.beat,
-        });
-      const pos: number[] = [],
-        nor: number[] = [],
-        col: number[] = [],
-        beat: number[] = [],
-        idx: number[] = [];
-      for (const p of parts) {
-        const b = pos.length / 3;
-        pos.push(...p.g.attributes.position.array);
-        nor.push(...p.g.attributes.normal.array);
-        for (let i = 0; i < p.g.attributes.position.count; i++) (col.push(p.c.r, p.c.g, p.c.b), beat.push(p.beat));
-        idx.push(...Array.from(p.g.index!.array, (i) => i + b));
-        p.g.dispose();
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-      g.setAttribute("aCol", new THREE.Float32BufferAttribute(col, 3));
-      g.setAttribute("aBeat", new THREE.Float32BufferAttribute(beat, 1));
-      g.setIndex(idx);
-      const m = lampMat();
-      m.uniforms.k.value = this.k;
-      this.root.add(new THREE.Mesh(g, m), this.halos(s.lamps));
-      for (const b of [0, 1]) this.colors.push(new THREE.Color(s.lamps.find((l) => l.beat === b)!.color));
-    }
-    if (s.sign) {
-      // the panes of the Cabbie's roof sign lean in: 6 cm over its 20 cm
-      for (const [text, z, turn] of [
-        [s.sign.front, -0.305, 0],
-        [s.sign.back, -0.755, Math.PI],
-      ] as const) {
-        const m = new THREE.MeshBasicMaterial({ map: signTexture(text) });
-        const q = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.165).rotateX(-0.28), m);
-        q.rotation.y = turn;
-        q.position.set(0, 0.905, z);
-        this.root.add(q);
-        this.signs.push(m);
-      }
+  private constructor(
+    private skin: string,
+    private s: Special,
+    private body: Shared,
+  ) {
+    this.trim = s.lit ? (body.uLivLit as { value: number }) : { value: 0 };
+    this.attach();
+    for (const g of s.signs ?? []) {
+      const map = signTexture(g);
+      // (cut out, not blended: the battle keeps its car mask in the alpha, src/view/carMask.ts)
+      const see = g.bg ? {} : { alphaTest: 0.4 };
+      const lit = new THREE.MeshBasicMaterial({ map, ...see });
+      const q = new THREE.Mesh(
+        new THREE.PlaneGeometry(...g.size).rotateX(-(g.pitch ?? 0)),
+        g.lit ? lit : litLikeBody(new THREE.MeshLambertMaterial({ map, ...see }), body),
+      );
+      if (g.back) q.rotation.y = Math.PI;
+      q.position.set(...g.at);
+      this.root.add(q);
+      if (g.lit) this.signs.push(lit);
+      else lit.dispose();
     }
   }
 
-  private halos(lamps: Lamp[]): THREE.Mesh {
-    const pos: number[] = [],
-      mid: number[] = [],
-      uv: number[] = [],
-      col: number[] = [],
-      beat: number[] = [],
-      idx: number[] = [];
-    for (const l of lamps) {
-      const b = beat.length;
-      const c = new THREE.Color(l.color);
-      for (const [u, v] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        pos.push(0.18 + l.size[0], 0, 0);
-        mid.push(...l.at);
-        uv.push(u, v);
-        col.push(c.r, c.g, c.b);
-        beat.push(l.beat);
-      }
-      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("aMid", new THREE.Float32BufferAttribute(mid, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute("aCol", new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute("aBeat", new THREE.Float32BufferAttribute(beat, 1));
-    g.setIndex(idx);
-    const m = haloMat();
-    m.uniforms.k.value = this.k;
-    const mesh = new THREE.Mesh(g, m);
-    mesh.renderOrder = 3;
-    mesh.frustumCulled = false;
-    return mesh;
+  /** Puts the skin's model on, once it is in. */
+  attach(): void {
+    const m = this.s.model && !this.has ? propModel(this.skin) : null;
+    if (!m) return;
+    this.has = true;
+    this.root.add(...propMeshes(m, this.body, this.k, this.run));
+    this.colors = [0, 1].map((b) => {
+      const l = m.rig.lamps.find((x) => x.beat === b);
+      return l ? new THREE.Color(l.color) : null;
+    });
   }
 
   /** `rate`: double flashes a second on each side (0: the lamps are dark); `on`: the car is alive. */
   update(dt: number, rate: number, on = true): void {
+    on &&= !this.s.dark;
     this.phase = (this.phase + dt * rate) % 1;
     const p = this.phase;
+    this.run.set((this.run.x + dt * (0.45 + 0.35 * rate)) % 1, on ? GLOW.bulb : 0);
     // two quick blinks on one side, then two on the other
     const blink = (t: number) => (t < 0 || t > 0.5 ? 0 : t % 0.25 < 0.15 ? 1 : 0.08);
     const lit = on && rate > 0;
-    this.k.set(lit ? blink(p) : 0, lit ? blink(p - 0.5) : 0, on ? 1 : 0);
+    const swing = Math.min(1, Math.max(0.06, 0.5 + 2.5 * Math.sin(p * Math.PI * 2)));
+    if (this.s.swing) this.k.set(lit ? swing : 0, lit ? 1.06 - swing : 0, 1).multiplyScalar(on ? GLOW.bulb : 0);
+    else this.k.set(lit ? blink(p) : 0, lit ? blink(p - 0.5) : 0, on ? GLOW.bulb : 0);
     for (const m of this.signs) m.color.setScalar(on ? 1.25 : 0.1);
+    // (a slow breath, quicker with the beacons' rate)
+    this.trim.value = on ? GLOW.trim * (0.8 + 0.2 * Math.sin(p * Math.PI * 2)) : 0;
   }
 
   /** The light the lamps throw now (linear), or null. */
   cast(): THREE.Color | null {
-    if (!this.colors.length || this.k.x + this.k.y < 0.2) return null;
     const [a, b] = this.colors;
-    return this.light.setRGB(
-      a.r * this.k.x + b.r * this.k.y,
-      a.g * this.k.x + b.g * this.k.y,
-      a.b * this.k.x + b.b * this.k.y,
-    );
+    const x = a ? this.k.x : 0,
+      y = b ? this.k.y : 0;
+    if (x + y < 0.2) return null;
+    this.light.setRGB(0, 0, 0);
+    for (const [c, k] of [
+      [a, x],
+      [b, y],
+    ] as const)
+      if (c) ((this.light.r += c.r * k), (this.light.g += c.g * k), (this.light.b += c.b * k));
+    return this.light;
   }
-}
-
-/** The glow on the ground round a car in a special skin, in its player's (or team's) colour. */
-export function underglow(color: string): THREE.Mesh {
-  const m = new THREE.ShaderMaterial({
-    uniforms: { c: { value: new THREE.Color(color) } },
-    vertexShader:
-      "varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 c; varying vec2 p;
-      void main(){ vec2 q = abs(p) - vec2(0.75, 1.9); float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-        float a = smoothstep(-0.5, 0.1, d) * pow(1.0 - smoothstep(0.05, 0.95, d), 2.0);
-        gl_FragColor = vec4(c * a * 0.8, 1.0); }`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 6.2), m);
-  mesh.renderOrder = 2;
-  return mesh;
 }

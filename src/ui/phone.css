@@ -201,7 +201,6 @@
   padding: 10px 14px;
   border-left-width: 6px;
   font-size: 12px;
-  white-space: nowrap;
   z-index: 70;
 }
 #fe.phone .netchip {
@@ -249,6 +248,9 @@
   inset: 0;
   z-index: -1;
   background: linear-gradient(90deg, rgba(10, 11, 15, 0.9) 0, rgba(10, 11, 15, 0.7) 55%, rgba(10, 11, 15, 0.15) 100%);
+}
+#fe.phone .hints {
+  display: none;
 }
 /* rows: the rundown, the match card, the options, the rulebook */
 #fe.phone .rl {
@@ -776,6 +778,58 @@
 #fe.phone .setup .window video.on {
   display: block;
 }
+#fe.phone .setup .venues .v .qm {
+  width: 26px;
+  text-align: center;
+  font: 900 26px/1 "Big Shoulders";
+}
+#fe.phone .setup .shuffle {
+  display: none;
+}
+#fe.phone .setup.random .shuffle {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+#fe.phone .setup .reel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 33%;
+  overflow: hidden;
+}
+#fe.phone .setup .reel:nth-child(2) {
+  left: 33.5%;
+}
+#fe.phone .setup .reel:nth-child(3) {
+  left: 67%;
+}
+#fe.phone .setup .reel img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+#fe.phone .setup .reel img.on {
+  visibility: visible;
+  animation: fe-reel 0.16s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+#fe.phone .setup .shuffle b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 900 96px/1.05 "Big Shoulders";
+}
+#fe.phone .setup.random .step1,
+#fe.phone .setup.random .go {
+  background: var(--sig);
+}
 #fe.phone .setup .field {
   grid-area: field;
   display: flex;
@@ -808,8 +862,8 @@
   grid-area: go;
   background: var(--paper);
 }
-#fe.phone .setup .step1 .a::after,
-#fe.phone .setup .go span:last-child::after {
+#fe.phone .setup:not(.guest) .step1 .a::after,
+#fe.phone .setup:not(.guest) .go span:last-child::after {
   content: " ›";
 }
 #fe.phone .setup .cardbox {
@@ -1196,7 +1250,7 @@
   display: grid;
   grid-template:
     "hero right" minmax(0, 1fr)
-    "next next" 54px / minmax(0, 38%) minmax(0, 1fr);
+    "next next" 54px / minmax(0, 27%) minmax(0, 1fr);
   padding-top: 0;
   background: var(--ink);
 }
@@ -1230,8 +1284,8 @@
   color: var(--ink);
 }
 #fe.phone .results .headline .t {
-  --fit: 34px;
-  font: 900 34px/0.9 "Big Shoulders";
+  --fit: 30px;
+  font: 900 30px/0.9 "Big Shoulders";
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -1247,63 +1301,196 @@
 }
 #fe.phone .results .right {
   grid-area: right;
-  padding: calc(var(--hd) + 2px) 12px 8px;
+  padding: calc(var(--hd) + 2px) 12px 4px;
+  /* the table's rows give way so the tiles stay on screen too, under any toolbar or home bar */
+  display: flex;
+  flex-direction: column;
+  container: full-time / size;
 }
 #fe.phone .results .right > .k {
   display: none;
 }
 #fe.phone .results .right > .t {
-  font: 800 18px "Big Shoulders";
-  text-transform: uppercase;
+  display: none;
+}
+#fe.phone .results .table {
+  --kw: 32px;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#fe.phone .results .table.n2 {
+  --kw: 48px;
 }
 #fe.phone .results .tr {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 30px 30px 44px 40px;
+  grid-template-columns: 16px minmax(0, 1fr) repeat(4, var(--kw)) 54px 20px 20px 34px 24px;
+  column-gap: 3px;
   align-items: center;
-  min-height: 36px;
+  flex: 0 1 34px;
+  min-height: 23px;
   border-top: 1px solid var(--hair);
   font: 700 13px "JetBrains Mono";
+}
+#fe.phone .results .n3 .tr {
+  grid-template-columns: 16px minmax(0, 1fr) repeat(3, var(--kw)) 54px 20px 20px 34px 24px;
+}
+#fe.phone .results .n2 .tr {
+  grid-template-columns: 16px minmax(0, 1fr) repeat(2, var(--kw)) 54px 20px 20px 34px 24px;
+}
+#fe.phone .results .tr .num,
+#fe.phone .results .tr .pts,
+#fe.phone .results .tr .dest {
   text-align: right;
 }
 #fe.phone .results .tr.hd {
-  min-height: 20px;
+  flex: none;
+  height: 24px;
+  min-height: 0;
+  border: 0;
   font-size: 9px;
-  letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.6;
+  color: rgba(242, 239, 232, 0.75);
+}
+#fe.phone .results .tr .dest {
+  color: var(--acc);
+}
+#fe.phone .results .tr .vic {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 2px;
+  background: var(--c);
+  color: var(--ct);
+}
+#fe.phone .results .tr .vic b {
+  --fit: 15px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font: 900 15px/1.2 "Big Shoulders";
+}
+#fe.phone .results .tr .kc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100% - 4px);
+  background: color-mix(in srgb, var(--c) 34%, transparent);
+}
+#fe.phone .results .tr .kc em {
+  font: 900 21px/1 "Big Shoulders";
+}
+#fe.phone .results .tr .kc small {
+  display: none;
+}
+#fe.phone .results .tr .kc.top {
+  background: var(--c);
+  color: var(--ct);
+}
+#fe.phone .results .tr .kc.no {
+  background: none;
+  opacity: 0.4;
+}
+#fe.phone .results .tr .kc.own {
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, rgba(127, 127, 127, 0.35) 4px 5px);
+  opacity: 1;
+}
+#fe.phone .results .tr .kc.mate:not(.no) {
+  outline: 1px dashed currentColor;
+  outline-offset: -2px;
+}
+#fe.phone .results .tr .nem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+#fe.phone .results .tr .nem em {
+  --fit: 13px;
+  min-width: 0;
+  max-width: 36px;
+  padding: 0 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--c);
+  color: var(--ct);
+  font: 900 13px/1.3 "Big Shoulders";
+}
+#fe.phone .results .tr .nem small {
+  font: 700 10px "JetBrains Mono";
 }
 #fe.phone .results .tr .pos {
-  text-align: left;
-  font: 900 22px "Big Shoulders";
-  color: var(--c);
+  font: 900 20px "Big Shoulders";
 }
-#fe.phone .results .tr .who,
-#fe.phone .results .tr.hd span:nth-child(2) {
-  text-align: left;
+#fe.phone .results .tr .who {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  line-height: 1;
 }
-#fe.phone .results .tr .who b {
-  font: 800 17px "Big Shoulders";
+#fe.phone .results .tr .who b,
+#fe.phone .results .tr .who strong {
+  display: block;
+  font: 800 17px/1 "Big Shoulders";
   text-transform: uppercase;
-  margin-right: 8px;
 }
 #fe.phone .results .tr .who i {
-  font: 500 10px "Archivo";
-  opacity: 0.7;
+  font: 500 10px/1.1 "Archivo";
+  opacity: 0.75;
 }
 #fe.phone .results .tr .pts {
-  font: 900 22px "Big Shoulders";
+  font: 900 21px "Big Shoulders";
+}
+#fe.phone .results .tr:not(.strip) {
+  box-shadow: inset 3px 0 0 var(--c, transparent);
+  padding-left: 6px;
 }
 #fe.phone .results .tr.win {
-  box-shadow: inset 3px 0 0 var(--c);
+  background: var(--paper);
+  color: var(--ink);
+}
+#fe.phone .results .tr.arena {
+  flex-basis: 28px;
+}
+#fe.phone .results .tr.arena .kc {
+  --c: #8a8f9c;
+}
+#fe.phone .results .tr.strip {
+  grid-template-columns: minmax(0, 1fr) 20px 20px 34px 24px;
+  flex: none;
+  height: 18px;
+  min-height: 0;
+  padding-left: 6px;
+  border: 0;
+  background: var(--c);
+  color: var(--ct);
+}
+#fe.phone .results .tr.strip b {
+  font: 900 14px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .results .tr.strip .pts {
+  font-size: 16px;
+}
+@media (max-width: 620px) {
+  #fe.phone .results.on {
+    grid-template-columns: minmax(0, 22%) minmax(0, 1fr);
+  }
+  #fe.phone .results .table {
+    --kw: 27px;
+  }
 }
 #fe.phone .results .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: none;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 #fe.phone .results .tile {
   padding: 5px 8px 6px;
@@ -1335,6 +1522,46 @@
   font: 500 10px "Archivo";
   opacity: 0.8;
   white-space: nowrap;
+}
+/* short screens: the tiles' note goes beside the value, then the rows' type steps down with them */
+@container full-time (max-height: 285px) {
+  #fe.phone .results .tile {
+    padding: 3px 8px;
+  }
+  #fe.phone .results .tile b {
+    display: inline;
+    margin-right: 6px;
+    font-size: 16px;
+  }
+  #fe.phone .results .tile .wimg {
+    height: 16px;
+  }
+}
+@container full-time (max-height: 255px) {
+  #fe.phone .results .tr.hd {
+    height: 20px;
+  }
+  #fe.phone .results .tr .vic {
+    height: 18px;
+  }
+  #fe.phone .results .tr.strip {
+    height: 16px;
+  }
+  #fe.phone .results .tr .kc em,
+  #fe.phone .results .tr .pts,
+  #fe.phone .results .tr .pos {
+    font-size: 18px;
+    line-height: 1;
+  }
+  #fe.phone .results .tr .who b,
+  #fe.phone .results .tr .who strong {
+    font-size: 14px;
+  }
+  #fe.phone .results .tr .who i {
+    display: block;
+    font-size: 9px;
+    line-height: 1;
+  }
 }
 #fe.phone .results .rl.next {
   grid-area: next;
@@ -1374,12 +1601,29 @@
 #fe.phone .records.on {
   display: grid;
   grid-template-columns: minmax(170px, 32%) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   background: rgba(10, 11, 15, 0.8);
 }
-#fe.phone .records > .hd,
-#fe.phone .records .rhint {
+#fe.phone .records > .hd {
   display: none;
+}
+/* what is out of view, under each column */
+#fe.phone .records .rmore {
+  grid-row: 2;
+  grid-column: 2;
+  height: 18px;
+  padding-top: 3px;
+  text-align: center;
+  font: 700 10px "JetBrains Mono";
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+#fe.phone .records .rmore.l {
+  grid-column: 1;
+}
+#fe.phone .records .inpage {
+  box-shadow: inset 3px 0 0 var(--acc);
 }
 #fe.phone .records .rleft .lh {
   padding: 6px 12px 4px;
@@ -1418,7 +1662,7 @@
   letter-spacing: 0.1em;
 }
 #fe.phone .records .prof {
-  padding: 8px 12px 12px;
+  padding: 8px 12px 4px;
   border-left: 1px solid var(--hair);
 }
 #fe.phone .records .pname {
@@ -1565,11 +1809,58 @@
   font: 700 12px "JetBrains Mono";
   text-align: right;
 }
+/* weapons: two columns of cells (name and kills over shots, hits and accuracy) */
+#fe.phone .records .wcols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+}
+@media (max-width: 640px) {
+  #fe.phone .records .wcols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#fe.phone .records .wt.arms .wr.wh {
+  display: none;
+}
+#fe.phone .records .wt.arms .wr {
+  grid-template: "pic name name kl" 18px "pic sh ht acc" 14px / 22px auto auto minmax(0, 1fr);
+  gap: 0 4px;
+  min-height: 0;
+  padding: 1px 0 2px;
+  white-space: nowrap;
+}
+#fe.phone .records .wt.arms .wr > :first-child {
+  grid-area: pic;
+  text-align: center;
+}
+#fe.phone .records .wt.arms .wr b {
+  grid-area: name;
+}
+#fe.phone .records .wt.arms .kl {
+  grid-area: kl;
+}
+#fe.phone .records .wt.arms .kl::after {
+  content: " kills";
+  font-size: 9px;
+}
+#fe.phone .records .wt.arms .sh,
+#fe.phone .records .wt.arms .ht,
+#fe.phone .records .wt.arms .acc {
+  font-size: 9px;
+  opacity: 0.75;
+}
+#fe.phone .records .wt.arms .sh::after {
+  content: " shots";
+}
+#fe.phone .records .wt.arms .ht::after {
+  content: " hits";
+}
 #fe.phone .records .wt.vs {
   margin-top: 8px;
 }
 #fe.phone .records .wt.vs .wr {
-  grid-template-columns: minmax(0, 1fr) 36px 56px 40px 48px 44px;
+  grid-template-columns: minmax(0, 1fr) 36px 72px 40px 48px 40px;
 }
 #fe.phone .records .wt .wr.wh {
   min-height: 20px;
@@ -1595,12 +1886,6 @@
   width: 24px;
   height: 20px;
   object-fit: contain;
-}
-#fe.phone .records .wt .wr .acc {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 8px;
 }
 #fe.phone .records .wt .wr .up {
   color: #5dff8a;

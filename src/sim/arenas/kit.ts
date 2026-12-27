@@ -301,6 +301,8 @@ export interface RampOpts {
   mat?: Mat;
   topMat?: Mat;
   surf?: Surface;
+  /** Open underneath from u of the rise on (a slab that thick): no piers there. */
+  open?: { u: number; slab: number };
 }
 
 /** A ramp (collision wedge) rising along yaw from its foot centre... given as its centre (x, z). */
@@ -322,6 +324,7 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
       mat: o.mat ?? Mat.Struct,
       topMat: o.topMat ?? Mat.Ramp,
       ...(o.surf !== undefined ? { surf: o.surf } : {}),
+      ...(o.open ? { open: o.open } : {}),
     },
   ];
   // the edge beams: a fascia hugging each side's top edge, 0.12 above the deck
@@ -347,6 +350,7 @@ export function ramp(x: number, z: number, yaw: number, w: number, d: number, h:
     if (h >= 3)
       for (let zz = -d / 2 + d * 0.45; zz < d / 2 + top - 1; zz += 6) {
         const u = Math.min(1, (zz + d / 2) / d);
+        if (o.open && u > o.open.u - 0.02) continue;
         const hh = b0 + h * profile(shape, u);
         if (hh < 1.6) continue;
         out.push({
@@ -742,10 +746,11 @@ export function pool(
 }
 
 /** The boost ramp's size: one car wide (the widest car is 2.25 m) and 1.5 car lengths up a 30 degree slope. */
-export const BOOST_RAMP = { w: 2.8, len: 6.9, angle: 30, skirt: 0.8, bow: 2.3, apron: 3, launch: 16 };
+export const BOOST_RAMP = { w: 2.8, len: 6.9, angle: 30, skirt: 0.8, bow: 2.3, apron: 3, launch: 24 };
 export interface BoostRampOpts {
   y?: number;
-  /** m/s the strip launches at (tuning boost.ramp). */
+  /** m/s it launches a crawling car at; the approach adds boost.ramp.carry of its speed on top, and a car that is
+   * faster still keeps its own. Default 24. */
   launch?: number;
   /** Slope length (m). */
   len?: number;

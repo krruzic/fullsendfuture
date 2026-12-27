@@ -4,9 +4,9 @@
 // ground <-> roof through a notch at the atrium's west end: drive across it north-south), and the holes: the atrium
 // (roof to ground), the ramp wells, the lift shaft and a missing slab bay on each upper level. No kickers.
 import * as dm from "../dmath.ts";
-import { Mat, type ArenaDef, type LiftDef, type Prim } from "../arena.ts";
+import { boostPad, Mat, type ArenaDef, type LiftDef, type Prim } from "../arena.ts";
 import { boostRamp, named, railing, ramp, rect, rectProf, xf, type P2, type P3 } from "./kit.ts";
-import { container, jersey, lampPost, pipe, rng, tyreWall } from "./props.ts";
+import { container, lampPost, pipe, rng } from "./props.ts";
 import { BOOTH, PAYSTATION, SEDAN, VAN } from "./models/hirise.ts";
 import { COVERED } from "./models/props.ts";
 
@@ -35,7 +35,7 @@ export const LEVEL_LIGHT = [
 export const HELIX_LIGHT = "#9fd6ff";
 
 /** The corkscrew: centre, lane centre radius, lane half width, its block (square, in the south-west corner). */
-export const HELIX = { x: -47, z: -25, r: 13, hw: 5, half: 19, seg: 15, land: 22.5 };
+export const HELIX = { x: -47, z: -25, r: 12.5, hw: 6, half: 19, seg: 15, land: 45 };
 /** The lift's deck (x0..x1, z0..z1), the atrium beside it. */
 export const LIFT = { x0: -6, x1: 4, z0: -5, z1: 5, rest: 0.52, thick: 0.4 };
 export const ATRIUM = { x0: 4, x1: 26, z0: -9, z1: 9 };
@@ -48,9 +48,9 @@ export type Rect = [number, number, number, number];
  */
 export const RAMPS: { lv: number; r: Rect; up: "n" | "w" }[] = [
   { lv: 0, r: [54, HX, -20, 20], up: "n" },
-  { lv: 1, r: [6, 46, 32, HZ], up: "w" },
-  // (9 m of level deck between ramp 2's top and ramp 3's foot: with 6 m the turn onto either from P3 was a squeeze)
-  { lv: 2, r: [-43, -3, 32, HZ], up: "w" },
+  // (36 m long: 26 m of level deck before ramp 2's foot to turn onto it, 9 m between its top and ramp 3's foot)
+  { lv: 1, r: [4, 40, 32, HZ], up: "w" },
+  { lv: 2, r: [-41, -5, 32, HZ], up: "w" },
 ];
 /** The missing slab bays: [level whose slab is broken, x0, x1, z0, z1] (they run out through the edge). */
 export const BAYS: [number, number, number, number, number][] = [
@@ -58,14 +58,21 @@ export const BAYS: [number, number, number, number, number][] = [
   [2, -14, -2, -HZ - 0.5, -32],
   [3, -HX - 0.5, -54, 8, 20],
 ];
-/** Columns (1 m square) on every level: [x, z]. */
+/**
+ * Columns (1 m thick: round in the atrium, square in the hall) on every level: [x, z]. The decks span from the frame outside the parapets to four columns
+ * standing in the atrium's corners (inside the hole: they take no floor from a lane) and one in the west hall, on
+ * P1 and P3 between the noses of an island of bays.
+ */
+export const HALL_COLUMN: P2 = [-47, 19];
 export const COLUMNS: P2[] = [
-  // (the north row's east column stands at 36, not 46: there it sat inside the turn onto ramp 2's foot)
-  ...[-22, -6, 10, 26, 36].map((x) => [x, 24] as P2),
-  ...[-22, -10, 14, 32, 46].map((x) => [x, -16] as P2),
-  [-47, 10],
-  [-47, 28],
+  [ATRIUM.x0 + 0.5, ATRIUM.z1 - 0.5],
+  [ATRIUM.x1 - 0.5, ATRIUM.z1 - 0.5],
+  [ATRIUM.x0 + 0.5, ATRIUM.z0 + 0.5],
+  [ATRIUM.x1 - 0.5, ATRIUM.z0 + 0.5],
+  HALL_COLUMN,
 ];
+/** Ramp 1 is hollow from here up (z): P1's north-east corner runs through under it. */
+export const UNDER = { z0: 2, thick: 0.7 };
 
 type Look = { skin?: string; mat?: Mat; topMat?: Mat; deco?: boolean; ghost?: boolean; tint?: string; mover?: string };
 const bx = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, look: Look = {}): Prim => ({
@@ -339,7 +346,7 @@ function corkscrew(): Prim[] {
     }),
   );
   // the core and the drum wall (prisms from the lane's outer edge out to the square block's faces); the mouth faces
-  // east, 3 segments wide, open from each landing up to the next one's slab
+  // east, a quarter of the turn wide, open from each landing up to the next one's slab
   out.push({ t: "cyl", p: [H.x, 0, H.z], r: H.r - H.hw + 0.12, h: top, seg: 24, mat: Mat.Wall, topMat: Mat.Deck });
   // (a steep spire on the core: a car that lands on it slides off into the lane; what is drawn over it is the cap)
   out.push({
@@ -454,6 +461,9 @@ function corkscrew(): Prim[] {
     // (the block's corner lies inside this segment: out to it)
     const diag = [45, 135, 225, 315].find((d) => d > a && d < b);
     if (diag !== undefined) quad.splice(3, 0, onSquare(diag));
+    // (the mouth's north jamb is a wedge: a car running wide up the lane passes outside it, one going round the deck
+    // meets a slope instead of the block's corner)
+    if (Math.abs(a - H.land) < 1e-6) quad.pop();
     if (!mouth) {
       out.push({ t: "poly", p: [0, 0, 0], pts: quad, h: top, mat: Mat.Wall, topMat: Mat.Deck });
       continue;
@@ -463,6 +473,16 @@ function corkscrew(): Prim[] {
     for (const y of LEVELS.slice(1))
       out.push({ t: "poly", p: [0, y - 0.6, 0], pts: throat, h: 0.6, mat: Mat.Struct, topMat: Mat.Ramp });
   }
+  // (and the floor of the corner cut off beside it)
+  for (const y of LEVELS.slice(1))
+    out.push({
+      t: "poly",
+      p: [0, y - 0.6, 0],
+      pts: [hpt(H.land, ro), onSquare(H.land), onSquare(H.land + H.seg)],
+      h: 0.6,
+      mat: Mat.Struct,
+      topMat: Mat.Ramp,
+    });
   // ground: a wall across the lane on the clockwise side of the mouth (the wedge under the first turn is shut), and
   // the roof landing's end wall
   const wallAt = (a: number, y0: number, y1: number): Prim => ({
@@ -521,6 +541,87 @@ function rampBarrier(path: P3[]): Prim[] {
 }
 
 const ease = (u: number) => u * u * (3 - 2 * u);
+/** Ramp 1's deck height at z. */
+const rampY = (z: number) => FH * ease((z - RAMPS[0].r[2]) / (RAMPS[0].r[3] - RAMPS[0].r[2]));
+
+/** Ramp 1: one curved slab from floor to floor, solid under its lower half, open under the upper one. */
+function hollowRamp(r: Rect): Prim[] {
+  const path: P3[] = [];
+  for (let i = 0; i <= 20; i++) {
+    const z = r[2] + ((r[3] - r[2]) * i) / 20;
+    path.push([(r[0] + r[1]) / 2, rampY(z), z]);
+  }
+  const out: Prim[] = [
+    {
+      t: "sweep",
+      path,
+      prof: rectProf(r[1] - r[0], -UNDER.thick, 0),
+      shut: true,
+      mat: Mat.Struct,
+      topMat: Mat.Ramp,
+    },
+  ];
+  // (the solid part in four pieces, their tops inside the slab's thickness)
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const z0 = r[2] + 3 + ((UNDER.z0 - r[2] - 3) * i) / n,
+      z1 = r[2] + 3 + ((UNDER.z0 - r[2] - 3) * (i + 1)) / n;
+    const x0 = r[0] + 0.05,
+      x1 = r[1] + 0.45;
+    const h0 = Math.max(0.02, rampY(z0) - 0.4),
+      h1 = rampY(z1) - 0.4;
+    const q = (x: number): P3[] => [
+      [x, 0, z0],
+      [x, 0, z1],
+      [x, h1, z1],
+      [x, h0, z0],
+    ];
+    const [a, b] = [q(x0), q(x1)];
+    out.push({
+      t: "hull",
+      p: [0, 0, 0],
+      faces: [a, b, ...[0, 1, 2, 3].map((k) => [a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]])],
+      mat: Mat.Struct,
+      topMat: Mat.Struct,
+    });
+  }
+  return named("ramp 1", out);
+}
+
+/** The covered decks' boost pads: [x, z, yaw, level]. */
+const PADS: [number, number, number, number][] = [
+  [6, -30, 90, 0],
+  [24, 22, -90, 1],
+  [16, -24, 90, 2],
+];
+
+/**
+ * The building's edge along a ramp: louvres on posts from the outer barrier up to a parapet's height over the deck
+ * above. (With only the barrier there, a car that fell down the well came to rest on top of it.)
+ */
+function rampScreen(r: Rect, up: "n" | "w", y: number): Prim[] {
+  const L = up === "n" ? r[3] - r[2] : r[1] - r[0];
+  const top = FH + 1.14;
+  /** A box along the edge from u0 to u1 (of the ramp's length), `w` thick, y0..y1 over the ramp's foot. */
+  const strip = (u0: number, u1: number, w: number, y0: number, y1: number, look: Look): Prim =>
+    up === "n"
+      ? bx(HX + 0.25 - w / 2, HX + 0.25 + w / 2, y + y0, y + y1, r[2] + L * u0, r[2] + L * u1, look)
+      : bx(r[1] - L * u1, r[1] - L * u0, y + y0, y + y1, HZ + 0.25 - w / 2, HZ + 0.25 + w / 2, look);
+  const out: Prim[] = [];
+  const n = 9;
+  for (let i = 0; i < n; i++) out.push(strip(i / n, (i + 1) / n, 0.2, FH * ease(i / n) + 0.9, top, { ghost: true }));
+  for (let i = 0; i <= n; i++) {
+    const u = Math.min(1 - 0.16 / L, i / n);
+    out.push(strip(u, u + 0.16 / L, 0.16, FH * ease(u) + 0.8, top, { mat: Mat.Rail, deco: true }));
+  }
+  for (let h = 1.35; h <= top; h += 0.3425) {
+    // (from the foot up to where the barrier rises through this height)
+    let u1 = 1;
+    while (u1 > 0 && FH * ease(u1) + 1.1 > h) u1 -= 0.01;
+    if (u1 > 0.05) out.push(strip(0, u1, 0.1, h - 0.16, h, { mat: Mat.Rail, deco: true }));
+  }
+  return named("ramp screen", out);
+}
 
 /** Bay pitch (m). */
 export const PITCH = 3.3;
@@ -564,14 +665,13 @@ function coveredCar(tint: string): Prim[] {
 /** The corkscrew's lamps (unwrapped angles): a white bulkhead on the drum wall every quarter turn... */
 const helixLamps = (): number[] => {
   const out: number[] = [];
-  for (let a = HELIX.land + 45; a < 3 * 360 + HELIX.land; a += 90) out.push(a);
+  for (let a = 90; a < 3 * 360; a += 90) if (a % 360) out.push(a);
   return out;
 };
 /** ...and half way between two of them a strip in the turn's colour on the core (none at the landings' mouths). */
 const helixMarks = (): number[] => {
   const out: number[] = [];
-  for (let a = HELIX.land + 90; a < 3 * 360 + HELIX.land; a += 90)
-    if (Math.abs(((a + 180) % 360) - 180) > 30) out.push(a);
+  for (let a = 135; a < 3 * 360; a += 90) if (a % 360 !== 45) out.push(a);
   return out;
 };
 
@@ -644,7 +744,7 @@ const WORKS = { hut: [27, 39] as P2 };
 /**
  * Bays in the middle of a deck: two rows nose to nose on a column line, between two columns. `along`: the way the
  * line runs, `c` its other coordinate, `t0` where the first bay starts, `pitch` x `n` bays; `covered`: the share
- * of cars under dust covers. One in P1's west hall and one south of the atrium; P3's are laid-up cars under covers.
+ * of cars under dust covers. One in P1's west hall, one in P3's (laid-up cars under covers).
  */
 export function islands(): {
   lv: number;
@@ -662,7 +762,7 @@ export function islands(): {
     const n = Math.round(L / 3.2);
     return { lv, along, c: along === "x" ? a[1] : a[0], t0: s + 0.8, pitch: L / n, n, covered };
   };
-  return [of(0, [-47, 10], [-47, 28], 0), of(0, [14, -16], [32, -16], 0), of(2, [-47, 10], [-47, 28], 1)];
+  return [of(0, [-47, 10], [-47, 28], 0), of(2, [-47, 10], [-47, 28], 1)];
 }
 
 /** A rooftop chiller, 3 x 9 m along z, 2.6 m: a louvred casing on a plinth, three fan cowls, a control box. */
@@ -750,52 +850,127 @@ export function hirise(): ArenaDef {
   // ── the corkscrew ──
   prims.push(...corkscrew());
 
-  // ── the straight ramps (solid underneath), a barrier down both sides ──
+  // ── the straight ramps (solid underneath but for ramp 1's upper half), a barrier on the building's edge ──
   for (const { lv, r, up } of RAMPS) {
     const y = LEVELS[lv];
     const cx = (r[0] + r[1]) / 2,
       cz = (r[2] + r[3]) / 2;
     const len = up === "n" ? r[3] - r[2] : r[1] - r[0],
       wid = up === "n" ? r[1] - r[0] : r[3] - r[2];
-    prims.push(...ramp(cx, cz, up === "n" ? 0 : -90, wid, len, FH, { y, shape: "ease" }).filter((p) => p.t === "ramp"));
-    for (const side of [0, 1]) {
-      const path: P3[] = [];
-      for (let i = 0; i <= 10; i++) {
-        const u = side ? i / 10 : 0.15 + (0.85 * i) / 10;
-        const h = y + FH * ease(u) - 0.05;
-        if (up === "n") {
-          const x = side ? (r[1] >= HX ? HX + 0.25 : r[1] - 0.2) : r[0] + 0.2;
-          path.push([x, h, r[2] + len * u]);
-        } else {
-          const z = side ? (r[3] >= HZ ? HZ + 0.25 : r[3] - 0.2) : r[2] + 0.2;
-          path.push([r[1] - len * u, h, z]);
-        }
+    if (lv === 0) prims.push(...hollowRamp(r));
+    else prims.push(...ramp(cx, cz, -90, wid, len, FH, { y, shape: "ease" }).filter((p) => p.t === "ramp"));
+    // a barrier on the outer side only (the building's edge). The inner side is open, a painted edge beam: off the
+    // side of a ramp you drop into the lane below, and nothing stands in its foot or its mouth
+    const along = (off: number, dy: number, u0: number, u1: number): P3[] =>
+      Array.from({ length: 11 }, (_, i) => {
+        const u = u0 + ((u1 - u0) * i) / 10;
+        const h = y + FH * ease(u) + dy;
+        return up === "n"
+          ? [off < 0 ? r[0] + 0.1 : HX + 0.25, h, r[2] + len * u]
+          : [r[1] - len * u, h, off < 0 ? r[2] + 0.1 : HZ + 0.25];
+      });
+    prims.push(...named("ramp barrier", rampBarrier(along(1, -0.05, 0, 1))));
+    prims.push({
+      t: "sweep",
+      path: along(-1, 0, 0.24, 0.98),
+      prof: rectProf(0.3, -0.5, 0.03),
+      shut: true,
+      mat: Mat.Trim,
+      deco: true,
+    });
+    prims.push(...rampScreen(r, up, y));
+    // the foot's inner side: a skirt from the floor up to the ramp's edge and down again
+    // along it, so a car cutting the corner onto the ramp rides up, and one sliding down the side rides over
+    const at = (u: number, out: number, h: number): P3 =>
+      up === "n" ? [r[0] - out, y + h, r[2] + len * u] : [r[1] - len * u, y + h, r[2] - out];
+    const F = at(0.04, 0, 0),
+      T = at(0.23, 0, FH * ease(0.23)),
+      G = at(0.25, 6.5, 0),
+      H = at(0.31, 0, 0);
+    // a wall from there up to where the deck above meets the ramp (under that deck's edge there is no room to fall off
+    // the side: cars jammed), outside the ramp's edge; its near end rises out of the skirt
+    {
+      const pts: [number, number, number][] = [
+        // u, metres out from the ramp's edge, the floor's height there (sunk by its own height at the near end)
+        [0.18, 0.15, FH * ease(0.18) - 1.1],
+        [0.24, 0.15, FH * ease(0.24)],
+      ];
+      for (let i = 1; i <= 8; i++) {
+        const u = 0.24 + (0.52 * i) / 8;
+        pts.push([u, 0.15, FH * ease(u)]);
       }
-      prims.push(...named("ramp barrier", rampBarrier(path)));
-    }
-    // the inner barrier starts 6 m up (where the ramp's side is half a metre high); below it an apron slopes up to
-    // the ramp's edge, so a car cutting the corner onto the foot rides up instead of stopping on a barrier's end
-    for (const [u0, u1] of [
-      [0.05, 0.1],
-      [0.1, 0.15],
-    ]) {
-      const h = FH * ease((u0 + u1) / 2);
-      const m = len * ((u0 + u1) / 2),
-        w = len * (u1 - u0);
+      const wall = (lo: number, hi: number, w: number, look: Look): Prim =>
+        ({
+          t: "sweep",
+          path: pts.map(([u, off, h]) => at(u, off, h)),
+          prof: rectProf(w, lo, hi),
+          shut: true,
+          ...look,
+        }) as Prim;
       prims.push(
-        ...(up === "n"
-          ? ramp(r[0] - 1.25, r[2] + m, 90, w, 2.5, h, { y, shape: "linear" })
-          : ramp(r[1] - m, r[2] - 1.25, 0, w, 2.5, h, { y, shape: "linear" })
-        ).filter((p) => p.t === "ramp"),
+        ...named("ramp guard", [
+          wall(-0.5, 1.15, 0.3, { mat: Mat.Wall, topMat: Mat.Trim }),
+          wall(0.62, 0.86, 0.34, { mat: Mat.Prop, tint: LEVEL_TINT[lv], deco: true }),
+        ]),
       );
     }
-    // (and its uphill end slopes back down along the ramp's side: a car sliding down the side wall rides over it)
+    prims.push({
+      t: "hull",
+      p: [0, 0, 0],
+      faces: [
+        [F, T, G],
+        [T, H, G],
+        [F, H, T],
+        [F, G, H],
+      ],
+      mat: Mat.Struct,
+      topMat: Mat.Ramp,
+    });
+  }
+  // under ramp 1: the parapet along the open edge, a deflector in the inside corner, two bulkheads on the edge side
+  // and a lit strip in P1's colour round the way in from the lane
+  prims.push(...parapet([HX, UNDER.z0], [HX, RAMPS[0].r[3]], 0, 1));
+  prims.push(deflect(HX, UNDER.z0, -1, 1, 0, 5, 2.4));
+  for (const z of [8, 15.5]) {
+    const yf = rampY(z) - UNDER.thick - 0.25;
     prims.push(
-      ...(up === "n"
-        ? ramp(r[0] - 1.25, r[2] + len * 0.15 + 1.5, 180, 2.5, 3, FH * ease(0.125) * 0.5, { y, shape: "linear" })
-        : ramp(r[1] - len * 0.15 - 1.5, r[2] - 1.25, 90, 2.5, 3, FH * ease(0.125) * 0.5, { y, shape: "linear" })
-      ).filter((p) => p.t === "ramp"),
+      bx(58.6, 61.4, yf, yf + 0.25, z - 0.2, z + 0.2, { skin: "lamp", mat: Mat.Rail, deco: true }),
+      bx(58.75, 61.25, yf - 0.07, yf, z - 0.06, z + 0.06, { mat: Mat.Glow, tint: LEVEL_LIGHT[0].alt, deco: true }),
     );
+    lights.push({
+      p: [60, yf - 0.25, z],
+      at: [60, 0, z],
+      angle: 120,
+      color: LEVEL_LIGHT[0].alt,
+      power: 5200,
+      r: 0.4,
+      tag: "tube",
+    });
+  }
+  {
+    const x = RAMPS[0].r[0] - 0.05;
+    const y1 = rampY(UNDER.z0 + 1) - UNDER.thick;
+    prims.push(
+      bx(x - 0.04, x + 0.04, 0.2, y1, UNDER.z0 - 0.25, UNDER.z0 - 0.1, {
+        mat: Mat.Glow,
+        tint: LEVEL_TINT[0],
+        deco: true,
+      }),
+      {
+        t: "sweep",
+        path: Array.from({ length: 13 }, (_, i) => {
+          const z = UNDER.z0 + 0.5 + ((RAMPS[0].r[3] - UNDER.z0 - 1) * i) / 12;
+          return [x, rampY(z) - 0.42, z] as P3;
+        }),
+        prof: rectProf(0.08, 0, 0.14),
+        shut: true,
+        mat: Mat.Glow,
+        tint: LEVEL_TINT[0],
+        deco: true,
+      },
+    );
+    for (const z of [6, 11, 16])
+      lights.push({ p: [x - 1, rampY(z) - 1.2, z], color: LEVEL_TINT[0], power: 260, r: 0.4, tag: "column" });
   }
 
   // ── parapets round every level, cut at the block, the edge ramps (their own level and the one above) and the
@@ -819,27 +994,33 @@ export function hirise(): ArenaDef {
     }
   }
 
-  // ── corner stair cores (the corners' deflectors) and low deflectors where the block meets the edges ──
+  // ── corner stair cores (the corners' deflectors) and a low deflector where the block meets the west edge ──
   prims.push(...named("stair core", core(1, 1, 13, ROOF + 4.5)));
   prims.push(...named("stair core", core(1, -1, 10, ROOF + 3.4)));
   prims.push(...named("stair core", core(-1, 1, 13, ROOF + 3.4)));
-  for (const y of LEVELS) prims.push(deflect(-HX, block[3], 1, 1, y), deflect(block[1], -HZ, 1, 1, y));
+  for (const y of LEVELS) prims.push(deflect(-HX, block[3], 1, 1, y));
 
   // ── columns: 1 m square with a chamfered foot (collide as drawn), a level-colour band (deco) ──
   for (let lv = 0; lv < 3; lv++) {
     const y = LEVELS[lv];
     for (const [x, z] of COLUMNS) {
+      // (the atrium's run on through the slab's edge from deck to deck; the hall's stands on the floor, with a foot
+      // where no cars are parked round it)
+      const hall = x === HALL_COLUMN[0];
+      /** A piece of the column, `out` proud of its face. */
+      const part = (out: number, y0: number, y1: number, look: Look): Prim =>
+        hall
+          ? bx(x - 0.5 - out, x + 0.5 + out, y + y0, y + y1, z - 0.5 - out, z + 0.5 + out, look)
+          : ({ t: "cyl", p: [x, y + y0, z], r: 0.5 + out, h: y1 - y0, seg: 16, ...look } as Prim);
       const col: Prim[] = [
-        bx(x - 0.5, x + 0.5, y, y + FH - SLAB, z - 0.5, z + 0.5, { mat: Mat.Struct, topMat: Mat.Struct }),
-        // (its chamfered foot is drawn; cars meet a plain block: they beached on the chamfer)
-        { t: "poly", p: [x, y, z], pts: rect(1.5, 1.5), h: 0.9, bevel: 0.25, mat: Mat.Trim, deco: true },
-        bx(x - 0.75, x + 0.75, y, y + 0.72, z - 0.75, z + 0.75, { ghost: true }),
-        bx(x - 0.53, x + 0.53, y + 1.5, y + 2.7, z - 0.53, z + 0.53, {
-          mat: Mat.Prop,
-          tint: LEVEL_TINT[lv],
-          deco: true,
-        }),
-        {
+        part(0, 0, hall ? FH - SLAB : FH, { mat: Mat.Struct, topMat: hall ? Mat.Struct : Mat.Deck }),
+        part(0.03, 1.5, 2.7, { mat: Mat.Prop, tint: LEVEL_TINT[lv], deco: true }),
+        // a lit strip in the level's colour at the band's head and foot (its baked light: a lamp each side)
+        part(0.06, 2.7, 2.84, { mat: Mat.Glow, tint: LEVEL_TINT[lv], deco: true }),
+        part(0.06, 1.38, 1.5, { mat: Mat.Glow, tint: LEVEL_TINT[lv], deco: true }),
+      ];
+      if (hall)
+        col.push({
           t: "poly",
           p: [x, y + FH - SLAB - 0.6, z],
           pts: rect(1, 1),
@@ -847,19 +1028,13 @@ export function hirise(): ArenaDef {
           inset: -0.5,
           mat: Mat.Struct,
           deco: true,
-        },
-        // a lit strip in the level's colour at the band's head and foot (its baked light: a lamp each side)
-        bx(x - 0.56, x + 0.56, y + 2.7, y + 2.84, z - 0.56, z + 0.56, {
-          mat: Mat.Glow,
-          tint: LEVEL_TINT[lv],
-          deco: true,
-        }),
-        bx(x - 0.56, x + 0.56, y + 1.38, y + 1.5, z - 0.56, z + 0.56, {
-          mat: Mat.Glow,
-          tint: LEVEL_TINT[lv],
-          deco: true,
-        }),
-      ];
+        });
+      if (hall && lv === 1)
+        col.push(
+          // (its chamfered foot is drawn; cars meet a plain block: they beached on the chamfer)
+          { t: "poly", p: [x, y, z], pts: rect(1.5, 1.5), h: 0.9, bevel: 0.25, mat: Mat.Trim, deco: true },
+          bx(x - 0.75, x + 0.75, y, y + 0.72, z - 0.75, z + 0.75, { ghost: true }),
+        );
       prims.push(...named("column", col));
       for (const [dx, dz] of [
         [1.3, 0],
@@ -871,68 +1046,58 @@ export function hirise(): ArenaDef {
     }
   }
 
-  // ── open edges: railings with gaps round the atrium (its east end open) and the ramp wells ──
+  // ── open edges: the atrium and the ramp wells have no rails (hatching on the floor: drop through anywhere); the
+  // lift shaft keeps the one on its closed west side ──
+  for (let lv = 1; lv <= 3; lv++)
+    prims.push(
+      ...railing(
+        [
+          [LIFT.x0 - 0.3, LIFT.z0],
+          [LIFT.x0 - 0.3, LIFT.z1],
+        ],
+        LEVELS[lv],
+      ),
+    );
+  // the shaft's side walls, from the mast to the atrium's two west columns (a 3 m slot there wedged cars): blockwork
+  // with the level's band
+  for (const sz of [-1, 1]) {
+    const z0 = Math.min(sz * LIFT.z1, sz * (ATRIUM.z1 - 1)),
+      z1 = Math.max(sz * LIFT.z1, sz * (ATRIUM.z1 - 1));
+    prims.push(
+      ...named("lift wall", [
+        bx(LIFT.x1, LIFT.x1 + 0.5, 0, ROOF, z0, z1, { mat: Mat.Wall, topMat: Mat.Deck }),
+        ...LEVELS.slice(0, 3).map((y, lv) =>
+          bx(LIFT.x1 - 0.03, LIFT.x1 + 0.53, y + 1.5, y + 2.7, z0 + 0.02, z1 - 0.02, {
+            mat: Mat.Prop,
+            tint: LEVEL_TINT[lv],
+            deco: true,
+          }),
+        ),
+      ]),
+    );
+  }
+  // the atrium's edges are sloped off into the hole: a car half over one slides down instead of hanging on it
   for (let lv = 1; lv <= 3; lv++) {
-    const y = LEVELS[lv];
-    const A = ATRIUM;
-    const o = 0.3;
-    const runs: [P2, P2][] = [
-      [
-        [A.x0 + o, A.z1 + o],
-        [A.x0 + 6, A.z1 + o],
-      ],
-      [
-        [A.x0 + 16, A.z1 + o],
-        [A.x1, A.z1 + o],
-      ],
-      [
-        [A.x0 + o, A.z0 - o],
-        [A.x0 + 5, A.z0 - o],
-      ],
-      [
-        [A.x0 + 15, A.z0 - o],
-        [A.x1, A.z0 - o],
-      ],
-      // the step between the notch and the atrium, and the notch's west edge
-      [
-        [A.x0 + o, LIFT.z1 + o],
-        [A.x0 + o, A.z1 + o],
-      ],
-      [
-        [A.x0 + o, A.z0 - o],
-        [A.x0 + o, LIFT.z0 - o],
-      ],
-      [
-        [LIFT.x0 - o, LIFT.z0],
-        [LIFT.x0 - o, LIFT.z1],
-      ],
-    ];
-    const rp = RAMPS.find((q) => q.lv === lv - 1)!;
-    const [x0, x1, z0, z1] = rp.r;
-    if (rp.up === "n") {
-      // the end you drive at is open (its two rail stubs left a 5 m gap that CPU drivers nosed into and a pocket
-      // behind them); the side along the floor has two gaps
-      for (const [a, b] of [
-        [z0, z0 + 9],
-        [z0 + 15, z1 - 15],
-        [z1 - 9, z1],
-      ])
-        runs.push([
-          [x0 - o, a],
-          [x0 - o, b],
-        ]);
-    } else {
-      for (const [a, b] of [
-        [x0, x0 + 9],
-        [x0 + 15, x1 - 15],
-        [x1 - 9, x1],
-      ])
-        runs.push([
-          [a, z0 - o],
-          [b, z0 - o],
-        ]);
-    }
-    for (const [a, b] of runs) prims.push(...railing([a, b], y));
+    const y = LEVELS[lv],
+      A = ATRIUM;
+    const nose = (a: P2, b: P2, nx: number, nz: number): Prim => {
+      const end = ([x, z]: P2): P3[] => [
+        [x, y, z],
+        [x + nx, y - SLAB, z + nz],
+        [x, y - SLAB, z],
+      ];
+      const [p, q] = [end(a), end(b)];
+      return {
+        t: "hull",
+        p: [0, 0, 0],
+        faces: [p, q, ...[0, 1, 2].map((k) => [p[k], p[(k + 1) % 3], q[(k + 1) % 3], q[k]])],
+        mat: Mat.Struct,
+        topMat: Mat.Trim,
+      };
+    };
+    prims.push(nose([A.x1, A.z0 + 1], [A.x1, A.z1 - 1], -1, 0));
+    for (const [x0, x1] of spans(A.x0 + 1, A.x1 - 1, lv === 1 ? [[BRIDGE.x0, BRIDGE.x1]] : []))
+      prims.push(nose([x0, A.z1], [x1, A.z1], 0, -1), nose([x0, A.z0], [x1, A.z0], 0, 1));
   }
   // the lift's mast on the atrium side: two columns and a braced lattice between (a wall to cars), a header on top
   {
@@ -1020,53 +1185,41 @@ export function hirise(): ArenaDef {
         );
     }
   }
-  // ticket booths (generated: tools/hiprops.ts): beside the corkscrew's ground mouth and by the south parapet
-  for (const [x, z, yaw] of [
-    [block[1] + 1.36, HELIX.z + 15.6, 0],
-    [-36.5, HZ - 1.36, 90],
-  ])
-    prims.push(
-      ...named(
-        "ticket booth",
-        xf(
-          [
-            { t: "mesh", p: [0, 0, 0], model: BOOTH, part: "draw", deco: true, mat: Mat.Prop },
-            { t: "mesh", p: [0, 0, 0], model: BOOTH, part: "col", ghost: true, mat: Mat.Prop },
-          ] as Prim[],
-          x,
-          0,
-          z,
-          yaw,
-        ),
-      ),
-    );
-  lights.push({ p: [block[1] + 3.6, 1.9, HELIX.z + 15.6], color: "#ffe0b0", power: 360, r: 0.4 });
-  lights.push({ p: [-36.5, 1.9, HZ - 3.6], color: "#ffe0b0", power: 360, r: 0.4 });
-  // a raised barrier arm at each booth (soft: deco)
-  for (const [x, z, yaw] of [
-    [block[1] + 1.4, HELIX.z + 12.6, 90],
-    [-32.9, HZ - 1.4, 180],
-  ])
-    prims.push(
-      ...xf(
+  // the ticket booth (generated: tools/hiprops.ts) by the north parapet, a raised barrier arm beside it (soft: deco)
+  prims.push(
+    ...named(
+      "ticket booth",
+      xf(
         [
-          { t: "box", p: [0, 0.55, 0], s: [0.45, 1.1, 0.45], mat: Mat.Prop, tint: "#e8b020", deco: true },
-          {
-            t: "box",
-            p: [0, 1.0 + dm.sin(55 * RAD) * 2.5, dm.cos(55 * RAD) * 2.5],
-            s: [0.1, 0.14, 5],
-            tilt: [-55, 0],
-            mat: Mat.Prop,
-            tint: "#e04030",
-            deco: true,
-          },
+          { t: "mesh", p: [0, 0, 0], model: BOOTH, part: "draw", deco: true, mat: Mat.Prop },
+          { t: "mesh", p: [0, 0, 0], model: BOOTH, part: "col", ghost: true, mat: Mat.Prop },
         ] as Prim[],
-        x,
+        -36.5,
         0,
-        z,
-        yaw,
+        HZ - 1.36,
+        90,
       ),
-    );
+    ),
+    ...xf(
+      [
+        { t: "box", p: [0, 0.55, 0], s: [0.45, 1.1, 0.45], mat: Mat.Prop, tint: "#e8b020", deco: true },
+        {
+          t: "box",
+          p: [0, 1.0 + dm.sin(55 * RAD) * 2.5, dm.cos(55 * RAD) * 2.5],
+          s: [0.1, 0.14, 5],
+          tilt: [-55, 0],
+          mat: Mat.Prop,
+          tint: "#e04030",
+          deco: true,
+        },
+      ] as Prim[],
+      -32.9,
+      0,
+      HZ - 1.4,
+      180,
+    ),
+  );
+  lights.push({ p: [-36.5, 1.9, HZ - 3.6], color: "#ffe0b0", power: 360, r: 0.4 });
   // broken bays: rebar out of the slab's broken edges and chunks of concrete left on the lip (deco)
   for (const [lv, x0, x1, z0, z1] of BAYS) {
     const y = LEVELS[lv] - SLAB / 2;
@@ -1135,8 +1288,8 @@ export function hirise(): ArenaDef {
   // (the old placement made 151 draws from R; the same number is made here so everything seeded after it, the
   // dead and flickering tubes above all, stays where the lighting pass left it)
   for (let i = 0; i < 151; i++) R();
-  // Cars stand in runs of one to three neighbouring bays with at least two bays open between runs (an opening you
-  // can swing into and out of; every second bay left 4.6 m nooks). The slot between two neighbours is filled.
+  // Cars stand in few, longer runs (two to four neighbouring bays) with at least four bays open between them: 13 m
+  // you can swing through. The slot between two neighbours is filled.
   const PR = rng(2051);
   const aCar = (covered: number, vans = 0.4): Prim[] =>
     PR() < covered
@@ -1169,7 +1322,7 @@ export function hirise(): ArenaDef {
     const alongX = slots[0][1] === slots[1][1];
     let i = Math.floor(PR() * 3);
     while (i < slots.length) {
-      const n = 1 + Math.floor(PR() * o.run);
+      const n = 2 + Math.floor(PR() * o.run);
       let prev: P2 | null = null;
       for (let k = 0; k < n && i < slots.length; k++, i++) {
         const [x, z] = slots[i];
@@ -1181,7 +1334,7 @@ export function hirise(): ArenaDef {
         if (prev) prims.push(between(prev, slots[i], y, alongX));
         prev = slots[i];
       }
-      i += 2 + Math.floor(PR() * o.gap);
+      i += 4 + Math.floor(PR() * o.gap);
     }
   };
   for (let lv = 0; lv <= 3; lv++) {
@@ -1212,10 +1365,13 @@ export function hirise(): ArenaDef {
         skip: (i) =>
           special.some((q) => Math.abs(q - i) <= 1) ||
           // (P2's site hut stands against the south parapet: nothing within two bays of it)
+          // (nor by the roof's chiller and boost ramp there)
+          (lv === 3 && sz < 0 && slots[i][0] < 23) ||
           (lv === 1 && sz < 0 && slots[i][0] > WORKS.hut[0] - 9 && slots[i][0] < WORKS.hut[1] + 7),
       });
     }
-    {
+    // (the west hall's edge bays only where no island stands in the hall: the lane round it is 14 m)
+    if (lv === 1 || lv === 3) {
       const slots: P2[] = [];
       for (let z = 8; z <= 30; z += PITCH) slots.push([-HX + 2.6, z]);
       row(lv, slots, -90, o);
@@ -1227,10 +1383,6 @@ export function hirise(): ArenaDef {
       row(lv, slots, 90, o);
     }
   }
-  // (one more on P1 in the last bay before the north-east lobby, beside the pay station: the lane past ramp 1's
-  // wedge ends in something you see from the ramp's foot)
-  prims.push(...xf(parkedCar("#c4c4cc", true), 51.9, 0, HZ - 2.6, 0));
-  prims.push(named("gap fill", bx(52.8, 53.75, 0.05, 1.3, HZ - 4.4, HZ - 0.4, { ghost: true })));
   // islands: two rows nose to nose on a column line, every bay taken (no nooks), a different one on each deck
   for (const I of islands()) {
     const y = LEVELS[I.lv];
@@ -1254,14 +1406,14 @@ export function hirise(): ArenaDef {
       named(
         "gap fill",
         alongX
-          ? bx(I.t0 - 0.3, t1 + 0.3, y, y + top, I.c - 0.5, I.c + 0.5, { ghost: true })
-          : bx(I.c - 0.5, I.c + 0.5, y, y + top, I.t0 - 0.3, t1 + 0.3, { ghost: true }),
+          ? bx(I.t0 + 0.75, t1 - 0.75, y, y + top, I.c - 0.5, I.c + 0.5, { ghost: true })
+          : bx(I.c - 0.5, I.c + 0.5, y, y + top, I.t0 + 0.75, t1 - 0.75, { ghost: true }),
       ),
     );
   }
 
   // ── P2: the bridge across the atrium (the only deck with a way straight over it), and the works by the broken
-  // bay: a site hut, a store, a run of barriers ──
+  // bay: a site hut and a store against the parapet ──
   {
     const y = LEVELS[1];
     const B = BRIDGE;
@@ -1290,20 +1442,13 @@ export function hirise(): ArenaDef {
 
     const [hx0, hx1] = WORKS.hut;
     prims.push(...xf(container("#d89a28", hx1 - hx0), (hx0 + hx1) / 2, y, -HZ + 1.3, 90));
-    // (a store: a short container standing free between two columns)
-    prims.push(...xf(container("#ece8dc", 6), 39, y, -16, 0));
-    prims.push(
-      ...jersey([
-        [27, y, -34],
-        [37, y, -28],
-      ]),
-    );
-    // cones along the broken bay's east lip and at the barriers' ends (soft)
+    // (a store: a short container at its end)
+    prims.push(...xf(container("#ece8dc", 6), hx1 + 3.4, y, -HZ + 1.3, 90));
+    // cones along the broken bay's east lip (soft)
     for (const [x, z] of [
       [25.6, -33.5],
       [25.6, -36.5],
       [25.6, -39.5],
-      [38.4, -27.2],
       [26, -35.6],
     ])
       prims.push(
@@ -1325,16 +1470,16 @@ export function hirise(): ArenaDef {
         { t: "cyl", p: [x, y + 0.3, z], r: 0.092, h: 0.12, seg: 8, mat: Mat.Prop, tint: "#f4f4ec", deco: true },
       );
   }
-  // ── P3: tyre walls either side of the east lane (low cover you shoot over) ──
-  {
-    const y = LEVELS[2];
-    prims.push(...xf(tyreWall(5.6, 4), 42, y, -6.5, 0), ...xf(tyreWall(5.6, 4), 42, y, 10.5, 0));
-  }
-  // ── the roof: two chiller units in the east half (plant you drive round; a car can sit on top) ──
-  for (const z of [-9.5, 9.5]) prims.push(...xf(chiller(), 46, ROOF, z, 0));
-  // the roof's boost ramp: over the atrium north to south, east of the cradle's gantry (no ceiling up here; the
-  // covered decks have 6.4 m under the beams, less than the hop)
-  prims.push(...boostRamp(22, ATRIUM.z1 + 6, 180, { y: ROOF, launch: 18, tint: "#2b78ff" }));
+  // ── the roof: two chiller units, one against the south parapet, one end on to the south lane ──
+  prims.push(...xf(chiller(), 14, ROOF, -HZ + 2.2, 90), ...xf(chiller(), 34, ROOF, -21, 90));
+  // the roof's boost ramps, one each way over the atrium (a loop of flights): west along its north half, clear of the
+  // lift's mast, and east along the south parapet from the corkscrew's mouth; no ceiling up here
+  prims.push(
+    ...boostRamp(32, 7, -90, { y: ROOF, tint: "#2b78ff" }),
+    ...boostRamp(-19, -35.5, 90, { y: ROOF, tint: "#2b78ff" }),
+  );
+  // ── the covered decks' boost pads (flat: 6.4 m under the beams), one on a long lane of each, along the loop ──
+  for (const [x, z, yaw, lv] of PADS) prims.push(boostPad(x, z, yaw, 5, 8, LEVELS[lv], 32));
 
   // ── under the ceilings (deco, above car height): downstand beams, pendant tube fittings (their baked light a
   // downward spot each: pools on the floor, the soffit lit by the bounce), cable trays, sprinkler mains, jet fans ──
@@ -1344,12 +1489,17 @@ export function hirise(): ArenaDef {
     const wedge = RAMPS.find((q) => q.lv === lv)!.r;
     const noGo = [...up, wedge];
     const beam = { mat: Mat.Struct, deco: true };
-    for (const z of [-31.5, -16, -6, 6, 24, 32])
-      prims.push(...slab(yc, [-HX, HX, z - 0.3, z + 0.3], noGo, beam, 0.75).filter((q) => q.t === "box" && q.s[0] > 1));
-    for (const x of [-47, -34.5, -22, -10, 2, 14, 26, 36, 46, 57])
+    // (the girders on the atrium's lines carry the long spans to the frame: deeper and wider than the rest)
+    const lines: [number, number, number][] = [-31.5, -20, 20, 31.5].map((z) => [z, 0.3, 0.6]);
+    for (const [z, w, d] of [...lines, [ATRIUM.z0 - 0.5, 0.5, 0.88], [ATRIUM.z1 + 0.5, 0.5, 0.88]])
+      prims.push(...slab(yc, [-HX, HX, z - w, z + w], noGo, beam, d).filter((q) => q.t === "box" && q.s[0] > 1));
+    for (const x of [-47, -34.5, -22, -10, ATRIUM.x0 - 0.5, 14, ATRIUM.x1 + 0.5, 36, 46, 57]) {
+      const main = x === -47 || x === ATRIUM.x0 - 0.5 || x === ATRIUM.x1 + 0.5;
+      const w = main ? 0.45 : 0.25;
       prims.push(
-        ...slab(yc, [x - 0.25, x + 0.25, -HZ, HZ], noGo, beam, 0.55).filter((q) => q.t === "box" && q.s[2] > 1),
+        ...slab(yc, [x - w, x + w, -HZ, HZ], noGo, beam, main ? 0.8 : 0.5).filter((q) => q.t === "box" && q.s[2] > 1),
       );
+    }
     for (const z of [-29, 14, 28.5])
       prims.push(
         pipe(
@@ -1459,14 +1609,12 @@ export function hirise(): ArenaDef {
     const tint = LEVEL_TINT[Math.min(2, Math.floor((a - HELIX.land) / 360))];
     lights.push({ p: [lx, helixY(a) + 2.5, lz], color: tint, power: 420, r: 0.3, tag: "mark" });
   }
-  // ── walls: painted blockwork (modules) to 4 m on the corkscrew block's two inside faces, a band and a wash of light
+  // ── walls: painted blockwork (modules) to 4 m on the corkscrew block's north face, a band and a wash of light
   // in the level's colour above; wheel-stop kerbs along the parked rows; height bars at the ramps' feet ──
   LEVELS.forEach((y, lv) => {
     const faces: [number, number, number, number, number][] = [
       // x0, x1, z0, z1 of the cladding slab (0.1 thick) and the way it faces (0: +z, 1: +x)
-      [block[0] + 6, block[1] - 2, block[3], block[3] + 0.1, 0],
-      [block[1], block[1] + 0.1, block[2] + 6, HELIX.z - 8, 1],
-      [block[1], block[1] + 0.1, HELIX.z + 8, block[3] - 2, 1],
+      [block[0] + 6, block[1] - 9, block[3], block[3] + 0.1, 0],
     ];
     for (const [x0, x1, z0, z1, f] of faces) {
       const len = f ? z1 - z0 : x1 - x0;
@@ -1519,19 +1667,16 @@ export function hirise(): ArenaDef {
   for (let lv = 0; lv < 3; lv++) {
     const y = LEVELS[lv];
     const x = block[1] + 2.5;
-    prims.push(bx(x - 0.1, x + 0.1, y + 3.6, y + 3.85, HELIX.z - 6.3, HELIX.z + 6.3, { mat: Mat.Trim, deco: true }));
-    for (const z of [HELIX.z - 5.6, HELIX.z + 5.6])
+    prims.push(bx(x - 0.1, x + 0.1, y + 3.6, y + 3.85, HELIX.z - 8.5, HELIX.z + 8.5, { mat: Mat.Trim, deco: true }));
+    for (const z of [HELIX.z - 7.6, HELIX.z + 7.6])
       prims.push(bx(x - 0.02, x + 0.02, y + 3.85, y + FH - SLAB, z - 0.02, z + 0.02, { mat: Mat.Rail, deco: true }));
   }
-  // small things that make the decks used (baked): a fire hose reel on four columns a deck, a convex mirror each side
-  // of the corkscrew's mouth and by the ramps, steel bollards guarding every stair lobby's doors
+  // small things that make the decks used (baked): two fire hose reels on the hall's column
   for (let lv = 0; lv < 3; lv++) {
     const y = LEVELS[lv];
     for (const [cx, cz, sx] of [
-      [-22, 24, 1],
-      [26, 24, -1],
-      [-22, -16, 1],
-      [32, -16, -1],
+      [HALL_COLUMN[0], HALL_COLUMN[1], 1],
+      [HALL_COLUMN[0], HALL_COLUMN[1], -1],
     ])
       prims.push(
         bx(cx + sx * 0.5, cx + sx * 0.78, y + 1.0, y + 1.9, cz - 0.42, cz + 0.42, {
@@ -1556,51 +1701,7 @@ export function hirise(): ArenaDef {
           deco: true,
         },
       );
-    for (const [mx, mz, face] of [
-      [block[1] + 0.2, HELIX.z + 8.3, 1],
-      [block[1] + 0.2, HELIX.z - 8.3, 1],
-      [46.6, -16, 1],
-      [36, 23.4, 0],
-    ])
-      prims.push(
-        {
-          t: "lathe",
-          p: [mx + (face ? 0.35 : 0), y + 3.3, mz - (face ? 0 : 0.35)],
-          prof: [
-            [0.5, 0],
-            [0.42, 0.12],
-            [0.22, 0.2],
-            [0, 0.22],
-          ],
-          seg: 12,
-          tilt: face ? [0, -90] : [-90, 0],
-          mat: Mat.Rail,
-          deco: true,
-        },
-        face
-          ? bx(mx, mx + 0.35, y + 3.27, y + 3.33, mz - 0.03, mz + 0.03, { mat: Mat.Rail, deco: true })
-          : bx(mx - 0.03, mx + 0.03, y + 3.27, y + 3.33, mz - 0.35, mz, { mat: Mat.Rail, deco: true }),
-      );
   }
-  for (const [sx, sz, leg] of [
-    [1, 1, 13],
-    [1, -1, 10],
-    [-1, 1, 13],
-  ])
-    for (const y of LEVELS) {
-      const mx = sx * (HX + 0.5) - sx * leg * 0.5,
-        mz = sz * (HZ + 0.5) - sz * leg * 0.5;
-      for (const k of [-1, 1]) {
-        // 2.35 m either side of the doors, 0.45 m off the wall
-        const x = mx + -sz * k * 2.35 * Math.SQRT1_2 - sx * 0.45 * Math.SQRT1_2,
-          z = mz + sx * k * 2.35 * Math.SQRT1_2 - sz * 0.45 * Math.SQRT1_2;
-        prims.push(
-          ...named("bollard", [
-            { t: "cyl", p: [x, y, z], r: 0.13, h: 1.05, seg: 8, mat: Mat.Trim, topMat: Mat.Trim },
-          ] as Prim[]),
-        );
-      }
-    }
   // pay stations (generated) beside every stair core door, backs to the wall
   for (const [sx, sz, leg] of [
     [1, 1, 13],
@@ -1642,17 +1743,17 @@ export function hirise(): ArenaDef {
       lights.push({ p: [mx, y + 2.2, mz], color: "#ffb06a", power: 3400, r: 0.8, tag: "lobby" });
     }
 
-  // ── the roof: pole lamps ──
+  // ── the roof: pole lamps against the parapets (none in a lane), four floodlights on the lift mast's head ──
   for (const [x, z, yaw] of [
-    [-20, 18, 180],
-    [-16, -20, 0],
-    [11, 22, 180],
-    [11, -28, 0],
-    [38, 0, 90],
-    [-47, 20, 90],
-    [48, 30, 180],
-    [48, -34, 0],
-    [-14, 0, -90],
+    [-1.5, HZ - 0.5, 180],
+    [24, HZ - 0.5, 180],
+    [44, HZ - 0.5, 180],
+    [HX - 0.5, 10, -90],
+    [HX - 0.5, -14, -90],
+    [48, -HZ + 0.5, 0],
+    [24, -HZ + 0.5, 0],
+    [-8, -HZ + 0.5, 0],
+    [-HX + 0.5, 26, 90],
   ]) {
     prims.push(
       ...xf(
@@ -1667,12 +1768,44 @@ export function hirise(): ArenaDef {
       lz = z + dm.cos(yaw * RAD) * 1.8;
     lights.push({
       p: [lx, ROOF + 6.9, lz],
-      at: [lx, ROOF, lz],
-      angle: 124,
+      // (from the edge in over the lanes)
+      at: [lx + dm.sin(yaw * RAD) * 7, ROOF, lz + dm.cos(yaw * RAD) * 7],
+      angle: 130,
       color: "#c6f6ea",
-      power: 30000,
+      power: 75000,
       r: 0.3,
       tag: "pole",
+    });
+  }
+  for (const [dx, dz] of [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1],
+  ]) {
+    const x = LIFT.x1 + 0.25 + dx * 0.55,
+      z = dz * (LIFT.z1 - 0.6),
+      y = ROOF + 6.6;
+    prims.push(
+      { t: "box", p: [x, y, z], s: [0.5, 0.7, 1.1], tilt: [0, dx * 35], mat: Mat.Rail, deco: true },
+      {
+        t: "box",
+        p: [x + dx * 0.24, y - 0.16, z],
+        s: [0.06, 0.56, 0.96],
+        tilt: [0, dx * 35],
+        mat: Mat.Glow,
+        tint: "#c6f6ea",
+        deco: true,
+      },
+    );
+    lights.push({
+      p: [x + dx * 0.6, y - 0.3, z],
+      at: [x + dx * 15, ROOF, z + dz * 13],
+      angle: 100,
+      color: "#c6f6ea",
+      power: 190000,
+      r: 0.3,
+      tag: "flood",
     });
   }
   // aviation lights on the stair cores' heads (a red lantern each; the view pulses them)
@@ -1784,7 +1917,7 @@ export function hirise(): ArenaDef {
     // column holds only the cradle
     powerSpots: [
       [(CRADLE.x0 + CRADLE.x1) / 2, CRADLE.y + 1.2, 0],
-      [40, 1.2, 6],
+      [60, 1.2, 12],
       [40, 9.2, -10],
       [17, 17.2, 21],
       [2, 25.2, 20],

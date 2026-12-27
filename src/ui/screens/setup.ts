@@ -1,4 +1,5 @@
-// Tonight's venue (battle setup), in two steps (src/ui/setupFlow.ts). STEP 1, pick the stage: the nine arenas as
+// Tonight's venue (battle setup), in two steps (src/ui/setupFlow.ts). STEP 1, pick the stage: the nine arenas and
+// RANDOM (its window shuffles the nine posters; the loading card reveals what each battle rolled) as
 // a running order down the left (up / down or LB / RB, or a click), the chosen one orbiting in the venue window (CPU
 // cars fighting in it: pre-rendered loops, public/ui2/arenas from tools/arenaloops.ts, because building an arena live
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
@@ -6,7 +7,9 @@
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
 // WHEEL LOSS, WEAPONS and MUTATORS (both open the rulebook: every rule and mutator with presets,
 // src/ui/screens/rulebook.ts), CPU CARS and their skill, then PICK CARS. The card's rule rows are the rulebook's own
-// entries. Left / right change a row; A goes on to the car select unless the rules clash; B goes back to the stage.
+// entries. Left / right (or A) change a row, A opens WEAPONS and MUTATORS; the PICK CARS row, or Start / Enter from any
+// row, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
+// the row. An online guest only watches the host's setup: its prompts say so and nothing but leaving works.
 import type { FrontEnd } from "../frontend.ts";
 import { PICKUP_WEAPONS } from "../../sim/tuning.ts";
 import { BATTLE_ARENAS } from "../../sim/arenas/battle.ts";
@@ -15,7 +18,8 @@ import { fitText, glyphEl, h } from "../dom.ts";
 import { ListMenu, type Item } from "../list.ts";
 import { formatValue, stepEntry, type Book } from "../mutators.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { ARENA_IDS, ARENA_INFO } from "../setup.ts";
+import { ARENA_IDS, ARENA_INFO, RANDOM, STAGE_IDS, stageNo } from "../setup.ts";
+import { HintBar, type Hint } from "../hints.ts";
 import { SetupFlow } from "../setupFlow.ts";
 import { uiSound } from "../sfx.ts";
 import { Rulebook, makeBook, rulesSummary } from "./rulebook.ts";
@@ -33,22 +37,30 @@ export class SetupScreen implements Screen {
   private line = h("div", "line ml");
   private facts = h("div", "facts");
   private plan = h("div", "bigplan");
-  private go = h("div", "go");
+  /** The card's last row, kept under the list so a phone always shows it. */
+  private go: HTMLElement;
+  private goPad = h("span", "gp");
+  private hints = new HintBar("chint");
+  private rowHints: (() => Hint[])[] = [];
   private step1 = h("div", "step1");
   private cardArena = h("b", "arenachip");
   private card: HTMLDivElement;
   private sideT = h("div", "t");
   private sideK = h("div", "k");
-  readonly flow = new SetupFlow(ARENA_IDS, "stadium");
+  readonly flow = new SetupFlow(STAGE_IDS, "stadium");
   private loops = new Map<string, HTMLVideoElement>();
   private rulebook: Rulebook;
+  /** RANDOM's window: three strips, each flicking through the nine posters in turn. */
+  private shuffle = h("div", "shuffle deco");
+  private reels: HTMLImageElement[][] = [];
+  private shuffleT = 0;
+  private shuffleN = 0;
   private shown = "";
   private goKey = "";
 
   constructor(private fe: FrontEnd) {
     const R = () => fe.save.rules;
     this.book = makeBook(fe);
-    const next = () => this.start();
     /** A card row for one of the rulebook's entries (skipped when the rules don't have it). */
     const rule = (id: string, label: string): Item[] => {
       const e = this.book.entries.find((x) => x.id === id);
@@ -62,7 +74,12 @@ export class SetupScreen implements Screen {
             if (!stepEntry(e, dx)) return false;
             fe.persist();
           },
-          activate: next,
+          activate: () => {
+            // (A goes round: past the top of a number it starts again)
+            if (!stepEntry(e, 1)) e.set(e.min ?? e.get());
+            fe.persist();
+            this.menu.onChange?.();
+          },
           off: () => !this.book.active(e),
         },
       ];
@@ -97,17 +114,29 @@ export class SetupScreen implements Screen {
       },
       ...rule("bots", "CPU cars"),
       ...rule("botSkill", "CPU skill").map((it) => ({ ...it, hidden: () => !R().bots })),
+      {
+        label: () => (fe.online?.isGuest ? "The host sets the rules" : "Pick cars"),
+        activate: () => this.forward(),
+        cls: "go",
+      },
     ];
+    this.rowHints = items.map((it) => () => {
+      if (it.toggle) return [[["x", "open"], it.toggle() ? "off" : "on"]];
+      if (it.change) return [[["x", "open"], "change"]];
+      return [["open", it.cls === "go" ? "pick cars" : it.cls === "muts" ? "open rulebook" : "choose weapons"]];
+    });
     this.menu = new ListMenu(items, "card");
+    this.go = this.menu.el.lastElementChild as HTMLElement;
+    this.go.prepend(this.goPad);
     this.menu.onChange = () => this.refresh();
     const list = h("div", "venues");
-    ARENA_IDS.forEach((id, i) => {
+    STAGE_IDS.forEach((id, i) => {
       const v = h(
         "div",
         { class: "v", style: `--k:${ARENA_ACCENT[id]}` },
-        h("span", "n", String(i + 1).padStart(2, "0")),
+        h("span", "n", stageNo(id)),
         h("span", "t", ARENA_INFO[id].name),
-        planEl(i),
+        id === RANDOM ? h("span", "qm", "?") : planEl(i),
       );
       v.addEventListener("click", () => {
         if (this.flow.step === "rules") this.toStage();
@@ -133,14 +162,25 @@ export class SetupScreen implements Screen {
       this.loops.set(id, v);
       this.win.append(v);
     }
+    this.win.append(this.shuffle);
     this.card = h(
       "div",
       "cardbox blk",
       h("div", "hd", h("span", "", h("i", "", "Step 2 / 2"), h("b", "", "Match card")), this.cardArena),
       this.menu.el,
       this.go,
+      this.hints.el,
     );
-    this.go.addEventListener("click", () => this.forward());
+    // (a guest's clicks do nothing here: the host's setup is mirrored)
+    this.el.addEventListener(
+      "click",
+      (e) => {
+        if (!fe.online.isGuest || (e.target as Element).closest(".bk")) return;
+        e.stopPropagation();
+        fe.toast("THE HOST PICKS THE STAGE AND THE RULES");
+      },
+      true,
+    );
     this.step1.addEventListener("click", () => this.forward());
     this.rulebook = new Rulebook(fe, this.book, () => this.menu.render());
     this.rulebook.onClose = () => this.venueTicker();
@@ -166,7 +206,8 @@ export class SetupScreen implements Screen {
     for (const [k, v] of this.loops) {
       const on = k === id;
       v.classList.toggle("on", on);
-      if (on) void v.play().catch(() => undefined);
+      // (where a video can take the graphics down, its poster stays: src/view/caps.ts videoSafe)
+      if (on && this.fe.game.renderer.videos) void v.play().catch(() => undefined);
       else if (!v.paused) v.pause();
     }
   }
@@ -184,10 +225,6 @@ export class SetupScreen implements Screen {
     } else this.fe.go("cars");
   }
 
-  private start(): void {
-    this.forward();
-  }
-
   private toStage(): void {
     this.flow.step = "stage";
     this.showStep();
@@ -203,10 +240,16 @@ export class SetupScreen implements Screen {
   /** Shows the step the flow is on: the stage prompt, or the match card sliding in. */
   showStep(): void {
     const rules = this.flow.step === "rules";
+    const guest = this.fe.online.isGuest;
     this.el.classList.toggle("rules", rules);
     this.el.classList.toggle("stage", !rules);
     this.fe.segment("SEG 02", rules ? "SET THE RULES" : "PICK THE STAGE");
-    this.sideK.textContent = rules ? "Step 1 / 2 · locked in" : "Step 1 / 2 · choose the venue";
+    this.el.classList.toggle("guest", guest);
+    this.sideK.textContent = rules
+      ? "Step 1 / 2 · locked in"
+      : guest
+        ? "Step 1 / 2 · the host picks"
+        : "Step 1 / 2 · choose the venue";
     this.sideT.textContent = rules ? "The stage" : "Pick the stage";
     if (rules) this.menu.index = 0;
     this.goKey = "";
@@ -217,11 +260,13 @@ export class SetupScreen implements Screen {
   refresh(): void {
     const fe = this.fe;
     const id = fe.save.rules.arena;
-    const i = ARENA_IDS.indexOf(id);
+    const i = STAGE_IDS.indexOf(id);
+    const random = id === RANDOM;
     const info = ARENA_INFO[id];
     this.flow.arena = id;
     this.venues.forEach((c, k) => c.classList.toggle("sel", k === i));
-    this.cardArena.textContent = `${String(info.n).padStart(2, "0")} · ${info.name}`;
+    this.cardArena.textContent = `${stageNo(id)} · ${info.name}`;
+    this.el.classList.toggle("random", random);
     this.showLoop(id);
     if (this.shown !== id) {
       const first = !this.shown;
@@ -235,18 +280,24 @@ export class SetupScreen implements Screen {
         void this.sweep.offsetWidth;
         this.sweep.classList.add("go");
       }
-      this.num.textContent = String(info.n).padStart(2, "0");
+      this.num.textContent = stageNo(id);
       this.name.textContent = info.name;
       fitText(this.name, 150);
       this.line.textContent = info.line;
       const def = BATTLE_ARENAS[id];
       const facts: [string, string][] = [
         ...info.facts,
-        ["PICKUPS", String((def?.weapons.length ?? 0) + (def?.powerSpots.length ?? 0))],
-        ["SPAWNS", String(def?.spawns.length ?? 0)],
+        ...(def
+          ? ([
+              ["PICKUPS", String(def.weapons.length + def.powerSpots.length)],
+              ["SPAWNS", String(def.spawns.length)],
+            ] as [string, string][])
+          : []),
       ];
       this.facts.replaceChildren(...facts.map(([k, v]) => h("div", "", h("i", "", k), h("b", "", v))));
-      this.plan.replaceChildren(planEl(i, "var(--ink)"));
+      this.plan.replaceChildren(
+        ...(random ? ARENA_IDS.map((_, k) => planEl(k, "var(--ink)")) : [planEl(i, "var(--ink)")]),
+      );
       for (const el of [this.num, this.name]) {
         el.classList.remove("in");
         void el.offsetWidth;
@@ -259,6 +310,18 @@ export class SetupScreen implements Screen {
   /** The nine venue posters (1.4 MB): asked for when the menus open, not with the title. */
   warm(): void {
     for (const [id, v] of this.loops) if (!v.poster) v.poster = `ui2/arenas/${id}.webp`;
+    if (this.reels.length) return;
+    this.reels = [0, 1, 2].map(() => ARENA_IDS.map((id) => h("img", { src: `ui2/arenas/${id}.webp`, alt: "" })));
+    this.shuffle.append(...this.reels.map((r) => h("div", "reel", ...r)), h("b", "", "?"));
+    for (let k = 0; k < 3; k++) this.flick();
+  }
+
+  /** One strip on to its next poster (the three never show the same one). */
+  private flick(): void {
+    const n = this.shuffleN++;
+    const reel = this.reels[n % 3];
+    const at = (Math.floor(n / 3) + (n % 3) * 3) % ARENA_IDS.length;
+    reel.forEach((img, k) => img.classList.toggle("on", k === at));
   }
 
   /** arg "rules": straight to the match card (back from the car select); otherwise the stage step. */
@@ -266,7 +329,7 @@ export class SetupScreen implements Screen {
     const fe = this.fe;
     // the loops download the first time the venue opens (not with the title)
     this.warm();
-    for (const v of this.loops.values()) if (v.preload !== "auto") v.preload = "auto";
+    if (this.fe.game.renderer.videos) for (const v of this.loops.values()) if (v.preload !== "auto") v.preload = "auto";
     fe.idle();
     fe.backdrop("studio");
     fe.ticker.show(true);
@@ -281,11 +344,10 @@ export class SetupScreen implements Screen {
 
   private venueTicker(): void {
     const rules = this.flow.step === "rules";
-    const b = (a: "ok" | "back") => this.fe.btn(a);
     this.fe.ticker.set(rules ? "RULES" : "STAGE", [
       ...(rules
-        ? [`${b("ok")} pick cars`, "Left / right change a rule", `${b("back")} change the stage`]
-        : ["Up / down pick the stage", `${b("ok")} set the rules`, `${b("back")} back to the rundown`]),
+        ? ["Presets and every rule: under mutators", "Tonight's rules are saved for next time"]
+        : ["Nine stages on tonight's card", "The rules come next"]),
       { brand: "crashcove" },
       "Stadium sponsor wall by Crashcove Mutual",
       { brand: "lumenx" },
@@ -299,20 +361,46 @@ export class SetupScreen implements Screen {
     for (const v of this.loops.values()) v.pause();
   }
 
-  update(_dt: number, n: Nav): void {
+  update(dt: number, n: Nav): void {
     const fe = this.fe;
+    if (this.shown === RANDOM && (this.shuffleT += dt) > 0.24) {
+      this.shuffleT = 0;
+      this.flick();
+    }
     const g = fe.glyph("ok"),
       b = fe.glyph("back");
-    const gk = `${this.flow.step}|${g?.label}${g?.color}|${b?.label}${b?.color}`;
+    const s = fe.startGlyph();
+    const guest = fe.online.isGuest;
+    const onGo = this.menu.cur.item.cls === "go";
+    const leave = guest ? "Leave the room" : fe.online.active ? "Close the room" : "Back";
+    const gk = `${this.flow.step}|${g?.label}${g?.color}|${b?.label}${b?.color}|${s?.label}|${onGo}|${leave}`;
     if (gk !== this.goKey) {
       this.goKey = gk;
-      this.go.replaceChildren(glyphEl(g), h("span", "", "Pick cars"));
+      this.goPad.replaceChildren(guest ? "" : glyphEl(onGo ? g : s, "START"));
       this.step1.replaceChildren(
-        h("span", "k", "Step 1 / 2"),
-        h("span", "a", glyphEl(g), h("b", "", "Set the rules")),
-        h("span", "bk", glyphEl(b, "B"), h("i", "", "Back")),
+        ...(guest
+          ? [h("span", "a", h("b", "", "The host picks the stage"))]
+          : [h("span", "k", "Step 1 / 2"), h("span", "a", glyphEl(g), h("b", "", "Set the rules"))]),
+        h(
+          "span",
+          {
+            class: "bk",
+            onclick: (e: Event) => {
+              e.stopPropagation();
+              this.back();
+            },
+          },
+          glyphEl(b, "B"),
+          h("i", "", leave),
+        ),
       );
     }
+    this.hints.set(
+      fe,
+      guest
+        ? [["back", "leave the room"]]
+        : [...this.rowHints[this.menu.index](), ...(onGo ? [] : [["start", "pick cars"] as Hint]), ["back", "stage"]],
+    );
     // (touch: the card is drawn larger, as an overlay over the venue's field)
     const big = fe.touchLive && this.flow.step === "rules";
     if (this.card.classList.contains("ovl") !== big) {
@@ -330,6 +418,7 @@ export class SetupScreen implements Screen {
       if (n.confirm) this.forward();
       return;
     }
+    if (n.start) return this.forward();
     this.menu.input(n);
   }
 }

@@ -286,6 +286,11 @@ function attributes(tris: Tri[], q: ArenaGeoInput) {
         tuv[o] = t.tex.uv[k * 2];
         tuv[o + 1] = t.tex.uv[k * 2 + 1];
         tuv[o + 2] = t.tex.name === "props" ? 3 + (t.tex.mark ?? 0) / 16 : 2;
+      } else if (t.wrap) {
+        // (z 1.25: laid along the curve whichever way the face looks)
+        tuv[o] = t.wrap[k * 2];
+        tuv[o + 1] = t.wrap[k * 2 + 1];
+        tuv[o + 2] = 1.25;
       } else if (t.lm) {
         tuv[o] = t.lm.uv[k * 2];
         tuv[o + 1] = t.lm.uv[k * 2 + 1];

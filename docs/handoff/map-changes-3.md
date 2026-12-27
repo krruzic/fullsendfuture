@@ -58,3 +58,26 @@ all of it: **flow**. They want to race round every map at speed without constant
 - Geometry changes need a bake per arena (GPU, one at a time through `pnpm bake`) and the arena-select loop
   re-recorded. Real-time shadows, AO and reflections from the graphics lanes must still look right on new geometry.
 - Sim data changes: old and new builds desync online.
+
+## How this pass runs (2026-12-26)
+
+- One agent per map (nine), each in its own worktree `map3-<map>`, plus one **kit** agent for the shared pieces:
+  the boost ramp's power (src/sim/arenas/kit.ts `boostRamp`, tuning `boost.ramp`), the battering-ram pickup's glow,
+  and nothing else. Map agents do not retune the ramp; they place, aim and clear landings for a ramp that now sends
+  cars flying (expect roughly double the current distance and height; rebase when `docs/handoff/map3-kit.md` says
+  the new ramp has merged, then re-fly your placements with tools/boostcheck.ts).
+- Each map agent does, on its own map: the owner's items for that map above; the every-map items (railings without
+  collision: remove or make solid; every weapon present: all nine weapon pickups (gatling, plasma, rocket, guided
+  missile, sonic, grenade, mine, ram, and whatever else data/weapons.json lists as a pickup) with one item per point
+  of interest, so find or make new points of interest rather than stacking; boost ramps re-aimed for the stronger
+  launch); then its own flow pass in the owner's spirit: race the map at speed and remove or move what makes you
+  brake or bump for no reason (pillars, props, barriers, kerbs, tight gaps), keeping cover and character.
+- The owner is tired of ceremony: drive it (the sim tools and your eyes), fix it, move on. Required once at the end
+  per map, not after every edit: tools/flowcheck.ts clean, tools/hitbox.ts within tolerance, tools/pickups.ts passes,
+  a short tools/bots2.ts run not worse, one full bake (`pnpm bake <map>`: GPU, about a minute, one at a time through
+  the queue), the arena-select loop and poster re-recorded, `pnpm check --release`, `finish`.
+- The picture now has real-time shadows, AO, reflections and AA (docs/handoff/gfx-scene.md, gfx-image.md): new
+  geometry must cast and receive properly (arena prims do by default; check generated models and deco).
+- Evidence: ONE before/after sheet per map at runs/map3/<map>/sheet.jpg in the main tree (top-down plan before and
+  after with what was removed / added marked, and chase views of each owner item).
+- Sim data changes on every map: old and new builds desync online. Don't deploy.

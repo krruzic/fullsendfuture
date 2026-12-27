@@ -402,7 +402,7 @@ export const THEMES: Record<string, Theme> = {
     // under the shaft's pool (-42): the default plane at -25 hid the bottom 17 m of the shaft
     groundY: -47,
     corePulse: { r0: 26, r1: 62, amp: 0.16, rate: 1.0 },
-    beacons: { r: 113.8, y: 10.75, n: 8, off: 22.5, rate: 0.8, color: "#ff2a12", power: 26, reach: 44 },
+    beacons: { r: 122.2, y: 13.3, n: 8, off: 22.5, rate: 0.8, color: "#ff2a12", power: 26, reach: 44 },
     lowFog: { k: 1.6, h: 5 },
     air: {
       color: "#243038",
@@ -412,7 +412,7 @@ export const THEMES: Record<string, Theme> = {
       max: 0.64,
       sun: { dir: [-0.55, 0.5, 0.62], color: "#34404c", g: 0.4 },
     },
-    probes: [{ p: [44, 5, 44], box: [-116, 0, -116, 116, 60, 116] }],
+    probes: [{ p: [44, 5, 44], box: [-120, 0, -120, 120, 60, 120] }],
   },
   // Battle 5: grey streets with yellow lines, brick buildings, a green-lit tunnel; a lavender dusk
   downtown: {

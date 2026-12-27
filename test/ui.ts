@@ -1,8 +1,8 @@
 // Front-end state tests (no DOM): menu cursor navigation, the car select (join, rows, values, ready, back, the
 // all-ready countdown, teams), saved setups (validation, round trip, corrupt saves) and the match params; parts.
 import { CAR_IDS } from "../src/sim/cars.ts";
-import { layoutOf } from "../src/view/liveries.ts";
-import { SPECIALS } from "../src/view/specials.ts";
+import { layoutOf, SPECIAL_LIVERIES } from "../src/view/liveries.ts";
+import { SPECIALS, STOCK, skinOf } from "../src/view/specials.ts";
 import { PARTS, applyParts, carStats, parseParts, partsKey, STOCK_PARTS } from "../src/sim/parts.ts";
 import { defaultTuning } from "../src/sim/tuning.ts";
 import { CarSelectState, COUNTDOWN } from "../src/ui/carSelect.ts";
@@ -23,6 +23,9 @@ import {
   defaultSave,
   loadSave,
   matchParams,
+  RANDOM,
+  rollArena,
+  STAGE_IDS,
   SAVE_KEY,
   writeSave,
   type KeyStore,
@@ -129,11 +132,18 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     ok(s.allReady(), "two teams start");
   });
 
-  test("liveries: every car has a layout and a special with its sheet", () => {
+  test("liveries: every car has a layout and two specials with their sheets", () => {
     for (const id of CAR_IDS) {
       ok(id === "cabbie" || layoutOf(id) !== layoutOf("cabbie"), `${id}: its own layout`);
-      ok(SPECIALS[id] && existsSync(`public/models/cars/special/${id}.webp`), `${id}: a special`);
+      for (const livery of SPECIAL_LIVERIES) {
+        const skin = skinOf(id, livery);
+        ok(skin && existsSync(`public/models/cars/special/${skin}.webp`), `${id}: ${livery}`);
+      }
+      eq(skinOf(id, "special9"), null, "a livery from a newer build is no skin");
     }
+    for (const skin of [...Object.keys(SPECIALS).filter((k) => SPECIALS[k].model), ...Object.values(STOCK)])
+      for (const f of [".glb", "_a.webp", "_n.webp", "_m.webp"])
+        ok(existsSync(`public/models/cars/props/${skin}${f}`), `${skin}: its extras' ${f}`);
   });
 
   test("saved setups: validated, round trip, corrupt saves fall back", () => {
@@ -151,6 +161,8 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(bad.players[0].parts.trans, "auto", "bad part -> stock");
     eq(bad.players[0].team, d.players[0].team, "bad team -> default");
     eq(cleanSave({ players: [{ livery: "special" }] }).players[0].livery, "special", "a special livery is kept");
+    eq(cleanSave({ players: [{ livery: "special2" }] }).players[0].livery, "special2", "the second special is kept");
+    eq(cleanSave({ players: [{ livery: "special9" }] }).players[0].livery, d.players[0].livery, "unknown -> default");
     eq(bad.rules.arena, "melee", "arena kept");
     eq(bad.rules.kills, 10, "points must be a whole number 0..99");
     eq(bad.rules.neg, true, "neg kept");
@@ -400,6 +412,19 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     );
     own.applyPreset(own.presets.find((x) => x.id === "snipers")!);
     eq(save.rules.weapons.join(), "missile,plasma", "own preset: snipers");
+  });
+
+  test("RANDOM stage: remembered as RANDOM, rolls one of the nine, never the one just played", () => {
+    eq(cleanSave({ rules: { arena: RANDOM } }).rules.arena, RANDOM, "the save keeps RANDOM");
+    ok(!ARENA_IDS.includes(RANDOM) && STAGE_IDS.includes(RANDOM), "offered, but not an arena");
+    const seen = new Set<string>();
+    for (const last of ["", ...ARENA_IDS])
+      for (let k = 0; k <= 100; k++) {
+        const id = rollArena(last, () => k / 100);
+        ok(ARENA_IDS.includes(id) && id !== last, `${id} after ${last}`);
+        seen.add(id);
+      }
+    eq(seen.size, ARENA_IDS.length, "every arena comes up");
   });
 
   test("battle setup: stage then rules; A forward, B back; the arena only changes on the stage", () => {

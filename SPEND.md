@@ -483,3 +483,28 @@
 | 2026-12-27T03:28 | google/nano-banana-3/edit | 4K | $0.1446 | livery: special interceptor painted on its square-on views |
 | 2026-12-27T04:13 | google/nano-banana-3/edit | 4K | $0.1438 | weapon: concept sheet 7 (mine, mine2, mine3) |
 | 2026-12-27T04:15 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | weapon: mine mesh |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1414 | liveries2: vortex painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1422 | liveries2: freighter painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1404 | liveries2: sandstorm painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1425 | liveries2: monarch painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1418 | liveries2: brawler painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1411 | liveries2: interceptor painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1428 | liveries2: inferno painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1411 | liveries2: apex painted on its square-on views |
+| 2026-12-27T07:18 | google/nano-banana-3/edit | 4K | $0.1434 | liveries2: hauler painted on its square-on views |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1466 | liveries2: canadiana candidate d |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1459 | liveries2: canadiana candidate c |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1465 | liveries2: canadiana candidate b |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1475 | liveries2: canadiana candidate a |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1476 | liveries2: canadiana candidate e |
+| 2026-12-27T07:37 | google/nano-banana-3/edit | 4K | $0.1484 | liveries2: canadiana candidate f |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1424 | liveries2: glider designed on its square-on views |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1434 | liveries2: cabbie designed on its square-on views |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1438 | liveries2: stomper designed on its square-on views |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1442 | liveries2: canadiana refined d2 |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1425 | liveries2: pip designed on its square-on views |
+| 2026-12-27T07:38 | google/nano-banana-3/edit | 4K | $0.1449 | liveries2: canadiana refined d1 |
+| 2026-12-27T07:39 | google/nano-banana-3/edit | 4K | $0.1422 | liveries2: canadiana top view g2 |
+| 2026-12-27T07:39 | google/nano-banana-3/edit | 4K | $0.1437 | liveries2: canadiana top view g1 |
+| 2026-12-27T07:54 | google/nano-banana-3/edit | 4K | $0.1419 | liveries2: apex koi candidate c |
+| 2026-12-27T07:54 | google/nano-banana-3/edit | 4K | $0.1427 | liveries2: apex koi candidate b |

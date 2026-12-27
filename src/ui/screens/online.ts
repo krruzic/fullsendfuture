@@ -17,14 +17,14 @@ export class OnlineScreen implements Screen {
   readonly el = h("div", "main-menu online-menu");
   private menu: ListMenu;
   private hint = h("span");
-  private status = h("div", "netstatus");
+  private status = h("div", "netstatus ml");
   private codeBox = h("div", "netcode blk");
   private cells = Array.from({ length: 4 }, () => h("b"));
   private keys: HTMLDivElement[] = [];
   private code = "";
   private at = 0;
   private typing = false;
-  private khint = h("div", "khint", "Type it · or the stick and A · B deletes · Start joins");
+  private khint = h("div", "khint");
   private onKey = (e: KeyboardEvent) => this.key(e);
 
   constructor(private fe: FrontEnd) {
@@ -169,8 +169,20 @@ export class OnlineScreen implements Screen {
 
   update(_dt: number, n: Nav): void {
     const fe = this.fe;
-    const hh = this.typing ? "" : fe.touchLive ? "Tap to select" : `${fe.btn("ok")} select · ${fe.btn("back")} back`;
-    const kh = fe.touchLive ? "Tap the letters · then JOIN" : "Type it · or the stick and A · B deletes · Start joins";
+    // (nothing is read while a room opens or answers)
+    const hh =
+      this.typing || fe.online.net.busy
+        ? ""
+        : fe.touchLive
+          ? "Tap to select"
+          : `${fe.btn("ok")} select · ${fe.btn("back")} back`;
+    const del = `${fe.btn("back")} ${this.code ? "deletes" : "closes"}`;
+    const k = KEYS[this.at];
+    const kh = fe.touchLive
+      ? "Tap the letters · then JOIN"
+      : fe.glyph("ok")?.kind === "key"
+        ? `Type the code · ENTER joins · ${del}`
+        : `${fe.btn("ok")} ${k === "JOIN" ? "joins" : k === "DEL" ? "deletes" : `types ${k}`} · ${del} · ${fe.btn("pause")} joins`;
     if (this.khint.textContent !== kh) this.khint.textContent = kh;
     if (this.hint.textContent !== hh) this.hint.textContent = hh;
     if (fe.online.net.busy) return;

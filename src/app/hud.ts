@@ -1009,7 +1009,7 @@ export class Hud {
     );
     const h = Math.ceil(k * 1.3 + capH("jb", kp) + k * 1.1 + capH("bs", hp) + k * 1.5);
     return this.kit.panel(key, w, h, (c) => {
-      c.fillStyle = cur.color === "#20242c" ? PAPER : cur.color;
+      c.fillStyle = cur.color;
       c.fillRect(0, 0, bar, h);
       c.fillStyle = PAPER;
       c.fillRect(bar, 0, w - bar, h);

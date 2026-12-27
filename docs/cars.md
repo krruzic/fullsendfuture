@@ -49,15 +49,37 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   right way round. Under a livery zone 2's doors, roofs and side panels join the body colour (`absorb`); wings, fins and
   pods keep theirs (`keep`). The number is the seat's, in Big Shoulders. Review: `tools/liveryshots.ts <dir> [cars]
   [liveries]` (car x livery x view grid).
-- **Special liveries** (livery `special`, one per car; src/view/specials.ts, tools/specials.py): a full-body sheet
+- **Special liveries** (liveries `special` and `special2`, two per car, picked after the standard ones; a skin's key is the
+  car's id, the second's with a 2: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
   (`special/<id>.webp`) over every paint zone, with its own colours for the wings and weapon mount. Freighter AMBULANCE,
   Interceptor POLICE, Cabbie TAXI, Hauler WRECK & ROLL, Pip BIG SLICE, Stomper GATORJAW, Sandstorm DUNE RAID 7, Monarch
   MOONLITE, Vortex ZAPRA GT 88, Brawler THUNDERPIPE 49, Inferno EIGHT BALL, Glider ORBITER OV-49, Apex FULL SEND WORKS.
+  The seconds: Freighter BRAIN FREEZE (ice-cream van), Interceptor EX-COP (sold off and badly house-painted), Cabbie
+  STUDENT DRIVER (driving school), Hauler CANADIANA, Pip PIXEL PALACE (arcade), Stomper SCHOOL'S OUT (school bus),
+  Sandstorm DO NOT FEED (zebra), Monarch WANDERER (wood-panel wagon), Vortex DRIFT MISSILE, Brawler KNUCKLE SANDWICH
+  (comic), Inferno THE 10:49 (steam locomotive), Glider NIGHT SHIFT (stealth), Apex KOI. Designed by Nano Banana 3 straight on
+  the square-on views (prompts: tools/specials.py `LOOK2`; words and marks: tools/specials2.py). A skin can also have
+  `signs` (writing on the glass, the cab's roof panes), a `model`, its own wheel colour (`rim`), leaves on
+  the glide wings (`leaf`) and strong colours that shine (`lit`; strengths in src/view/glow.ts `trim`, `bulb`).
+- **Solid extras** (tools/blender/skin_props.py -> public/models/cars/props/`<skin>`.glb + three pictures; src/view/skinProps.ts):
+  light bars, lamps, the ice-cream cone, the giant pencil. Parametric surfaces, each with its own painted patch (colour,
+  height -> normals, coat / roughness / metal), occlusion traced against the car's body; about a second a skin on the CPU.
+  They take the body's light, reflections and shadows (`propLight`, src/view/carPaint.ts); lenses are glass over a lit inside.
+  Beats: the two sides of a flasher, steady, or a place in a chase. 1.3k-18k triangles (the ice-cream van is the big one).
+- **One light bar**: the Interceptor's and the Hauler's modelled roof bars are cut off their bodies and the roof is closed
+  (tools/blender/car_unbar.py, run by car_build.py too); every livery mounts one of ours, standard colours a dark one (`STOCK`).
+  data/liveries.json `top0` keeps the Interceptor's livery sheets where they were.
   Made by painting the approved mockup onto the car's square-on views with Nano Banana 3 (no lettering), taking the
   render's light out, and laying words and emblems on from our fonts. Lamps: light bars and beacons flash (faster with a
-  rival close ahead or while firing) and light the ground near them, the taxi's sign goes dark on the wreck. A special
-  hides the player's paint, so its car stands in a glow of the player's or team's colour. About one CPU car in three
-  wears its special. Review: `tools/specialshots.ts`.
+  rival close ahead or while firing) and light the ground near them, the taxi's sign goes dark on the wreck. About
+  one CPU car in three wears its special. Review: `tools/specialshots.ts`.
+- **Team underglow** (src/view/underglow.ts): with teams on, every car has light in its team's colour on the ground round it;
+  with teams off, none has. Strength `under` in src/view/glow.ts (0.56), reach `REACH` (0.8 m past the outline, up to twice
+  that seen from 45 m). It lies on the floor under the car, ramps and banks included; none on wrecks or 5 m up.
+- **Invisible, on your own screen** (src/view/ghost.ts): 40% opaque (`GHOST`) with a soft rim, for as long as the power-up
+  lasts, 0.3 s in and out. Nobody else sees it.
+- **Shield bubble** (src/view/shieldFit.ts): the smallest ellipsoid round the body, wheels, mounted weapon and (when out) the
+  wings, plus 4%. The picture only: the shield has no shape in the sim. Review of all three: `tools/carfxshots.ts`.
 - **Rims**: 9 designs (star, mesh, turbine, tri, steel, wire, blade, honeycomb, smoothie) x 3 finishes (chrome,
   gold, black) = 27 (`?rims=turbine-gold,...`); each car has a default design.
 - **Wheels** (src/view/tyres.ts): one closed lathe mesh per tyre part (stock radials, all-terrain, off-road, slicks,

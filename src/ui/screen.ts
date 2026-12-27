@@ -20,6 +20,8 @@ export type ScreenName =
 export interface Nav extends NavInput<Action> {
   handle: string | null;
   each: NavInput<Action>[];
+  /** Start on any pad, Enter on the keyboard (`confirm` is set too, for the screens where it only confirms). */
+  start: boolean;
 }
 
 export interface Screen {

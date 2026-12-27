@@ -3,6 +3,7 @@
 // functions, the same bytes.
 import type * as THREE from "three";
 import { keep } from "./assets.ts";
+import { settled } from "./limit.ts";
 import { atlasPixels } from "./fx/atlasPixels.ts";
 import { noisePixels } from "./noisePixels.ts";
 
@@ -12,10 +13,11 @@ interface Art {
 }
 let made: Art | null = null;
 let coming: Promise<void> | null = null;
+let waited: Promise<void> | null = null;
 
 export function prepareArt(): Promise<void> {
   if (made || typeof Worker === "undefined") return Promise.resolve();
-  return (coming ??= new Promise<void>((done) => {
+  coming ??= new Promise<void>((done) => {
     const w = new Worker(new URL("./artWorker.ts", import.meta.url), { type: "module" });
     const end = () => (w.terminate(), done());
     w.onmessage = (e: MessageEvent<Art>) => {
@@ -23,7 +25,8 @@ export function prepareArt(): Promise<void> {
       end();
     };
     w.onerror = end;
-  }));
+  });
+  return (waited ??= settled(coming, 10000, "the texture worker"));
 }
 
 export function art(): Art {

@@ -220,6 +220,8 @@ export class Net {
   lobby: LobbyWire | null = null;
   /** The battle being played or loaded. */
   spec: MatchSpec | null = null;
+  /** The battle whose world is up (its build went through). */
+  private builtId = -1;
   /** Lockstep is running. */
   running = false;
   /** This machine's cars in the battle, and the input seat driving each. */
@@ -425,6 +427,7 @@ export class Net {
     this.room = "";
     this.lobby = null;
     this.spec = null;
+    this.builtId = -1;
     this.lobbyHost = null;
     this.lsHost = null;
     this.lobbyGuest = null;
@@ -665,13 +668,14 @@ export class Net {
 
   /** Guest: the host's lobby says a battle is loading: build it. */
   prepareGuest(spec: MatchSpec): void {
-    if (this.spec?.id === spec.id && this.game.world) return;
+    if (this.builtId === spec.id && this.game.world) return;
     this.spec = spec;
     this.buildFor(spec);
   }
 
   private buildFor(spec: MatchSpec): void {
     const me = this.me;
+    this.builtId = -1;
     this.local = [];
     this.pads = [];
     spec.cars.forEach((car, seat) => {
@@ -681,6 +685,7 @@ export class Net {
       }
     });
     this.game.build(spec, this.local, this.pads);
+    this.builtId = spec.id;
   }
 
   /** Host: everyone's arena is up (or the wait is over): start. */
@@ -716,7 +721,7 @@ export class Net {
 
   private guestStart(spec: MatchSpec, info: GuestStartInfo): LockstepSim<Command> {
     if (info.mathDiffers) console.warn("[net] the host's float math differs from ours (the sim doesn't use it)");
-    if (this.spec?.id !== spec.id || !this.game.world || info.resume) {
+    if (this.builtId !== spec.id || !this.game.world || info.resume) {
       this.spec = spec;
       this.buildFor(spec);
     }

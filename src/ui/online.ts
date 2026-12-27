@@ -435,7 +435,8 @@ export class Online {
 
   private started(resume: boolean): void {
     const fe = this.fe;
-    if (resume && fe.current !== "loading" && fe.current !== "match") {
+    // (a rejoin, or a start that overtook the lobby's word of it)
+    if ((resume || this.net.isGuest) && fe.current !== "loading" && fe.current !== "match") {
       const spec = this.net.spec!;
       this.driverNames(spec);
       this.go("loading", this.playersOf(spec));

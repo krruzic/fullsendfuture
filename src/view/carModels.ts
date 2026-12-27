@@ -67,7 +67,8 @@ const tex = (url: string, srgb: boolean, flipY = false, later = false) =>
 let common: Promise<void> | null = null;
 /** What every car shares: the rim and livery atlases, the tyres. */
 function loadCommon(): Promise<void> {
-  return (common ??= (async () => {
+  if (common) return common;
+  common = (async () => {
     const [rims, liveries] = await Promise.all([
       tex("models/cars/rims.webp", true, true),
       tex("models/cars/liveries.webp", false, true),
@@ -75,7 +76,9 @@ function loadCommon(): Promise<void> {
     ]);
     rimTex = rims;
     liveryTex = liveries;
-  })());
+  })();
+  common.catch(() => (common = null));
+  return common;
 }
 const loading = new Map<string, Promise<void>>();
 const BASE = "models/cars/";

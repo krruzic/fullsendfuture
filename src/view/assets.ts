@@ -11,6 +11,7 @@ import {
   type GLTFParser,
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { limit, twice } from "./limit.ts";
 
 const VERSIONS: Record<string, string> = typeof __ASSETS__ === "undefined" ? {} : __ASSETS__;
 
@@ -52,7 +53,8 @@ const late = new Set<Promise<unknown>>();
 export function dressing<T>(p: Promise<T>): Promise<T> {
   late.add(p);
   const done = () => late.delete(p);
-  p.then(done, done);
+  // (one that never comes is not waited for again in every later match)
+  limit(p, 20000, "a piece of dressing").then(done, done);
   return p;
 }
 /** Resolves when nothing `dressing` was told of is on its way. */
@@ -79,6 +81,7 @@ function sharedImages(parser: GLTFParser): GLTFLoaderPlugin {
       if (!t) {
         const loader = (parser as unknown as { textureLoader: THREE.Loader }).textureLoader;
         files.set(key, (t = parser.loadTextureImage(i, source, loader)));
+        t.catch(() => files.delete(key));
       }
       return t;
     },
@@ -96,9 +99,9 @@ export function loadGlb(url: string): Promise<GLTF> {
   let p = glbs.get(key);
   if (!p) {
     clearTimeout(idle);
-    draco ??= new DRACOLoader().setDecoderPath("draco/");
+    const decoder = (draco ??= new DRACOLoader().setDecoderPath("draco/"));
     users++;
-    p = new GLTFLoader().setDRACOLoader(draco).register(sharedImages).loadAsync(url);
+    p = twice(() => new GLTFLoader().setDRACOLoader(decoder).register(sharedImages).loadAsync(url));
     glbs.set(key, p);
     const done = () => {
       if (--users > 0) return;

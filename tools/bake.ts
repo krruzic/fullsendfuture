@@ -56,11 +56,14 @@ for (const n of list)
 const outDir = val("out") ?? "public/light";
 const hip = hipLib();
 const wantGpu = (val("device") ?? process.env.RB_BAKE_DEVICE ?? "auto").toLowerCase();
-// GPU bakes are opt-in (--device=gpu / RB_BAKE_DEVICE=gpu): on this machine's RX 5700 XT, Cycles HIP running beside
-// the desktop and the headless-Chromium captures timed out the graphics ring and reset the GPU twice (2026-12-23
-// 02:14 and 02:48, both with bake processes on the card: the desktop session died each time), and the machine
-// hard-reset at 03:46 under the same load. "auto" is the CPU.
-const gpu = wantGpu === "gpu" && !!hip && !legacy;
+// Bakes run on the GPU when Cycles HIP is there (--device=cpu / RB_BAKE_DEVICE=cpu for the CPU). On this machine's RX 5700 XT the GPU
+// reset twice on 2026-12-23 (02:14, 02:48: the desktop session died each time). The kernel log shows the same thing
+// both times: TWO Blender bakes on the card at once (the queue has two heavy slots), a desktop program's draw then
+// waited past the graphics ring's timeout, the ring reset failed, the whole GPU was reset and both bakes aborted.
+// One bake at a time ran dozens of times without a reset. So a GPU bake takes the queue exclusively (no second bake,
+// no headless-Chromium capture beside it) and runs with fewer path states at a time, so each compute kernel is short
+// and the desktop's draws get in between (CYCLES_CONCURRENT_STATES_FACTOR; RB_BAKE_STATES to change it).
+const gpu = (wantGpu === "gpu" || wantGpu === "auto") && !!hip && !legacy;
 // on the CPU a bake leaves half the machine to everyone else
 const threads = Number(val("threads") ?? process.env.RB_BAKE_THREADS ?? (legacy ? 0 : Math.min(8, cpus().length)));
 /** What decides the image (the cache key): never the device or the thread count. */
@@ -74,7 +77,7 @@ const CACHE = process.env.RB_BAKE_CACHE ?? join(homedir(), ".cache/rushbattle/ba
 const SCRIPT = "tools/blender/bake_light.py";
 const sha = (s: string | Buffer) => createHash("sha1").update(s).digest("hex");
 
-await heavy(`bake ${list.join(" ")}${draft ? " (draft)" : ""}`);
+await heavy(`bake ${list.join(" ")}${draft ? " (draft)" : ""}${gpu ? " (GPU)" : ""}`, { exclusive: gpu });
 
 mkdirSync("runs/bake", { recursive: true });
 mkdirSync(outDir, { recursive: true });
@@ -198,7 +201,13 @@ for (const name of list) {
     {
       stdio: ["ignore", "pipe", "inherit"],
       env:
-        gpu && hip ? { ...process.env, LD_LIBRARY_PATH: `${hip}:${process.env.LD_LIBRARY_PATH ?? ""}` } : process.env,
+        gpu && hip
+          ? {
+              ...process.env,
+              LD_LIBRARY_PATH: `${hip}:${process.env.LD_LIBRARY_PATH ?? ""}`,
+              CYCLES_CONCURRENT_STATES_FACTOR: process.env.RB_BAKE_STATES ?? "0.5",
+            }
+          : process.env,
       maxBuffer: 1 << 28,
       encoding: "utf8",
     },

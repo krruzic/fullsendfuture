@@ -48,6 +48,7 @@ import { RecordsScreen } from "./screens/records.ts";
 import { OnlineScreen } from "./screens/online.ts";
 import { Online } from "./online.ts";
 import { TagSession } from "./tags.ts";
+import { settled } from "../view/limit.ts";
 
 const NAV = {
   up: "up",
@@ -212,6 +213,8 @@ export class FrontEnd {
       this.mouseAt = performance.now();
       this.root.classList.remove("hide-cursor");
     });
+    // (nobody is seated by a press on the boot splash)
+    game.controls.input.joining = false;
     this.setAccent(SIGNAL);
     (window as unknown as { fe: FrontEnd }).fe = this;
   }
@@ -220,7 +223,10 @@ export class FrontEnd {
   async boot(first: ScreenName = "title", arg?: unknown): Promise<void> {
     await this.attract();
     this.go(first, arg, false);
+    this.booted = true;
   }
+  /** The first screen is up: until then input goes nowhere. */
+  private booted = false;
 
   // ── look ──
 
@@ -277,9 +283,18 @@ export class FrontEnd {
   private coming = 0;
   private runs = 0;
 
+  /** (without it the menus stand on a dark picture: never a reason not to show them) */
   private async runCpu(arena: string): Promise<void> {
+    const run = ++this.runs;
+    await this.buildCpu(arena, run).catch((e: unknown) => {
+      console.error(`no title battle in ${arena}:`, e);
+      if (this.coming === run) this.coming = 0;
+    });
+  }
+
+  private async buildCpu(arena: string, run: number): Promise<void> {
     const g = this.game;
-    const run = (this.coming = ++this.runs);
+    this.coming = run;
     const wanted = () => this.coming === run;
     const params = this.attractParams(arena);
     g.mode = "idle";
@@ -288,7 +303,7 @@ export class FrontEnd {
     if (!wanted()) return;
     g.autopilot = botAutopilot(0, 0.75);
     if (!(await g.configureInSteps(params, wanted))) return;
-    await g.warm();
+    await settled(g.warm(), 10000, "the title's warm-up");
     if (!wanted()) return;
     this.coming = 0;
     g.mode = "attract";
@@ -484,6 +499,10 @@ export class FrontEnd {
     const merged = this.nav.readDevices(devs, now);
     const each = this.seatNav.readEach(this.input.players, now);
     const nav: Nav = { ...merged, each };
+    if (!this.booted) {
+      this.tapped = null;
+      return;
+    }
     // taps and swipes: the touch seat's input, and everyone's
     const tp = this.tapped;
     this.tapped = null;

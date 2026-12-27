@@ -5,6 +5,7 @@
 // built (arenaImages).
 import * as THREE from "three";
 import { assetUrl, dressing, keep } from "./assets.ts";
+import { twice } from "./limit.ts";
 
 export interface ImageOpts {
   srgb?: boolean;
@@ -58,7 +59,8 @@ export async function uploadAll(scene: THREE.Object3D): Promise<void> {
       if (u) for (const x of Object.values(u)) add(x?.value);
     }
   });
-  for (const t of seen) await upload(t);
+  // (one that will not go up is one missing picture, not a missing battle)
+  for (const t of seen) await upload(t).catch((e: unknown) => console.error("texture not uploaded:", t.name, e));
 }
 
 // (as three's GLTFLoader: where createImageBitmap ignores its options, the <img> way)
@@ -121,7 +123,7 @@ export function loadImage(url: string, o: ImageOpts = {}): Promise<THREE.Texture
   const key = [assetUrl(url), o.srgb, o.flipY, o.aniso, o.wrapS].join();
   let e = cache.get(key);
   if (!e) {
-    const tex = pixels(url, !!o.flipY, !!o.arena).then((t) => {
+    const tex = twice(() => pixels(url, !!o.flipY, !!o.arena)).then((t) => {
       t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = o.aniso ?? 1;
       if (o.wrapS) t.wrapS = o.wrapS;

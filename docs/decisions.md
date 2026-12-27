@@ -2369,3 +2369,6 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - 2026-12-24 Overall brightness down 1.2-1.6 stops an arena (docs/handoff/dim.md): the grade lowers what is lit and leaves
   what shines, instead of a lower exposure, so lamps, signs and fire need no retuning. Visibility comes from headlights,
   retroreflective paint, tail lights and reflector studs on open edges, not from fill. BRIGHTNESS in the options, saved.
+- 2026-12-26 Nothing on the way into a battle waits for ever (docs/handoff/freeze.md): every wait behind the loading card has
+  a limit and a fallback, freeing the last match cannot stop the next one, and a card that cannot go on says so with a way
+  out. Input before the first screen is up is ignored. `tools/marathon.ts` runs with every deploy.

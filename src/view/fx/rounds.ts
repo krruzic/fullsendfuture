@@ -243,6 +243,7 @@ export function loadRounds(): Promise<void> {
     loadedMat = roundMaterial(map, mask);
     loaded = geos as Record<Kind, THREE.BufferGeometry>;
   })();
+  loading.catch(() => (loading = null));
   return loading;
 }
 

@@ -51,6 +51,7 @@ pnpm build                                   # python3 + PIL for the lightmaps (
 docker build -f deploy/Dockerfile --build-context kindling=../kindling -t rushbattle:latest .
 # copy the image to the host and recreate the game's container there: the exact commands are in docs/deploy.local.md
 node --experimental-transform-types tools/smoke.ts    # landing page, title (/play) + a 2-player CPU battle, no errors
+node --experimental-transform-types tools/marathon.ts # 8 matches in one page through the menus + 2 online (3 min)
 ```
 
 Recreating the game's container takes a second or two; rooms open at that moment are lost. The proxy does not need a
@@ -70,6 +71,9 @@ reload for a new game build.
   numbers in docs/handoff/perf-load.md;
   `pnpm site:check --url=<url>/` looks at the landing page (full-page shots in runs/site/, its weight: < 4 MB).
 - After an arena, car or HUD change that shows on the landing page: `pnpm site:shots` (dev server up; site/README.md).
+- `node --experimental-transform-types tools/marathon.ts <url>`: matches back to back in one page (other arenas, rematches,
+  other cars, 4 players then 1), then online; fails on a card that never ends, any error, a lost WebGL context, memory
+  that climbs. After a change to the loading path: `--matches=20 --online=10`, once more with `--angle=gl` and `--firefox`.
 - Test the image locally: `docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --user 101:101 -p
   127.0.0.1:5232:8080 rushbattle:latest`, then `tools/smoke.ts http://127.0.0.1:5232/` and
   `pnpm online --base=http://127.0.0.1:5232` (host + guest through the image's relay, a full battle, same end hash).

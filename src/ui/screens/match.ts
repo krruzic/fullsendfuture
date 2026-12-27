@@ -8,11 +8,12 @@ import type { GameEvent, World } from "../../sim/world.ts";
 import { carDef } from "../../sim/cars.ts";
 import { navFor } from "../../sim/nav.ts";
 import { PCOL, planEl, sponsorItems, weaponImg } from "../broadcast.ts";
-import { fitText, h } from "../dom.ts";
+import { fitText, glyphEl, h } from "../dom.ts";
 import { ListMenu } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
 import { ARENA_IDS, ARENA_INFO, TEAMS, WEAPON_NAMES, matchParams, type PlayerSetup } from "../setup.ts";
 import { setWorldLevel, uiSound } from "../sfx.ts";
+import { settled } from "../../view/limit.ts";
 import { makeBook } from "./rulebook.ts";
 
 const TIPS = [
@@ -86,6 +87,9 @@ export class MatchScreen implements Screen {
   update(): void {}
 }
 
+/** Seconds on the card before it gives up (every step behind it has a shorter limit of its own). */
+const GIVE_UP = 75;
+
 export class LoadingScreen implements Screen {
   readonly el = h("div", "loading");
   private num = h("div", "num");
@@ -99,6 +103,9 @@ export class LoadingScreen implements Screen {
   private t = 0;
   private ready = false;
   private started = false;
+  /** The battle can't start: the card says so and any button leaves. */
+  private failed = false;
+  private failEl = h("div", "lfail");
   private players: PlayerSetup[] = [];
   private seed = 1;
 
@@ -111,7 +118,9 @@ export class LoadingScreen implements Screen {
       this.arms,
       this.plan,
       h("div", "foot", h("div", "bar", h("i")), this.tip),
+      this.failEl,
     );
+    this.failEl.addEventListener("click", () => fe.tap({ confirm: true }));
   }
 
   /** arg: the players' setups in seat order (the car select's joined seats). */
@@ -170,6 +179,8 @@ export class LoadingScreen implements Screen {
     this.t = 0;
     this.ready = false;
     this.started = false;
+    this.failed = false;
+    this.failEl.classList.remove("on");
     this.visit++;
     this.seed = Math.floor(Math.random() * 1e6);
   }
@@ -198,31 +209,68 @@ export class LoadingScreen implements Screen {
     fe.cars3d.rest();
     if (params) await g.prepare(params);
     if (!wanted()) return;
-    if (online) fe.online.buildMatch();
-    else if (!(await g.configureInSteps(params!, wanted))) return;
+    const make = async () => (online ? (fe.online.buildMatch(), true) : g.configureInSteps(params!, wanted));
+    const made = await make().catch((e: unknown) => {
+      console.error("the battle's build failed, once more:", e);
+      return wanted() && make();
+    });
+    if (!made || !wanted()) return;
     g.hud.accent = fe.arenaAccent();
     g.mode = "idle";
     // the CPU drivers' nav grid now, not on the battle's first frame
     if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
-    const timeout = new Promise<void>((res) => setTimeout(res, 8000));
-    await Promise.race([g.arenaLoaded, timeout]);
+    await settled(g.arenaLoaded, 8000, "the arena's last pieces");
     if (wanted()) this.ready = true;
   }
 
-  update(dt: number): void {
+  private fail(why: unknown): void {
+    console.error("the battle could not start:", why);
     const fe = this.fe;
+    this.visit++;
+    this.ready = false;
+    this.failed = true;
+    fe.game.mode = "idle";
+    this.failEl.replaceChildren(
+      h("b", "", "The battle could not start"),
+      h("span", "", glyphEl(fe.glyph("ok")), this.wayOut()),
+    );
+    this.failEl.classList.add("on");
+  }
+
+  private wayOut(): string {
+    if (this.fe.game.renderer.lost) return "reload the game (the graphics driver was reset)";
+    return this.fe.online.isGuest ? "leave the room" : "back to the car select";
+  }
+
+  update(dt: number, n: Nav): void {
+    const fe = this.fe;
+    if (this.failed) {
+      if (!n.confirm && !n.back) return;
+      if (fe.game.renderer.lost) location.reload();
+      else if (fe.online.isGuest) fe.online.leave("THE BATTLE COULD NOT START HERE");
+      else fe.go("cars");
+      return;
+    }
     this.t += dt;
+    if (fe.game.renderer.lost) return this.fail("the WebGL context was lost");
+    if (this.t > GIVE_UP) return this.fail(`nothing after ${GIVE_UP} s`);
     // build on the second frame, once the card is on screen
     if (!this.started && this.t > 0.05) {
       this.started = true;
-      void this.build();
+      const visit = this.visit;
+      this.build().catch((e: unknown) => visit === this.visit && fe.current === "loading" && this.fail(e));
     }
-    if (this.ready && this.t > 1.6 && fe.online.mayStart()) {
+    if (!this.ready || this.t <= 1.6) return;
+    try {
+      if (!fe.online.mayStart()) return;
       this.ready = false;
       fe.game.mode = "match";
       fe.game.sound.ui?.("confirm");
       fe.wipe();
       fe.go("match", undefined, false);
+    } catch (e) {
+      if (fe.current !== "loading") throw e;
+      this.fail(e);
     }
   }
 }

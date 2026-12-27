@@ -15,6 +15,8 @@
   `node tools/lib/queue.ts status` shows who holds what.
 - **Draft bakes while iterating**: `pnpm bake <arena> --draft` (under a minute, the tests accept it); one full
   `pnpm bake <arena>` at the end. `pnpm check --release` and `pnpm build` refuse a draft.
+  Bakes run on the GPU, ONE at a time: a bake holds the whole queue (two at once reset the GPU and killed the
+  owner's desktop). Never start a bake or Blender GPU job outside `pnpm bake`, and never run two in parallel.
 - **Check what you changed while iterating**: `pnpm check --changed` (seconds), `pnpm test <pattern>` / `pnpm test
   @<test file>`; the whole `pnpm check` once before `finish`. Browser tools shoot this tree's capture server, never
   :5230; sim tools replay unchanged arenas from their cache.
@@ -68,6 +70,7 @@
   `python3 tools/audio/build.py` makes the assets; `tools/audio/soundcheck.ts` measures the live mix (dev server up).
 - Release: `pnpm build` (dist/ ready to serve), `node --experimental-transform-types tools/perf.ts [arena|all]
   [--rules=chaos] [--scale=0.5 --cartex=1024 --throttle=4]` (perf of the build served on --url) and
+  `tools/marathon.ts [url]` (matches back to back through the menus: run it after a change to loading or match teardown) and
   `tools/firstload.ts [url] [--battle=all] [--profile=phone]` (download sizes, load times, memory); deploying to rushbattle.couchbox.games: docs/deploy.md.
 - Brand: `python3 tools/brand.py` rebuilds the vector logo / mark (docs/style.md "Brand").
 - Landing page: `site/` (site/README.md; `/site/` on the dev server, `/` in production with the game at `/play`):

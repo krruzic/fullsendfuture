@@ -185,6 +185,9 @@ export class Renderer {
   private once: UniformsOnce;
   /** The view being drawn. */
   private view = 0;
+  /** The graphics driver took the context away at some point: what had left RAM after its upload (the arena, its
+   * textures) is gone for good, even if the context came back. Only a reload brings the picture back. */
+  lost = false;
   width = 1;
   height = 1;
   scale = cfg.renderScale;
@@ -202,6 +205,7 @@ export class Renderer {
       for (const o of scene.children) o.userData.beforeView?.(cam, this.view);
     };
     parent.appendChild(this.gl.domElement);
+    this.gl.domElement.addEventListener("webglcontextlost", () => (this.lost = true));
     this.gl.domElement.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;display:block";
     this.target = new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType,
@@ -455,6 +459,8 @@ export class Renderer {
     const list = this.theme.probes ?? [{ p: [0, 6, 0], box: [-h, -1, -h, h, 45, h] }];
     syncMatrices(this.scene, true);
     this.once.begin();
+    // (not the last battle's last view: this match may have fewer)
+    this.view = 0;
     this.probeSet = captureProbes(this.gl, this.scene, this.sky, list, hide);
     return this.probeSet;
   }

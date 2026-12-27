@@ -11,6 +11,7 @@ import { buildArenaGeo, type ArenaGeo, type ArenaGeoInput } from "./arenaGeo.ts"
 import type { Board } from "./boardSpots.ts";
 import { stadiumFascia } from "./stadium.ts";
 import type { ArenaReply } from "./arenaWorker.ts";
+import { limit } from "./limit.ts";
 import { surroundBoards } from "./surround.ts";
 import { THEMES, type Theme } from "./themes.ts";
 import { skinList } from "./arenaTextures.ts";
@@ -77,22 +78,20 @@ async function inWorker(q: ArenaGeoInput): Promise<ArenaGeo> {
       return { url, bytes: await r.arrayBuffer() };
     }),
   );
-  return new Promise((done, fail) => {
-    const w = new Worker(new URL("./arenaWorker.ts", import.meta.url), { type: "module" });
+  const w = new Worker(new URL("./arenaWorker.ts", import.meta.url), { type: "module" });
+  const answer = new Promise<ArenaGeo>((done, fail) => {
     w.onmessage = (e: MessageEvent<ArenaReply>) => {
-      w.terminate();
       if ("geo" in e.data) done(e.data.geo);
       else fail(new Error(e.data.error));
     };
-    w.onerror = (e) => {
-      w.terminate();
-      fail(new Error(e.message || "the arena worker did not start"));
-    };
+    w.onerror = (e) => fail(new Error(e.message || "the arena worker did not start"));
+    w.onmessageerror = () => fail(new Error("the arena worker's answer did not arrive"));
     w.postMessage(
       q,
       q.files.map((f) => f.bytes),
     );
   });
+  return limit(answer, 20000, "the arena worker").finally(() => w.terminate());
 }
 
 /** Has the arena's geometry built off the main thread; await it before the match that uses it. */

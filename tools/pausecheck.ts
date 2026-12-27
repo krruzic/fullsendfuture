@@ -74,7 +74,7 @@ for (const sc of SCENARIOS) {
   );
   await page.goto(`${RB}/?menu=title`);
   await page.waitForFunction(
-    () => (window as unknown as { fe?: { current: string; game: { world?: unknown } } }).fe?.game.world,
+    () => !document.getElementById("boot") && (window as unknown as { fe?: unknown }).fe,
     null,
     { timeout: 60000 },
   );

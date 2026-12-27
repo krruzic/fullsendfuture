@@ -62,6 +62,7 @@ import { QUALITY } from "../ui/setup.ts";
 import { dressed, TEX } from "../view/assets.ts";
 import { uploadAll, uploadsTo } from "../view/images.ts";
 import { loadRounds } from "../view/fx/rounds.ts";
+import { settled } from "../view/limit.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
 
@@ -218,11 +219,16 @@ export class Game {
   }
 
   /** Gets the arena of a coming match ready off the main thread (its geometry, its downloads). Call it, and wait for
-   * it, before configure(): that then only has the scene to put together. Nothing may be drawing the old arena. */
+   * it, before configure(): that then only has the scene to put together. Nothing may be drawing the old arena.
+   * Always resolves: what did not come is built on the main thread, or stood in for (another body). */
   async prepare(params: URLSearchParams): Promise<void> {
     const cars = Array.from({ length: seats(params).field }, (_, i) => this.carFor(i, params));
     fetchArena(this.arenaDef(params), this.renderer.gl);
-    await Promise.all([this.prepareGeometry(params), loadCarModels(cars), prepareArt()]);
+    await Promise.all([
+      settled(this.prepareGeometry(params), 30000, "the arena's geometry"),
+      settled(loadCarModels(cars), 20000, "the cars' models"),
+      prepareArt(),
+    ]);
   }
 
   prepareGeometry(params: URLSearchParams): Promise<void> {
@@ -265,9 +271,16 @@ export class Game {
       if (e.code === "F2") this.newMatch();
       if (e.code === "KeyH" && !e.ctrlKey) this.showHelp = !this.showHelp;
     });
+    // (a frame that throws must not be the last one)
+    let said = "";
     const frame = () => {
-      this.frame();
       requestAnimationFrame(frame);
+      try {
+        this.frame();
+      } catch (e) {
+        if (said !== String(e)) console.error("frame:", e);
+        said = String(e);
+      }
     };
     requestAnimationFrame(frame);
   }
@@ -352,7 +365,6 @@ export class Game {
       crowd.lightAt = (p: { x: number; y: number; z: number }, out: THREE.Color) =>
         am.lightmap?.lightAt(p, out) ?? null;
     back.add(boards, this.props);
-    const arena3d = Promise.all([am.loaded, boards.userData.loaded]);
     back.userData.match = true;
     scene.add(back);
     yield;
@@ -375,15 +387,22 @@ export class Game {
     // (the projectiles' and the debris' models with it: a capture that waits for this draws the same rounds and
     // wreck pieces, and the same random numbers, whatever order the files land in)
     const world = this.world;
-    this.arenaLoaded = Promise.all([arena3d, this.fx.loaded, loadRounds().catch(() => undefined)]).then(async () => {
+    // (what does not come is left out: this always resolves)
+    const files: [string, Promise<unknown> | undefined][] = [
+      ["the arena's textures", am.loaded],
+      ["the billboards", boards.userData.loaded],
+      ["the effects' models", this.fx.loaded],
+      ["the rounds' models", loadRounds()],
+    ];
+    const ready = Promise.all(files.map(([what, p]) => settled(Promise.resolve(p), 30000, what))).then(async () => {
       // (another match may have started while this one's files came in)
       const mine = () => this.world === world && !!this.carViews && !!this.fx;
       if (!mine()) return;
       // (the reflections show the finished arena, whatever order its files came in)
-      await dressed();
+      await settled(dressed(), 10000, "the arena's dressing");
       if (!mine()) return;
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
-      await this.warm();
+      await settled(this.warm(), 10000, "the warm-up");
       if (!mine()) return;
       const hide = [this.carViews.root, this.fx.root, this.rulesView!.root];
       // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
@@ -396,6 +415,7 @@ export class Game {
       });
       dropArenaEnv(this.renderer.gl);
     });
+    this.arenaLoaded = ready.catch((e: unknown) => console.error("no reflections:", e));
     this.fx.root.userData.match = true;
     scene.add(this.fx.root);
     yield;
@@ -745,21 +765,30 @@ function seats(p: URLSearchParams): { players: number; bots: number; field: numb
   return { players, bots, field: Math.max(players + bots, Math.min(4, Number(p.get("field") ?? players))) };
 }
 
-/** Frees the GPU side of a removed match object (shared car / wheel resources re-upload on their next use). */
+/** Frees the GPU side of a removed match object (shared car / wheel resources re-upload on their next use). Never
+ * throws: the next match is built right after it. */
 function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    // (the arena's vertex buffers stay for a rematch: src/view/arenaPrep.ts)
-    if (!m.geometry?.userData.cached) m.geometry?.dispose();
-    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-    for (const mat of mats) {
-      // (a loader's cached texture stays on the GPU for the next match in this arena: src/view/assets.ts keep)
-      const free = (v: unknown) => v instanceof THREE.Texture && !v.userData.cached && v.dispose();
-      for (const v of Object.values(mat)) free(v);
-      if (mat instanceof THREE.ShaderMaterial) for (const u of Object.values(mat.uniforms)) free(u.value);
-      mat.dispose();
+    try {
+      disposeObject(o);
+    } catch (e) {
+      console.error("not freed:", o.name || o.type, e);
     }
   });
+}
+
+function disposeObject(o: THREE.Object3D): void {
+  const m = o as THREE.Mesh;
+  // (the arena's vertex buffers stay for a rematch: src/view/arenaPrep.ts)
+  if (!m.geometry?.userData.cached) m.geometry?.dispose();
+  const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+  for (const mat of mats) {
+    // (a loader's cached texture stays on the GPU for the next match in this arena: src/view/assets.ts keep)
+    const free = (v: unknown) => v instanceof THREE.Texture && !v.userData.cached && v.dispose();
+    for (const v of Object.values(mat)) free(v);
+    if (mat instanceof THREE.ShaderMaterial) for (const u of Object.values(mat.uniforms)) free(u.value);
+    mat.dispose();
+  }
 }
 
 export { IDLE, THREE };

@@ -8,6 +8,7 @@ import cfg from "../../data/textures.json" with { type: "json" };
 import shops from "../../data/shops.json" with { type: "json" };
 import { MATS, matOf, type Skin } from "./matNames.ts";
 import { TEX, keep } from "./assets.ts";
+import { twice } from "./limit.ts";
 import { ENV } from "./env/envTex.ts";
 
 /** var: a facade, cells fitted to each wall face, picking one of `var` consecutive layers per cell (the first is the
@@ -380,29 +381,27 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
   let e = cache.get(key);
   if (!e) {
     const cut = lite && import.meta.env.PROD;
-    const tex = ktx2(gl)
-      .loadAsync(`textures/${cut ? "m/" : ""}${file}`)
-      .then((t) => {
-        const c = t as THREE.CompressedTexture;
-        if (lite && !cut && c.mipmaps.length > 1) {
-          c.mipmaps.shift();
-          const im = c.image as { width: number; height: number };
-          im.width = c.mipmaps[0].width;
-          im.height = c.mipmaps[0].height;
-        }
-        // (the ads are an atlas: its cells do not wrap)
-        t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-        // (the shopfronts are read at a slant from the street)
-        t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 8 : 4;
-        t.minFilter = THREE.LinearMipmapLinearFilter;
-        t.magFilter = THREE.LinearFilter;
-        t.needsUpdate = true;
-        t.onUpdate = () => {
-          for (const m of c.mipmaps) (m as { data: unknown }).data = null;
-          t.onUpdate = null as unknown as () => void;
-        };
-        return upload(keep(t));
-      });
+    const tex = twice(() => ktx2(gl).loadAsync(`textures/${cut ? "m/" : ""}${file}`)).then((t) => {
+      const c = t as THREE.CompressedTexture;
+      if (lite && !cut && c.mipmaps.length > 1) {
+        c.mipmaps.shift();
+        const im = c.image as { width: number; height: number };
+        im.width = c.mipmaps[0].width;
+        im.height = c.mipmaps[0].height;
+      }
+      // (the ads are an atlas: its cells do not wrap)
+      t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+      // (the shopfronts are read at a slant from the street)
+      t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 8 : 4;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      t.onUpdate = () => {
+        for (const m of c.mipmaps) (m as { data: unknown }).data = null;
+        t.onUpdate = null as unknown as () => void;
+      };
+      return upload(keep(t));
+    });
     e = { file, tex };
     cache.set(key, e);
     tex.catch(() => cache.delete(key));

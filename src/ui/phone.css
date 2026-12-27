@@ -1171,6 +1171,25 @@
   font: 500 13px/1.3 "Archivo";
 }
 
+#fe.phone .loading .lfail.on {
+  display: block;
+  position: absolute;
+  inset: 0;
+  padding: 25vh 24px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#fe.phone .loading .lfail b {
+  display: block;
+  font: 900 40px/1 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe.phone .loading .lfail > span {
+  display: block;
+  margin-top: 14px;
+  font: 700 16px "Archivo";
+}
+
 /* ── full time (results) ── */
 
 #fe.phone .results.on {

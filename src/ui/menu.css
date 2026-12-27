@@ -1761,6 +1761,32 @@
   margin-top: 18px;
 }
 
+#fe .loading .lfail {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 400px;
+  padding: 40px 96px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#fe .loading .lfail.on {
+  display: block;
+}
+#fe .loading .lfail b {
+  display: block;
+  font: 900 110px/0.9 "Big Shoulders";
+  text-transform: uppercase;
+}
+#fe .loading .lfail > span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  font: 700 30px "Archivo";
+}
+
 /* ── full time (results) ─────────────────────────── */
 
 #fe .results .hero {

@@ -30,9 +30,6 @@ Owner, 2026-12-23, before going to sleep. Starts when the anti-tiling and pickup
   (docs/handoff/antitile.md).
 - Quality over thrift: use fal (Nano Banana 3 / the Tripo pipeline) wherever generated art gives a better result;
   reuse what exists first only when it is as good. Lettering always from our fonts; no real brands.
-- **Bakes run on the CPU now** (GPU bakes were resetting the GPU and crashed the owner's desktop: do not re-enable
-  them). A draft is about a minute, a full bake 3-10 minutes. Iterate on drafts; one full bake at the very end, in
-  the foreground. Heavy jobs queue two at a time across all agents: expect to wait, and never end your turn while
-  a job is queued or running.
+- (2026-12-26: bakes are back on the GPU, one at a time through the queue; see AGENTS.md.)
 - Own worktree; finish = full bake, loop + poster re-recorded, `pnpm check --release` passes, merge, a note in
   docs/handoff/quality2-<map>.md, ONE before/after sheet at runs/quality2/<map>/sheet.jpg in the main tree.

@@ -74,7 +74,8 @@ class Batch {
     this.mesh.userData.dispose = () => {
       if (gone) return;
       gone = true;
-      for (const v of this.views) v.geo.dispose();
+      // (forEach: a view nobody drew leaves a hole in the list)
+      this.views.forEach((v) => v.geo.dispose());
     };
   }
 

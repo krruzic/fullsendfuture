@@ -501,7 +501,7 @@ export function lampMaterial(u: LampUniforms, metal: THREE.Color): THREE.ShaderM
     vertexShader: /* glsl */ `
 ${INSTANCE}
 attribute float aPart;
-uniform vec4 uCar[4]; uniform vec3 uCarF[4];
+uniform vec4 uCar[4]; uniform vec4 uCarF[4];
 varying vec3 vQ; varying vec3 vN; varying vec3 vE; varying vec3 vUp; varying vec3 vOut;
 varying vec4 vC; varying vec4 vL; varying vec3 vK; varying float vD;
 void main() {
@@ -518,7 +518,7 @@ void main() {
     vec3 l = uCar[i].xyz - w;
     float r = length(l);
     l /= max(r, 0.01);
-    back += step(0.5, uCar[i].w) * smoothstep(0.8, 0.97, -dot(l, uCarF[i])) * pow(max(dot(l, v), 0.0), 30.0) * smoothstep(75.0, 15.0, r);
+    back += uCar[i].w * smoothstep(0.8, 0.97, -dot(l, uCarF[i].xyz)) * pow(max(dot(l, v), 0.0), 30.0) * smoothstep(75.0, 15.0, r);
   }
   vC = vec4(i3.rgb, burning());
   vL = i4;

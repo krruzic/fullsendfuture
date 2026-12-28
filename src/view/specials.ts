@@ -1,10 +1,11 @@
-// The special skins (docs/cars.md "Special liveries"): three per car (liveries `special`, `special2`, `special3`), a full-body sheet (public/models/cars/special/,
+// The special skins (docs/cars.md "Special liveries"): four per car (liveries `special`, `special2` ... `special4`), a full-body sheet (public/models/cars/special/,
 // tools/specials.py) in place of the paint zones and any livery, with the colours its wings and weapon mount take and,
 // where it has them, working lights: light bars, beacons and the taxi's roof sign.
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { word, liveryFont } from "./liveries.ts";
 import { carMask } from "./carMask.ts";
+import { SKIN_LIGHTS } from "./carLamps.ts";
 import { GLOW } from "./glow.ts";
 import { loadProps, propMeshes, propModel, restProps, type Shared } from "./skinProps.ts";
 
@@ -17,6 +18,8 @@ interface Sign {
   pitch?: number;
   back?: boolean;
   bg?: string;
+  /** A picture (public/models/cars/special/) in place of the words. */
+  art?: string;
   ink: string;
   lit?: boolean;
   /** Its writing hangs by this much (radians). */
@@ -32,6 +35,8 @@ export interface Special {
   inner?: number;
   /** Its windows' tint (src/view/carPaint.ts; else the plain dark one). */
   glass?: string;
+  /** Wheels that do not match (front left, front right, rear left, rear right), whatever rim is picked. */
+  rims?: [string, string, string, string];
   /** The colour its wheels are painted (src/view/carModels.ts SKIN_RIMS). */
   rim?: "red" | "white";
   /** Maple leaves on the glide wings and their end plates. */
@@ -154,13 +159,46 @@ export const SPECIALS: Record<string, Special> = {
     name: "DRIFT MISSILE",
     zones: ["#ff5cac", "#28a884", "#f2f2f0"],
     model: true,
-    signs: [{ text: ["SEND IT"], at: [0, 0.23, 0.07], size: [1.0, 0.17], pitch: 1.03, bg: "#111114", ink: "#ff7cc0" }],
   },
   pip2: { glass: "#17142c", name: "PIXEL PALACE", zones: ["#1a1244", "#ff2ab8", "#18c8f0"], lit: true },
   glider2: { glass: "#130f1c", name: "NIGHT SHIFT", zones: ["#101014", "#1c1c22", "#5a28a0"], lit: true },
   brawler2: { name: "KNUCKLE SANDWICH", zones: ["#f8cc10", "#e02420", "#f8f4e8"] },
   sandstorm2: { glass: "#30383a", name: "DO NOT FEED", zones: ["#f4f4f0", "#3a9a30", "#141414"] },
   monarch2: { name: "WANDERER", zones: ["#d8a020", "#6a3c1c", "#f0e6cc"], inner: 0.5 },
+  // the fourths
+  vortex4: { name: "THE GETAWAY", zones: ["#1c4658", "#e8184c", "#d8b03a"], model: true },
+  brawler4: { name: "BARN FIND", zones: ["#8a7a6c", "#4a1838", "#c8b898"], glass: "#2c2822", model: true },
+  pip4: {
+    name: "THEY KNOW",
+    zones: ["#d8c078", "#9a4a24", "#5c7c74"],
+    glass: "#262a26",
+    model: true,
+    rims: ["steel-black", "star-chrome", "wire-gold", "steel-white"],
+    signs: [
+      { text: [], art: "pip4-glass", at: [0, 0.257, -1.668], size: [1.18, 0.42], pitch: 0.448, back: true, ink: "" },
+    ],
+  },
+  interceptor4: {
+    name: "COMET COCO",
+    zones: ["#ffd8ec", "#ff5cac", "#4a1c86"],
+    rim: "white",
+    model: true,
+  },
+  hauler4: { name: "SUNDOWNER", zones: ["#141210", "#f09a1c", "#b83018"] },
+  stomper4: { name: "BEACH PATROL", zones: ["#ffcc10", "#ee4a2a", "#f4f4ee"], rim: "white", model: true },
+  glider4: { name: "BLUEPRINT", zones: ["#1a4a9c", "#dce8ff", "#123878"], glass: "#16202e" },
+  sandstorm4: { name: "DIG SITE 49", zones: ["#c08a50", "#efe4c8", "#8a5a30"], glass: "#30383a", model: true },
+  freighter4: { name: "SPELLBOUND", zones: ["#34125c", "#f0702c", "#0f6a6c"], glass: "#1a1026", model: true },
+  inferno4: { name: "MOTHER GOOSE", zones: ["#a8acb0", "#5a5e30", "#e0b020"], model: true },
+  monarch4: { name: "JUST MARRIED", zones: ["#f6f2ea", "#f0b8c4", "#c8a050"], inner: 0.5, model: true },
+  apex4: { name: "CARDBOARD GP", zones: ["#b8905c", "#ffd21c", "#8a6638"], model: true },
+  cabbie4: {
+    name: "BOLT-ON BANDIT",
+    zones: ["#8ee010", "#5a1ca0", "#2a2c30"],
+    model: true,
+    rims: ["blade-gold", "blade-gold", "mesh-chrome", "steel-black"],
+    signs: cabSign("NOT A TAXI", "WAS THAT FAST?", "#d8ff8a", "#4a1090"),
+  },
   // the thirds
   vortex3: { name: "FRESH KICKS", zones: ["#f4f1e8", "#ff5a48", "#2448d8"], model: true },
   brawler3: { name: "EL KABOOM", zones: ["#0e8c96", "#e01878", "#e8b030"], model: true },
@@ -190,14 +228,21 @@ export const SPECIALS: Record<string, Special> = {
   apex2: { name: "KOI", zones: ["#f4f2ee", "#ff7a00", "#f4f2ee"] },
 };
 
-/** The skin a car wears under a livery (a key of SPECIALS): its first special, its second or third (`<car>2`, `<car>3`), or null. */
+/** The skin a car wears under a livery (a key of SPECIALS): its first special, its others (`<car>2` ... `<car>4`), or null. */
 export function skinOf(car: string, livery: string | null | undefined): string | null {
-  const k = /^special[23]?$/.test(livery ?? "") ? car + livery!.slice(7) : "";
+  const k = /^special[234]?$/.test(livery ?? "") ? car + livery!.slice(7) : "";
   return SPECIALS[k] ? k : null;
 }
 
 /** The specials that are in. */
 const sheets = new Map<string, THREE.Texture>();
+/** Pictures on glass (a sign's `art`). */
+const arts = new Map<string, THREE.Texture>();
+async function loadArt(name: string): Promise<THREE.Texture> {
+  const t = await loadImage(`models/cars/special/${name}.webp`, { srgb: true, aniso: 8, flipY: true });
+  arts.set(name, t);
+  return t;
+}
 /** A skin's sheet (loaded once; the MOBILE preset has its own smaller file). */
 export async function loadSpecial(id: string): Promise<THREE.Texture | null> {
   if (!SPECIALS[id]) return null;
@@ -205,6 +250,7 @@ export async function loadSpecial(id: string): Promise<THREE.Texture | null> {
     loadImage(`models/cars/special/${id}.webp`, { srgb: true, flipY: false, aniso: 8, later: true }),
     // (a skin whose model does not come goes without)
     SPECIALS[id].model ? loadProps(id).catch(() => null) : null,
+    ...(SPECIALS[id].signs ?? []).map((s) => s.art && loadArt(s.art).catch(() => null)),
   ]);
   sheets.set(id, t);
   return t;
@@ -310,6 +356,8 @@ export class SpecialLights {
   /** How much the sheet's strong colours shine now (the body material's uLivLit). */
   readonly trim: { value: number };
   private light = new THREE.Color();
+  /** How lit the car's own lamps are, where the model's are switched with them (a display car's: softly). */
+  private level = { head: 0.6, tail: 0.5 };
 
   /** The standard car's roof bar, or null. */
   static stock(car: string, body: Shared): SpecialLights | null {
@@ -331,7 +379,7 @@ export class SpecialLights {
     this.trim = s.lit ? (body.uLivLit as { value: number }) : { value: 0 };
     this.attach();
     for (const g of s.signs ?? []) {
-      const map = signTexture(g);
+      const map = g.art ? new THREE.Texture() : signTexture(g);
       // (cut out, not blended: the battle keeps its car mask in the alpha, src/view/carMask.ts)
       const see = g.bg ? {} : { alphaTest: 0.4 };
       const lit = new THREE.MeshBasicMaterial({ map, ...see });
@@ -342,6 +390,17 @@ export class SpecialLights {
       if (g.back) q.rotation.y = Math.PI;
       q.position.set(...g.at);
       this.root.add(q);
+      if (g.art) {
+        const show = (t: THREE.Texture) => {
+          const m = q.material as THREE.MeshLambertMaterial;
+          m.map = t;
+          m.needsUpdate = q.visible = true;
+        };
+        q.visible = false;
+        const t = arts.get(g.art);
+        if (t) show(t);
+        else void loadArt(g.art).then(show, () => undefined);
+      }
       if (g.lit) this.signs.push(lit);
       else lit.dispose();
     }
@@ -361,6 +420,11 @@ export class SpecialLights {
     });
   }
 
+  /** The car's lamps now (src/view/carLamps.ts `level`). */
+  follow(level: { head: number; tail: number }): void {
+    this.level = level;
+  }
+
   /** `rate`: double flashes a second on each side (0: the lamps are dark); `on`: the car is alive. */
   update(dt: number, rate: number, on = true): void {
     if (on) this.turn?.(dt);
@@ -374,6 +438,7 @@ export class SpecialLights {
     const swing = Math.min(1, Math.max(0.06, 0.5 + 2.5 * Math.sin(p * Math.PI * 2)));
     if (this.s.swing) this.k.set(lit ? swing : 0, lit ? 1.06 - swing : 0, 1).multiplyScalar(on ? GLOW.bulb : 0);
     else this.k.set(lit ? blink(p) : 0, lit ? blink(p - 0.5) : 0, on ? GLOW.bulb : 0);
+    if (SKIN_LIGHTS[this.skin]?.props) this.k.set(this.level.head, this.level.tail * 1.2, this.k.z);
     for (const m of this.signs) m.color.setScalar(on ? 1.25 : 0.1);
     // (a slow breath, quicker with the beacons' rate)
     this.trim.value = on ? GLOW.trim * (0.8 + 0.2 * Math.sin(p * Math.PI * 2)) : 0;

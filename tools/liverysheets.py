@@ -1,6 +1,6 @@
-"""The special liveries' overview sheets, one a set, from in-game renders: runs/liveries/sheet-set<1..3>.jpg.
+"""The special liveries' overview sheets, one a set, from in-game renders: runs/liveries/sheet-set<1..4>.jpg.
 
-  node --experimental-transform-types tools/liveryshots.ts runs/sheets all special,special2,special3 front34,rear \\
+  node --experimental-transform-types tools/liveryshots.ts runs/sheets all special,special2,special3,special4 front34,rear \\
       --size=2800x1400 --bg= --studio --lit --floor=202e50 --nosheet
   (the ice-cream van's cone stands out of that picture: the same line for `freighter special2` with the views in FAR
   and --floorr=4.6)
@@ -19,6 +19,7 @@ FONT = lambda f, n: ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", f"B
 CROP, TOP = 1815, {"stomper": 185, "freighter": 203}
 # from further back along the same line
 FAR = {"freighter2": {"front34": "6.21:1.97:8.1:0:0.08:0:34", "rear": "-5.67:2.24:-8.37:0:0.08:0:34"}}
+FAR |= {"freighter4": FAR["freighter2"], "monarch4": FAR["freighter2"]}
 
 
 SETS = [
@@ -67,6 +68,21 @@ SETS = [
         "glider": ("RUG BURN", "Flying carpet in ruby, blue and gold. The genie's lamp smokes and glows."),
         "apex": ("SLIPSTREAM", "Half-peeled banana, skin folded back round the cockpit."),
     },
+    {
+        "freighter": ("SPELLBOUND", "Seventies custom van with an airbrushed wizard. The crystal ball on the roof glows."),
+        "interceptor": ("COMET COCO", "Anime show car for our own racing idol. Pastel stage lights chase, the mascot rides behind."),
+        "cabbie": ("BOLT-ON BANDIT", "Backyard street racer: lime, flames, odd panels. Giant wing, neon sills, rev light blinks."),
+        "hauler": ("SUNDOWNER", "Black sport truck with a four-colour factory stripe. Nothing else."),
+        "pip": ("THEY KNOW", "The neighbourhood crank's rust bucket: screeds, stickers, signs and a pigeon."),
+        "stomper": ("BEACH PATROL", "Lifeguard truck in yellow, white and coral. Rescue board, life ring and float on deck."),
+        "sandstorm": ("DIG SITE 49", "Fossil dig: sandstone tub, bone roll cage, a dinosaur skull on the bonnet."),
+        "monarch": ("JUST MARRIED", "Pearl wedding car with roses and ribbons, a satin bow and tin cans on strings."),
+        "vortex": ("THE GETAWAY", "Petrol-blue GT, dye pack gone off, banknotes everywhere. Two sacks of HOLDFAST's money."),
+        "brawler": ("BARN FIND", "Thirty years of dust on plum paint and cream stripes. The hen comes with it."),
+        "inferno": ("MOTHER GOOSE", "Old bomber in bare riveted metal with nose art. The propeller turns."),
+        "glider": ("BLUEPRINT", "A working drawing of itself in white line on drafting blue."),
+        "apex": ("CARDBOARD GP", "Built from boxes, tape and crayon by a seven-year-old. The pinwheel spins."),
+    },
 ]
 
 
@@ -79,6 +95,8 @@ def picture(car, n, view):
 
 
 for n, cars in enumerate(SETS, 1):
+    if not os.path.exists(os.path.join(SHOTS, "special" + ("" if n == 1 else str(n)), "apex-rear.jpg")):
+        continue  # (only the sets that were shot)
     s = Image.new("RGB", (2616, 2908), (10, 11, 13))
     d = ImageDraw.Draw(s)
     white, grey = (244, 241, 234), (170, 170, 182)

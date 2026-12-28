@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+const opt = "liveries4:";
 const root = new URL("..", import.meta.url).pathname;
 const WHAT: Record<string, string> = {
   cat:
@@ -22,6 +23,22 @@ const WHAT: Record<string, string> = {
     "gold sheriff's star badge on the front, a big round pink nose and rosy cheeks, a long full wavy white beard and " +
     "moustache, black boots; both mittened hands hold large black binoculars up in front of his eyes; standing on a " +
     "small round grey stone base; thick simple shapes like a ceramic figurine, about twice as tall as wide",
+  skull:
+    "the fossil skull of a tyrannosaur-like dinosaur for a museum: long deep snout, open jaws with two rows of big curved " +
+    "teeth, large eye sockets and openings, separate lower jaw attached; weathered warm ivory and tan bone with fine cracks, " +
+    "darker brown in the hollows, chunky clear forms, a flat cut at the back of the neck",
+  hen:
+    "a plump, dozing russet-brown hen sitting deep in a round nest of golden straw on a small piece of old burlap: red " +
+    "comb and wattles, small orange beak, one eye half open and grumpy, layered sculpted feathers, one cream egg peeping " +
+    "out beside her, straw stalks sticking out; low and wide, thick simple forms",
+  comet:
+    "a plush toy of a tiny round fluffy sky-blue comet creature: ball-shaped soft body with little cat-like ear tufts, big " +
+    "shiny dark blue embroidered eyes, tiny smiling mouth, pink blush cheeks, four stubby paws, a swept-back tail of " +
+    "layered plush flames fading from aqua to pale yellow and lavender, visible seams and short fur, sitting upright",
+  pigeon:
+    "a plump, scruffy, suspicious city pigeon standing upright: grey-blue feathers, green and violet shimmer on the neck, " +
+    "two dark wing bars, pink feet, orange beak, head turned slightly; it wears a tiny hat folded from crumpled silver " +
+    "tinfoil and one eye is a small round black camera lens with a red light; thick simple sculpted feather shapes",
   dragon:
     "a carved wooden Viking longship figurehead: a fierce dragon's head on a tall arched neck, the neck rising from a " +
     "wide flat-cut base, curving up and then forward so the head looks straight ahead; open jaws with a row of ivory " +
@@ -55,7 +72,7 @@ async function make(name: string): Promise<void> {
       "--res",
       "2K",
       "--purpose",
-      `liveries3: ${name} turnaround`,
+      `${opt} ${name} turnaround`,
     ]),
     { stdio: "inherit" },
   );
@@ -91,7 +108,7 @@ async function make(name: string): Promise<void> {
   const cost = (data.usage?.cost ?? 0.4).toFixed(4);
   appendFileSync(
     join(root, "SPEND.md"),
-    `| ${new Date().toISOString().slice(0, 16)} | ${TRIPO} | standard tex | $${cost} | liveries3: ${name} mesh |\n`,
+    `| ${new Date().toISOString().slice(0, 16)} | ${TRIPO} | standard tex | $${cost} | ${opt} ${name} mesh |\n`,
   );
   console.log(name, `$${cost}`);
 }

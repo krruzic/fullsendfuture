@@ -16,7 +16,7 @@ import {
   PALETTE,
   leafOn,
   rimCell,
-  rimOf,
+  rimsOf,
   zonesOf,
   type Paint,
 } from "./carModels.ts";
@@ -28,7 +28,7 @@ import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
 import { CarLamps, type LampHour } from "./carLamps.ts";
 import { rnd } from "./rand.ts";
-import { loadSpecial, type SpecialLights } from "./specials.ts";
+import { loadSpecial, skinOf, type SpecialLights } from "./specials.ts";
 import { footprint, Underglow } from "./underglow.ts";
 import { GHOST, type Ghost } from "./ghost.ts";
 import { RENDER } from "./renderer.ts";
@@ -157,15 +157,14 @@ export class CarViews {
     );
     root.add(weapon.root);
     weapon.seat(body);
-    const { cell, tint } = rimCell(rimOf(car.model, paint.livery, paint.rim));
+    const rims = rimsOf(car.model, paint.livery, paint.rim).map(rimCell);
     const wheelsSpin = { blur: 0, k: 1 };
-    const wheels: WheelView[] = car.body.wheels.map((sw) => {
+    const wheels: WheelView[] = car.body.wheels.map((sw, k) => {
       const mesh = new THREE.Object3D();
       this.wheelParts.push({
         o: mesh,
         tyre: car.parts?.tyres ?? "stock",
-        cell,
-        tint,
+        ...rims[k],
         spin: wheelsSpin,
         local: bu.uLocal.value,
         rim: bu.uRim.value,
@@ -188,7 +187,7 @@ export class CarViews {
     shadow.rotation.x = -Math.PI / 2;
     shadow.renderOrder = 1;
     this.root.add(root, shadow);
-    const lamps = new CarLamps(car.model, bu.uLensK, car.id);
+    const lamps = new CarLamps(car.model, skinOf(car.model, paint.livery), bu.uLensK, car.id);
     body.add(lamps.lamps);
     shadow.add(lamps.pool);
     const under = this.T.rules.teams
@@ -301,6 +300,7 @@ export class CarViews {
         fz = 1 - 2 * (b.q.x * b.q.x + b.q.y * b.q.y);
       const ahead = b.vel.x * fx + b.vel.y * fy + b.vel.z * fz;
       v.lamps.update(car.alive, ahead, b.reversing && ahead < 0.5, time, dt, this.hour);
+      v.lights?.follow(v.lamps.level);
       v.lights?.update(dt, this.alarm(world, car), car.alive);
       if (!car.alive) {
         v.shadow.visible = v.shadowOn = false;

@@ -11,7 +11,7 @@ import { TEX } from "./assets.ts";
 
 export const LIVERIES = ["flames", "stripes", "checks", "camo", "number", "split", "chevrons", "lightning"];
 /** A car's own skins (src/view/specials.ts), after the liveries any car can wear. */
-export const SPECIAL_LIVERIES = ["special", "special2", "special3"];
+export const SPECIAL_LIVERIES = ["special", "special2", "special3", "special4"];
 export const isSpecial = (l: string | null | undefined): boolean => !!l && SPECIAL_LIVERIES.includes(l);
 
 export interface Layout {

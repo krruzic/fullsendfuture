@@ -548,3 +548,38 @@
 | 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: gnome mesh |
 | 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: cat mesh |
 | 2026-12-27T21:03 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries3: dragon mesh |
+| 2026-12-28T02:37 | google/nano-banana-3 | 2K | $0.0650 | liveries4: Comet Coco character sheet |
+| 2026-12-28T02:37 | google/nano-banana-3/edit | 4K | $0.1439 | liveries4: pip crank a |
+| 2026-12-28T02:37 | google/nano-banana-3/edit | 4K | $0.1433 | liveries4: cabbie ricer a |
+| 2026-12-28T02:37 | google/nano-banana-3 | 4K | $0.1465 | liveries4: pip sticker drawings |
+| 2026-12-28T02:38 | google/nano-banana-3/edit | 4K | $0.1473 | liveries4: interceptor itasha a |
+| 2026-12-28T02:38 | google/nano-banana-3/edit | 4K | $0.1468 | liveries4: interceptor itasha b |
+| 2026-12-28T02:39 | google/nano-banana-3 | 2K | $0.0657 | liveries4: comet turnaround |
+| 2026-12-28T02:39 | google/nano-banana-3/edit | 4K | $0.1457 | liveries4: interceptor itasha c |
+| 2026-12-28T02:39 | google/nano-banana-3/edit | 4K | $0.1457 | liveries4: pip sticker drawings 2 |
+| 2026-12-28T02:39 | google/nano-banana-3/edit | 4K | $0.1468 | liveries4: interceptor itasha e |
+| 2026-12-28T02:39 | google/nano-banana-3 | 2K | $0.0654 | liveries4: pigeon turnaround |
+| 2026-12-28T02:40 | google/nano-banana-3/edit | 4K | $0.1446 | liveries4: interceptor itasha d |
+| 2026-12-28T02:42 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries4: pigeon mesh |
+| 2026-12-28T02:42 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries4: comet mesh |
+| 2026-12-28T02:43 | google/nano-banana-3 | 2K | $0.0643 | liveries4: skull turnaround |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1430 | liveries4: vortex a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1420 | liveries4: apex a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1412 | liveries4: sandstorm a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1424 | liveries4: brawler a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1417 | liveries4: glider a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1442 | liveries4: stomper a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1429 | liveries4: hauler a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1432 | liveries4: inferno a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1422 | liveries4: monarch a |
+| 2026-12-28T02:44 | google/nano-banana-3/edit | 4K | $0.1443 | liveries4: freighter a |
+| 2026-12-28T02:45 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries4: skull mesh |
+| 2026-12-28T02:48 | google/nano-banana-3 | 2K | $0.0645 | liveries4: hen turnaround |
+| 2026-12-28T02:48 | google/nano-banana-3/edit | 4K | $0.1396 | liveries4: hauler b |
+| 2026-12-28T02:48 | google/nano-banana-3/edit | 4K | $0.1401 | liveries4: monarch b |
+| 2026-12-28T02:48 | google/nano-banana-3/edit | 4K | $0.1427 | liveries4: brawler b |
+| 2026-12-28T02:48 | google/nano-banana-3/edit | 4K | $0.1443 | liveries4: interceptor itasha f |
+| 2026-12-28T02:48 | google/nano-banana-3/edit | 4K | $0.1493 | liveries4: interceptor itasha g |
+| 2026-12-28T02:50 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries4: hen mesh |
+| 2026-12-28T02:57 | google/nano-banana-3/edit | 4K | $0.1439 | liveries4: vortex getaway g2 |
+| 2026-12-28T02:57 | google/nano-banana-3/edit | 4K | $0.1432 | liveries4: vortex getaway g1 |

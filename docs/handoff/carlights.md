@@ -42,3 +42,15 @@ or cream lenses, mostly with a modelled housing). Car frame, metres (x left, y u
   slows by 9 to 90 m/s2. A wreck flashes for 2 s, then stays dark.
 - Presets: HIGH / MEDIUM all of it. LOW: no wall maps (as before). MOBILE: that, and one merged pool.
 - Moved a lamp, or a new car: a rough box in `LAMPS` (car_lamps.py), run it; `test/carlights.ts` checks the result.
+
+## Special skins
+
+- 2026-12-27: all 52 looked at by night, front and braking (`runs/carlights/specials.jpg`). No art shines or covers a lens: the
+  shader draws the lens after the paint. What a skin has different is in `skins` of data/carlights.json (`gain` left / right,
+  `color`, `cage`, `look`, `add`, `props`; its `_about` says how), kept by car_lamps.py; `lightsOf(car, skin)` merges it.
+- EX-COP: left headlight dead, the beam starts at the right one, at half strength. BARN FIND: dusty, yellow, uneven. CARDBOARD
+  GP: crayon lamps, next to no beam, brakes that still show. NIGHT SHIFT: violet lenses and beam. HOLDFAST: caged. OARSOME: warm.
+  THE 10:49: the brass headlamp is the main light, the round ones are its markers; its red lamps go with the tail lights.
+- `beamOf` weighs each lamp by size and gain, so a dead or added one moves the beam. `uCarC`: a beam's colour beside the arena's.
+- Left: another car's headlights draw bright triangles on the front of the Glider's rear pods, in every livery (big triangles
+  with bent normals under a sharp clear coat: the model, not the lamps).

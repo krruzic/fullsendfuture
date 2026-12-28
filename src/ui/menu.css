@@ -477,6 +477,9 @@
   background: var(--sig);
   scale: 1.5;
 }
+#fe .liv.special.four {
+  clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
+}
 #fe .liv.none {
   -webkit-mask: none;
   mask: none;

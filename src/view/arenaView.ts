@@ -121,7 +121,7 @@ uniform float uWetR; uniform vec3 uOccA[16]; uniform vec3 uOccB[16]; uniform int
 uniform vec4 uScr; uniform vec4 uScrC; // a screen's light: centre + strength; colour + the lowest lit height
 uniform vec4 uIce; uniform vec4 uGlint; uniform vec4 uGlintC; uniform float uLensTint; // mood (themes.ts iceGlow, glint, lensTint)
 uniform vec4 uFlare; uniform vec4 uFlareC; // themes.ts flare: toward it + power; colour + the shade level
-uniform vec4 uCar[4]; uniform vec4 uCarF[4]; uniform vec3 uHead;
+uniform vec4 uCar[4]; uniform vec4 uCarF[4]; uniform vec3 uCarC[4]; uniform vec3 uHead;
 uniform vec4 uPick[8]; uniform vec3 uPickC[8];
 uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8];
 uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions
@@ -893,7 +893,7 @@ void main() {
     if (att > 0.0005) att *= headVis(i, vPos, normalize(vN), d);
     #endif
     beam += att;
-    dyn += uHead * att * (0.3 * smoothstep(0.0, 8.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
+    dyn += uHead * uCarC[i] * att * (0.3 * smoothstep(0.0, 8.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
   for (int i = 0; i < 8; i++) {
     if ((reach & (16 << i)) == 0) continue;
@@ -1252,10 +1252,10 @@ export interface ArenaMesh {
   setProbes(set: ProbeSet | null): void;
   /** Light that is neither baked nor a frame's event (Downtown's LED wall): added to `out` for a thing at p. */
   ambientAt?(p: { x: number; y: number; z: number }, out: THREE.Color): void;
-  /** Dynamic lights for this frame: cars' headlights (between them, forward, half the way across, how far on), pickups
+  /** Dynamic lights for this frame: cars' headlights (between them, forward, half the way across, how far on, their tint), pickups
    * (pos, radius, colour), explosions; `y`: the floor and the ceiling that keep one in. */
   lights(
-    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; half: number; on: number }[],
+    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; half: number; on: number; tint: THREE.Color }[],
     picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[],
     /** By slot: a blast keeps its own for as long as it burns. */
     booms: ({ pos: THREE.Vector3; k: number; y: THREE.Vector2 } | undefined)[],
@@ -1287,6 +1287,7 @@ const LIVE = [
   "uScrC",
   "uCar",
   "uCarF",
+  "uCarC",
   "uPick",
   "uPickC",
   "uPickY",
@@ -1442,6 +1443,7 @@ export function buildArenaMesh(
     },
     uCar: { value: MOMENT_U.uCar.value },
     uCarF: { value: MOMENT_U.uCarF.value },
+    uCarC: { value: MOMENT_U.uCarC.value },
     uHead: { value: lin(th.headlights).multiplyScalar(th.headlightPower) },
     uPick: { value: MOMENT_U.uPick.value },
     uPickC: { value: MOMENT_U.uPickC.value },
@@ -1530,6 +1532,7 @@ export function buildArenaMesh(
         if (i > 3) return;
         u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on > 0.01 ? c.on : 0);
         u.uCarF.value[i].set(c.fwd.x, c.fwd.y, c.fwd.z, c.half);
+        u.uCarC.value[i].copy(c.tint);
         // (one cone from a little behind has both lamps' in it)
         if (c.on > 0.01)
           grid.add(

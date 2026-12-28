@@ -242,6 +242,10 @@ export function rimOf(id: string, livery: string | null, rim: string): string {
   const f = SPECIALS[skinOf(id, livery) ?? ""]?.rim;
   return f ? `${rim.split("-")[0]}-${f}` : rim;
 }
+/** The same, wheel by wheel (front left, front right, rear left, rear right): some skins' do not match. */
+export function rimsOf(id: string, livery: string | null, rim: string): string[] {
+  return SPECIALS[skinOf(id, livery) ?? ""]?.rims ?? Array<string>(4).fill(rimOf(id, livery, rim));
+}
 /** Whether its glide wings carry the leaf. */
 export const leafOn = (id: string, livery: string | null): boolean => !!SPECIALS[skinOf(id, livery) ?? ""]?.leaf;
 
@@ -292,7 +296,7 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
     uGlassN: {
       value: (["side", "front", "rear"] as const).map((v) => new THREE.Vector3(...(glassOf(id)[v] ?? [0, 0, 0]))),
     },
-    ...lampUniforms(id),
+    ...lampUniforms(id, skin),
     /** The baked light where the car is (src/view/lightmap.ts) and a rim light so it reads in the dark. */
     uLocal: { value: new THREE.Color(0, 0, 0) },
     uRim: { value: new THREE.Color(0, 0, 0) },
@@ -428,11 +432,21 @@ export class Arms {
 }
 
 /** The four wheels (and arms) of a display car standing still at rest: showroom, armoury, menus. */
-export function staticWheels(id: string, CT: Tuning, rim: string, yc: number, tyre = "stock"): THREE.Object3D[] {
+export function staticWheels(
+  id: string,
+  CT: Tuning,
+  rim: string | readonly string[],
+  yc: number,
+  tyre = "stock",
+): THREE.Object3D[] {
   const c = CT.car;
   const tyreScale = CT.wheels.tyreScale;
   const def = carDef(id)!;
-  const mat = wheelMaterial(rim);
+  const made = new Map<string, THREE.Material>();
+  const mat = (k: number) => {
+    const r = typeof rim === "string" ? rim : rim[k];
+    return made.get(r) ?? made.set(r, wheelMaterial(r)).get(r)!;
+  };
   const arms = Arms.for(id);
   const out: THREE.Object3D[] = [];
   [
@@ -443,7 +457,7 @@ export function staticWheels(id: string, CT: Tuning, rim: string, yc: number, ty
   ].forEach(([front, left], k) => {
     const r = tyreRadius(CT, front);
     const w = r * def.tyreWidth * (front ? 1 : 1.08);
-    const m = new THREE.Mesh(wheelGeometry(tyre), mat);
+    const m = new THREE.Mesh(wheelGeometry(tyre), mat(k));
     m.scale.set(w, r, r);
     if (!left) m.rotation.y = Math.PI;
     m.position.set((left ? 1 : -1) * (c.wheelX + w * (tyreScale - 1) * 0.5), yc, front ? c.wheelFront : c.wheelBack);

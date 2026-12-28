@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { assetUrl, loadGlb } from "./assets.ts";
 import { carMask } from "./carMask.ts";
 import { propLight } from "./carPaint.ts";
+import { SKIN_LIGHTS } from "./carLamps.ts";
 import { GLOW } from "./glow.ts";
 import { loadImage } from "./images.ts";
 
@@ -57,6 +58,7 @@ export function loadProps(skin: string): Promise<PropModel> {
         return solid && { solid, lens: part(`lens${tag}`), spin };
       };
       const m = { near: parts("")!, far: parts("_far"), rig, map, normal, mat };
+      if (SKIN_LIGHTS[skin]?.props) switched(m);
       models.set(skin, m);
       return m;
     });
@@ -64,6 +66,16 @@ export function loadProps(skin: string): Promise<PropModel> {
     waits.set(key, p);
   }
   return p;
+}
+/** Its steady lamps go with the car's own (specials.ts `follow`): beat 0 ahead, 1 behind. Their halos are the car's lamps'
+ * (data/carlights.json `add`). */
+function switched(m: PropModel): void {
+  for (const g of [m.near.lens, m.far?.lens])
+    if (g) {
+      const { position: p, uv1 } = g.attributes;
+      for (let i = 0; i < p.count; i++) if (Math.abs(uv1.getX(i) * 8 - 2) < 0.1) uv1.setX(i, p.getZ(i) > 0 ? 0 : 1 / 8);
+    }
+  m.rig.lamps = m.rig.lamps.filter((l) => l.beat !== 2);
 }
 /** Takes their pictures off the GPU (they go up again when something draws them). */
 export function restProps(): void {

@@ -48,3 +48,11 @@ with it. All clips and stills on the landing page predate: the lighting/AA/shado
 hoop and run: see docs/handoff/map3-stadium.md, `pnpm site:shots --only=hero,wings`, `--only=arenas --arenas=stadium`),
 the new liveries, pickup halos, the results screen, the phone layout, day/night. Also the arena-select loops/posters if
 OOB texturing changes what they show.
+
+## 2026-12-27 evening
+
+- Fourth special set (all thirteen cars) is with the livery agent (`liveries4`, $6 on fal, cap $73). Owner's three
+  ideas: an itasha, a ricer, the crank's car on Pip; kintsugi rejected and being replaced.
+- **When the fourth set has merged:** the owner: "the headlight agent needs to check every special skin because I
+  already know some aren't set up properly." Send the car-lights agent over all 52 specials (4 x 13) plus standard
+  colours: lamps lit in the right places, nothing else glowing, props and lettering not covering lamps.

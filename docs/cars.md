@@ -49,8 +49,8 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   right way round. Under a livery zone 2's doors, roofs and side panels join the body colour (`absorb`); wings, fins and
   pods keep theirs (`keep`). The number is the seat's, in Big Shoulders. Review: `tools/liveryshots.ts <dir> [cars]
 [liveries]` (car x livery x view grid).
-- **Special liveries** (liveries `special`, `special2` and `special3`, three per car, picked after the standard ones; a skin's key is the
-  car's id, the others' with a 2 or 3: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
+- **Special liveries** (liveries `special`, `special2` ... `special4`, four per car, picked after the standard ones; a skin's key is the
+  car's id, the others' with a 2, 3 or 4: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
   (`special/<id>.webp`) over every paint zone, with its own colours for the wings and weapon mount. Freighter AMBULANCE,
   Interceptor POLICE, Cabbie TAXI, Hauler WRECK & ROLL, Pip BIG SLICE, Stomper GATORJAW, Sandstorm DUNE RAID 7, Monarch
   MOONLITE, Vortex ZAPRA GT 88, Brawler THUNDERPIPE 49, Inferno EIGHT BALL, Glider ORBITER OV-49, Apex FULL SEND WORKS.
@@ -61,7 +61,11 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   The thirds: Vortex FRESH KICKS (trainer), Brawler EL KABOOM (masked wrestler), Pip TOAST (toaster), Interceptor STAKEOUT
   (police car dressed as a hedge), Hauler DRY CREEK (plain two-tone ranch truck), Stomper NAN'S SOFA, Glider RUG BURN
   (flying carpet), Sandstorm OARSOME (longship), Freighter HOLDFAST (cash-in-transit van), Inferno ONE-MAN BAND, Monarch
-  COUNT VROOMULA, Apex SLIPSTREAM (banana), Cabbie BOOGIE CAB (disco). Designed by Nano Banana 3 straight on
+  COUNT VROOMULA, Apex SLIPSTREAM (banana), Cabbie BOOGIE CAB (disco).
+  The fourths: Vortex THE GETAWAY, Brawler BARN FIND, Pip THEY KNOW (the crank's car), Interceptor COMET COCO (itasha, our
+  own character), Hauler SUNDOWNER (stripe package), Stomper BEACH PATROL, Glider BLUEPRINT, Sandstorm DIG SITE 49, Freighter
+  SPELLBOUND (wizard van), Inferno MOTHER GOOSE (bomber), Monarch JUST MARRIED, Apex CARDBOARD GP, Cabbie BOLT-ON BANDIT.
+  Their words are in tools/specials4.py; a skin may have odd wheels (`rims`) and a picture on its glass (a sign's `art`). Designed by Nano Banana 3 straight on
   the square-on views (prompts: tools/specials.py `LOOK2`; words and marks: tools/specials2.py). A skin can also have
   `signs` (writing on the glass, the cab's roof panes), a `model`, its own wheel colour (`rim`), leaves on
   the glide wings (`leaf`) and strong colours that shine (`lit`; strengths in src/view/glow.ts `trim`, `bulb`).

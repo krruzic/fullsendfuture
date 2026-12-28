@@ -12,3 +12,5 @@
   x:y:z:lookx:looky:lookz:fov --studio`. Before / after: runs/liveries2/props.jpg (main tree).
 - 2026-12-27 thirds: the same way, one design a car (`LOOK3`; `STRAIGHT` for the two played straight). Models: the block "the
   thirds" in tools/blender/skin_props.py. Sheet: runs/liveries3/sheet.jpg (main tree).
+- 2026-12-27 fourths: `LOOK4`, tools/specials4.py, the block "the fourths" in tools/blender/skin_props.py, generated models by
+  tools/skingen.ts (comet, pigeon, skull, hen). Sheet: runs/liveries/sheet-set4.jpg (main tree).

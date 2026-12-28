@@ -105,7 +105,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow, uLivLit, uGlassCap;
         uniform vec3 uGlass;
         uniform vec2 uGlassY;
-        uniform vec4 uLensA[${LAMPS}], uLensB[${LAMPS}], uLensK;
+        uniform vec4 uLensA[${LAMPS}], uLensB[${LAMPS}], uLensG[${LAMPS}], uLensK;
         uniform vec3 uLensC;
         vec3 lampGlow;
         float lens;
@@ -125,7 +125,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         vec3 zw = zm / max(1e-3, zm.r + zm.g + zm.b);
         vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
         // (the models' texture keeps traces of its green mock-up at some arches: under a special they are paint)
-        if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
+        if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.006, 0.03, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
         // (and of its purple on the Apex's side pods)
         if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.008, 0.03, min(diffuseColor.r, diffuseColor.b) - diffuseColor.g));
         paintW *= 1.0 - max(glass, seal);
@@ -136,7 +136,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         float lpx = max(length(fwidth(vLP)), 0.0005);
         float flatZ = normalize(cross(dFdx(vLP), dFdy(vLP))).z;
         for (int i = 0; i < ${LAMPS}; i++) {
-          vec4 A = uLensA[i], B = uLensB[i];
+          vec4 A = uLensA[i], B = uLensB[i], G = uLensG[i];
           float code = floor(B.w), kind = floor(code * 0.1 + 0.01), type = code - kind * 10.0;
           if (A.z <= 0.0 || abs(vLP.z - B.x) > B.y || (type > 4.5 ? abs(flatZ) < 0.25 : vLN.z * (kind < 0.5 ? 1.0 : -1.0) < 0.1)) continue;
           vec2 p = vec2(A.x == 0.0 ? vLP.x : abs(vLP.x) - A.x, vLP.y - A.y);
@@ -156,10 +156,32 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
           else { cut = 1.0; core = 1.0; }
           cut = mix(0.75, cut, fine);
           float edge = smoothstep(0.0, 0.012, -d);
+          k *= vLP.x < 0.0 ? G.y : G.x;
+          vec3 off = (kind < 0.5 ? vec3(0.34, 0.36, 0.38) : kind < 1.5 ? vec3(0.26, 0.01, 0.008) : vec3(0.4)) * (0.35 + 0.65 * cut) * (0.5 + 0.5 * edge);
+          if (G.w > 1.5) {
+            // crayon on card: strokes in a dark outline
+            float stroke = mix(0.7, 0.5 + 0.5 * sin((p.x + p.y * 0.8) * 520.0 + 2.0 * sin(p.y * 90.0)), 1.0 - smoothstep(0.003, 0.009, lpx));
+            float line = smoothstep(0.004, 0.007, -d);
+            off = mix(vec3(0.02), (kind < 0.5 ? vec3(0.9, 0.6, 0.05) : vec3(0.7, 0.03, 0.02)) * (0.6 + 0.4 * stroke), line);
+            cut = line * (0.6 + 0.4 * stroke);
+            core = 0.6;
+          } else if (G.w > 0.5) {
+            // years of dust, thickest along the bottom
+            float dust = clamp(0.55 + 0.3 * sin(p.x * 61.0 + 2.0 * sin(p.y * 83.0)) * sin(p.y * 47.0 + p.x * 29.0) - 0.35 * e.y, 0.0, 1.0);
+            off = mix(off, vec3(0.2, 0.15, 0.1), 0.75 * dust);
+            cut *= 1.0 - 0.7 * dust;
+          }
+          if (G.z > 0.5) {
+            // a cage of steel bars
+            vec2 b = abs(fract(p / 0.042) - 0.5) * 0.042;
+            float bar = mix(0.3, 1.0 - smoothstep(0.0045 - 0.5 * lpx, 0.0045 + 0.5 * lpx, min(b.x, b.y)), 1.0 - smoothstep(0.012, 0.03, lpx));
+            off = mix(off, vec3(0.05, 0.055, 0.06), bar);
+            cut *= 1.0 - 0.96 * bar;
+          }
           vec3 c = kind < 0.5 ? uLensC : kind < 1.5 ? vec3(1.0, 0.035, 0.012) : vec3(1.0, 0.95, 0.86);
           // (and a little of it on the housing round it)
           lampGlow += k * c * (in1 * (0.35 + 0.65 * edge) * cut * (0.5 + 0.75 * core) + (1.0 - in1) * 0.1 * exp(-max(d, 0.0) * 45.0));
-          lensCol = mix(lensCol, (kind < 0.5 ? vec3(0.34, 0.36, 0.38) : kind < 1.5 ? vec3(0.26, 0.01, 0.008) : vec3(0.4)) * (0.35 + 0.65 * cut) * (0.5 + 0.5 * edge), in1);
+          lensCol = mix(lensCol, off, in1);
           lens = max(lens, in1);
         }
         paintW *= 1.0 - lens;

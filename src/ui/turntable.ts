@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { carDef, carTuning, tyreRadius } from "../sim/cars.ts";
 import { defaultTuning, type Tuning } from "../sim/tuning.ts";
-import { makeBody, rimOf, staticWheels } from "../view/carModels.ts";
+import { makeBody, rimsOf, staticWheels } from "../view/carModels.ts";
 import type { PlayerSetup } from "./setup.ts";
 
 /** A display car (body + four wheels) standing with its tyres on y = 0. */
@@ -20,7 +20,7 @@ export function displayCar(s: PlayerSetup, T: Tuning): THREE.Group {
   g.add(body);
   const comp = T.sim.gravity / (2 * Math.PI * c.springHz) ** 2;
   const yc = c.wheelY - c.suspRest + comp;
-  g.add(...staticWheels(s.car, CT, rimOf(s.car, s.livery, s.rim), yc, s.parts?.tyres));
+  g.add(...staticWheels(s.car, CT, rimsOf(s.car, s.livery, s.rim), yc, s.parts?.tyres));
   const ground = yc - Math.max(tyreRadius(CT, true), tyreRadius(CT, false));
   g.position.y = -ground;
   const holder = new THREE.Group();

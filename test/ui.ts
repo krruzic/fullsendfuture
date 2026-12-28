@@ -132,7 +132,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     ok(s.allReady(), "two teams start");
   });
 
-  test("liveries: every car has a layout and two specials with their sheets", () => {
+  test("liveries: every car has a layout and its specials with their sheets", () => {
     for (const id of CAR_IDS) {
       ok(id === "cabbie" || layoutOf(id) !== layoutOf("cabbie"), `${id}: its own layout`);
       for (const livery of SPECIAL_LIVERIES) {

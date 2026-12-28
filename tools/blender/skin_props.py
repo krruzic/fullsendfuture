@@ -155,6 +155,8 @@ def text(w, h, s, size, font="BigShouldersDisplay.woff2", weight=900, at=(0.5, 0
     f = ImageFont.truetype(os.path.join(FONTS, font), max(6, round(size * 4 / 0.73)))
     if font.startswith("Big"):
         f.set_variation_by_axes([weight])
+    elif font.startswith("Fredoka"):
+        f.set_variation_by_axes([min(weight, 700), 100])
     x0, y0, x1, y1 = f.getbbox(s)
     t = Image.new("L", (x1 - x0 + 8, y1 - y0 + 8))
     ImageDraw.Draw(t).text((4 - x0, 4 - y0), s, font=f, fill=255)
@@ -1319,6 +1321,9 @@ def icecream():
 _trees = {}
 
 
+_skins = {}
+
+
 def car_tree(car):
     if car not in _trees:
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1329,19 +1334,133 @@ def car_tree(car):
                 o.data.calc_loop_triangles()
                 vs = [tuple(o.matrix_world @ v.co) for v in o.data.vertices]
                 ts = [t.vertices[:] for t in o.data.loop_triangles]
+                uv = o.data.uv_layers.active.data
+                _skins[car] = np.array(vs), np.array(ts), np.array([[uv[i].uv[:] for i in t.loops] for t in o.data.loop_triangles])
         _trees[car] = BVHTree.FromPolygons([Vector(v) for v in vs], ts)
     return _trees[car]
 
 
 def cast(M, o, d):
     """Where a ray first meets the car's body (game frame), or None."""
-    h = car_tree(M.skin.rstrip("023")).ray_cast(Vector((o[0], -o[2], o[1])), Vector((d[0], -d[2], d[1])))
+    h = car_tree(M.skin.rstrip("0234")).ray_cast(Vector((o[0], -o[2], o[1])), Vector((d[0], -d[2], d[1])))
     return np.array([h[0].x, h[0].z, -h[0].y]) if h[0] else None
 
 
 def top(M, x, z):
     h = cast(M, (x, 5, z), (0, -1, 0))
     return h[1] if h is not None else 0.0
+
+
+def sunstrip(M, view, share, cols=65, rows=7):
+    """A vinyl band along the top of the front or rear glass, cut to the pane in the car's zone mask: its upper edge runs
+    along the seal, its ends along the pillars, its lower edge is the roof line's own curve `share` of the glass further
+    down. Gives its points, normals, uvs (true to scale: letters keep their shape) and its size in metres."""
+    car = M.skin.rstrip("0234")
+    tree = car_tree(car)
+    vs, ts, uvs = _skins[car]
+    g = json.load(open(os.path.join(ROOT, "data", "glass.json")))[car]
+    mask = np.asarray(Image.open(os.path.join(ROOT, "public", "models", "cars", f"{car}_mask.webp")).convert("RGB"), np.float32).min(-1) / 255
+    n = norm(np.array([0, *g[view][1:]], float))
+    right = np.array([math.copysign(1, n[2]), 0, 0])  # (as read from outside)
+    up = norm(np.array([0, 1, 0]) - n * n[1])
+    mid = cast(M, (0, g["y"][0] + 0.75 * (g["y"][1] - g["y"][0]), math.copysign(5, n[2])), (0, 0, -math.copysign(1, n[2])))
+    game = lambda v: Vector((v[0], -v[2], v[1]))
+
+    def hit(x, t):
+        """The body there, and how far inside a pane it is (0.5: on its edge)."""
+        h = tree.ray_cast(game(mid + right * x + up * t + n * 0.6), game(-n))
+        if not h[0]:
+            return None, 0.0
+        a, b, c = vs[ts[h[2]]]
+        q = np.array(h[0])
+        k = np.linalg.lstsq(np.stack([b - a, c - a], 1), q - a, rcond=None)[0]
+        u, v = uvs[h[2]].T @ np.array([1 - k.sum(), *k])
+        x_, y_ = u % 1 * mask.shape[1] - 0.5, (1 - v % 1) * mask.shape[0] - 0.5
+        i, j = int(np.clip(y_, 0, mask.shape[0] - 2)), int(np.clip(x_, 0, mask.shape[1] - 2))
+        fy, fx = np.clip(y_ - i, 0, 1), np.clip(x_ - j, 0, 1)
+        m = mask[i : i + 2, j : j + 2]
+        return np.array([q[0], q[2], -q[1]]), float((1 - fy) * (m[0, 0] * (1 - fx) + m[0, 1] * fx) + fy * (m[1, 0] * (1 - fx) + m[1, 1] * fx))
+
+    xs, tt = np.arange(-0.96, 0.961, 0.01), np.arange(-0.75, 0.6, 0.006)
+    V = np.array([[hit(x, t)[1] for x in xs] for t in tt])
+    im = Image.fromarray(((V > 0.5) * 255).astype(np.uint8)).copy()
+    ImageDraw.floodfill(im, (int(np.abs(xs).argmin()), int(np.abs(tt).argmin())), 128)
+    pane = np.asarray(im) == 128
+
+    def edge(on, val, at, last):
+        i = np.flatnonzero(on)
+        i = i[-1] if last else i[0]
+        j = min(max(i + (1 if last else -1), 0), len(at) - 1)
+        return at[i] + (at[j] - at[i]) * np.clip((val[i] - 0.5) / max(val[i] - val[j], 1e-3), 0, 1)
+
+    has = np.flatnonzero(pane.sum(0) > 8)
+    cx = xs[has]
+    T = np.array([edge(pane[:, i], V[:, i], tt, True) for i in has])
+    B = np.array([edge(pane[:, i], V[:, i], tt, False) for i in has])
+    T[1:-1] = np.median([T[:-2], T[1:-1], T[2:]], 0)
+    # the roof line between the top corners: a curve through the seal, past any notch in it (found from its outer parts)
+    l, r = cx[np.where(cx < 0, T, -9).argmax()], cx[np.where(cx > 0, T, -9).argmax()]
+    flat = (cx > l * 0.96) & (cx < r * 0.96)
+    fit = lambda on, deg: np.polyfit(cx[on] ** 2, T[on], deg)
+    ok = flat & (np.abs(cx) > 0.55 * r)
+    for _ in range(4):
+        k = fit(ok, 1)
+        ok = flat & (T > np.polyval(k, cx**2) - 0.012)
+    if ok.sum() > flat.sum() - 3:
+        ok, k = flat, fit(flat, 2)
+    line = lambda x: np.polyval(k, x**2)
+    D = share * np.max(T - B)
+    rim = lambda x: np.minimum(line(x), np.interp(x, cx, T)) - 0.004
+    side = {}
+    for s in (-1, 1):
+        i = np.flatnonzero((tt < line(0.6) - 0.035) & (tt > line(0.6) - D - 0.06) & (pane.sum(1) > 8))
+        e = np.array([edge(pane[j], V[j], xs, s > 0) for j in i])
+        side[s] = np.polyfit(tt[i], e, 1)
+    q = np.linspace(0, 1, rows)[:, None]
+    ends = {}
+    for s in (-1, 1):
+        x = np.full((rows, 1), 0.7 * s)
+        for _ in range(12):
+            x = np.polyval(side[s], rim(x) * (1 - q) + (line(x) - D) * q) - 0.004 * s
+        ends[s] = x
+    X = ends[-1] + (ends[1] - ends[-1]) * np.linspace(0, 1, cols)[None]
+    Y = rim(X) * (1 - q) + (line(X) - D) * q
+    P, inside = np.empty(X.shape + (3,)), np.empty(X.shape)
+    for i in np.ndindex(X.shape):
+        p, inside[i] = hit(X[i], Y[i])
+        # (it lies on the highest of what is close by, so no lip or dent of the model comes through it)
+        near = [hit(X[i] + a, Y[i] + b)[0] for a in (-0.018, -0.009, 0, 0.009, 0.018) for b in (-0.016, -0.008, 0, 0.008, 0.016)]
+        z = [(q_ - mid) @ n for q_ in near if q_ is not None]
+        base = (p - mid) @ n if p is not None else np.median(z)
+        P[i] = mid + right * X[i] + up * Y[i] + n * min(max(z), base + 0.014)
+    P += n * (0.007 if FAR else 0.003)
+    N = norm(n + np.stack([P[..., 0] * 0.24, 0 * X, 0 * X], -1))
+    w = 2 * np.abs(X).max()
+    if not FAR:
+        print(f"== {M.skin} {view} band: {w:.2f} x {D:.3f} m, {100 * (inside > 0.45).mean():.0f}% on glass, notch {np.max(line(X[0]) - Y[0]):.3f}, seal off its curve by {np.abs(T - line(cx))[ok].max():.3f}")
+    return P, N, np.stack([0.5 + X / w, (line(X) - Y) / D], -1), w, D
+
+
+def thick(a, r):
+    """A mask grown by r px."""
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * r + 1))
+    return blur(np.asarray(im, np.float32) / 255, 0.7)
+
+
+def star(p, x, y, r, turn=0.0, inner=0.5):
+    """A five-pointed star on a patch, middle and radius in px."""
+    im = Image.new("L", (p.w * 4, p.h * 4))
+    a = np.arange(10) * math.pi / 5 + turn - math.pi / 2
+    q = np.where(np.arange(10) % 2, inner, 1.0) * r
+    ImageDraw.Draw(im).polygon([((x + d * math.cos(b)) * 4, (y + d * math.sin(b)) * 4) for d, b in zip(q, a)], fill=255)
+    return np.asarray(im.resize((p.w, p.h), Image.Resampling.LANCZOS), np.float32) / 255
+
+
+def vinyl(M, view, share, color, px=1000):
+    """A sunstrip and its patch, to be lettered before it is laid on (`M.grid(P, patch, N=N, uv=uv)`)."""
+    P, N, uv, w, h = sunstrip(M, view, share)
+    p = M.patch(px, round(px * h / w), w, h, color, 0.36, coat=0.5)
+    return p, lambda: M.grid(P, p, N=N, uv=uv)
 
 
 def smooth(points, n):
@@ -1471,6 +1590,19 @@ def zapra():
 def drifter():
     M = Model("vortex2", 1024)
     wing_words(M, "SIDEWAYS", "#ffffff", edge="#101012")
+    # the sunstrip: marker pen on pink vinyl, its ends held with race tape
+    p, stick = vinyl(M, "front", 0.21, "#ee4f9e")
+    u, v = p.grid()
+    s, W, H = "SEND IT", p.w, p.h
+    ink = text(W, H, s, H * 0.60, font="PermanentMarker-Regular.ttf", at=(0.5, 0.47), wide=W * 0.52)
+    p.lay(ink, "#141016", rough=0.4)
+    for a, b, y, t in ((0.12, 0.215, 0.40, 0.05), (0.125, 0.20, 0.60, -0.04), (0.785, 0.88, 0.42, -0.05), (0.80, 0.872, 0.62, 0.05)):
+        d = np.abs(v - y - t * np.sin((u - a) / (b - a) * 3)) - 0.045
+        p.lay((1 - step(-0.02, 0.02, d)) * step(a, a + 0.008, u) * (1 - step(b - 0.03, b, u)), "#141016")
+    n = noise(H, W, 14, 77)
+    for a, k in ((0.075, 0.25), (0.925, -0.25)):
+        p.lay((np.abs(u - a - k * (v - 0.5) * H / W) < 0.019).astype(np.float32) * (0.86 + 0.14 * n), "#e6e6e0", rough=0.6, coat=0.1, lift=0.0004)
+    stick()
     M.finish()
 
 
@@ -2478,9 +2610,475 @@ def bomb():
     M.finish()
 
 
+# ── the fourths ──
+
+
+def idol():
+    M = Model("interceptor4", 1024)
+    shell = plain(M, "#fbf4fa", 0.25, coat=1.0, wear=0.03, seed=301)
+    # stage lights in place of the patrol bar, and the mascot on the parcel shelf
+    cruiser_bar(M, (("#ff4fb0", 3.0), ("#48e0ff", 3.25)), (("#b070ff", 3.5), ("#ffd24a", 3.75)), solid_base=shell, top=shell)
+    z = -1.55
+    scan(M, "comet", 0.36, 4200, 300, frame((0.0, top(M, 0, z) - 0.006, z), (0, 1, 0.05), (0.15, 0, -1)), rough=0.95)
+    # sunstrips front and rear, in her pastels
+    for view, share, s, font, cap, y in (("front", 0.26, "COMET COCO", "Fredoka-Variable.ttf", 0.36, 0.665), ("rear", 0.20, "コメット★ココ", "DelaGothicOne-sub.ttf", 0.44, 0.47)):
+        p, stick = vinyl(M, view, share, "#f3a6d2")
+        u, v = p.grid()
+        W, H = p.w, p.h
+        p.lay(step(0.05, 0.95, np.abs(u - 0.5) * 2), "#a996ee")
+        p.lay(step(0.915, 0.93, v), "#fff2fa")
+        ink = text(W, H, s, H * cap, font=font, weight=700, at=(0.5, y), wide=W * 0.62)
+        half = np.flatnonzero(ink.max(0) > 0.5)
+        p.lay(np.roll(thick(ink, 5), 3, 0), "#5a22a0")
+        p.lay(thick(ink, 4), "#5a22a0")
+        p.lay(ink, "#fffafd")
+        for k in (-1, 1):
+            x0 = W / 2 + k * ((half[-1] - half[0]) / 2 + H * 0.34)
+            for dx, dy, q, col in ((0, 0.0, 0.21, "#ffe07a"), (0.36, -0.13, 0.10, "#fffafd"), (0.62, 0.05, 0.14, "#8fe6ff")):
+                a = star(p, x0 + k * dx * H, (y + dy) * H, q * H, 0.2 * k, 0.55)
+                p.lay(thick(a, 3), "#5a22a0")
+                p.lay(a, col)
+        stick()
+    M.finish()
+
+
+def bandit():
+    M = Model("cabbie4", 1024)
+    alu, CH, bl = plain(M, "#dfe3e8", 0.26, 0.8, 0.45, px=128, wear=0.1, seed=311), chrome(M), black(M)
+    vio = plain(M, "#5a1ca0", 0.25, coat=1.0, seed=312)
+    # the sunstrip; its words leave the middle to the weapon's cowl
+    p, stick = vinyl(M, "front", 0.21, "#4a1a86")
+    u, v = p.grid()
+    W, H = p.w, p.h
+    p.lay(step(0.86, 0.875, v), "#b4ee20")
+    race = dict(font="BarlowSemiCondensed-ExtraBoldItalic.ttf", wide=W * 0.29)
+    ink = np.maximum(text(W, H, "POWERED", H * 0.52, at=(0.265, 0.45), **race), text(W, H, "BY HOPE", H * 0.52, at=(0.735, 0.45), **race))
+    p.lay(np.roll(thick(ink, 2), (4, 4), (0, 1)), "#14062a")
+    p.lay(ink, "#c8ff3a")
+    p.lay(star(p, W / 2, H * 0.46, H * 0.27, 0.15), "#c8ff3a")
+    for k in (-1, 1):  # speed lines out to the pillars
+        for y, a in ((0.29, 0.405), (0.45, 0.395), (0.61, 0.385)):
+            d = (u - 0.5) * k
+            p.lay(step(a, a + 0.004, d - (0.45 - y) * 0.02 * k) * (np.abs(v - y) < 0.045), "#c8ff3a")
+    stick()
+    # the wing: a real aerofoil far too big for the boot, on tall drilled legs
+    c0 = np.array([0, 0.56, -2.02])
+    t = np.linspace(0, 1, 9)
+    th = 0.030 * np.sin(np.pi * t**0.6) + 0.003
+    cam_ = 0.030 * np.sin(np.pi * t)
+    sec = np.concatenate([np.stack([cam_ + th, 0.17 - 0.34 * t], 1), np.stack([cam_ - th, 0.17 - 0.34 * t], 1)[::-1][1:]])
+    sec = np.concatenate([sec, sec[:1]])
+    xs = np.linspace(-0.97, 0.97, 9)
+    P = np.stack([np.stack([np.full(len(sec), x), c0[1] + sec[:, 0], c0[2] + sec[:, 1]], -1) for x in xs])
+    M.grid(P, alu, wrap=True, core=P.mean(1, keepdims=True))
+    decal = M.patch(620, 90, 1.5, 0.22, "#8ee010", 0.3, coat=1.0)
+    words_on(decal, 0, 0, "WHY WALK", 60, ink="#2a0a52", font="BarlowSemiCondensed-ExtraBoldItalic.ttf", wide=540)
+    for s in (1, -1):
+        M.rbox((0.018, 0.30, 0.44), 0.006, vio, frame(c0 + [s * 0.98, 0.0, 0]))
+        x = s * 0.46
+        b = np.array([x, top(M, x, -1.92), -1.92])
+        M.rbox((0.12, 0.016, 0.16), 0.005, alu, frame(b + [0, 0.006, 0]))
+        a_, e = b + [0, 0.01, 0.02], np.array([x, c0[1] + 0.0, c0[2] + 0.01])
+        up = norm(e - a_)
+        fr = frame((a_ + e) / 2, up, (0, 0, 1))
+        M.rbox((0.014, np.linalg.norm(e - a_), 0.11), 0.005, alu, fr)
+        for k in (-0.32, -0.11, 0.10, 0.31):
+            for q in (1, -1):
+                M.disc(0.026, 0.002, 12, bl, frame(fr[1] + up * k * np.linalg.norm(e - a_) + [q * 0.0075, 0, 0], (0, 1, 0), (q, 0, 0)), rows=1)
+        for q in (1, -1):
+            M.bolt(b + [0.04 * q, 0.014, 0.05], (0, 1, 0), 0.010, CH)
+    # its writing faces whoever has been overtaken
+    M.rbox((1.5, 0.17, 0.010), 0.004, vio, frame(c0 + [0, 0.105, -0.155], (0, 1, -0.55), (0, 0.55, -1)), faces={"+z": decal})
+    # a scoop on the roof that scoops nothing
+    y = top(M, 0, -1.12)
+    M.ellipsoid((0.23, 0.13, 0.30), 20, 10, vio, frame((0, y - 0.01, -1.14)))
+    M.rbox((0.38, 0.12, 0.10), 0.035, vio, frame((0, y + 0.055, -0.90)), n=2)
+    M.rbox((0.31, 0.070, 0.012), 0.005, bl, frame((0, y + 0.055, -0.849)))
+    # the exhaust: a biscuit tin
+    tip = M.patch(260, 90, 0.7, 0.3, "#c8ccd4", 0.18, metal=1.0, coat=0.3)
+    u, v = tip.grid()
+    for a0, a1, col in ((0.0, 0.10, "#3a56d8"), (0.10, 0.20, "#a040c0"), (0.20, 0.32, "#e09a30")):
+        tip.lay(step(a0 - 0.05, a0, v) * (1 - step(a1, a1 + 0.05, v)) * 0.75, col)
+    f = frame((-0.40, -0.53, -2.22), (0, 0.04, -1), (0, 1, 0))
+    M.lathe(round_corners([(0.055, -0.1), (0.060, 0.02), (0.125, 0.07), (0.128, 0.34), (0.140, 0.35), (0.140, 0.375), (0.120, 0.372), (0.112, 0.20)], 0.006), 26, tip, f, crease=60)
+    M.disc(0.113, 0.001, 20, bl, frame(f[1] + f[0][:, 1] * 0.22, (0, 1, 0), f[0][:, 1]), rows=1)
+    # a tachometer as big as a clock, in the driver's way, with a light for the moment it hardly ever reaches
+    dial = M.patch(200, 200, 0.22, 0.22, "#101216", 0.3, coat=1.0)
+    u, v = dial.grid()
+    rr, an = np.hypot(u - 0.5, v - 0.5), np.degrees(np.arctan2(u - 0.5, 0.5 - v))
+    on = np.abs(an) < 130
+    dial.lay((on & (rr > 0.36) & (rr < 0.45) & (np.abs(((an / 26) % 1) - 0.5) > 0.42)).astype(np.float32), "#f4f4f0")
+    dial.lay((on & (an > 78) & (rr > 0.38) & (rr < 0.45)).astype(np.float32), "#ff2418")
+    dial.lay(((np.abs((u - 0.5) * math.cos(1.75) + (v - 0.5) * math.sin(1.75)) < 0.012) & ((u - 0.5) * math.sin(1.75) - (v - 0.5) * math.cos(1.75) > -0.06) & (rr < 0.40)).astype(np.float32), "#ff5a18")
+    dial.lay((rr < 0.05).astype(np.float32), "#d8d8d8")
+    p = np.array([0.40, top(M, 0.40, 0.92) + 0.13, 0.90])
+    ax = norm(np.array([0.05, 0.25, -1]))
+    ax = norm(np.array([-0.15, 0.32, 1.0]))
+    cf = frame(p, ax, (0, 1, 0))
+    M.lathe(round_corners([(0.0, -0.07), (0.07, -0.07), (0.098, -0.035), (0.104, 0.03), (0.110, 0.034), (0.110, 0.05), (0.098, 0.05)], 0.006), 26, CH, cf, crease=60)
+    M.disc(0.099, 0.004, 26, dial, frame(p + ax * 0.044, (0, 1, 0), ax), rows=1)
+    M.tube([p - [0, 0.08, 0.02], [0.40, top(M, 0.40, 0.90) - 0.01, 0.88]], 0.018, 10, CH, up=(1, 0, 0))
+    M.lathe([(0.022, 0.0), (0.022, 0.02), (0.012, 0.034), (0.0, 0.036)], 12, flutes(M, 0.05, 3), frame(p + [0.0, 0.105, 0.0]), crease=180, to="lens", color=RED, beat=0)
+    M.lamp(p + [0, 0.13, 0], 0.16, RED, 0)
+    # a tow strap, for the usual ending
+    strap = M.patch(160, 40, 0.4, 0.06, "#e81c24", 0.8)
+    u, v = strap.grid()
+    strap.lay((np.abs(np.abs(v - 0.5) - 0.38) < 0.05).astype(np.float32), "#ffffff")
+    b = np.array([0.30, -0.40, 2.44])
+    M.ribbon(smooth([b + [0, 0.0, 0], b + [0, 0.02, 0.07], b + [0, -0.10, 0.11], b + [0, -0.24, 0.06], b + [0, -0.18, 0.02], b + [0, -0.03, 0.0]], 5), (1, 0, 0), 0.028, strap, thick=0.007)
+    M.bolt(b + [0, 0, 0.012], (0, 0, 1), 0.018, CH)
+    # tubes along the sills and under both bumpers: trim that shines, and nothing on the road
+    tube_ = M.patch(60, 16, 0.6, 0.06, "#ffffff", 0.2, coat=1.0)
+    tube_.c *= 0.9
+    for s in (1, -1):
+        M.tube([(s * 0.985, -0.665, 0.90), (s * 0.985, -0.665, -0.90)], 0.013, 8, tube_, up=(0, 1, 0), to="lens", color="#ff28b8", beat=2)
+        for z in (0.88, 0.3, -0.3, -0.88):
+            M.rbox((0.03, 0.036, 0.022), 0.005, bl, frame((s * 0.975, -0.665, z)))
+            M.lamp((s * 0.99, -0.665, z * 0.8), 0.2, "#ff28b8", 2)
+    M.finish()
+
+
+def plank(M, w, h, card, lines, seed):
+    """A home-made sign: ply or cardboard, its lines (text, size in px at 520 a metre, ink, font)."""
+    W_, H_ = round(w * 520), round(h * 520)
+    p = M.patch(W_, H_, w, h, "#b98a54" if card else "#d8b27c", 0.85)
+    u, v = p.grid()
+    if card:
+        fl = np.abs(np.sin(u * w * 160 * math.pi))
+        p.c *= (0.93 + 0.07 * fl)[..., None]
+        p.lay((np.abs(v - 0.52 - 0.01 * np.sin(u * 9)) < 0.006).astype(np.float32) * 0.6, "#7a5630")
+    else:
+        g = np.asarray(Image.fromarray(np.random.default_rng(seed).random((26, 5)).astype(np.float32)).resize((W_, H_), Image.Resampling.BICUBIC))
+        p.c = np.clip(p.c * (0.72 + 0.45 * g[..., None]), 0, 1)
+        for x, y in ((0.24, 0.3), (0.8, 0.72)):
+            d = np.hypot((u - x) * w, (v - y) * h)
+            p.lay(np.exp(-((d / 0.012) ** 2)), "#6a3c18")
+    p.wear(0.08, seed, 30)
+    y = 0.0
+    tot = sum(q[1] for q in lines) * 1.42
+    y = (H_ - tot) / 2
+    for i, (s, size, ink, font) in enumerate(lines):
+        words_on(p, 0, 0, s, size, at=(0.5 + 0.012 * math.sin(i * 5), (y + size * 0.71) / H_), ink=ink, font=font, wide=W_ * 0.9, turn=1.4 * math.sin(i * 7 + seed))
+        y += size * 1.42
+    return p
+
+
+def crank():
+    M = Model("pip4", 1024)
+    MK, BR, TH = "PermanentMarker-Regular.ttf", "CaveatBrush-Regular.ttf", "CoveredByYourGrace.ttf"
+    wire, ply, brown = plain(M, "#8a8f94", 0.4, 0.9, seed=321), plain(M, "#a87c48", 0.85, wear=0.2, seed=322), plain(M, "#9a7040", 0.9, wear=0.15, seed=323)
+    A = plank(M, 0.50, 0.40, False, [("KRONODYNE", 38, "#1c3f9c", BR), ("BEYOND WHOSE TIME??", 26, "#c81e1c", BR), ("MINE IS MISSING.", 25, "#18181a", MK), ("TUES 3:00-3:20", 28, "#18181a", MK), ("REWARD: A SANDWICH", 24, "#1c3f9c", TH)], 5)
+    B = plank(M, 0.48, 0.36, True, [("THE PADS ARE", 32, "#18181a", MK), ("NOT PAINTED ON.", 30, "#18181a", MK), ("THEY ARE", 28, "#c81e1c", BR), ("LOOKING UP", 40, "#c81e1c", BR)], 6)
+    F_ = plank(M, 0.48, 0.36, True, [("SLOW DOWN", 36, "#18181a", MK), ("AND BE", 28, "#18181a", MK), ("SUSPICIOUS", 40, "#c81e1c", BR)], 7)
+    G_ = plank(M, 0.50, 0.40, False, [("HONK", 60, "#c81e1c", BR), ("ONLY IF YOU", 32, "#18181a", MK), ("MEAN IT", 44, "#1c3f9c", BR)], 8)
+    for s, back, front, w, h, stuff, tilt in ((1, A, G_, 0.50, 0.40, ply, 0.05), (-1, B, F_, 0.48, 0.36, brown, -0.07)):
+        x, z = s * 0.45, -1.36
+        y = top(M, x, z)
+        up = np.array([tilt, 1, 0.10])
+        fr = frame((x, y + 0.05 + h / 2, z), up, (0.10 * s, 0, 1))
+        M.rbox((w, h, 0.016), 0.003, stuff, fr, faces={"-z": back, "+z": front})
+        R, o = fr
+        for q in (1, -1):  # a stake each side, wired to a hole in the roof
+            M.rbox((0.026, h + 0.06, 0.02), 0.004, ply, (R, o + R @ np.array([q * w * 0.36, -0.03, 0.019])))
+            b = o + R @ np.array([q * w * 0.36, h * 0.25, 0.03])
+            e = np.array([x + q * w * 0.30, top(M, x + q * w * 0.30, z + 0.20) - 0.004, z + 0.20])
+            M.tube(smooth([b, (b + e) / 2 + [0, -0.015, 0], e], 4), 0.0042, 5, wire, up=(1, 0, 0))
+            for k in (0.25, 0.25 - 0.05):
+                M.tube([o + R @ np.array([q * w * 0.36 + 0.022 * math.cos(t), h * k + 0.004 * t, 0.012 + 0.024 * math.sin(t)]) for t in np.linspace(0, TAU, 9)], 0.0038, 5, wire, up=(0, 1, 0.1), caps=False)
+    # on the front bumper
+    C_ = plank(M, 0.62, 0.15, True, [("I SAW WHAT YOU DID (NICE)", 32, "#18181a", MK)], 9)
+    zf = max(cast(M, (x, -0.47, 5), (0, 0, -1))[2] for x in (-0.25, 0, 0.25)) + 0.014
+    M.rbox((0.62, 0.15, 0.014), 0.003, brown, frame((0.02, -0.49, zf), (0.03, 1, 0)), faces={"+z": C_})
+    # the lookout
+    x, z = -0.46, -0.28
+    scan(M, "pigeon", 0.33, 3600, 330, frame((x, top(M, x, z) - 0.004, z), (0, 1, 0), (0.35, 0, -1)), rough=0.7, coat=0.1)
+    # the aerial: a coat hanger
+    x, z = 0.74, 0.62
+    b = np.array([x, top(M, x, z) - 0.01, z])
+    o = b + [0, 0.30, 0]
+    M.tube(smooth([b, b + [0.01, 0.15, 0], o], 4), 0.0045, 6, wire, up=(1, 0, 0))
+    M.tube([o + [0, y_, z_] for y_, z_ in ((0, 0), (0.0, 0.19), (0.012, 0.205), (0.10, 0.02), (0.105, 0.0), (0.10, -0.02), (0.012, -0.205), (0.0, -0.19), (0, 0))], 0.0045, 6, wire, up=(1, 0, 0))
+    M.tube([o + [0, 0.105, 0], o + [0, 0.135, 0]] + [o + [0, 0.165 + 0.03 * math.sin(q), 0.03 * math.cos(q)] for q in np.linspace(-1.5, 2.6, 8)], 0.0045, 6, wire, up=(1, 0, 0))
+    foil = plain(M, "#d8dce2", 0.25, 0.85, 0.3, wear=0.35, seed=325)
+    r = np.random.default_rng(4)
+    M.ellipsoid((0.034, 0.030, 0.034), 9, 6, foil, frame(o + [0, 0.0, 0.0]), shape=lambda P: P * (1 + 0.16 * np.sin(P[..., :1] * 190 + P[..., 1:2] * 160 + P[..., 2:] * 140)))
+    M.finish()
+
+
+def barn():
+    M = Model("brawler4", 512)
+    x, z = 0.44, -1.98
+    scan(M, "hen", 0.38, 6500, 480, frame((x, top(M, x, z) - 0.006, z), (0, 1, 0), (0.25, 0, -1)), rough=0.9)
+    M.finish()
+
+
+def beach():
+    M = Model("stomper4", 1024)
+    CH, rub = chrome(M), plain(M, "#1c1e22", 0.85, seed=331)
+    red, white = plain(M, "#ee3a20", 0.3, coat=1.0, seed=332), plain(M, "#f8f6f0", 0.3, coat=1.0, seed=333)
+    # the rescue board, across the deck on two padded bunks
+    b = M.patch(860, 250, 2.05, 0.56, "#fbf6e8", 0.2, coat=1.0)
+    u, v = b.grid()
+    b.lay((np.abs(v - 0.5) < 0.012).astype(np.float32), "#8a5a2c")
+    for c, w_, col in ((0.5, 0.0, ""), (0.20, 0.05, "#ee4a2a"), (0.80, 0.05, "#1460ac")):
+        if col:
+            b.lay((np.abs(v - c) < w_).astype(np.float32), col)
+    b.lay(((u < 0.16) | (u > 0.90)).astype(np.float32), "#ffcc10")
+    b.lay(text(860, 250, "BEACH PATROL", 58, at=(0.53, 0.5), wide=470), "#ee4a2a")
+    ang = math.radians(8)
+    ax = np.array([math.cos(ang), 0, math.sin(ang)])
+    side = np.array([-math.sin(ang), 0, math.cos(ang)])
+    o = np.array([0.0, 0.52, -1.42])
+    t = np.linspace(-1, 1, 25)
+    half = 0.27 * np.clip(1 - np.abs(t) ** 2.6, 0, 1) ** 0.55 * (1 - 0.10 * t) + 0.002
+    lift = 0.10 * np.clip(t, 0, 1) ** 3
+    q = np.linspace(0, TAU, 21)
+    P = o + (t * 1.02)[:, None, None] * ax + (half[:, None] * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** 0.8)[..., None] * side + (lift[:, None] + 0.030 * np.sin(q) * np.clip(half[:, None] / 0.12, 0, 1))[..., None] * np.array([0, 1.0, 0])
+    uv = np.stack([np.repeat(((t + 1) / 2)[:, None], 21, 1), 0.5 - 0.5 * np.cos(q) * (half[:, None] / 0.28)], -1)
+    M.grid(P, b, wrap=True, core=P.mean(1, keepdims=True), uv=uv)
+    for s in (0.5, -0.5):
+        p = o + ax * s * 1.05
+        M.rbox((0.12, 0.14, 0.50), 0.03, rub, frame((p[0], 0.435, p[2]), (0, 1, 0), side), n=2)
+        band_ = M.patch(200, 30, 0.6, 0.05, "#1460ac", 0.8)
+        arc = [p + side * a_ + [0, y_, 0] for a_, y_ in ((0.31, -0.13), (0.285, 0.0), (0.23, 0.036), (0.0, 0.042), (-0.23, 0.036), (-0.285, 0.0), (-0.31, -0.13))]
+        M.ribbon(smooth(arc, 4), ax, 0.024, band_, thick=0.006)
+    for k, x in ((0.0, -0.86), (0.10, -0.74), (-0.10, -0.74)):  # its fins, up in the air
+        f = o + ax * x + side * k + [0, 0.02, 0]
+        tt = np.linspace(0, 1, 6)
+        A_ = np.stack([f + ax * (0.075 - 0.02 * h) + [0, 0.13 * h, 0] - ax * 0.10 * h**1.5 for h in tt])
+        B_ = np.stack([f - ax * 0.075 * (1 - h) - ax * 0.12 * h**1.2 + [0, 0.13 * h, 0] for h in tt])
+        for sg in (1, -1):
+            M.grid(np.stack([A_ + side * 0.004 * sg, B_ + side * 0.004 * sg], 1), red, N=np.tile(side * sg, (6, 2, 1)))
+    # a life ring hung on the back of the cab, a rescue can on the deck
+    ring = M.patch(240, 60, 1.2, 0.3, "#ee3a20", 0.35, coat=0.9)
+    u, v = ring.grid()
+    ring.lay((np.abs(((u * 4) % 1) - 0.5) < 0.14).astype(np.float32), "#f8f6f0")
+    c = np.array([0.0, 0.60, -0.93])
+    R_ = frame(c, (0, 1, 0.18), (0, 0, -1))
+    a_ = np.linspace(0, TAU, 33)
+    M.tube(c + (np.stack([0.185 * np.cos(a_), 0.185 * np.sin(a_), 0 * a_], -1)) @ R_[0].T, 0.052, 14, ring, up=(0, 0, 1), caps=False, uv=np.stack(np.meshgrid(np.linspace(0, 1, 15), np.linspace(0, 1, 33)), -1)[..., ::-1])
+    rope = plain(M, "#e8dcb8", 0.9, seed=335)
+    for i in range(4):
+        q_ = np.linspace(i, i + 1, 7) / 4 * TAU + math.pi / 4
+        rr = 0.243 + 0.022 * np.sin((q_ - q_[0]) / (q_[-1] - q_[0]) * math.pi)
+        M.tube(c + np.stack([rr * np.cos(q_), rr * np.sin(q_), 0 * q_], -1) @ R_[0].T, 0.007, 6, rope, up=(0, 0, 1))
+    d = norm(np.array([1, 0, -0.12]))
+    e = np.array([-0.32, 0.455, -1.93])
+    M.lathe(round_corners([(0.0, -0.30), (0.03, -0.29), (0.072, -0.22), (0.078, 0.0), (0.072, 0.22), (0.03, 0.29), (0.0, 0.30)], 0.02, 3), 18, red, frame(e, d, (0, 1, 0)), crease=180)
+    for s in (1, -1):
+        M.tube(smooth([e + d * 0.12 + np.array([0, 0.06, s * 0.05]), e + d * 0.09 + np.array([0, 0.105, s * 0.075]), e - d * 0.09 + np.array([0, 0.105, s * 0.075]), e - d * 0.12 + np.array([0, 0.06, s * 0.05])], 4), 0.010, 8, white, up=(0, 1, 0))
+    M.finish()
+
+
+def dig():
+    M = Model("sandstorm4", 1024)
+    z = 1.30
+    y = top(M, 0, z)
+    wood = plain(M, "#7a5226", 0.8, wear=0.25, seed=341)
+    M.rbox((0.36, 0.035, 0.44), 0.010, wood, frame((0, y + 0.012, z), (0, 1, 0.20)))
+    scan(M, "skull", 0.37, 5200, 480, frame((0, y + 0.015, z + 0.02), (0, 1, 0.14), (0, -0.14, 1)), punch=1.2, rough=0.8, coat=0.05)
+    M.finish()
+
+
+def wizard():
+    M = Model("freighter4", 512)
+    brass = plain(M, "#d8a740", 0.22, 0.95, 0.3, px=96, wear=0.15, seed=351)
+    b = np.array([0, top(M, 0, -1.95), -1.95])
+    M.lathe(round_corners([(0.20, -0.006), (0.20, 0.02), (0.15, 0.04), (0.12, 0.09), (0.145, 0.115), (0.13, 0.13), (0.0, 0.132)], 0.008), 26, brass, frame(b), crease=180)
+    ball = M.patch(260, 130, 1.2, 0.6, "#ffffff", 0.05, coat=1.0)
+    n1, n2 = noise(130, 260, 46, 352), noise(130, 260, 20, 353)
+    u, v = ball.grid()
+    sw = np.clip(0.18 + 0.95 * np.abs(np.sin((u * 2 + v * 1.5 + n1 * 1.4) * TAU)) ** 5 + 0.35 * n2, 0, 1)
+    edge = np.clip(np.minimum(u, 1 - u) / 0.06, 0, 1)
+    sw = sw * edge + sw[:, :1] * (1 - edge)
+    ball.c = np.stack([sw * 0.85, sw * 0.62 + 0.12, 0.55 + 0.45 * sw], -1)
+    c = b + [0, 0.29, 0]
+    M.ellipsoid((0.17, 0.17, 0.17), 26, 16, ball, frame(c, (0.2, 1, 0.1)), to="lens", color="#a860ff", beat=2)
+    M.lamp(c, 0.62, "#a050ff", 2)
+    M.pool(b + [0, 0.008, 0], (0.6, 0, 0), (0, 0, 0.42), "#a050ff", 2)
+    for i in range(4):  # a dragon's claw holds it
+        t = i / 4 * TAU + math.pi / 4
+        e = np.array([math.cos(t), 0, math.sin(t)])
+        p = smooth([b + e * 0.10 + [0, 0.10, 0], b + e * 0.175 + [0, 0.17, 0], b + e * 0.19 + [0, 0.28, 0], b + e * 0.145 + [0, 0.40, 0]], 5)
+        M.tube(p, np.interp(np.linspace(0, 1, 16), [0, 0.5, 0.75, 1], [0.022, 0.017, 0.014, 0.003]), 9, brass, up=np.cross(e, [0, 1, 0]))
+        for k in (5, 9):
+            M.ellipsoid((0.021, 0.015, 0.021), 9, 6, brass, frame(p[k], norm(p[k + 1] - p[k - 1])))
+    M.finish()
+
+
+def goose():
+    M = Model("inferno4", 512)
+    # a propeller on the nose; it pulls about as well as you would think
+    blade = M.patch(260, 60, 0.36, 0.09, "#24262a", 0.35, metal=0.3, coat=0.6)
+    u, v = blade.grid()
+    blade.lay(step(0.80, 0.81, u), "#f0b81c", metal=0.0)
+    blade.lay(step(0.60, 0.70, noise(60, 260, 12, 361)) * step(0.7, 0.95, 1 - np.abs(v - 0.5) * 0 - np.minimum(v, 1 - v) * 4) * 0.7, "#a8acb0", metal=0.9)
+    spin = plain(M, "#d8281c", 0.22, coat=1.0, wear=0.05, seed=362)
+    CH = chrome(M)
+    c = np.array([0, -0.33, 2.30])
+    M.lathe([(0.055, -0.13), (0.055, 0.0)], 16, CH, frame(c, (0, 0, 1), (0, 1, 0)))
+    M.turning(c, (0, 0, 1), 0.7)
+    M.lathe(round_corners([(0.0, -0.03), (0.088, -0.03), (0.092, 0.03), (0.075, 0.10), (0.04, 0.155), (0.0, 0.172)], 0.02, 3), 22, spin, frame(c, (0, 0, 1), (0, 1, 0)), crease=60)
+    s = np.linspace(0.05, 0.37, 12)
+    for i in range(3):
+        a = i / 3 * TAU + math.pi / 2
+        out, tan = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+        k = (s - s[0]) / (s[-1] - s[0])
+        w_ = 0.026 + 0.026 * np.sin(np.clip(k * 1.15, 0, 1) * math.pi) ** 0.8 * (1 - 0.25 * k)
+        w_[-1] *= 0.35
+        tw = 0.95 - 0.62 * k
+        ch = np.cos(tw)[:, None] * tan + np.sin(tw)[:, None] * np.array([0, 0, 1.0])
+        q = np.linspace(0, TAU, 13)
+        nrm_ = np.cross(np.tile(out, (12, 1)), ch)
+        P = c + s[:, None, None] * out + (w_[:, None] * np.cos(q))[..., None] * ch[:, None] + (0.008 * (1 - 0.5 * k)[:, None] * np.sin(q))[..., None] * nrm_[:, None]
+        uv = np.stack([np.repeat(k[:, None], 13, 1), np.tile(0.5 + 0.5 * np.cos(q), (12, 1))], -1)
+        M.grid(P, blade, wrap=True, core=(c + s[:, None] * out)[:, None], uv=uv)
+    M.turning(None)
+    M.finish()
+
+
+def wedding():
+    M = Model("monarch4", 512)
+    sat = M.patch(180, 50, 0.6, 0.12, "#f6a8bc", 0.32, coat=0.45)
+    u, v = sat.grid()
+    sat.c *= (0.90 + 0.10 * np.abs(np.sin(v * 3 * math.pi)))[..., None]
+    sat.lay((np.abs(np.abs(v - 0.5) - 0.44) < 0.03).astype(np.float32), "#ffffff")
+    # the bow on the bonnet's lip
+    z = 2.34
+    k = np.array([0, top(M, 0, z) + 0.045, z])
+    for s in (1, -1):
+        for L, h, dz in ((0.34, 0.085, 0.0), (0.24, 0.13, -0.05)):
+            M.ribbon(smooth([k, k + [s * L * 0.45, h, dz + 0.03], k + [s * L, h * 0.75, dz + 0.02], k + [s * L * 1.04, 0.02, dz], k + [s * L * 0.55, -0.005, dz - 0.01], k], 6), (0, 0.25, 1), 0.058, sat, thick=0.006, crown=0.012)
+        t = [k, k + [s * 0.10, 0.0, 0.05], k + [s * 0.24, 0.0, 0.10], k + [s * 0.36, 0.0, 0.10]]
+        for q in t[1:]:
+            q[1] = top(M, float(q[0]), float(min(q[2], 2.46))) + 0.014
+        M.ribbon(smooth(t, 5), (0.35 * s, 0, 1), 0.05, sat, thick=0.006)
+    M.ellipsoid((0.045, 0.036, 0.055), 14, 8, sat, frame(k + [0, 0.012, 0]))
+    # tin cans on strings from the bumper
+    tin = M.patch(150, 60, 0.3, 0.12, "#c8ccd0", 0.28, metal=0.9, coat=0.2)
+    u, v = tin.grid()
+    tin.z = 0.0016 * np.abs(np.sin(v * 9 * math.pi)) * (np.abs(v - 0.5) < 0.36)
+    tin.wear(0.15, 371, 14)
+    lab = [plain(M, c, 0.6, wear=0.15, seed=372 + i) for i, c in enumerate(("#d8342a", "#2c7a4a", "#e8b030"))]
+    inside, cord = black(M), plain(M, "#e8dcc0", 0.9, seed=376)
+    for i, (x, L, a) in enumerate(((-0.62, 0.17, 0.5), (-0.38, 0.26, -0.3), (-0.12, 0.19, 0.2), (0.14, 0.28, -0.5), (0.40, 0.18, 0.35), (0.63, 0.25, -0.2))):
+        o = np.array([x, -0.60, -2.67])
+        e = o + [0.05 * a, -L, -0.05 - 0.03 * (i % 2)]
+        M.tube(smooth([o, o + [0, -0.03, -0.03], e], 4), 0.0045, 5, cord, up=(1, 0, 0))
+        ax = norm(np.array([a, -1.0, -0.35 + 0.3 * (i % 3)]))
+        fr = frame(e, ax, (0, 0, 1))
+        r_, H = 0.040 + 0.006 * (i % 2), 0.105
+        M.lathe(round_corners([(0.0, 0.004), (r_ - 0.005, 0.004), (r_, 0.0), (r_, H), (r_ - 0.004, H + 0.002), (r_ - 0.007, H - 0.004)], 0.002), 18, tin, fr, crease=50)
+        M.lathe([(r_ + 0.0012, 0.018), (r_ + 0.0012, H - 0.018)], 18, lab[i % 3], fr)
+        M.lathe([(r_ - 0.007, H - 0.004), (r_ - 0.007, 0.012), (0.0, 0.010)], 14, inside, fr, crease=50)
+    M.finish()
+
+
+def boxes():
+    M = Model("apex4", 512)
+    # a paper pinwheel on a straw, where the engine's air ought to come from
+    straw = M.patch(40, 160, 0.06, 0.4, "#ffffff", 0.5, coat=0.5)
+    u, v = straw.grid()
+    straw.lay((((u + v * 5) % 1) < 0.5).astype(np.float32), "#e0301e")
+    z = -1.38
+    b = np.array([0, top(M, 0, z) - 0.01, z])
+    c = b + [0, 0.33, 0]
+    M.tube([b, c + [0, 0.02, 0]], 0.0095, 9, straw, up=(1, 0, 0), caps=False, uv=np.stack(np.meshgrid(np.linspace(0, 1, 10), [1, 0]), -1))
+    tape = plain(M, "#c89a5c", 0.35, coat=0.8, seed=381)
+    M.rbox((0.10, 0.012, 0.09), 0.004, tape, frame(b + [0, 0.012, 0]))
+    cols = [plain(M, q, 0.6, coat=0.2, wear=0.05, seed=382 + i) for i, q in enumerate(("#e0301e", "#ffd21c", "#1c78d8", "#2fae4a"))]
+    pin = chrome(M)
+    f = c + np.array([0, 0, -0.045])
+    M.tube([c + [0, 0, 0.012], f + [0, 0, -0.03]], 0.005, 6, pin, up=(1, 0, 0))
+    M.turning(f, (0, 0, 1), 0.9)
+    R = 0.155
+    for i in range(4):
+        a = i / 4 * TAU
+        rot = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+        s, t = np.meshgrid(np.linspace(0, 1, 7), np.linspace(0, 1, 7))
+        # one quarter of a square of paper, its far corner bent to the middle
+        A_, B_ = np.array([R, 0, 0]), np.array([R * 0.98, R * 0.98, 0])
+        P = (s[..., None] * (A_ + (B_ - A_) * t[..., None]))
+        curl = (s * t) ** 1.6
+        P = P * (1 - 0.86 * curl)[..., None]
+        P[..., 2] = -0.055 * np.sin(np.clip(s * t, 0, 1) * math.pi) - 0.012 * curl
+        P = P @ rot.T
+        N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+        N = norm(np.where(np.linalg.norm(N, axis=-1, keepdims=True) < 1e-9, [0, 0, -1.0], N))
+        for sg, col in ((1, cols[i]), (-1, cols[(i + 1) % 4])):
+            M.grid(P + f + N * 0.0012 * sg, col, N=N * sg)
+    M.ellipsoid((0.016, 0.016, 0.012), 10, 6, pin, frame(f + [0, 0, -0.022]))
+    M.turning(None)
+    M.finish()
+
+
+def getaway():
+    M = Model("vortex4", 512)
+    # two sacks of HOLDFAST's money on the haunches, roped down in a hurry
+    cloth = M.patch(300, 200, 1.1, 0.5, "#cbb488", 0.9)
+    u, v = cloth.grid()
+    wv = np.abs(np.sin(u * 95 * math.pi)) * np.abs(np.sin(v * 60 * math.pi))
+    n = noise(200, 300, 30, 401)
+    cloth.c = np.clip(cloth.c * (0.74 + 0.16 * wv + 0.28 * n)[..., None], 0, 1)
+    cloth.z = 0.0012 * wv + 0.006 * n
+    for x in (0.25, 0.75):
+        cloth.lay(text(300, 200, "HOLDFAST", 24, at=(x, 0.44), wide=108) * (0.5 + 0.5 * step(0.3, 0.5, n)), "#12402a")
+        cloth.lay(text(300, 200, "NOT FOR SPENDING", 12, at=(x, 0.60), wide=104) * 0.85, "#12402a")
+    cloth.lay(step(0.70, 0.76, noise(200, 300, 24, 402)), "#d81848")
+    rope = plain(M, "#b89a60", 0.9, wear=0.2, seed=403)
+    note = M.patch(120, 60, 0.15, 0.075, "#c4e4b8", 0.7)
+    u, v = note.grid()
+    e = np.minimum(np.minimum(u, 1 - u) * 2, np.minimum(v, 1 - v))
+    note.lay(((e > 0.08) & (e < 0.13)).astype(np.float32), "#2f7a4a")
+    rr, an = np.hypot((u - 0.5) * 2, v - 0.5), np.arctan2(v - 0.5, (u - 0.5) * 2)
+    note.lay((rr < 0.26 + 0.035 * np.sign(np.sin(an * 9))).astype(np.float32), "#2f7a4a"), note.lay((rr < 0.11).astype(np.float32), "#c4e4b8")
+    for s, z, turn, k in ((1, -1.40, 0.5, 1.0), (-1, -1.44, -0.4, 0.92)):
+        x = s * 0.50
+        y = top(M, x, z)
+        up = norm(np.array([-s * 0.20, 1, 0.16]))
+        fr = frame((x, y - 0.012, z), up, (math.sin(turn), 0, -math.cos(turn)))
+
+        def slump(P, k=k):
+            Q = P.copy()
+            a = np.arctan2(P[..., 0], P[..., 2])
+            h = P[..., 1]
+            Q[..., 1] = np.where(h < 0, h * 0.72, h)
+            fold = 1 + 0.045 * np.sin(a * 7 + 1.2) * np.clip(h / 0.15 + 0.2, 0, 1) + 0.03 * np.sin(a * 3 + 2)
+            Q[..., 0] *= fold * 1.12
+            Q[..., 2] *= fold
+            return Q * k + [0, 0.115 * k, 0]
+
+        M.ellipsoid((0.165, 0.165, 0.150), 26, 16, cloth, fr, shape=slump)
+        R, o = fr
+        neck = o + R[:, 1] * 0.262 * k
+        M.lathe([(0.075, -0.03), (0.036, 0.012), (0.034, 0.03), (0.062, 0.085), (0.080, 0.105), (0.070, 0.108), (0.030, 0.05), (0.0, 0.045)], 18, cloth, frame(neck, up, R[:, 2]), crease=180)
+        q = np.linspace(0, TAU, 17)
+        for h in (0.012, 0.026):
+            M.tube(neck + np.stack([0.040 * np.cos(q), 0 * q + h, 0.040 * np.sin(q)], -1) @ R.T, 0.0085, 6, rope, up=up, caps=False)
+        for a_, b_ in ((0.03, 0.02), (-0.03, 0.05)):  # what sticks out of the top
+            p = neck + R @ np.array([a_, 0.09, b_ - 0.03])
+            M.ribbon(smooth([p, p + R @ np.array([a_ * 0.4, 0.05, 0.01]), p + R @ np.array([a_ * 1.6, 0.10, 0.045])], 4), R[:, 0] + 0.4 * R[:, 2], 0.036, note, thick=0.002)
+        arc = [o + R @ np.array(p_) for p_ in ((0.215, -0.01, 0.0), (0.196, 0.10, 0.012), (0.125, 0.232 * k, 0.014), (0.0, 0.262 * k - 0.035, 0.075), (-0.125, 0.232 * k, 0.014), (-0.196, 0.10, 0.012), (-0.215, -0.01, 0.0))]
+        M.tube(smooth(arc, 5), 0.0095, 7, rope, up=(0, 0, 1))
+    # loose change
+    r = np.random.default_rng(49)
+    for x, z in ((0.30, 1.35), (-0.42, 1.62), (0.52, 0.95), (-0.18, 0.92), (0.22, -0.92), (-0.30, -0.86), (0.60, -2.02), (-0.35, -2.06), (0.1, -1.98)):
+        t = r.uniform(0, TAU)
+        d, sd = np.array([math.cos(t), 0, math.sin(t)]), np.array([-math.sin(t), 0, math.cos(t)])
+        pts = []
+        for i, q in enumerate(np.linspace(-1, 1, 6)):
+            p = np.array([x, 0, z]) + d * q * 0.075
+            p[1] = max(top(M, p[0], p[2]), top(M, x, z) - 0.02) + 0.006 + 0.030 * max(0, q) ** 2 * r.uniform(0.5, 1.4)
+            pts.append(p)
+        M.ribbon(np.array(pts), sd, 0.037, note, thick=0.002)
+    M.finish()
+
+
 SKINS = dict(bomb=bomb, vortex=zapra, vortex2=drifter, interceptor0=cruiser, hauler0=pickup, interceptor=police, interceptor2=excop, freighter=ambulance, freighter2=icecream, hauler=recovery, hauler2=canadiana,
              cabbie2=learner, stomper2=school, inferno2=engine, vortex3=trainer, brawler3=wrestler, pip3=toaster, interceptor3=hedge, stomper3=sofa, glider3=carpet,
-             sandstorm3=longship, freighter3=armoured, inferno3=band, monarch3=vampire, apex3=banana, cabbie3=disco)
+             sandstorm3=longship, freighter3=armoured, inferno3=band, monarch3=vampire, apex3=banana, cabbie3=disco,
+             vortex4=getaway, interceptor4=idol, cabbie4=bandit, pip4=crank, brawler4=barn, stomper4=beach, sandstorm4=dig, freighter4=wizard, inferno4=goose,
+             monarch4=wedding, apex4=boxes)
 
 if __name__ == "__main__":
     for name in (sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []) or SKINS:

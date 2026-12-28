@@ -2667,3 +2667,9 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   deadly drop with no railing). View only, like the strip it replaces.
 - 2026-12-27 Cars' headlights and tail lights shine from the lamps the models have (data/carlights.json; the owner: "actually
   emit from the real lights"); the Apex (none) and the Glider (no tail light) got ones that fit their design. Off by day.
+- 2026-12-27 Fourth special liveries (`special4`), one on every car. The owner's three: the itasha, the ricer, the crank's Pip;
+  a kintsugi porcelain Vortex was dropped by the owner for THE GETAWAY. No lamp lens is painted: the lights are the shader's.
+- 2026-12-27 Special skins may change their car's lamps (data/carlights.json `skins`): a dead one on EX-COP, crayon on CARDBOARD
+  GP, the brass headlamp as THE 10:49's main light, four more. A test holds every livery to a headlight and a tail light.
+- 2026-12-27 Windscreen banners of the specials (Vortex DRIFT MISSILE, Interceptor COMET COCO, Cabbie BOLT-ON BANDIT) are sunstrips cut to
+  the pane in the car's zone mask (`sunstrip` in tools/blender/skin_props.py), not flat signs. The vinyl is opaque: props have no blending.

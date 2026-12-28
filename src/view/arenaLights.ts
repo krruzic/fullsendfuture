@@ -142,10 +142,11 @@ export class ArenaLighting {
         { body, lamps } = cars.views[i];
       body.updateWorldMatrix(true, false);
       return {
-        pos: new THREE.Vector3(0, lamps.beam.y, lamps.beam.z).applyMatrix4(body.matrixWorld),
+        pos: lamps.beam.at.clone().applyMatrix4(body.matrixWorld),
         fwd: new THREE.Vector3(f.x, f.y - 0.07, f.z).normalize(),
         half: lamps.beam.half * body.scale.x,
-        on: c.alive && !(c.invisUntil > w.time) ? lamps.on : 0,
+        on: c.alive && !(c.invisUntil > w.time) ? lamps.on * lamps.beam.power : 0,
+        tint: lamps.beam.tint,
       };
     });
     const picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[] = [];

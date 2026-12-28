@@ -185,8 +185,10 @@ def run(cars):
     )
     for c in cars:
         data[c] = measure(c)
+    # (`skins`, what the special skins have different, is written by hand and kept)
+    rows = lambda v, pad: "{\n" + ",\n".join(f"{pad}  {json.dumps(a)}: {json.dumps(b)}" for a, b in v.items()) + f"\n{pad}}}"
     with open(DATA, "w") as f:
-        f.write("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in data.items()) + "\n}\n")
+        f.write("{\n" + ",\n".join(f"  {json.dumps(k)}: {rows(v, '  ') if k == 'skins' else json.dumps(v)}" for k, v in data.items()) + "\n}\n")
 
 
 if __name__ == "__main__":

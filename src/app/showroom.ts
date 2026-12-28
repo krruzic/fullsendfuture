@@ -16,7 +16,7 @@ import {
   loadCarModels,
   leafOn,
   makeBody,
-  rimOf,
+  rimsOf,
   staticWheels,
   zonesOf,
 } from "../view/carModels.ts";
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
       ...staticWheels(
         id,
         CT,
-        rimOf(id, livery, rim),
+        rimsOf(id, livery, rim),
         yc,
         P.get("tyre") === "all" ? TYRE_KINDS[i % TYRE_KINDS.length] : (P.get("tyre") ?? "stock"),
       ),

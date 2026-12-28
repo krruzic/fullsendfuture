@@ -3,7 +3,8 @@
 // prefiltered with GGX for five roughness levels and laid out as octahedral tiles in one half-float atlas (levels
 // across, probes down), so the arena shader needs a single extra sampler. Each probe has a box: a point takes the
 // first probe whose box holds it, and the reflected ray is carried to that box's walls (parallax), so lamps and walls
-// stand where they are in a polished floor. The first probe's cube also becomes the cars' environment.
+// stand where they are in a polished floor. The cube of the probe with the largest box (the open arena,
+// not a room in it) also becomes the cars' environment.
 import * as THREE from "three";
 
 /** p: where the cube is taken; box: the space it stands for [x0, y0, z0, x1, y1, z1]. */
@@ -131,6 +132,8 @@ export class ProbeCam {
   fading: { i: number; left: number; mean: number } | null = null;
   private px = new Uint16Array(TILE * TILE * 4);
   private at = 0;
+  /** The probe the cars reflect. */
+  private open = 0;
   private gone = false;
 
   /** `hide`: what must not show in a reflection (cars, effects, pickups). */
@@ -184,6 +187,8 @@ export class ProbeCam {
       car: null as unknown as THREE.Texture,
       dispose: () => this.dispose(),
     };
+    const size = ({ box: b }: Probe) => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
+    for (let i = 1; i < n; i++) if (size(probes[i]) > size(probes[this.open])) this.open = i;
     for (let i = 0; i < MAX_PROBES; i++) {
       const P = probes[Math.min(i, n - 1)];
       this.set.pos.push(new THREE.Vector3(...P.p));
@@ -192,7 +197,7 @@ export class ProbeCam {
     }
   }
 
-  /** The pieces of one probe: its six faces, the cars' reflections (the first probe's), its levels, its mean. */
+  /** The pieces of one probe: its six faces, the cars' reflections (one probe's), its levels, its mean. */
   private static PIECES = 6 + 1 + LEVELS + 1;
 
   /** Everything, now. */
@@ -211,7 +216,7 @@ export class ProbeCam {
       target = gl.getRenderTarget();
     if (k < 6) this.face(i, k);
     else if (k === 6) {
-      if (i === 0) {
+      if (i === this.open) {
         gl.autoClear = false;
         this.carNext = this.pm.fromCubemap(this.cube.texture, this.carNext);
         // (the first time: its twin, to be seen)
@@ -271,7 +276,7 @@ export class ProbeCam {
     this.copy.uniforms.row.value = F.i * TILE;
     over(this.next, this.atlas);
     this.copy.uniforms.row.value = 0;
-    if (F.i === 0 && this.carNext && this.carRt) {
+    if (F.i === this.open && this.carNext && this.carRt) {
       this.carRt.viewport.set(0, 0, this.carRt.width, this.carRt.height);
       this.carRt.scissorTest = false;
       over(this.carNext, this.carRt);

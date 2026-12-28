@@ -69,6 +69,7 @@ function studioPaint(car: THREE.Object3D, env: THREE.Texture | null): void {
     u.uEnvDiff = { value: 0.4 };
     u.uEnvLocal = { value: 0 };
     u.uPaintSat = { value: 1 };
+    if (u.uGlassCap) u.uGlassCap = { value: 1.5 };
     (u.uRim.value as THREE.Color).setRGB(0, 0, 0);
     m.needsUpdate = true;
   });

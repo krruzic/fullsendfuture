@@ -7,7 +7,7 @@ import * as THREE from "three";
 import cfg from "../../data/render.json" with { type: "json" };
 import { makeSky } from "./backdrop.ts";
 import { THEMES, type Theme } from "./themes.ts";
-import { setGameLook } from "./carPaint.ts";
+import { GAME_LOOK, setGameLook } from "./carPaint.ts";
 import { ProbeCam, type ProbeSet } from "./probes.ts";
 import type { Day } from "./day/index.ts";
 import { prof } from "./prof.ts";
@@ -190,6 +190,7 @@ export class Renderer {
     this.hemi.intensity = th.hemi * (1 + k * (Math.min(4, Math.max(0.6, lit)) - 1));
     const T = this.theme;
     T.exposure = S.exposure;
+    GAME_LOOK.uGlassCap.value = 1.5 / Math.max(0.05, S.exposure * 2 ** -S.dim);
     T.adapt = S.adapt;
     this.post.daily(S);
   }

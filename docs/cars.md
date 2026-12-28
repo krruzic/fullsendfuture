@@ -4,21 +4,21 @@ Thirteen cars, all on the same physics (src/sim/car.ts) with a handful of number
 `data/cars.json` (`tune` overrides `data/tuning.json`'s `car` section: mass, size, wheel positions and radius,
 suspension, grip). The feel stays the base car's; the differences are weight, size, ride and a little grip.
 
-| car | kind | frame | mass | one line |
-| --- | --- | --- | --- | --- |
-| Vortex | GT racer | light | 1150 | Mid-engined wedge with twin turbine intakes and a tall rear wing; quick, planted, a little light. |
-| Brawler | muscle car | heavy | 1450 | Long-nosed V8 bruiser with a blower through the hood and twin fins; rear-drive, loves to slide. |
-| Pip | compact hatch | light | 980 | Tiny hot hatch with a roof-mounted jet pod; turns on a coin, gets shoved around. |
-| Interceptor | police interceptor | standard | 1300 | Pursuit sedan with a push bar, light bar and roof spoiler; the all-rounder. |
-| Hauler | pickup | heavy | 1550 | Big-cab pickup with a twin-turbo engine standing in the bed; nose-heavy, hits hard, floats on its springs. |
-| Stomper | monster truck | heavy | 1700 | A short monster truck on 1.2 m tyres and long-travel springs; shrugs off landings, slow to turn in. |
-| Glider | hover wedge | light | 1100 | A flat wedge with the wheels tucked inside hover-pod fairings and fins for days; slippery and fast. |
-| Sandstorm | dune buggy | light | 950 | Open roll-cage buggy with a rear fan engine on soft long-travel springs; bounces, slides, never sulks. |
-| Freighter | van | heavy | 1650 | A slab-sided courier van with a rocket thruster where the back doors were; heavy, stable, a wall on wheels. |
-| Inferno | hot rod | standard | 1200 | Chopped hot rod with a chrome V8 and stacks out in the open and fat rear tyres; all torque, light front end. |
-| Monarch | luxury cruiser | heavy | 1600 | A long chrome-toothed land yacht with tail fins and a jet nacelle; soft, wide, unstoppable once moving. |
-| Apex | formula open-wheeler | light | 900 | Open-wheel formula car with wings at both ends; the grippiest car, stiff and twitchy, fragile in the air. |
-| Cabbie | taxi | standard | 1350 | A boxy future cab with a roof sign and bull bars; tall, sturdy, slower to rotate. |
+| car         | kind                 | frame    | mass | one line                                                                                                     |
+| ----------- | -------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------ |
+| Vortex      | GT racer             | light    | 1150 | Mid-engined wedge with twin turbine intakes and a tall rear wing; quick, planted, a little light.            |
+| Brawler     | muscle car           | heavy    | 1450 | Long-nosed V8 bruiser with a blower through the hood and twin fins; rear-drive, loves to slide.              |
+| Pip         | compact hatch        | light    | 980  | Tiny hot hatch with a roof-mounted jet pod; turns on a coin, gets shoved around.                             |
+| Interceptor | police interceptor   | standard | 1300 | Pursuit sedan with a push bar, light bar and roof spoiler; the all-rounder.                                  |
+| Hauler      | pickup               | heavy    | 1550 | Big-cab pickup with a twin-turbo engine standing in the bed; nose-heavy, hits hard, floats on its springs.   |
+| Stomper     | monster truck        | heavy    | 1700 | A short monster truck on 1.2 m tyres and long-travel springs; shrugs off landings, slow to turn in.          |
+| Glider      | hover wedge          | light    | 1100 | A flat wedge with the wheels tucked inside hover-pod fairings and fins for days; slippery and fast.          |
+| Sandstorm   | dune buggy           | light    | 950  | Open roll-cage buggy with a rear fan engine on soft long-travel springs; bounces, slides, never sulks.       |
+| Freighter   | van                  | heavy    | 1650 | A slab-sided courier van with a rocket thruster where the back doors were; heavy, stable, a wall on wheels.  |
+| Inferno     | hot rod              | standard | 1200 | Chopped hot rod with a chrome V8 and stacks out in the open and fat rear tyres; all torque, light front end. |
+| Monarch     | luxury cruiser       | heavy    | 1600 | A long chrome-toothed land yacht with tail fins and a jet nacelle; soft, wide, unstoppable once moving.      |
+| Apex        | formula open-wheeler | light    | 900  | Open-wheel formula car with wings at both ends; the grippiest car, stiff and twitchy, fragile in the air.    |
+| Cabbie      | taxi                 | standard | 1350 | A boxy future cab with a roof sign and bull bars; tall, sturdy, slower to rotate.                            |
 
 Weight is the main trade: engine force and air drag scale with mass^0.65 and brakes with mass^0.85, so every car
 tops out at the same speed, a heavy car (1700 kg) gets to it ~10% slower than the base 1250 kg car and a light one
@@ -48,7 +48,7 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   belt and sill, read off `tools/liveryortho.ts`' views), so they keep their size on every car and both flanks read the
   right way round. Under a livery zone 2's doors, roofs and side panels join the body colour (`absorb`); wings, fins and
   pods keep theirs (`keep`). The number is the seat's, in Big Shoulders. Review: `tools/liveryshots.ts <dir> [cars]
-  [liveries]` (car x livery x view grid).
+[liveries]` (car x livery x view grid).
 - **Special liveries** (liveries `special`, `special2` and `special3`, three per car, picked after the standard ones; a skin's key is the
   car's id, the others' with a 2 or 3: `skinOf`; src/view/specials.ts, tools/specials.py): a full-body sheet
   (`special/<id>.webp`) over every paint zone, with its own colours for the wings and weapon mount. Freighter AMBULANCE,
@@ -65,6 +65,13 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   the square-on views (prompts: tools/specials.py `LOOK2`; words and marks: tools/specials2.py). A skin can also have
   `signs` (writing on the glass, the cab's roof panes), a `model`, its own wheel colour (`rim`), leaves on
   the glide wings (`leaf`) and strong colours that shine (`lit`; strengths in src/view/glow.ts `trim`, `bulb`).
+- **Windows** (tools/blender/car_glass.py, data/glass.json): the interiors painted on the models' textures are covered by one
+  tinted glass, in every livery. The panes are marked in the zone mask as grey (what all three zones share: the distance to
+  the pane's edge, 0.5 on it), so they cost no texture. The body shader gives them the pane's own plane with a slight crown
+  for a normal, the car's environment as a mirror, the key's glint held under the bloom (`uGlassCap`), a rubber seal, and cracks
+  on a wreck. A special may have its own tint (`glass`). Writing on the glass (`signs`) stands over it.
+- **Lamps** (tools/blender/car_lamps.py, data/carlights.json; docs/handoff/carlights.md): the headlights and tail lights painted on
+  the models light up in every livery, with halos, beams and the red on the road starting from them.
 - **Solid extras** (tools/blender/skin_props.py -> public/models/cars/props/`<skin>`.glb + three pictures; src/view/skinProps.ts):
   light bars, lamps, the ice-cream cone, the giant pencil. Parametric surfaces, each with its own painted patch (colour,
   height -> normals, coat / roughness / metal), occlusion traced against the car's body; about a second a skin on the CPU.
@@ -98,7 +105,7 @@ forward, +X left; the wheel wells sit on the physics wheel positions at rest.
   near-black and neutral (the arena tint drained, a faint grey rim sheen). At speed the tread is
   blurred round the tyre and its normals fade (no strobing). Atlas pipeline: tools/blender/tyre_greybox.py (six flat
   strips) -> Nano Banana 3 edit (`cargen sheet ../tyres/sheet --tag tyre --ref assets/tyres/grey.png --res 4K --aspect
-  16:9 --prompt assets/tyres/prompt.txt`, $0.14) -> `python3 tools/tyres.py` (tileable bands, heights -> normals,
+16:9 --prompt assets/tyres/prompt.txt`, $0.14) -> `python3 tools/tyres.py` (tileable bands, heights -> normals,
   tyres.json). Review: `showroom.html?view=tyre&tyre=offroad|all`, `carshots tyres <dir> <car> <part> [size]`.
 - **Suspension arms** (cars.json `arms`: Apex, Sandstorm, Stomper): where the wheels stand clear of the body, each
   wheel gets an axle stub, an upright and upper / lower wishbones from the body (anchor half-x and height per axle),

@@ -23,7 +23,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
-  page.on("requestfailed", (r) => errors.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
+  page.on("requestfailed", (r) => {
+    const why = r.failure()?.errorText;
+    // (a clip still loading when the page is left, or given back by the page's own player: not a fault)
+    if (r.resourceType() === "media" && why === "net::ERR_ABORTED") return;
+    errors.push(`failed: ${r.url()} ${why}`);
+  });
   await page.goto(url);
   const link = await page.$("a.play");
   if (!link) console.log("/ is the game here (dev server?): landing page not checked");

@@ -483,7 +483,7 @@ export function makeMeleeDress(th: Theme, lite: boolean): { root: THREE.Group; u
   }
   void yellow;
 
-  const air = { fog: lin(th.fog), haze: lin(th.fog), density: th.fogDensity * 0.5 };
+  const air = { fog: lin(th.fog), haze: lin(th.fog), density: th.fogDensity };
   const mat = envMaterial(air, { value: 0 });
   // (the hall's lamps burn all day)
   mat.uniforms.bkLamp.value = 1;

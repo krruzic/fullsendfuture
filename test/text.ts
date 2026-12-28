@@ -7,12 +7,17 @@ import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { CAR_DEFS } from "../src/sim/cars.ts";
 import { defaultRules, PRESETS, resolveRules, RULE_DEFS } from "../src/sim/rules.ts";
 import { defaultTuning, PICKUP_WEAPONS } from "../src/sim/tuning.ts";
+import { FrameRate } from "../src/app/fps.ts";
 import { arenaFacts, isSlick } from "../src/ui/arenaCard.ts";
 import { Book } from "../src/ui/mutators.ts";
 import { MPH, WEAPON_NAMES } from "../src/ui/names.ts";
 import { ARENA_IDS, ARENA_INFO, defaultSave, goalText } from "../src/ui/setup.ts";
 import { makeTips, pickTip } from "../src/ui/tips.ts";
 import { DAY_SECS } from "../src/view/day/plan.ts";
+
+/** Archivo 600: each character's width from the space on, in thousandths of the type size. */
+// prettier-ignore
+const ARCHIVO = [200, 292, 444, 583, 541, 966, 729, 246, 357, 357, 407, 636, 300, 333, 300, 298, 575, 576, 576, 576, 577, 575, 576, 576, 576, 575, 336, 336, 636, 636, 636, 613, 998, 709, 706, 721, 728, 672, 609, 794, 732, 282, 585, 695, 570, 844, 732, 782, 670, 782, 717, 667, 619, 724, 671, 954, 686, 677, 634, 339, 298, 339, 636, 507, 209, 556, 592, 547, 592, 561, 307, 591, 584, 252, 250, 543, 252, 861, 584, 598, 592, 592, 362, 541, 314, 583, 529, 758, 546, 529, 509, 394, 245, 394, 636];
 
 type T = (name: string, f: () => void) => void;
 type Ok = (c: unknown, msg: string) => void;
@@ -42,7 +47,6 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
         `${id}: ${JSON.stringify(f)}`,
       );
       eq(!!I.slick, isSlick(BATTLE_ARENAS[id]), `${id}: \`slick\` in ARENA_INFO against its floor`);
-      ok(I.line.length <= 106, `${id}: line of ${I.line.length} characters`);
     }
     eq(arenaFacts("stadium", BATTLE_ARENAS.stadium, "dusk")[2][1], "DUSK", "LIGHT follows TIME OF DAY");
     const area = (id: string) => {
@@ -54,6 +58,36 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
       "Road Kill is the big one",
     );
     eq(BATTLE_ARENAS.hirise.storeys?.length, 4, "HIRISE's four decks");
+  });
+
+  test("text: every arena's line fits in two at the card's width", () => {
+    // Archivo 600 at 24 px in 490 px (src/ui/menu.css .setup .field .line; the stage zooms, so at every size the same),
+    // with a word's breath to spare; a phone's is wider for its type
+    const room = (490 / 24) * 1000 * 0.98;
+    const wide = (s: string) => [...s].reduce((w, c) => w + (ARCHIVO[c.charCodeAt(0) - 32] ?? 600), 0);
+    for (const [id, I] of Object.entries(ARENA_INFO)) {
+      const lines = [""];
+      for (const w of I.line.split(" ")) {
+        const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w;
+        if (wide(next) <= room) lines[lines.length - 1] = next;
+        else lines.push(w);
+      }
+      ok(lines.length <= 2, `${id}: ${lines.length} lines: ${lines.join(" / ")}`);
+    }
+  });
+
+  test("fps: the last second's average, twice a second; a gap is not a frame", () => {
+    const f = new FrameRate();
+    let last: { fps: number; ms: number } | null = null,
+      said = 0,
+      t = 0;
+    for (let i = 0; i < 240; i++) {
+      const r = f.frame((t += i % 2 ? 10 : 15));
+      if (r) [last, said] = [r, said + 1];
+    }
+    ok(last && Math.abs(last.fps - 80) < 0.5 && Math.abs(last.ms - 12.5) < 0.1, `${last?.fps} fps`);
+    ok(said >= 5 && said <= 6, `${said} numbers in 3 s`);
+    ok(f.frame(t + 5000) === null, "back from a hidden tab");
   });
 
   test("text: tips: the repair starts where they say, numbers are the tuning's, none is false under the rules", () => {
@@ -155,6 +189,7 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
     eq(n("weapons"), PICKUP_WEAPONS.length + 1, "weapons (the pea shooter is one)");
     eq(n("rules to break"), new Book(() => defaultSave(), [rulesData]).rules(), "rules, as the rulebook counts them");
     ok(/Thirteen cars/.test(page) && CAR_DEFS.filter((c) => c.id !== "base").length === 13, "thirteen cars");
+    ok(!/2 ?(–|to|-) ?4/.test(page), "one to four drivers, as the menus say");
     ok(/seven minutes/.test(page) && DAY_SECS === 420, "a day");
   });
 }

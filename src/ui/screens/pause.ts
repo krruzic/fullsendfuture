@@ -13,11 +13,12 @@ import type { FrontEnd } from "../frontend.ts";
 import type { MatchScreen } from "./match.ts";
 import type { World } from "../../sim/world.ts";
 import type { Action } from "../../app/controls.ts";
+import type { FpsLevel } from "../../app/fps.ts";
 import { RulesHud } from "../../app/rulesHud.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { aaName, aaStep, BRIGHTNESS, brightnessName, passesOf, QUALITY, TEAMS } from "../setup.ts";
+import { aaName, aaStep, BRIGHTNESS, brightnessName, FPS_MODES, passesOf, QUALITY, TEAMS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { CONFIRM, PauseGate, pauseRows, type PauseRow } from "../pauseGate.ts";
 
@@ -190,6 +191,14 @@ export class PauseScreen implements Screen {
       value: () => brightnessName(S().brightness),
       change: (dx) => {
         S().brightness = Math.max(-BRIGHTNESS.max, Math.min(BRIGHTNESS.max, S().brightness + dx));
+        save();
+      },
+    });
+    rows.push({
+      label: () => "Show FPS",
+      value: () => FPS_MODES[S().fps],
+      change: (dx) => {
+        S().fps = Math.max(0, Math.min(2, S().fps + dx)) as FpsLevel;
         save();
       },
     });

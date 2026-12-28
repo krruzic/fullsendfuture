@@ -27,6 +27,7 @@ import { physicsTests } from "./physics.ts";
 import { flipTests } from "./flips.ts";
 import { bowlTests } from "./bowl.ts";
 import { touchTests } from "./touch.ts";
+import { carlightTests } from "./carlights.ts";
 import { timed, wanted } from "./select.ts";
 
 let failed = 0,
@@ -1014,6 +1015,7 @@ physicsTests(test, ok);
 flipTests(test, ok);
 bowlTests(test, ok);
 touchTests(test, ok, eq);
+carlightTests(test, ok);
 import { gearboxTests } from "./gearbox.ts";
 gearboxTests(test, ok, eq);
 import { balanceTests } from "./balance.ts";

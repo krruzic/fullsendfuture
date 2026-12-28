@@ -39,9 +39,17 @@ export const GLOW = {
   halo: 0.45,
   /** Light cones and shafts in the air: they add up where views look through several. */
   cone: 0.45,
-  /** Cars: tail lights, headlamps. */
-  tail: 0.9,
-  head: 0.7,
+  /** Cars' lenses (src/view/carLamps.ts): headlights at night and as running lights by day; tail lights with them, by
+   * day, on the brakes; reversing. */
+  headLens: 2.7,
+  headDay: 0.3,
+  tailLens: 0.75,
+  tailDay: 0.12,
+  brakeLens: 2.1,
+  reverseLens: 1.5,
+  /** The halo round one, and the red on the road behind, as shares of its lens. */
+  carHalo: 0.32,
+  tailPool: 0.3,
   /** A special livery's shining paint. */
   trim: 0.9,
   /** The team underglow at its strongest (src/view/underglow.ts; the special skins' was 0.8). */
@@ -51,8 +59,11 @@ export const GLOW = {
   /** The halo in the air round one of its lamps, and the light it lays on the panel by it. */
   lampHalo: 0.65,
   lampPool: 0.3,
-  /** Reflector studs on open edges. */
+  /** The marker lamps on open edges (edgeLamps.ts): the glass (its diodes are five times that), the haze round it, the
+   * light on the surface by it. */
   stud: 0.55,
+  studHalo: 0.3,
+  studPool: 0.85,
   /** Pickups: the beam, its rings on the floor, the halo behind the floating model, the model's lit edges. */
   beam: 1.9,
   ring: 0.6,

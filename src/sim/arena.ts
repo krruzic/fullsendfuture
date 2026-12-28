@@ -56,6 +56,20 @@ type Flags = {
   tag?: string;
   skin?: string;
   mover?: string;
+  /** View only: not a piece of the arena's mesh but one of the marker lamps src/view/edgeMarks.ts draws, its foot at the
+   * box's p (s only says how big it is), its glass of the prim's tint. `wall`: bolted to a face that looks along the yaw;
+   * `edge`: how far (m) the surface goes on toward the yaw (negative: and as far the other way; none: open ground);
+   * `pool`: the reach of its light on the surface (0: none), which is `drop` m under its foot; `always`: lit by day too. */
+  fixture?: {
+    kind: "stud" | "marker" | "beacon" | "bar";
+    wall?: boolean;
+    size?: number;
+    edge?: number;
+    pool?: number;
+    pulse?: boolean;
+    drop?: number;
+    always?: boolean;
+  };
   /** With surf Launch (a boost ramp's strip): the speed (m/s) a crawling car leaves it at. With surf Pad: the speed the
    * strip pushes up to and no further (none: tuning boost.speed). */
   launch?: number;
@@ -1022,7 +1036,7 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
   const moving = new Map<string, Tri[]>();
   CHART = 0;
   for (const p of def.prims) {
-    if (colOnly && p.deco && !p.mover) continue;
+    if (p.fixture || (colOnly && p.deco && !p.mover)) continue;
     let out = p.deco ? deco : col;
     if (p.mover) {
       if (!moving.has(p.mover)) moving.set(p.mover, []);

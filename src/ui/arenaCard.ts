@@ -3,8 +3,8 @@
 //   SURFACE      what the main floor is made of (ARENA_INFO, src/ui/setup.ts: the one that is a word, not a number)
 //   SIZE         inside the walls (the air fence)
 //   LIGHT        the hour the TIME OF DAY rule gives it; an arena with no sky has its lamps
-//   WATCH FOR    slick floor (ARENA_INFO's word for it) and pits you don't come back from
 //   BOOST RAMPS  how many
+//   WATCH FOR    slick floor (ARENA_INFO's word for it) and pits you don't come back from
 import { fenceOf, type ArenaDef } from "../sim/arena.ts";
 import { Surface } from "../sim/collide.ts";
 import { ruleDef } from "../sim/rules.ts";
@@ -38,7 +38,7 @@ export function arenaFacts(id: string, def: ArenaDef | undefined, daytime = "cyc
     ["SURFACE", info.surface],
     ["SIZE", sizeOf(def)],
     ["LIGHT", !PLANS[id] ? "LAMPS ONLY" : daytime === "cycle" ? "ANY HOUR" : (hour ?? "ANY HOUR")],
-    ["WATCH FOR", watch.join(" + ") || "EACH OTHER"],
     ["BOOST RAMPS", String(boostRamps(def))],
+    ["WATCH FOR", watch.join(" + ") || "EACH OTHER"],
   ];
 }

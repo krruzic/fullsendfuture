@@ -50,7 +50,6 @@ const PARKED: [number, number, number, number][] = [
 export function melee(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = lin("#0e1a22");
-  c.air.density *= 0.5;
   const R = rng(2);
   const moonDir: V3 = [-0.5, 0.55, 0.88];
   const lamps: Lamp[] = [];

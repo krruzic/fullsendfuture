@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { carMask } from "./carMask.ts";
 import { capsOf } from "./caps.ts";
+import { LAMPS } from "./carLamps.ts";
 import type { Theme } from "./themes.ts";
 
 /** Palette colours painted as metallics (flake, metal base). */
@@ -25,6 +26,8 @@ export const GAME_LOOK = {
   uEnvLocal: { value: 1 },
   /** Rim (fresnel edge) exponent: higher = a thinner edge. */
   uRimPow: { value: 4 },
+  /** The most a window gives back before it is pressed together (a sun glint, not a flare); set with the exposure. */
+  uGlassCap: { value: 1.5 },
 };
 let gameEnv: THREE.Texture | null = null;
 
@@ -71,25 +74,53 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
     carMask(sh, gl);
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLP;\nvarying vec3 vLN;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLP = position;\nvLN = normal;");
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vLP;\nvarying vec3 vLN;\nvarying vec3 vGN;\nuniform vec3 uGlassN[3];",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vLP = position;
+        vLN = normal;
+        {
+          // a window is one clean pane, a little crowned: its own plane (data/glass.json), not the mesh's normals
+          vec3 g = abs(normal.x) > 0.7 ? uGlassN[0] * vec3(sign(normal.x), 1.0, 1.0) : normal.z > 0.0 ? uGlassN[1] : uGlassN[2];
+          if (dot(g, g) < 0.1) g = normal;
+          else g += (abs(normal.x) > 0.7 ? vec3(0.0, 0.0, position.z + 0.25) : vec3(position.x, 0.0, 0.0)) * 0.24;
+          vGN = normalMatrix * g;
+        }`,
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec3 vLP;
         varying vec3 vLN;
+        varying vec3 vGN;
         uniform sampler2D uMask, uLiv;
         uniform vec3 uZ1, uZ2, uZ3, uLivCol, uLivInk, uLivKeep, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
         uniform vec2 uLivAt[5], uLivSize;
         uniform vec3 uLivMore;
-        uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow, uLivLit;
+        uniform float uLivOn, uBurn, uDbg, uPaintSat, uEnvDiff, uEnvLocal, uRimPow, uLivLit, uGlassCap;
+        uniform vec3 uGlass;
+        uniform vec2 uGlassY;
+        uniform vec4 uLensA[${LAMPS}], uLensB[${LAMPS}], uLensK;
+        uniform vec3 uLensC;
+        vec3 lampGlow;
+        float lens;
+        vec3 shard; // (a wreck's window: which piece, x y, and how near a crack)
         float flakeHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`,
       )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
         vec3 zm = texture2D(uMask, vMapUv).rgb;
+        // the windows (tools/blender/car_glass.py): what all three zones share is the distance to a pane's edge
+        float pane = min(zm.r, min(zm.g, zm.b));
+        float paneW = clamp(fwidth(pane), 0.03, 0.4);
+        float glass = smoothstep(0.5 - paneW, 0.5 + paneW, pane), seal = smoothstep(0.04, 0.2, pane) * (1.0 - glass);
+        zm = max(zm - pane, 0.0) / max(1.0 - pane, 0.05);
         float paintW = min(1.0, zm.r + zm.g + zm.b);
         vec3 zw = zm / max(1e-3, zm.r + zm.g + zm.b);
         vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
@@ -97,6 +128,41 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
         // (and of its purple on the Apex's side pods)
         if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.008, 0.03, min(diffuseColor.r, diffuseColor.b) - diffuseColor.g));
+        paintW *= 1.0 - max(glass, seal);
+        // the lamps (data/carlights.json): each lens a rounded box on the nose or the tail
+        lens = 0.0;
+        lampGlow = vec3(0.0);
+        vec3 lensCol = vec3(0.0);
+        float lpx = max(length(fwidth(vLP)), 0.0005);
+        float flatZ = normalize(cross(dFdx(vLP), dFdy(vLP))).z;
+        for (int i = 0; i < ${LAMPS}; i++) {
+          vec4 A = uLensA[i], B = uLensB[i];
+          float code = floor(B.w), kind = floor(code * 0.1 + 0.01), type = code - kind * 10.0;
+          if (A.z <= 0.0 || abs(vLP.z - B.x) > B.y || (type > 4.5 ? abs(flatZ) < 0.25 : vLN.z * (kind < 0.5 ? 1.0 : -1.0) < 0.1)) continue;
+          vec2 p = vec2(A.x == 0.0 ? vLP.x : abs(vLP.x) - A.x, vLP.y - A.y);
+          p.y -= (fract(B.w) - 0.5) * p.x;
+          vec2 q = abs(p) - A.zw + B.z, e = p / A.zw;
+          float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - B.z;
+          float in1 = 1.0 - smoothstep(-0.5 * lpx, 0.5 * lpx, d), k = kind < 0.5 ? uLensK.x : kind < 1.5 ? uLensK.y : uLensK.z;
+          // its glass: what the light goes through (cut), and where the bulb is behind it (core)
+          float cut, core, cell = type < 0.5 ? 0.016 : type < 1.5 ? 0.02 : type < 2.5 ? 0.05 : 0.018;
+          float fine = 1.0 - smoothstep(0.25, 0.7, lpx / cell);
+          vec2 g = p / cell;
+          if (type < 0.5) { cut = 0.72 + 0.28 * cos(g.x * 6.2832); core = exp(-1.8 * dot(e, e)); }
+          else if (type < 1.5) { cut = 0.75 + 0.25 * cos(g.x * 6.2832); core = exp(-3.5 * dot(e, e)); }
+          else if (type < 2.5) { cut = 0.35 + 0.65 * smoothstep(0.5, 0.36, abs(fract(g.x) - 0.5)); core = 1.0 - e.y * e.y; }
+          else if (type < 3.5) { vec2 c = abs(fract(g) - 0.5); cut = 0.4 + 0.6 * smoothstep(0.5, 0.25, max(c.x, c.y)); core = exp(-0.9 * dot(e, e)); }
+          else if (type < 4.5) { cut = smoothstep(0.03, 0.2, diffuseColor.g); core = 0.8; fine = 1.0; }
+          else { cut = 1.0; core = 1.0; }
+          cut = mix(0.75, cut, fine);
+          float edge = smoothstep(0.0, 0.012, -d);
+          vec3 c = kind < 0.5 ? uLensC : kind < 1.5 ? vec3(1.0, 0.035, 0.012) : vec3(1.0, 0.95, 0.86);
+          // (and a little of it on the housing round it)
+          lampGlow += k * c * (in1 * (0.35 + 0.65 * edge) * cut * (0.5 + 0.75 * core) + (1.0 - in1) * 0.1 * exp(-max(d, 0.0) * 45.0));
+          lensCol = mix(lensCol, (kind < 0.5 ? vec3(0.34, 0.36, 0.38) : kind < 1.5 ? vec3(0.26, 0.01, 0.008) : vec3(0.4)) * (0.35 + 0.65 * cut) * (0.5 + 0.5 * edge), in1);
+          lens = max(lens, in1);
+        }
+        paintW *= 1.0 - lens;
         float metW = dot(zw, uMetal);
         float livA = 0.0;
         float livLit = 0.0;
@@ -133,12 +199,31 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         paint = max(mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, uPaintSat), 0.0);
         float shade = pow(clamp(diffuseColor.g / ${SHADE_REF.toFixed(3)}, 0.0, 1.0), 0.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, paint * shade, paintW);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), uBurn);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, lensCol, lens);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), uBurn);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), seal);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGlass * mix(1.7, 0.6, smoothstep(uGlassY.x, uGlassY.y, vLP.y)), glass);
+        shard = vec3(0.0);
+        if (uBurn > 0.01 && glass > 0.0) {
+          // a wreck's windows are crazed
+          vec2 c = (abs(vLN.x) > 0.7 ? vLP.zy : vLP.xy) * 8.0, i = floor(c);
+          float a = 9.0, b = 9.0;
+          for (int k = 0; k < 9; k++) {
+            vec2 q = i + vec2(float(k % 3), float(k / 3)) - 1.0;
+            vec2 h = vec2(flakeHash(vec3(q, 1.0)), flakeHash(vec3(q, 7.0)));
+            float d = length(q + h - c);
+            if (d < a) { b = a; a = d; shard.xy = h - 0.5; } else b = min(b, d);
+          }
+          shard.z = 1.0 - smoothstep(0.02, 0.07, b - a);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16), shard.z * glass);
+        }`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = mix(mix(0.55, mix(0.42, 0.32, metW), paintW), 0.9, uBurn);`,
+        roughnessFactor = mix(mix(0.55, mix(0.42, 0.32, metW), paintW), 0.9, uBurn);
+        roughnessFactor = mix(roughnessFactor, 0.04 + 0.7 * shard.z, glass);
+        roughnessFactor = mix(roughnessFactor, 0.16, lens * (1.0 - uBurn));`,
       )
       .replace(
         "#include <metalnessmap_fragment>",
@@ -146,7 +231,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
       )
       .replace(
         "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += paint * livLit * paintW * (1.0 - uBurn);",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += paint * livLit * paintW * (1.0 - uBurn) + lampGlow;",
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -158,6 +243,11 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
           float fade = 1.0 - smoothstep(0.35, 1.0, length(fwidth(fp)));
           vec3 fl = vec3(flakeHash(floor(fp)), flakeHash(floor(fp) + 17.0), flakeHash(floor(fp) + 41.0)) - 0.5;
           normal = normalize(normal + fl * 0.32 * metW * paintW * fade);
+          vec3 gn = normalize(vGN);
+          if (dot(gn, normal) > 0.4) {
+            normal = normalize(mix(normal, gn + vec3(shard.xy, 0.0) * 0.3, glass));
+            nonPerturbedNormal = normalize(mix(nonPerturbedNormal, normal, glass));
+          }
         }`,
       )
       .replace(
@@ -169,13 +259,22 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         // solid paint: the gloss is the coat's; the base under it is nearly matt (no broad sheen of every light)
         float baseSpec = mix(1.0, 0.2, paintW * (1.0 - metW));
         material.specularColorBlended *= baseSpec;
-        material.specularF90 *= baseSpec;`,
+        material.specularF90 *= baseSpec;
+        // glass: a mirror that wakes up toward the edge of sight
+        material.clearcoat = mix(mix(material.clearcoat, 0.1, seal), 1.0 - 0.8 * uBurn, glass);
+        material.clearcoat = mix(material.clearcoat, 1.0 - 0.8 * uBurn, lens);
+        material.specularColorBlended = mix(material.specularColorBlended, vec3(0.1), glass);
+        material.specularF90 = mix(material.specularF90, 1.0, glass);`,
       )
       .replace("#include <lights_fragment_maps>", ENV_LIGHT)
       .replace("#include <lights_fragment_end>", LOCAL_LIGHT)
       .replace(
         "#include <opaque_fragment>",
         `outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), uRimPow) * (1.0 - uBurn);
+        {
+          float l = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), c = uGlassCap;
+          if (l > c) outgoingLight *= mix(1.0, (c + 0.4 * c * (1.0 - exp((c - l) / c))) / l, glass);
+        }
         #include <opaque_fragment>`,
       )
       .replace(
@@ -407,5 +506,6 @@ export function dropArenaEnv(gl: THREE.WebGLRenderer): void {
 /** The game's renderer calls this with each arena's theme: the env and the paint grade for the bodies made next. */
 export function setGameLook(gl: THREE.WebGLRenderer, th: Theme): void {
   gameEnv = arenaEnv(gl, th);
+  GAME_LOOK.uGlassCap.value = 1.5 / th.exposure;
   GAME_LOOK.uPaintSat.value = Math.min(1.25, 1 / Math.max(0.5, th.saturation));
 }

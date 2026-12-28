@@ -15,6 +15,8 @@
 //   paint    parking bays in both lots and on the car park's decks, lane arrows at the ramps, the tunnel's centre
 //            line, hatching at the kicker, the helipad on the tower's roof; one canvas atlas, blended as
 //            dst x (1 + paint) so it sits in the baked light
+import { LAMP } from "./edgeLamps.ts";
+import { glass, type Spot } from "./edgeMarks.ts";
 import { RAW } from "./caps.ts";
 import { ground, wall } from "./env/facadeTex.ts";
 import * as THREE from "three";
@@ -147,6 +149,22 @@ const BASE = 0.2;
 
 type Baked = { p: number[]; at?: number[]; color: string; power: number };
 const PLAN = (LIGHTS as unknown as { plaza: { lamps: Baked[]; spots: Baked[] } }).plaza;
+/** The deck's in-ground markers, drawn with the edges' (src/view/edgeMarks.ts). */
+export const plazaMarks = (): Spot[] =>
+  PLAN.lamps
+    .filter((l) => l.p[1] === 3.2 || l.p[1] === 5.22)
+    .map((l) => ({
+      kind: "stud",
+      p: [l.p[0], l.p[1] === 3.2 ? 3 : 5, l.p[2]],
+      up: [0, 1, 0],
+      out: [0, 0, 1],
+      edge: 99,
+      drop: 0,
+      color: glass("#ffc27a"),
+      pulse: false,
+      size: 1,
+      pool: LAMP.stud.pool,
+    }));
 /** The perimeter's wall lamps of data/lights.json (x, y, z of the baked light; the wall is at |x| = 105). */
 const WALL_LAMPS = PLAN.lamps.filter((l) => Math.abs(Math.abs(l.p[0]) - 103.2) < 0.01).map((l) => l.p);
 /** The strip under the deck's coping (x0, z0, x1, z1, deck height), broken at the ramps and the tunnel mouths: the same
@@ -347,11 +365,8 @@ export function makePlazaDress(
     for (const l of PLAN.lamps) {
       const [x, y, z] = l.p;
       if (y === 3.2 || y === 5.22) {
-        // in-ground markers (the slope's foot and top, the south lane's edge): a lens flush in the paving
-        const y0 = y === 3.2 ? 3 : 5;
-        b.box(x, y0, z, 0.34, 0.04, 0.34, 0, dark, { sub: 1e3 });
-        b.box(x, y0 + 0.04, z, 0.22, 0.012, 0.22, 0, lens, { emit: true, faces: "Y", sub: 1e3 });
-        glows.push({ p0: [x, y0 + 0.14, z], col: mul(warm, 0.35), size: 0.4 });
+        // in-ground markers (the slope's foot and top, the south lane's edge)
+        // (plazaMarks() below)
       } else if (y === 4.9) {
         // the court's planted corners
         glows.push({ p0: [x, 4.4, z], col: mul(warm, 0.3), size: 0.5 });

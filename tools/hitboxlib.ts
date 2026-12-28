@@ -75,7 +75,7 @@ export function pieces(def: ArenaDef, only?: (p: Prim) => boolean): Piece[] {
   const tris: Tri[][] = [];
   const box: [V, V][] = [];
   def.prims.forEach((p, i) => {
-    if (!(p.tag || p.ghost) || (only && !only(p))) return;
+    if (p.fixture || !(p.tag || p.ghost) || (only && !only(p))) return;
     const t = primTris(def, p);
     if (!t.length) return;
     const [lo, hi] = bounds(t);
@@ -103,7 +103,7 @@ export function pieces(def: ArenaDef, only?: (p: Prim) => boolean): Piece[] {
   // an untagged ghost (a proxy written inline in battle.ts) also owns the untagged drawn prims inside its bounds
   const free: { i: number; t: Tri[]; lo: V; hi: V }[] = [];
   def.prims.forEach((p, i) => {
-    if (p.tag || p.ghost || (only && !only(p))) return;
+    if (p.fixture || p.tag || p.ghost || (only && !only(p))) return;
     const t = primTris(def, p);
     const [lo, hi] = bounds(t);
     if (t.length) free.push({ i, t, lo, hi });

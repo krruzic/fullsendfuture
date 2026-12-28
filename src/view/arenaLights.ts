@@ -136,12 +136,16 @@ export class ArenaLighting {
 
   /** `viewed`: the cars that have a view of their own. */
   frame(w: World, cars: CarViews, time: number, dt: number, viewed: number[] = []): void {
-    const carL = w.cars.map((c) => {
-      const f = fwdOf(c.body.q);
+    // from between each car's headlights, as it is drawn (giant and tiny ones too)
+    const carL = w.cars.map((c, i) => {
+      const f = fwdOf(c.body.q),
+        { body, lamps } = cars.views[i];
+      body.updateWorldMatrix(true, false);
       return {
-        pos: new THREE.Vector3(c.body.pos.x + f.x * 2.2, c.body.pos.y + 0.4, c.body.pos.z + f.z * 2.2),
-        fwd: new THREE.Vector3(f.x, f.y - 0.12, f.z).normalize(),
-        on: c.alive && !(c.invisUntil > w.time),
+        pos: new THREE.Vector3(0, lamps.beam.y, lamps.beam.z).applyMatrix4(body.matrixWorld),
+        fwd: new THREE.Vector3(f.x, f.y - 0.07, f.z).normalize(),
+        half: lamps.beam.half * body.scale.x,
+        on: c.alive && !(c.invisUntil > w.time) ? lamps.on : 0,
       };
     });
     const picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[] = [];

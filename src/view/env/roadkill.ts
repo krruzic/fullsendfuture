@@ -28,7 +28,6 @@ type P2 = [number, number];
 export function roadkill(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = hex("#35304c");
-  c.air.density *= 0.42;
   const R = rng(7);
   const sunDir: V3 = [0.8, 0.36, -0.5];
   const sodium = hex("#ffb46e");

@@ -650,6 +650,36 @@ function tundra(): ArenaDef {
 // railing, a lit kerb and hazard paint mark it), the yard's wall is a bowl you wall-ride (ATOMIC_BOWL); four bridge ramps climb over it to the APEX, a platform on the glowing core column (power-ups, like
 // Rush). From the apex you glide out over the core in any direction to four pads on pylons (repair on one). Two
 // cooling towers and two tank farms with coolant spills break up the outer ring; kickers aim at the pads.
+const RIM_KERB = 0.09;
+/** The lamps on the shaft's kerb (src/view/edgeMarks.ts draws them): a line of light in 2 m lengths round all eight sides,
+ * broken by a beacon at each corner and half way along, a marker between those. All of it burns by day too. */
+function atomicRimLamps(PIT: number): Prim[] {
+  const out: Prim[] = [];
+  const r = PIT + 0.24,
+    side = 2 * r * dm.tan(Math.PI / 8),
+    RED = "#ff5220";
+  const lamp = (u: number, a: number, turned: number, kind: "marker" | "beacon" | "bar", s: P3, size = 1): Prim => {
+    const [x, z] = turn(u, r, a);
+    const fixture = { kind, size, edge: 0.3, drop: RIM_KERB, pulse: kind === "beacon", always: true };
+    return { t: "box", p: [x, RIM_KERB, z], s, yaw: a + turned + 180, tint: RED, deco: true, fixture };
+  };
+  // (half of what stands at each quarter of a side, from corner to corner)
+  const half = [0.3, 0.27, 0.24, 0.27, 0.3];
+  for (let i = 0; i < 8; i++) {
+    const a = i * 45;
+    const beacon = (u: number, turned: number) => out.push(lamp(u, a, turned, "beacon", [0.48, 0.37, 0.48], 1.2));
+    beacon(side / 2, 22.5);
+    beacon(0, 0);
+    for (const u of [-side / 4, side / 4]) out.push(lamp(u, a, 0, "marker", [0.54, 0.11, 0.2]));
+    for (let k = 0; k < 4; k++) {
+      const u0 = (k / 4 - 0.5) * side + half[k],
+        u1 = ((k + 1) / 4 - 0.5) * side - half[k + 1];
+      for (const t of [0.25, 0.75]) out.push(lamp(u0 + (u1 - u0) * t, a, 0, "bar", [1.96, 0.12, 0.26]));
+    }
+  }
+  return out;
+}
+
 /** Atomic's shaft dressing (deco: drawn and baked, nothing collides; cars are gone at killY): a steel liner on
  * the eight walls, ring beams with a lit strip under each, corner ribs, a grated service gallery, riser pipes, a caged
  * ladder and the braces that hold the core column. */
@@ -1100,16 +1130,26 @@ function atomic(): ArenaDef {
   }
   const rim: P2[] = [];
   for (let i = 0; i < 8; i++) rim.push(pol(PIT / cv, i * 45 + 22.5));
-  // the lit kerb line on the very edge (flush; the hazard paint behind it: src/view/atomicDress.ts)
+  // a painted steel kerb on the very edge, its lamps on it (drawn only, both; the hazard paint behind it:
+  // src/view/atomicDress.ts)
   prims.push({
     t: "sweep",
     path: inward(rim.map(([x, z]) => [x, 0, z] as P3)),
-    prof: rectProf(0.45, -0.3, 0.03, -0.2),
+    prof: [
+      [-0.6, -0.3],
+      [0.06, -0.3],
+      [0.06, 0.06],
+      [0.02, RIM_KERB],
+      [-0.5, RIM_KERB],
+      [-0.6, 0.01],
+    ],
     closed: true,
     shut: true,
-    mat: Mat.Glow,
+    mat: Mat.Trim,
+    tint: "#e0a428",
     deco: true,
   });
+  prims.push(...atomicRimLamps(PIT));
   // the core column (glowing bands) and the apex platform on it
   const core: Prim = {
     t: "lathe",

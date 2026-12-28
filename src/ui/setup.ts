@@ -11,6 +11,7 @@ import { SPECIAL_LIVERIES } from "../view/liveries.ts";
 import { CAR_DEFS } from "../sim/cars.ts";
 import { ruleDef } from "../sim/rules.ts";
 import { TEAM_NAMES } from "./names.ts";
+import type { FpsLevel } from "../app/fps.ts";
 import type { TouchOpts } from "../app/touchMap.ts";
 import type { Gfx, Level } from "../view/gfx/settings.ts";
 
@@ -63,65 +64,65 @@ export const stageNo = (id: string): string => (id === RANDOM ? "?" : String(ARE
 export const ARENA_INFO: Record<string, { name: string; line: string; n: number; surface: string; slick?: string }> = {
   random: {
     name: "RANDOM",
-    line: "A new arena every match, never the same one twice running. The loading card tells you which.",
+    line: "A new arena every match, never the same one twice running.",
     n: 0,
     surface: "",
   },
   stadium: {
     n: 1,
     name: "STADIUM",
-    line: "A packed house, a clay track with eight kickers, and a hoop in the middle. Yes, you can fly through it.",
+    line: "A clay track, eight kickers and a hoop to fly through. The crowd expects it.",
     surface: "CLAY",
   },
   melee: {
     n: 2,
     name: "MELEE",
-    line: "An aircraft hangar on two floors, joined by a bridge with the middle missing. No rails, plenty of drop.",
-    surface: "PAINTED CONCRETE",
+    line: "A hangar on two floors. The bridge between them has lost its middle.",
+    surface: "CONCRETE",
     slick: "THE POOL",
   },
   tundra: {
     n: 3,
     name: "TUNDRA",
-    line: "Race the frozen river, dive through the tunnel, or take the ski jump over both.",
+    line: "Race the frozen river, duck through the tunnel, or send it off the ski jump.",
     surface: "SNOW",
     slick: "ICE",
   },
   atomic: {
     n: 4,
     name: "ATOMIC",
-    line: "A reactor with a hole in the middle and a bowl for a wall. Ride the bank, jump the core, miss the shaft.",
+    line: "A reactor in a bowl. Ride the wall, jump the core, miss the shaft.",
     surface: "CONCRETE",
     slick: "SPILLS",
   },
   downtown: {
     n: 5,
     name: "DOWNTOWN",
-    line: "Three terraces of steep streets, and the roofs are fair game. Two boost ramps jump Union Square.",
+    line: "Steep streets, open roofs, and two ramps that clear Union Square.",
     surface: "ASPHALT",
   },
   plaza: {
     n: 6,
     name: "PLAZA",
-    line: "A civic deck you can cross flat out, a tunnel under it, and a car park with a jump on the roof.",
+    line: "A deck to cross flat out, a tunnel under it, a jump off the car park roof.",
     surface: "GRANITE",
   },
   roadkill: {
     n: 7,
     name: "ROAD KILL",
-    line: "The big one: streets, a viaduct over them, a flyover over that. Mind the gaps in the rails. And the road.",
+    line: "The big one: road over road over road. Mind the gaps.",
     surface: "ASPHALT",
   },
   dungeon: {
     n: 8,
     name: "DUNGEON",
-    line: "A stone vault round a bottomless chasm. Lap it flat out, or try the bridge. The bridge is broken.",
+    line: "A vault with a bottomless chasm. There is a bridge. It's broken.",
     surface: "FLAGSTONE",
   },
   hirise: {
     n: 9,
     name: "HIRISE",
-    line: "Four decks of a car park up among the towers: a corkscrew, a car lift, and holes to drop through.",
+    line: "Four decks of car park, a corkscrew, a car lift, and holes to drop through.",
     surface: "CONCRETE",
   },
 };
@@ -172,6 +173,8 @@ export interface Settings {
   refl: Level;
   /** Steps round the arenas' own brightness (BRIGHTNESS). */
   brightness: number;
+  /** SHOW FPS (src/app/fps.ts). */
+  fps: FpsLevel;
   master: number;
   sfx: number;
   music: number;
@@ -252,6 +255,7 @@ export function defaultSave(): Save {
       fullscreen: false,
       ...passesOf("high"),
       brightness: 0,
+      fps: 0,
       master: 0.8,
       sfx: 0.8,
       music: 0.6,
@@ -343,6 +347,7 @@ export function cleanSave(raw: unknown): Save {
     ...passesOf(quality),
     ...Object.fromEntries(PASSES.filter((k) => [0, 1, 2].includes(rs[k] as number)).map((k) => [k, rs[k]])),
     brightness: pick(rs.brightness, (x) => Number.isInteger(x) && isNum(-BRIGHTNESS.max, BRIGHTNESS.max)(x), 0),
+    fps: pick(rs.fps, isIn([0, 1, 2]), 0),
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
     music: pick(rs.music, isNum(0, 1), d.settings.music),
@@ -380,6 +385,8 @@ export function writeSave(store: KeyStore | null, save: Save): void {
   }
 }
 
+/** The SHOW FPS option, by level. */
+export const FPS_MODES = ["OFF", "FPS", "FPS + TIME"] as const;
 /** The BRIGHTNESS option: -max .. max steps, each this many stops of the battle's picture. */
 export const BRIGHTNESS = { max: 3, stops: 0.35 };
 export const brightnessName = (n: number): string => (n === 0 ? "STANDARD" : n > 0 ? `+${n}` : `${n}`);

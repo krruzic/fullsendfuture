@@ -30,6 +30,8 @@ export interface Special {
   flake?: number;
   /** Flanks nearer the middle than this take the paint from above (a jet pod between fins). */
   inner?: number;
+  /** Its windows' tint (src/view/carPaint.ts; else the plain dark one). */
+  glass?: string;
   /** The colour its wheels are painted (src/view/carModels.ts SKIN_RIMS). */
   rim?: "red" | "white";
   /** Maple leaves on the glide wings and their end plates. */
@@ -67,6 +69,7 @@ export const SPECIALS: Record<string, Special> = {
     zones: ["#cde800", "#0b4d2c", "#16181c"],
   },
   interceptor: {
+    glass: "#2b3540",
     name: "POLICE",
     model: true,
     zones: ["#0d0e12", "#f0f0f0", "#101114"],
@@ -83,8 +86,8 @@ export const SPECIALS: Record<string, Special> = {
   },
   pip: { name: "BIG SLICE", zones: ["#f4ead0", "#cc2418", "#1d7a35"] },
   stomper: { name: "GATORJAW", zones: ["#6fa818", "#20380c", "#14180e"] },
-  sandstorm: { name: "DUNE RAID 7", zones: ["#c8a878", "#18a8a8", "#d8602a"] },
-  monarch: { name: "MOONLITE", zones: ["#a81868", "#ecc46a", "#4a1070"], flake: 0.55, inner: 0.5 },
+  sandstorm: { glass: "#30383a", name: "DUNE RAID 7", zones: ["#c8a878", "#18a8a8", "#d8602a"] },
+  monarch: { glass: "#241a26", name: "MOONLITE", zones: ["#a81868", "#ecc46a", "#4a1070"], flake: 0.55, inner: 0.5 },
   vortex: { name: "ZAPRA GT 88", zones: ["#3c1870", "#9ae010", "#14141a"], model: true },
   brawler: { name: "THUNDERPIPE 49", zones: ["#28a8dc", "#f2641a", "#f0f0f0"] },
   inferno: { name: "EIGHT BALL", zones: ["#101012", "#f07818", "#f4ead0"] },
@@ -93,6 +96,7 @@ export const SPECIALS: Record<string, Special> = {
 
   // the seconds
   interceptor2: {
+    glass: "#2a302e",
     name: "EX-COP",
     model: true,
     zones: ["#a8d0b4", "#17181c", "#8c8e90"],
@@ -117,6 +121,7 @@ export const SPECIALS: Record<string, Special> = {
     ],
   },
   cabbie2: {
+    glass: "#2f3a3f",
     name: "STUDENT DRIVER",
     model: true,
     zones: ["#f4f4ee", "#0c9c9c", "#10282c"],
@@ -151,25 +156,32 @@ export const SPECIALS: Record<string, Special> = {
     model: true,
     signs: [{ text: ["SEND IT"], at: [0, 0.23, 0.07], size: [1.0, 0.17], pitch: 1.03, bg: "#111114", ink: "#ff7cc0" }],
   },
-  pip2: { name: "PIXEL PALACE", zones: ["#1a1244", "#ff2ab8", "#18c8f0"], lit: true },
-  glider2: { name: "NIGHT SHIFT", zones: ["#101014", "#1c1c22", "#5a28a0"], lit: true },
+  pip2: { glass: "#17142c", name: "PIXEL PALACE", zones: ["#1a1244", "#ff2ab8", "#18c8f0"], lit: true },
+  glider2: { glass: "#130f1c", name: "NIGHT SHIFT", zones: ["#101014", "#1c1c22", "#5a28a0"], lit: true },
   brawler2: { name: "KNUCKLE SANDWICH", zones: ["#f8cc10", "#e02420", "#f8f4e8"] },
-  sandstorm2: { name: "DO NOT FEED", zones: ["#f4f4f0", "#3a9a30", "#141414"] },
+  sandstorm2: { glass: "#30383a", name: "DO NOT FEED", zones: ["#f4f4f0", "#3a9a30", "#141414"] },
   monarch2: { name: "WANDERER", zones: ["#d8a020", "#6a3c1c", "#f0e6cc"], inner: 0.5 },
   // the thirds
   vortex3: { name: "FRESH KICKS", zones: ["#f4f1e8", "#ff5a48", "#2448d8"], model: true },
   brawler3: { name: "EL KABOOM", zones: ["#0e8c96", "#e01878", "#e8b030"], model: true },
   pip3: { name: "TOAST", zones: ["#9fdcc8", "#e4e8ea", "#d41f1c"], model: true },
   interceptor3: { name: "STAKEOUT", zones: ["#4f9a2a", "#2e7320", "#f4f2ea"], model: true },
-  hauler3: { name: "DRY CREEK", zones: ["#5c7f98", "#f0e6cc", "#7a2030"] },
+  hauler3: { glass: "#262c2c", name: "DRY CREEK", zones: ["#5c7f98", "#f0e6cc", "#7a2030"] },
   stomper3: { name: "NAN'S SOFA", zones: ["#f4ead2", "#c4586a", "#6b3a1c"], model: true },
   glider3: { name: "RUG BURN", zones: ["#c01e28", "#1c3fb0", "#e8b030"], model: true },
-  sandstorm3: { name: "OARSOME", zones: ["#a8662c", "#b0281c", "#f0e2c0"], model: true },
-  freighter3: { name: "HOLDFAST", zones: ["#b4bcc2", "#14462c", "#d0a83c"], model: true },
+  sandstorm3: { glass: "#30383a", name: "OARSOME", zones: ["#a8662c", "#b0281c", "#f0e2c0"], model: true },
+  freighter3: { glass: "#141c19", name: "HOLDFAST", zones: ["#b4bcc2", "#14462c", "#d0a83c"], model: true },
   inferno3: { name: "ONE-MAN BAND", zones: ["#7a1424", "#f2e8d0", "#d8a634"], model: true },
-  monarch3: { name: "COUNT VROOMULA", zones: ["#141216", "#a01424", "#50207a"], inner: 0.5, model: true },
+  monarch3: {
+    glass: "#17080c",
+    name: "COUNT VROOMULA",
+    zones: ["#141216", "#a01424", "#50207a"],
+    inner: 0.5,
+    model: true,
+  },
   apex3: { name: "SLIPSTREAM", zones: ["#ffd21c", "#fbf0c8", "#8a6a1c"], model: true },
   cabbie3: {
+    glass: "#1e1630",
     name: "BOOGIE CAB",
     zones: ["#c8ccdc", "#e0309a", "#3a1468"],
     model: true,

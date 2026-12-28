@@ -11,7 +11,7 @@ import { glyphEl, h, ui } from "../dom.ts";
 import { SIGNAL } from "../broadcast.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { aaName, aaStep, BRIGHTNESS, brightnessName, passesOf, QUALITY } from "../setup.ts";
+import { aaName, aaStep, BRIGHTNESS, brightnessName, FPS_MODES, passesOf, QUALITY } from "../setup.ts";
 import { LEVELS, type Level } from "../../view/gfx/settings.ts";
 import { HintBar, type Hint } from "../hints.ts";
 import { uiSound } from "../sfx.ts";
@@ -122,6 +122,17 @@ export class OptionsScreen implements Screen {
           const v = Math.max(-BRIGHTNESS.max, Math.min(BRIGHTNESS.max, S().brightness + dx));
           if (v === S().brightness) return false;
           S().brightness = v;
+          save();
+        },
+        hidden: only("VIDEO"),
+      },
+      {
+        label: "Show FPS",
+        value: () => FPS_MODES[S().fps],
+        change: (dx) => {
+          const v = Math.max(0, Math.min(2, S().fps + dx)) as Level;
+          if (v === S().fps) return false;
+          S().fps = v;
           save();
         },
         hidden: only("VIDEO"),
@@ -266,6 +277,11 @@ export class OptionsScreen implements Screen {
         ];
       case "Brightness":
         return ["Brightness", "Of the battle, not the menus. Turn it up for a dim screen or a bright room."];
+      case "Show FPS":
+        return [
+          "Show FPS",
+          "Frames a second at the bottom of the battle, and the size the picture is drawn at. FPS + TIME adds how long each frame takes.",
+        ];
       case "Fullscreen":
         return ["Fullscreen", "The whole screen for the game. F11 does it too."];
       case "Master":

@@ -300,7 +300,7 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       q.add([cx + dx * r, Y, cz + dz * r], [dz * hw, 0, -dx * hw], [dx * w, 0, dz * w], glyph, col, 1);
     }
   };
-  // the shaft's edge (nothing stands on it: this and the lit kerb line are what says stop): hazard plate along the
+  // the shaft's edge (nothing stands on it: this and the kerb with its lamps are what says stop): hazard plate along the
   // eight sides
   for (let i = 0; i < 8; i++)
     for (let k = 0; k < 8; k++) {

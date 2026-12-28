@@ -30,7 +30,7 @@ import { prepareArt } from "../view/art.ts";
 import { arenaGeo, prepareArena } from "../view/arenaPrep.ts";
 import { ArenaLighting } from "../view/arenaLights.ts";
 import { makeDecals } from "../view/decals.ts";
-import { makeEdgeMarks } from "../view/edgeMarks.ts";
+import { EdgeMarks } from "../view/edgeMarks.ts";
 import { makeBackdrop } from "../view/backdrop.ts";
 import { makeBillboards } from "../view/billboards.ts";
 import { makeProps } from "../view/props.ts";
@@ -56,6 +56,7 @@ import { RulesHud } from "./rulesHud.ts";
 import { Fx } from "../view/fx.ts";
 import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
 import { Controls, CONTROLS_HELP } from "./controls.ts";
+import { FpsLine } from "./fps.ts";
 import { Hud } from "./hud.ts";
 import { Sound } from "./sound.ts";
 import { Tuner } from "./tuner.ts";
@@ -79,6 +80,8 @@ import { daylight, relight } from "../view/day/relight.ts";
 import type { DayRule } from "../view/day/plan.ts";
 
 const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+/** How far the edge lamps' models are drawn, by quality preset. */
+const MARK_REACH: Record<string, number> = { mobile: 0.55, low: 0.7, medium: 0.85, ultra: 1.3 };
 
 export class Game {
   params: URLSearchParams;
@@ -128,12 +131,16 @@ export class Game {
   tuner: Tuner;
   stats: RenderStats | null = null;
   perfEl: PerfOverlay | null = null;
+  /** The options' SHOW FPS (src/app/fps.ts). */
+  readonly fps = new FpsLine();
   /** Scripted commands per car (window.rb.override), for tests and clips. */
   override: (Command | null)[] = [null, null, null, null];
   paused = false;
   /** Clip mode (tools/shots.ts): the page only steps through advance(). */
   clip = false;
   arenaFx: ArenaMesh | null = null;
+  /** The marker lamps on open edges. */
+  marks: EdgeMarks | null = null;
   /** Dressing outside the play space; the Stadium's has `userData.crowd` (src/view/stadium.ts Crowd). */
   props: THREE.Group | null = null;
   lighting: ArenaLighting | null = null;
@@ -422,11 +429,9 @@ export class Game {
       decals.userData.match = true;
       scene.add(decals);
     }
-    const marks = makeEdgeMarks(this.world.arena, theme.exposure, theme.fogDensity);
-    if (marks) {
-      marks.userData.match = true;
-      scene.add(marks);
-    }
+    const marks = (this.marks = new EdgeMarks(this.world.arena, theme, MARK_REACH[this.quality]));
+    marks.root.userData.match = true;
+    scene.add(marks.root);
     const back = makeBackdrop(arena, theme);
     yield;
     const boards = makeBillboards(
@@ -446,7 +451,7 @@ export class Game {
     if (this.day) {
       relight(back);
       if (decals) relight(decals);
-      if (marks) relight(marks);
+      relight(marks.root);
     }
     back.userData.match = true;
     scene.add(back);
@@ -755,6 +760,7 @@ export class Game {
     const poses = this.poses.at(w, alpha);
     // (the cameras' clock runs between ticks as the poses do: the flight to a respawn point follows it)
     const now = w.time - (1 - Math.min(1, alpha)) * w.simDt;
+    this.carViews.hour = { unit: this.renderer.unit, lamps: this.day?.S.lamps ?? 1 };
     this.carViews.sync(w, w.time, dt, poses);
     this.rulesView?.update(w.time, dt, this.renderer.unit, this.carViews);
     if (this.camera) return this.camera(dt).map((v) => ({ ...v, flash: 0 }));
@@ -816,6 +822,7 @@ export class Game {
     this.touchFrame(dt);
     this.pace(dt);
     if (this.paused) this.controls.clearLatches();
+    if (this.mode !== "match") this.fps.hide();
     if (this.mode === "idle") {
       this.sound.quiet();
       return;
@@ -842,6 +849,7 @@ export class Game {
     }
     this.arenaFx?.update(w.time);
     this.props?.userData.crowd?.update(w);
+    this.marks?.update(w.time, this.arenaFx?.lightmap ?? null, this.day?.S ?? null);
     this.lighting?.frame(
       w,
       this.carViews,
@@ -856,8 +864,11 @@ export class Game {
     this.renderer.render(views, (i) => {
       const car = views[i]?.car ?? i;
       this.fx.setViewer(car);
+      this.marks?.beforeView(views[i].cam, i, views[i].rect.h);
       return this.carViews.setViewer(w, car);
     });
+    if (this.mode === "match")
+      this.fps.frame(now, views.length, this.renderer.width, this.renderer.height, !!this.controls.touch?.live);
     const joined = this.controls.input.players.filter((p) => p.connected).length;
     this.hud.hint =
       this.clip || this.onPause

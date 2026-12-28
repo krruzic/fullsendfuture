@@ -5,7 +5,7 @@
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
 // field with its huge number, name, line and facts; A confirms the stage, B goes back to the rundown. STEP 2, set the
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
-// WHEEL LOSS, RANDOM WEAPONS, WEAPONS and RULEBOOK (both open the rulebook: every rule and mutator with presets,
+// WHEEL LOSS, WEAPONS and RULEBOOK (both open the rulebook: every rule and mutator with presets,
 // src/ui/screens/rulebook.ts), CPU CARS and their skill, then PICK CARS. The card's rule rows are the rulebook's own
 // entries. Left / right (or A) change a row, A opens WEAPONS and RULEBOOK; the PICK CARS row, or Start / Enter from any
 // row, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
@@ -94,7 +94,6 @@ export class SetupScreen implements Screen {
       ...rule("neg", "Negative points"),
       ...rule("teams", "Teams"),
       ...rule("wheels", "Wheel loss"),
-      ...rule("randomWeapons", "Random weapons"),
       {
         label: "Weapons",
         value: () => {

@@ -26,7 +26,7 @@ import { fitEllipsoid, hull, pushPoints, type Fit } from "./shieldFit.ts";
 import { wheelSpin } from "./tyres.ts";
 import { WheelBatches, type WheelPart } from "./wheelBatch.ts";
 import type { Pose } from "./poses.ts";
-import { CarLamps } from "./carLamps.ts";
+import { CarLamps, type LampHour } from "./carLamps.ts";
 import { rnd } from "./rand.ts";
 import { loadSpecial, type SpecialLights } from "./specials.ts";
 import { footprint, Underglow } from "./underglow.ts";
@@ -124,6 +124,8 @@ export class CarViews {
   readonly root = new THREE.Group();
   /** Wheels flying loose in the world. */
   private loose: { w: WheelView; f: Flying }[] = [];
+  /** Set before each sync (src/app/game.ts). */
+  hour: LampHour = { unit: 1, lamps: 1 };
   /** Four a car, in the cars' order. */
   readonly wheelParts: WheelPart[] = [];
 
@@ -186,7 +188,7 @@ export class CarViews {
     shadow.rotation.x = -Math.PI / 2;
     shadow.renderOrder = 1;
     this.root.add(root, shadow);
-    const lamps = new CarLamps({ min: bu.uBoxMin.value, max: bu.uBoxMax.value });
+    const lamps = new CarLamps(car.model, bu.uLensK, car.id);
     body.add(lamps.lamps);
     shadow.add(lamps.pool);
     const under = this.T.rules.teams
@@ -294,7 +296,11 @@ export class CarViews {
         v.weapon.reset();
       }
       v.alive = car.alive;
-      v.lamps.lamps.visible = car.alive;
+      const fx = 2 * (b.q.x * b.q.z + b.q.w * b.q.y),
+        fy = 2 * (b.q.y * b.q.z - b.q.w * b.q.x),
+        fz = 1 - 2 * (b.q.x * b.q.x + b.q.y * b.q.y);
+      const ahead = b.vel.x * fx + b.vel.y * fy + b.vel.z * fz;
+      v.lamps.update(car.alive, ahead, b.reversing && ahead < 0.5, time, dt, this.hour);
       v.lights?.update(dt, this.alarm(world, car), car.alive);
       if (!car.alive) {
         v.shadow.visible = v.shadowOn = false;
@@ -305,7 +311,6 @@ export class CarViews {
         return;
       }
       v.root.visible = true;
-      v.lamps.update(Math.hypot(b.vel.x, b.vel.z), dt);
       const pose = poses?.[i];
       if (pose) {
         v.root.position.copy(pose.pos);

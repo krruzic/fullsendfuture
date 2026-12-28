@@ -393,7 +393,6 @@ function beaconBeams(
 export function atomic(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = lin("#4a4a36");
-  c.air.density *= 0.32;
   const R = rng(4);
   const sodium = lin("#ffa040"),
     white = lin("#e8f0e0");

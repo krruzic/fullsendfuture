@@ -61,6 +61,15 @@ export const LAYOUT_CHECK = `(() => {
     return true;
   };
   const skip = (e) => !!e.closest(".ticker .crawl, .deco, .screen:not(.on), .stage0, .toast:not(.on), .wipe, .liv");
+  // the arena's line: two lines at the most, and the chips off the card's bottom edge
+  const line = fe.querySelector(".setup.on .field .line");
+  if (line && shown(line)) {
+    const n = Math.round(line.getBoundingClientRect().height / (parseFloat(getComputedStyle(line).lineHeight) * (fe.classList.contains("phone") ? 1 : window.fe.zoom)));
+    if (n > 2) issues.push({ kind: "wrap", what: path(line) + " on " + n + " lines", rect: [0, 0, 0, 0] });
+    const facts = fe.querySelector(".setup.on .field .facts"), field = fe.querySelector(".setup.on .field");
+    if (shown(facts) && field.getBoundingClientRect().bottom - facts.getBoundingClientRect().bottom < 16 * window.fe.zoom)
+      issues.push({ kind: "clipped", what: path(facts) + " at the card's edge", rect: [0, 0, 0, 0] });
+  }
   const leaves = [];
   for (const e of fe.querySelectorAll("*")) {
     if (skip(e)) continue;

@@ -4,6 +4,7 @@
 // Paint: the body texture keeps a grey shade where the paint goes and <id>_mask.webp holds the 3 zone weights; the
 // body material (src/view/carPaint.ts: clear coat, metallic flake, reflections) paints zone 1-3 from the palette.
 // Liveries are sheets projected in the car's own space (src/view/liveries.ts). Rims: 9 designs x 3 finishes.
+import GLASS from "../../data/glass.json" with { type: "json" };
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { TEX, dropGlb, loadGlb } from "./assets.ts";
@@ -11,6 +12,7 @@ import { CAR_DEFS, CAR_IDS, carDef, tyreRadius } from "../sim/cars.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { loadTyres, tyreGeometry, tyreMaterial } from "./tyres.ts";
 import { bodyMaterial, metalZones } from "./carPaint.ts";
+import { lampUniforms } from "./carLamps.ts";
 import { LIVERIES, SheetPlan, layoutOf, liverySheet, restLiveries } from "./liveries.ts";
 import { SPECIALS, STOCK, SpecialLights, loadSpecial, restSpecials, skinOf, specialSheet } from "./specials.ts";
 import { loadProps } from "./skinProps.ts";
@@ -243,6 +245,10 @@ export function rimOf(id: string, livery: string | null, rim: string): string {
 /** Whether its glide wings carry the leaf. */
 export const leafOn = (id: string, livery: string | null): boolean => !!SPECIALS[skinOf(id, livery) ?? ""]?.leaf;
 
+type Pane = [number, number, number];
+const glassOf = (id: string): { y?: [number, number]; side?: Pane; front?: Pane; rear?: Pane } =>
+  (GLASS as unknown as Record<string, object>)[id] ?? {};
+
 /** The body: one mesh, one material with the paint, livery and a burn uniform (wrecks). */
 export function makeBody(id: string, paint: Paint): THREE.Mesh {
   const tpl = bodyOf(id);
@@ -280,6 +286,13 @@ export function makeBody(id: string, paint: Paint): THREE.Mesh {
     uBoxMin: { value: tpl.box.min.clone() },
     uBoxMax: { value: tpl.box.max.clone() },
     uBurn: { value: 0 },
+    /** The windows: their tint (a skin may have its own), lowest and highest point, and the way the panes face. */
+    uGlass: { value: new THREE.Color(special?.glass ?? "#20262b") },
+    uGlassY: { value: new THREE.Vector2(...(glassOf(id).y ?? [0, 1])) },
+    uGlassN: {
+      value: (["side", "front", "rear"] as const).map((v) => new THREE.Vector3(...(glassOf(id)[v] ?? [0, 0, 0]))),
+    },
+    ...lampUniforms(id),
     /** The baked light where the car is (src/view/lightmap.ts) and a rim light so it reads in the dark. */
     uLocal: { value: new THREE.Color(0, 0, 0) },
     uRim: { value: new THREE.Color(0, 0, 0) },

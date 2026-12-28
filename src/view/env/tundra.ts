@@ -61,7 +61,6 @@ export function tundra(c: EnvCtx): Surround {
   // moonlit air: far snow and ridges melt into a blue-grey, not into black; the hall's fog thinned outside
   // (thinner again in quality pass 2: at 0.75 the hills 300 m out were two thirds haze, a flat navy with black pines)
   c.air.haze = lin("#33456a");
-  c.air.density *= 0.42;
   const moonDir: V3 = c.th.sky?.moon?.dir ?? [-0.82, 0.5, 0.28];
   const lodgeLamps = [
     { p: [LODGE.x + 12, 4, LODGE.z] as V3, col: mul(lin("#ffa850"), 4), r: 6 },

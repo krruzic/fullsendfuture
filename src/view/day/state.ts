@@ -114,7 +114,7 @@ export class DayState {
   shares = new THREE.Vector4();
   inside = 1;
   lamps = 1;
-  /** The arena shader's readability floors, its fog, the haze over it. */
+  /** The arena shader's readability floors, its fog, the haze over it; a low sun's light in the air. */
   fill = new THREE.Color();
   under = new THREE.Color();
   fog = new THREE.Color();
@@ -495,7 +495,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   S.haze.lerp(tmp2.copy(deep(th.skyHorizon)).add(deep(th.glow).multiplyScalar(0.5)), sig);
   const red = smooth(-3, 2, el) * (1 - smooth(10, 26, el));
   S.fogSun.copy(warm.setRGB(T[0] / top, T[1] / top, T[2] / top)).multiplyScalar(0.2 * red * Us);
-  S.fogSun.lerp(deep(th.fogSun?.color ?? "#000000"), sig).multiplyScalar(S.turn);
+  S.fogSun.multiplyScalar(1 - sig).multiplyScalar(S.turn);
   const A = th.air;
   if (A) {
     S.air.color.set(A.color);

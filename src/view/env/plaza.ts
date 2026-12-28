@@ -373,7 +373,6 @@ const PAINTS = ["#b8bcc4", "#1c1e24", "#8a1c18", "#1c3a7a", "#d8d4c8", "#5a6068"
 export function plaza(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = lin("#44598c");
-  c.air.density *= 0.55;
   const R = rng(6);
   const cool = lin("#eef3ff"),
     warm = lin("#ffd8a8");

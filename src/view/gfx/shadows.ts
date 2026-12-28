@@ -308,7 +308,7 @@ function face(f: number, p: THREE.Vector3, M: THREE.Matrix4): THREE.Matrix4 {
 /** The moment's lights as the arena shader has them (lit.ts MOMENT_U). */
 export interface Moment {
   uCar: { value: THREE.Vector4[] };
-  uCarF: { value: THREE.Vector3[] };
+  uCarF: { value: THREE.Vector4[] };
   uHead: { value: THREE.Color };
   uBoom: { value: THREE.Vector4[] };
 }
@@ -647,7 +647,7 @@ export class Shadows {
       if (R.x > 0 && (frame + i) % 2) continue;
       const f = M.uCarF.value[i],
         { side, up, down, back, near, far } = HEAD;
-      const z = tmp.copy(f).negate();
+      const z = tmp.set(-f.x, -f.y, -f.z);
       const x = (Math.abs(z.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).cross(z).normalize();
       view
         .makeBasis(x, at.crossVectors(z, x), z)

@@ -165,7 +165,14 @@ export function rimFittings(): Prim[] {
     "fitting",
     rimLights().flatMap(([x, z]): Prim[] => [
       { t: "cyl", p: [x, 0, z], r: 0.42, h: 0.05, seg: 12, mat: Mat.Rail, tint: "#5a6470", deco: true },
-      { t: "cyl", p: [x, 0.03, z], r: 0.3, h: 0.05, seg: 12, mat: Mat.Glow, tint: GOLD, deco: true },
+      {
+        t: "box",
+        p: [x, 0.05, z],
+        s: [0.68, 0.18, 0.68],
+        tint: GOLD,
+        deco: true,
+        fixture: { kind: "stud", size: 1.9 },
+      },
     ]),
   );
 }
@@ -222,11 +229,12 @@ export function humpBridge(x: number): Prim[] {
     for (const z of [-15, -9, -3, 3, 9, 15])
       out.push({
         t: "box",
-        p: [x + s * (bw + 0.26), humpY(z) - 0.3, z],
-        s: [0.06, 0.2, 1.1],
-        mat: Mat.Glow,
+        p: [x + s * (bw + 0.24), humpY(z) - 0.32, z],
+        s: [0.7, 0.26, 0.14],
+        yaw: s * 90,
         tint: GOLD,
         deco: true,
+        fixture: { kind: "marker", wall: true, size: 1.3, edge: -0.36, pool: 1.1 },
       });
   }
   for (const z of [-7, 0, 7]) out.push(...named("fitting", soffit(x, humpY(z) - th, z, "x")));

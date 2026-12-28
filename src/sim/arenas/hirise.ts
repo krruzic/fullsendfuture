@@ -1429,13 +1429,15 @@ export function hirise(): ArenaDef {
     // a marker lamp in the level's colour at each corner
     for (const x of [B.x0 + 0.2, B.x1 - 0.2])
       for (const z of [A.z0 + 0.6, A.z1 - 0.6]) {
-        br.push(
-          bx(x - 0.14, x + 0.14, y + 0.14, y + 0.42, z - 0.14, z + 0.14, {
-            mat: Mat.Glow,
-            tint: LEVEL_TINT[1],
-            deco: true,
-          }),
-        );
+        br.push({
+          t: "box",
+          p: [x, y + 0.14, z],
+          s: [0.4, 0.32, 0.4],
+          yaw: x > (B.x0 + B.x1) / 2 ? 90 : -90,
+          tint: LEVEL_TINT[1],
+          deco: true,
+          fixture: { kind: "beacon", edge: -0.2, pool: 1 },
+        });
         lights.push({ p: [x, y + 0.9, z], color: LEVEL_TINT[1], power: 200, r: 0.3, tag: "mark" });
       }
     prims.push(...named("bridge", br));

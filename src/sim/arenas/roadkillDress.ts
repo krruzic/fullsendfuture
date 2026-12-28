@@ -468,7 +468,14 @@ function gapDress(len: number, kind: Gap[2]): Prim[] {
     // the lit end post
     out.push({ t: "box", p: [-0.3, 0.6, z], s: [0.46, 1.2, 0.46], mat: Mat.Prop, tint: YELLOW });
     out.push(bit([-0.3, 0.75, z], [0.48, 0.3, 0.48], BLACK));
-    out.push({ t: "box", p: [-0.3, 1.32, z], s: [0.36, 0.24, 0.36], mat: Mat.Glow, tint: RED, deco: true });
+    out.push({
+      t: "box",
+      p: [-0.3, 1.2, z],
+      s: [0.44, 0.34, 0.44],
+      tint: RED,
+      deco: true,
+      fixture: { kind: "beacon", size: 1.1, pool: 0, pulse: true },
+    });
     if (kind === "crash") {
       // the torn rail bent over the edge, hanging down the deck's face (nothing of it stands in the opening)
       for (const [y, l, k] of [

@@ -87,7 +87,6 @@ const arenaFrag = /* glsl */ `
 precision highp sampler2DArray;
 uniform vec3 ambient; uniform vec3 fill; uniform vec3 bounce; uniform vec3 neonA; uniform vec3 skyTop; uniform vec3 skyHor;
 uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
-uniform vec3 fogSun; uniform vec3 fogSunDir;
 uniform float time;
 uniform vec4 uShowP[2]; uniform vec3 uShowC[2];
 uniform sampler2DArray tAlb; uniform sampler2DArray tNrm; uniform sampler2DArray sAlb; uniform sampler2DArray sNrm;
@@ -122,11 +121,11 @@ uniform float uWetR; uniform vec3 uOccA[16]; uniform vec3 uOccB[16]; uniform int
 uniform vec4 uScr; uniform vec4 uScrC; // a screen's light: centre + strength; colour + the lowest lit height
 uniform vec4 uIce; uniform vec4 uGlint; uniform vec4 uGlintC; uniform float uLensTint; // mood (themes.ts iceGlow, glint, lensTint)
 uniform vec4 uFlare; uniform vec4 uFlareC; // themes.ts flare: toward it + power; colour + the shade level
-uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead;
+uniform vec4 uCar[4]; uniform vec4 uCarF[4]; uniform vec3 uHead;
 uniform vec4 uPick[8]; uniform vec3 uPickC[8];
 uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8];
 uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions
-uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; uniform vec2 uLowFog; // theme corePulse, beacons, lowFog
+uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; // theme corePulse, beacons
 uniform sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
 uniform vec4 uPbr[${SLOTS}]; // roughness, metalness, roughness contrast, the texture's own mean roughness
 uniform float uMirror; uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
@@ -878,15 +877,23 @@ void main() {
     vec3 d = vPos - uCar[i].xyz;
     float dist = length(d);
     vec3 dn = d / max(dist, 0.001);
-    float ca = dot(dn, uCarF[i]);
+    // (two lamps, uCarF.w to either side: a pool each, one where they meet)
+    #ifdef LITE
+    float ca = dot(dn, uCarF[i].xyz), spot = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca));
+    #else
+    vec3 off = normalize(vec3(uCarF[i].z, 1e-4, -uCarF[i].x)) * uCarF[i].w;
+    vec2 ca = vec2(dot(normalize(d - off), uCarF[i].xyz), dot(normalize(d + off), uCarF[i].xyz));
+    ca = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca));
+    float spot = 0.5 * (ca.x + ca.y);
+    #endif
     // (a dipped beam: cut off just above level, so it lights the road and what stands on it, not the ceiling)
-    float cone = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca)) * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
+    float cone = uCar[i].w * spot * (1.0 - smoothstep(0.0, 0.09, dn.y - uCarF[i].y - 0.12));
     float att = cone / (1.0 + dist * dist * 0.0035) * (1.0 - smoothstep(20.0, ${BEAM.range.toFixed(1)}, dist));
     #if SHADOWS
     if (att > 0.0005) att *= headVis(i, vPos, normalize(vN), d);
     #endif
     beam += att;
-    dyn += uHead * att * (0.3 * smoothstep(0.0, 11.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
+    dyn += uHead * att * (0.3 * smoothstep(0.0, 8.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
   for (int i = 0; i < 8; i++) {
     if ((reach & (16 << i)) == 0) continue;
@@ -1075,10 +1082,9 @@ void main() {
   col += alb * uHead * beam * retro * 1.6;
   col += emit * uLook.w;
   //@RULED
-  float fog = (1.0 - exp(-fogDensity * (1.0 + uLowFog.x * exp(-max(vPos.y, 0.0) * uLowFog.y)) * max(vFog - fogNear, 0.0)));
-  // (themes.ts fogSun: the haze toward a low sun glows; zero elsewhere)
-  float sunward = max(dot(-v, fogSunDir), 0.0);
-  gl_FragColor = vec4(mix(col, fogCol + fogSun * sunward * sunward * sunward * sunward, fog), 1.0);
+  float fog = (1.0 - exp(-fogDensity * max(length(cameraPosition - vPos) - fogNear, 0.0)));
+  // (the surroundings' own fog, env/kit.ts: no seam at the wall's top)
+  gl_FragColor = vec4(mix(col, mix(fogCol, skyHor, smoothstep(120.0, 600.0, vFog)), fog), 1.0);
 }`;
 
 /** Which lamp a lens is of, and so when it burns: into its tint (red + 10: all day; + 20 .. 90: from its own moment of the
@@ -1134,7 +1140,7 @@ function passes(src: string, keys: number, none = false): string {
 const waitFrag = /* glsl */ `
 uniform vec3 ambient; uniform vec3 fill; uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
 uniform sampler2D tLm; uniform float lmOn; uniform float lmRange; uniform float lmExp; uniform sampler2D tNoise;
-uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2];
+uniform vec4 uCar[4]; uniform vec4 uCarF[4]; uniform vec3 uHead; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2];
 flat varying float vMat; varying vec3 vPos; varying vec3 vN; varying vec3 vCol; flat varying vec3 vTint; varying float vFog; varying vec2 vLm; varying vec3 vEdge;
 void main() {
   vec3 n = normalize(vN);
@@ -1154,7 +1160,7 @@ void main() {
     vec3 d = vPos - uCar[i].xyz;
     float r = length(d);
     vec3 u = d / max(r, 0.01);
-    irr += uCar[i].w * uHead * smoothstep(${BEAM.cone.toFixed(2)}, 0.97, dot(u, uCarF[i])) / (1.0 + r * r * 0.0035) * smoothstep(${BEAM.range.toFixed(1)}, 20.0, r)
+    irr += uCar[i].w * uHead * smoothstep(${BEAM.cone.toFixed(2)}, 0.97, dot(u, uCarF[i].xyz)) / (1.0 + r * r * 0.0035) * smoothstep(${BEAM.range.toFixed(1)}, 20.0, r)
       * (0.3 * smoothstep(0.0, 11.0, r) * max(n.y, 0.0) + 0.2 * max(dot(n, -u), 0.0));
   }
   // (lamps and boost strips show from the start)
@@ -1246,10 +1252,10 @@ export interface ArenaMesh {
   setProbes(set: ProbeSet | null): void;
   /** Light that is neither baked nor a frame's event (Downtown's LED wall): added to `out` for a thing at p. */
   ambientAt?(p: { x: number; y: number; z: number }, out: THREE.Color): void;
-  /** Dynamic lights for this frame: cars' headlights (pos, forward, how far to the wall left / ahead / right), pickups
+  /** Dynamic lights for this frame: cars' headlights (between them, forward, half the way across, how far on), pickups
    * (pos, radius, colour), explosions; `y`: the floor and the ceiling that keep one in. */
   lights(
-    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; on: boolean }[],
+    cars: { pos: THREE.Vector3; fwd: THREE.Vector3; half: number; on: number }[],
     picks: { pos: THREE.Vector3; r: number; color: THREE.Color; y: THREE.Vector2 }[],
     /** By slot: a blast keeps its own for as long as it burns. */
     booms: ({ pos: THREE.Vector3; k: number; y: THREE.Vector2 } | undefined)[],
@@ -1269,8 +1275,6 @@ const DAILY = [
   "skyHor",
   "fogCol",
   "fogDensity",
-  "fogSun",
-  "fogSunDir",
   "uDay",
   "uHead",
   "uGlint",
@@ -1323,8 +1327,6 @@ export function buildArenaMesh(
     fogCol: { value: lin(th.fog) },
     fogDensity: { value: th.fogDensity },
     fogNear: { value: 8 },
-    fogSun: { value: lin(th.fogSun?.color ?? "#000000") },
-    fogSunDir: { value: new THREE.Vector3(...(th.fogSun?.dir ?? [1, 0, 0])).normalize() },
     time: { value: 0 },
     tAlb: { value: null as THREE.Texture | null },
     tNrm: { value: null as THREE.Texture | null },
@@ -1392,7 +1394,6 @@ export function buildArenaMesh(
     uSweep: { value: new THREE.Vector4(0, 0, 0, 0) },
     uSweepC: { value: new THREE.Vector4(0, 0, 0, 1) },
     uSweepO: { value: new THREE.Vector2(0, 0) },
-    uLowFog: { value: new THREE.Vector2(0, 0) },
     uFoot: { value: new THREE.Vector4(0, 0, 0, 0) },
     uFootM: { value: 0 },
     uWallWear: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -1461,7 +1462,6 @@ export function buildArenaMesh(
     uShowC: { value: [0, 1].map(() => new THREE.Vector3()) },
   };
   if (th.corePulse) u.uCoreP.value.set(th.corePulse.r0, th.corePulse.r1, th.corePulse.amp, th.corePulse.rate);
-  if (th.lowFog) u.uLowFog.value.set(th.lowFog.k, 1 / th.lowFog.h);
   if (th.beacons && !LITE_PROPS()) {
     const k = th.beacons;
     const c = lin(k.color).multiplyScalar(k.power);
@@ -1491,15 +1491,12 @@ export function buildArenaMesh(
     daily: () => {
       if (!day) return;
       const S = day.S;
-      const set = (k: "fill" | "bounce" | "skyTop" | "skyHor" | "fogCol" | "fogSun", c: THREE.Color) =>
-        u[k].value.copy(c);
+      const set = (k: "fill" | "bounce" | "skyTop" | "skyHor" | "fogCol", c: THREE.Color) => u[k].value.copy(c);
       set("fill", S.fill);
       set("bounce", S.under);
       set("skyTop", S.dome.cloudSky);
       set("skyHor", S.haze);
       set("fogCol", S.fog);
-      set("fogSun", S.fogSun);
-      u.fogSunDir.value.copy(S.key.dir);
       u.fogDensity.value = S.fogDensity;
       u.uDay.value.set(S.lamps, S.signs, S.sig, 1);
       u.uHead.value.copy(head).multiplyScalar(S.head);
@@ -1531,9 +1528,18 @@ export function buildArenaMesh(
       grid.begin();
       cars.forEach((c, i) => {
         if (i > 3) return;
-        u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on ? 1 : 0);
-        u.uCarF.value[i].copy(c.fwd);
-        if (c.on) grid.add(i, c.pos.x, c.pos.z, BEAM.range, c.fwd, BEAM.cone - 0.01);
+        u.uCar.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.on > 0.01 ? c.on : 0);
+        u.uCarF.value[i].set(c.fwd.x, c.fwd.y, c.fwd.z, c.half);
+        // (one cone from a little behind has both lamps' in it)
+        if (c.on > 0.01)
+          grid.add(
+            i,
+            c.pos.x - c.fwd.x * c.half,
+            c.pos.z - c.fwd.z * c.half,
+            BEAM.range + 2 * c.half,
+            c.fwd,
+            BEAM.cone - 0.01,
+          );
       });
       for (let i = cars.length; i < 4; i++) u.uCar.value[i].w = 0;
       for (let i = 0; i < MAX_PICKS; i++) {

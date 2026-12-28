@@ -10,7 +10,8 @@ import { SHADOW_U, shadowGlsl } from "./shadows.ts";
 /** The arena shader's moving lights (src/view/arenaView.ts sets the values). */
 export const MOMENT_U = {
   uCar: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
-  uCarF: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+  /** w: half the way from one lamp to the other. */
+  uCarF: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
   uHead: { value: new THREE.Color() },
   uPick: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
   uPickC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
@@ -22,7 +23,7 @@ export const MOMENT_U = {
 };
 
 const HEAD = /* glsl */ `
-uniform vec4 uCar[4]; uniform vec3 uCarF[4]; uniform vec3 uHead; uniform vec4 uPick[8]; uniform vec3 uPickC[8];
+uniform vec4 uCar[4]; uniform vec4 uCarF[4]; uniform vec3 uHead; uniform vec4 uPick[8]; uniform vec3 uPickC[8];
 uniform vec4 uBoom[4]; uniform vec2 uLitK;
 vec3 litKey(int k, vec3 p, vec3 n, out vec3 L) {
   vec3 e = keyAt(k, p, L) * uLitK.x;
@@ -64,9 +65,9 @@ ${BEGIN}
     } else if (j < 10) {
       vec4 h = uCar[j - 6];
       L = h.xyz - litP;
-      float r = length(L), ca = dot(-L, uCarF[j - 6]) / max(r, 0.01);
+      float r = length(L), ca = dot(-L, uCarF[j - 6].xyz) / max(r, 0.01);
       if (h.w > 0.0 && ca > 0.7)
-        c = min(uHead * (smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r) * 0.05), vec3(1.6)) * headVis(j - 6, litP, litN, -L);
+        c = h.w * min(uHead * (smoothstep(0.7, 0.97, ca) / (1.0 + r * r * 0.0035) * smoothstep(60.0, 20.0, r) * smoothstep(0.0, 3.0, r) * 0.05), vec3(1.6)) * headVis(j - 6, litP, litN, -L);
     } else {
       vec4 q = uPick[j - 10];
       L = q.xyz - litP;

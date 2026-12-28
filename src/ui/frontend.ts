@@ -590,6 +590,7 @@ export class FrontEnd {
     this.game.aa = s.aa === "auto" ? null : s.aa;
     this.game.setQuality(s.quality, s);
     this.game.renderer.setBrightness(s.brightness * BRIGHTNESS.stops);
+    this.game.fps.level = s.fps;
     const t = this.game.controls.touch;
     if (t) {
       t.opts = touchOpts(s);

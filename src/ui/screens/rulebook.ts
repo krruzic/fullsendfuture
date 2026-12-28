@@ -22,12 +22,13 @@ export function makeBook(fe: FrontEnd): Book {
   return new Book(() => fe.save, schemaSources());
 }
 
-/** The match card's RULEBOOK value: the preset we're on, or how many rules differ from the defaults. */
+/** The match card's RULEBOOK value: the preset we're on, the one rule that is on, or how many differ. */
 export function rulesSummary(book: Book): string {
   const p = book.current();
   if (book.problems().length) return "! CLASH";
   if (p) return p.name;
-  return `CUSTOM · ${book.summary().length}`;
+  const on = book.summary();
+  return on.length === 1 && on[0].length <= 20 ? on[0] : `CUSTOM · ${on.length}`;
 }
 
 export class Rulebook {

@@ -169,13 +169,12 @@ export function downtownTowerRoofs(fog: V3, density: number): THREE.Mesh[] {
     const [x, z] = wallAt(q.side, (q.a + q.b) / 2 + 3, -4.4);
     waterTower(b, x, wallTop(q), z, rng(40 + i), { r: 2.1, lamps });
   });
-  return b.meshes(envMaterial({ fog, haze: lin("#6e5c8c"), density: density * 0.7 }, { value: 0 }));
+  return b.meshes(envMaterial({ fog, haze: lin("#6e5c8c"), density }, { value: 0 }));
 }
 
 export function downtown(c: EnvCtx): Surround {
   const root = envGroup();
   c.air.haze = lin("#6e5c8c");
-  c.air.density *= 0.7;
   const lite = c.lite;
   const R = rng(5);
   const sunDir = SUN;

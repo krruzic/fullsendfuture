@@ -27,10 +27,9 @@ export interface Theme {
   /** Sky details (src/view/backdrop.ts makeSky): moon / sun, clouds, aurora. */
   sky?: SkyStyle;
   fog: string;
-  /** Exponential fog density (per m) after the first few metres. */
+  /** Exponential fog density (per m) after the first few metres: one for the arena and all that stands round it (two of
+   * them draw a line along the top of the arena's wall: a lid of fog with clear air over it). */
   fogDensity: number;
-  /** Haze lit by a low sun (arena shader only; off unless set): this colour is added to the fog looking toward dir. */
-  fogSun?: { dir: [number, number, number]; color: string };
   /** Key and fill for cars / props (the arena itself is baked). */
   sun: string;
   sunIntensity: number;
@@ -109,8 +108,6 @@ export interface Theme {
   /** Rotating warning beacons: n on a ring (radius r, height y, first at off degrees from +z), two opposite beams
    * each turning at rate rad/s, colour x power, reach in m (at most half the gap between two beacons). */
   beacons?: { r: number; y: number; n: number; off: number; rate: number; color: string; power: number; reach: number };
-  /** Ground mist: fog density x (1 + k) at the floor, back to x1 over h metres of height. */
-  lowFog?: { k: number; h: number };
   /** Where the key for cars / props comes from (toward the light; default the old fixed moon over the shoulder). */
   sunDir?: [number, number, number];
   /** Show lighting (Stadium): soft coloured spill from named sources, each walking through `colors` (see showColor). */
@@ -278,9 +275,9 @@ export const THEMES: Record<string, Theme> = {
     },
     air: {
       color: "#1a2230",
-      density: 0.0016,
+      density: 0.00136,
       y0: 0,
-      h: 24,
+      h: 45,
       max: 0.59,
       sun: { dir: [0.12, 0.45, 0.83], color: "#2c3a50", g: 0.35 },
     },
@@ -311,7 +308,7 @@ export const THEMES: Record<string, Theme> = {
     },
     skyline: false,
     fog: "#08121e",
-    fogDensity: 0.0052,
+    fogDensity: 0.0026,
     sun: "#d0e0f0",
     hemiSky: "#6088b0",
     rim: "#80d0ff",
@@ -320,7 +317,7 @@ export const THEMES: Record<string, Theme> = {
     gain: "#f6f8ff",
     lift: "#06204a",
     warmNeutral: 0.92,
-    air: { color: "#1c2834", density: 0.0022, y0: 0, h: 16, max: 0.51 },
+    air: { color: "#1c2834", density: 0.00187, y0: 0, h: 32, max: 0.51 },
     probes: [{ p: [-20, 4, 20], box: [-105, -2, -75, 105, 25, 75] }],
   },
   // Battle 3: a covered ice hall: pale grey-blue floor, white lattice skylights, dark panel blocks with cyan windows
@@ -350,7 +347,7 @@ export const THEMES: Record<string, Theme> = {
       auroraAz: 0.35,
     },
     fog: "#121c34",
-    fogDensity: 0.0052,
+    fogDensity: 0.00234,
     sun: "#d0e0ff",
     hemiSky: "#88a8d8",
     rim: "#a0f0d0",
@@ -362,9 +359,9 @@ export const THEMES: Record<string, Theme> = {
     lensTint: true,
     air: {
       color: "#2a3a5c",
-      density: 0.0022,
+      density: 0.00187,
       y0: 0,
-      h: 20,
+      h: 40,
       max: 0.64,
       sun: { dir: [-0.82, 0.5, 0.28], color: "#4a5c84", g: 0.5 },
     },
@@ -393,6 +390,7 @@ export const THEMES: Record<string, Theme> = {
       clouds: { cover: 0.55, dark: "#12141a", lit: "#7a6c48", speed: 0.7 },
     },
     fog: "#18262e",
+    fogDensity: 0.0018,
     sun: "#c8d8f0",
     hemiSky: "#6888a8",
     rim: "#90ffd0",
@@ -403,12 +401,11 @@ export const THEMES: Record<string, Theme> = {
     groundY: -47,
     corePulse: { r0: 26, r1: 62, amp: 0.16, rate: 1.0 },
     beacons: { r: 122.2, y: 13.3, n: 8, off: 22.5, rate: 0.8, color: "#ff2a12", power: 26, reach: 44 },
-    lowFog: { k: 1.6, h: 5 },
     air: {
       color: "#243038",
-      density: 0.0025,
+      density: 0.00213,
       y0: 0,
-      h: 14,
+      h: 40,
       max: 0.64,
       sun: { dir: [-0.55, 0.5, 0.62], color: "#34404c", g: 0.4 },
     },
@@ -446,7 +443,7 @@ export const THEMES: Record<string, Theme> = {
       },
     },
     fog: "#3a3458",
-    fogDensity: 0.004,
+    fogDensity: 0.0028,
     sun: "#ffc8a0",
     sunIntensity: 1.1,
     hemiSky: "#8088c8",
@@ -459,9 +456,9 @@ export const THEMES: Record<string, Theme> = {
     lift: "#1a2050",
     air: {
       color: "#4a4258",
-      density: 0.0021,
+      density: 0.00178,
       y0: 0,
-      h: 24,
+      h: 48,
       max: 0.64,
       sun: { dir: [-0.85, 0.12, 0.42], color: "#94603f", g: 0.5 },
     },
@@ -509,7 +506,7 @@ export const THEMES: Record<string, Theme> = {
       },
     },
     fog: "#1c2c4c",
-    fogDensity: 0.0055,
+    fogDensity: 0.0033,
     sun: "#c8d8f0",
     hemiSky: "#7088c0",
     rim: "#ffd0a0",
@@ -519,9 +516,9 @@ export const THEMES: Record<string, Theme> = {
     lift: "#0c1c3a",
     air: {
       color: "#2c3e5c",
-      density: 0.0025,
+      density: 0.00213,
       y0: 0,
-      h: 20,
+      h: 45,
       max: 0.64,
       sun: { dir: [-0.94, 0.1, 0.33], color: "#4c7484", g: 0.45 },
     },
@@ -564,8 +561,7 @@ export const THEMES: Record<string, Theme> = {
       },
     },
     fog: "#34304e",
-    fogDensity: 0.0045,
-    fogSun: { dir: [0.8, 0.2, -0.5], color: "#7a4a26" },
+    fogDensity: 0.00225,
     sun: "#ffc088",
     sunIntensity: 0.8,
     hemiSky: "#7a80c0",
@@ -579,9 +575,9 @@ export const THEMES: Record<string, Theme> = {
     lift: "#1c1a3c",
     air: {
       color: "#4e3c40",
-      density: 0.0021,
+      density: 0.00178,
       y0: 0,
-      h: 26,
+      h: 52,
       max: 0.68,
       sun: { dir: [0.8, 0.16, -0.5], color: "#a85c2c", g: 0.6 },
     },
@@ -656,9 +652,9 @@ export const THEMES: Record<string, Theme> = {
     lift: "#0e1838",
     air: {
       color: "#222c44",
-      density: 0.0018,
+      density: 0.00153,
       y0: 0,
-      h: 30,
+      h: 50,
       max: 0.55,
       sun: { dir: [0.45, 0.5, 0.74], color: "#38445c", g: 0.4 },
     },

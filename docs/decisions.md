@@ -2641,3 +2641,29 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - Tips know the rules (src/ui/tips.ts): a tip that isn't true in this match isn't shown, half of them are about the arena
   loading, and their numbers are read from the tuning. test/text.ts holds words to data: a changed ammo count, a moved
   repair or a new rule fails it until the text follows.
+
+## Menus after the owner's playtest (2026-12-27)
+
+- An arena's line is two lines at the most (test/text.ts measures it with the type's own widths; tools/uilayout.ts on the page), and the
+  card's chips are a fixed three and two.
+- RANDOM WEAPONS is in the rulebook only (the owner); the match card's RULEBOOK row names a lone rule that is on.
+- SHOW FPS (src/app/fps.ts) counts frames drawn, over a second. With three or four views every corner has a panel, so the line lives in
+  the margin under the bottom right plate rather than on top of somebody's HUD.
+- A highlight with an arrow is one clipped shape: a bar and a border triangle that touch leave a seam at some zooms.
+
+## Fog without a lid, and the arena select's hours (2026-12-27)
+
+- Owner: the pictures of Road Kill, Atomic, Plaza and Downtown looked weird, "the fog clearly has a height ceiling". The arena
+  and its surroundings had two fogs: outside the wall it was 0.32 to 0.7 of the density inside, so from above a milky layer
+  ended along the wall's top. One density and one formula now (`fogDensity`, themes.ts; no factors in src/view/env), the
+  arena's shading into the horizon's colour as the rest does; Atomic's 5 m ground mist (`lowFog`) and Road Kill's `fogSun` are
+  gone, the height haze after the scene (`air`) thins over 32 to 52 m instead of 14 to 30.
+- The loops' hours suit each arena instead of showing the most backdrop: Road Kill at sunrise, Atomic and Downtown at nightfall,
+  Plaza in its blue hour. Melee is seen from inside the hangar.
+- 2026-12-27 Car windows are plain tinted glass (docs/cars.md "Windows"); the owner: the seat outlines "make no sense".
+- Edge lights are modelled lamps (src/view/edgeLamps.ts, edgeMarks.ts): stud, kerb marker, hazard beacon, drawn at run time with
+  a pool of light and a halo, on from dusk. An arena places its own with a `fixture` prim, which is not meshed: no bake to move one.
+- Atomic's shaft rim is a painted steel kerb with a segmented light line, beacons and markers on it, lit day and night (it marks a
+  deadly drop with no railing). View only, like the strip it replaces.
+- 2026-12-27 Cars' headlights and tail lights shine from the lamps the models have (data/carlights.json; the owner: "actually
+  emit from the real lights"); the Apex (none) and the Glider (no tail light) got ones that fit their design. Off by day.

@@ -291,6 +291,13 @@ def build(cid, preview):
 
     if cid in car_unbar.BARS and OUT == car_unbar.CARS:
         car_unbar.strip(cid)
+    import car_glass  # (its windows, marked in the mask)
+
+    if cid in car_glass.WINDOWS and OUT == car_glass.CARS:
+        car_glass.run([cid])
+        import car_lamps  # (and its lamps: data/carlights.json)
+
+        car_lamps.run([cid])
 
 
 def render_preview(cid, body, geo, outdir):

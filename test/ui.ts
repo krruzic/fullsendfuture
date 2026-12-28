@@ -175,6 +175,8 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(bad.settings.quality, "low", "quality kept");
     eq(bad.settings.master, d.settings.master, "volume out of range -> default");
     eq(bad.settings.brightness, 0, "brightness out of range -> standard");
+    eq(cleanSave({ settings: { fps: 2 } as never }).settings.fps, 2, "SHOW FPS kept");
+    eq(cleanSave({ settings: {} as never }).settings.fps, 0, "and off by default");
     eq(cleanSave({ settings: { brightness: -2 } }).settings.brightness, -2, "brightness kept");
     const mem = new Map<string, string>();
     const store: KeyStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };

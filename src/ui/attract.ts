@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { World } from "../sim/world.ts";
 import { TUNING } from "../sim/tuning.ts";
 import { ChaseCam } from "../view/camera.ts";
+import { flyCeil } from "../view/respawnCam.ts";
 import type { ViewRect } from "../view/renderer.ts";
 
 /** The title's camera: chase one car, cut to another every few seconds, to the scorer after a kill. */
@@ -23,6 +24,7 @@ export class AttractCam {
   views(w: World, dt: number, rect: ViewRect): { cam: THREE.PerspectiveCamera; rect: ViewRect; car: number }[] {
     if (w.time > this.cutAt) this.cut((this.watch + 1) % w.cars.length, w.time);
     const car = w.cars[this.watch];
+    this.chase.ceil = flyCeil(w.spec.arena.name);
     if (car) this.chase.update(car, dt, false, w.arena.world, w.time);
     return [{ cam: this.chase.cam, rect, car: this.watch }];
   }

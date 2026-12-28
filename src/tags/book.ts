@@ -80,6 +80,8 @@ export function cleanStats(raw: unknown): TagStats {
     W.hits = int(o.hits);
     if (W.kills || W.shots || W.hits) s.weapons[k] = W;
   }
+  const g = obj(r.gun);
+  s.gun = { matches: int(g.matches), wins: int(g.wins), rung: int(g.rung) };
   const b = obj(r.best);
   if (r.best && typeof b.car === "string" && typeof b.arena === "string")
     s.best = {

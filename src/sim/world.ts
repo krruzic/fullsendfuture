@@ -6,6 +6,7 @@
 // total); self-destructs lose a point with rules.negativePoints; no friendly fire, no self-damage.
 // Match rules and mutators (Spec.rules, data/rules.json) run through the hooks of src/sim/mutators.ts (`mods`): the
 // effective tuning each tick (`T`), mode state (`match`), damage, scoring, spawns, pickups, shots.
+import { BLOCKED, destQuat, pickRespawn, respawnDanger, RISKY, type Dest } from "./respawn.ts";
 import * as dm from "./dmath.ts";
 import { Mulberry32 } from "@kindling/core";
 import { buildArena, fenceOf, type Arena, type ArenaDef } from "./arena.ts";
@@ -104,6 +105,8 @@ export interface Car {
   hp: number;
   alive: boolean;
   respawnAt: number;
+  /** Wrecked: where it comes back, drawn at the wreck (null: driving, or out of the match). */
+  dest: Dest | null;
   weapon: WeaponKind;
   ammo: number;
   /** Pickup index the held weapon came from (-1: none / dev). */
@@ -266,7 +269,20 @@ export type DamageKind = WeaponKind | "crash" | Hazard;
 
 /** Rule announcements (src/sim/mutators.ts): `text` is the HUD callout; car -1: everyone. */
 export type RuleWhat =
-  "tag" | "jugg" | "bomb" | "bombPass" | "bombBoom" | "hill" | "lava" | "overtime" | "out" | "mutator" | "meteor";
+  | "tag"
+  | "jugg"
+  | "bomb"
+  | "bombPass"
+  | "bombBoom"
+  | "hill"
+  | "lava"
+  | "overtime"
+  | "out"
+  | "mutator"
+  | "meteor"
+  | "gunUp"
+  | "gunDown"
+  | "gunFinal";
 
 export type GameEvent =
   | { type: "fire"; car: number; weapon: WeaponKind; pos: V3; dir: V3 }
@@ -354,7 +370,11 @@ export class World {
     }
     const spots = spec.arena.powerSpots.length;
     if (this.mods.powerupsOn())
-      spec.arena.powers.forEach((k, i) => this.powers.push({ id: i, kind: k, spot: (i * 3) % spots, readyAt: 0 }));
+      spec.arena.powers.forEach((k, i) => {
+        let spot = (i * 3) % spots;
+        while (this.powers.length < spots && this.powers.some((p) => p.spot === spot)) spot = (spot + 1) % spots;
+        this.powers.push({ id: i, kind: k, spot, readyAt: 0 });
+      });
     const models = this.mods.carModels(spec.players.map((p) => p.car ?? "base"));
     const start = startSpawns(spec.arena.spawns, spec.players.length, spec.seed);
     spec.players.forEach((p, i) => {
@@ -372,6 +392,7 @@ export class World {
         hp: CT.car.hp,
         alive: true,
         respawnAt: 0,
+        dest: null,
         weapon: "pea",
         ammo: -1,
         pickup: -1,
@@ -436,11 +457,19 @@ export class World {
     car.weapon = "pea";
     car.ammo = -1;
     car.pickup = -1;
-    const w = this.mods.spawnWeapon() ?? this.spec.startWeapon;
+    const w = this.mods.spawnWeapon(car) ?? this.spec.startWeapon;
     if (w && w !== "pea") {
       car.weapon = w;
       car.ammo = this.T.weapons[w].ammo;
     }
+  }
+
+  /** Puts a weapon in a car's hands mid-battle (Gun Game's next rung), ready after a moment. */
+  give(car: Car, kind: WeaponKind): void {
+    car.pickup = -1;
+    car.weapon = kind;
+    car.ammo = this.T.weapons[kind].ammo;
+    car.nextFire = this.time + this.T.modes.gunSwap;
   }
 
   private emit(e: GameEvent): void {
@@ -723,8 +752,8 @@ export class World {
         ? { type: "kill", victim: victim.id, killer, weapon, forced }
         : { type: "kill", victim: victim.id, killer, weapon },
     );
-    if (this.over) return;
-    this.mods.onKill(victim, killer, forced ?? weapon);
+    if (!this.over) this.mods.onKill(victim, killer, forced ?? weapon, weapon);
+    victim.dest = this.mods.canRespawn(victim) ? pickRespawn(this, victim) : null;
   }
 
   /** Per-arena pickup timing (tuning `arenaPickups`): first appearance and return after use. */
@@ -741,46 +770,31 @@ export class World {
       const p = this.pickups[car.pickup];
       p.holder = -1;
       p.readyAt = this.time + Math.max(this.T.rules.pickupReturn, this.pickupTimes(p.kind).return);
-      p.kind = this.mods.reroll(p.kind);
+      p.kind = this.mods.reroll(p);
     }
+    car.pickup = -1;
+    // (Gun Game: the weapon is the car's rung, wrecked or not)
+    if (this.match.gun) return;
     car.weapon = "pea";
     car.ammo = -1;
-    car.pickup = -1;
   }
 
   private respawns(): void {
     for (const car of this.cars) {
-      if (car.alive || this.time < car.respawnAt || !this.mods.canRespawn(car)) continue;
-      // the safer half of the spawns: away from the living enemies and out of their sight, picked at random
-      const spawns = this.spec.arena.spawns;
-      const R = this.T.rules;
-      const scored = spawns.map((s) => {
-        const p = v3(s.p[0], s.p[1] + 0.6, s.p[2]);
-        let score = Infinity;
-        for (const o of this.cars) {
-          if (o === car || !o.alive) continue;
-          const d = dist(o.body.pos, p);
-          if (d < R.respawnClear) score = -1;
-          else if (this.enemies(car, o))
-            score = Math.min(
-              score,
-              d + (this.arena.world.clear(add(o.body.pos, v3(0, 0.6, 0)), p) ? 0 : R.spawnHidden),
-            );
-        }
-        const bad = this.mods.spawnPenalty(p);
-        return { s, score: bad > 0 ? -2 - bad : score };
-      });
-      scored.sort((a, b) => b.score - a.score);
-      const ok = scored.filter((x) => x.score >= 0);
-      // every spot in the lava / outside the ring: the least bad few
-      const worst = scored[0].score < -1;
-      const pool = ok.length
-        ? ok.slice(0, Math.max(1, Math.ceil(ok.length / 2)))
-        : worst
-          ? scored.slice(0, Math.max(1, Math.ceil(scored.length / 4)))
-          : scored;
-      const s = pool[this.rng.int(pool.length)].s;
-      car.body = newCarBody(car.T, v3(...s.p), qYaw((s.yaw * Math.PI) / 180));
+      if (car.alive || !this.mods.canRespawn(car)) continue;
+      const left = car.respawnAt - this.time;
+      const check = this.T.rules.respawnCheck;
+      if (left > 0) {
+        // one last look at the place while the camera can still turn to another
+        if (car.dest && left <= check && left + this.simDt > check && respawnDanger(this, car, car.dest.spot) >= RISKY)
+          car.dest = pickRespawn(this, car, car.dest.pos);
+        continue;
+      }
+      if (!car.dest || respawnDanger(this, car, car.dest.spot) >= BLOCKED)
+        car.dest = pickRespawn(this, car, car.dest?.pos);
+      const at = car.dest;
+      car.dest = null;
+      car.body = newCarBody(car.T, at.pos, destQuat(at));
       car.alive = true;
       car.hp = car.T.car.hp;
       car.shieldUntil = 0;
@@ -1001,7 +1015,7 @@ export class World {
   private weapons(car: Car, cmd: Command): void {
     car.firing = false;
     if (!car.alive) return;
-    if (cmd.drop && car.weapon !== "pea") {
+    if (cmd.drop && car.weapon !== "pea" && !this.match.gun) {
       this.emit({ type: "empty", car: car.id, kind: car.weapon });
       this.release(car);
     }
@@ -1067,6 +1081,9 @@ export class World {
         break;
       case "mine": {
         const at = this.mineOut(car, pos);
+        const cap = this.mods.mineCap;
+        const own = cap ? this.mines.filter((m) => m.owner === car.id) : [];
+        if (cap && own.length >= cap) this.mines.splice(this.mines.indexOf(own[0]), 1);
         // kicked out behind, far enough that a parked car doesn't disarm its own; one reversing takes its whole speed
         // along, so the car doesn't run into it before it is down
         const M = W.mine;

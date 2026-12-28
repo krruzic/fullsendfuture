@@ -1,7 +1,7 @@
 // Showroom (showroom.html): every car on a turntable in a grid of viewports, for reviewing models, paint, liveries,
 // rims and the big-tyres cheat (and later the car select). URL: ?scheme=0..2 (paint schemes) &livery=flames|none
 // &tyres=1.5 &yaw=deg (fixed angle; default turning) &only=vortex,stomper &cols=5
-// &wings=0..1 (glide wings out) &studio (the menus' reflections) &lit (every lamp of a special on) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
+// &wings=0..1 (glide wings out) &studio (the menus' reflections) &lit (every lamp of a special on) &floor=202e50 &floorr=3.4 (a flat floor of that colour and radius) &tyre=stock|allterrain|offroad|slicks|proslicks|all (tyre parts) &view=close|front34|side|rear|top|tyre|rearlow (fixed review cameras) &paint=teal-black-gunmetal &models=models/cars2/ (another body folder). window.showroom.ready resolves
 // when the models are loaded.
 import * as THREE from "three";
 import { CAR_IDS, carDef, carTuning, tyreRadius } from "../sim/cars.ts";
@@ -130,6 +130,18 @@ async function main(): Promise<void> {
     );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = ground - 0.01;
+    if (P.has("floor")) {
+      // a flat colour, as the overview sheets have it: the round horizon, and on toward the camera out of the picture
+      const r = Number(P.get("floorr") ?? 3.4);
+      const flat = new THREE.MeshBasicMaterial({ color: `#${P.get("floor")}` });
+      disc.material = flat as never;
+      disc.scale.setScalar(r / 3.4);
+      const [x, , z] = VIEWS[o.view ?? ""] ?? (o.view ?? "0:0:1").split(":").map(Number);
+      const near = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 3).translate(0, -r * 1.5, 0), flat);
+      near.rotation.set(-Math.PI / 2, 0, Math.atan2(x, z));
+      near.position.y = disc.position.y;
+      scene.add(near);
+    }
     scene.add(car, disc);
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     // (or a camera of its own: x:y:z:lookx:looky:lookz:fov in the car's frame)

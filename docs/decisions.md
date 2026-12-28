@@ -2581,3 +2581,63 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   again before either.
 - The hero is 4 s (was 7): straight on after the hoop is the north wall.
 - The menus' loops have an hour each instead of the arena's own, which is night on six of them and hid what is outside.
+- 2026-12-27 The Freighter's sloped nose takes its paint from two views (the top one where it leans back most), so words there
+  go on both at the same place (`Art.nose`, tools/specials.py). Bonnet lettering stays ahead of the scoops.
+
+## Gun Game, random weapons, one spot per weapon (2026-12-27; docs/handoff/gungame.md)
+
+- **Sim change: old and new builds desync online.**
+- Gun Game's ladder ends on the hardest kills, not the strongest weapons: gatling, missile, rocket, grenade, sonic, plasma,
+  mine, ram, pea shooter. Only a kill with the rung's own weapon climbs (or with the bodywork, but not on the last rung), so a
+  late mine or one big blast is never two rungs. Self-wrecks drop a rung (GUN GAME DEMOTION). No teams, as Juggernaut and Tag.
+- MYSTERY (ONE WEAPON ONLY) became the RANDOM WEAPONS rule: dealt from a shuffled round of the enabled weapons, not drawn
+  independently. Old saves and ?only=random carry over. The spot's model follows its weapon now (it kept the arena's).
+- The owner: one spawn of each weapon per map. Road Kill lost its second gatling and mine; the test holds it for every arena.
+- Power-ups could start stacked on one spot in an arena with six spots (Tundra); each starts on its own now.
+
+## The rules' effects (2026-12-27; docs/handoff/modfx.md)
+
+- The ring, the lava, the hill and the meteors mark the ground in the arena's own shader, compiled in only for matches with those
+  rules: a line that follows every ramp costs other matches nothing. The HUD's circles, drawn through walls, are gone.
+- The ring's curtain is red from inside and blue from outside: red is where not to go, blue is the way back.
+- Lava is mostly dark crust: all of it glowing read as a flat orange sheet and washed the view out.
+- Gun Game is a modifier, not a mode (the owner: "Just have it as a modifier"): a switch in the rulebook, no GAME row on the match
+  card. It and the other games, or teams, switch each other off (`swap` conflicts in data/rules.json).
+
+## Landing page: two clips at once at most (2026-12-27; site/README.md "Playing the clips")
+
+- Owner: "too many vids playing at once so it's all choppy", on desktop too. Up to five 1080p60 clips decoded side by side,
+  AV1 10-bit first. Now two (one on a phone), stopped clips show their poster and give the decoder back, and there is one
+  encode for everybody: H.264 Main at 30 fps at the size shown. The AV1 files are gone: the same weight, and software decoding
+  on most phones.
+- Phones: the hero is the left half of the split (two whole views); PLAY stays at the bottom of the screen.
+- Gun Game is a choice of the rulebook's GAME after all, beside Juggernaut and Tag (the owner: "put it alongside Juggernaut and
+  Tag etc."); the separate switch and its swap notices are gone. Still no GAME row on the match card.
+- 2026-12-27 The hot potato is a cast-iron bomb chained to the carrier's boot, made in code with the skins' extras. The countdown is on
+  it (fuse, cracks from red to white, ticks), so a rival reads it without the HUD. Behind the cab, not over it: the driver sees past.
+
+## Respawns: a random point, and the camera flies there (2026-12-27)
+
+- **Sim change: old and new builds desync online.**
+- The owner: "Make the place you respawn at random (with some safety heuristic, but not too strict since maps are kind of
+  small)", and the camera travels there "how Rush 2049 does it". Our probe only measured the Stunt arena's respawn, a cut.
+- 16 points per arena: the 8 start spawns and 8 more (src/sim/arenas/respawns.ts). Matches still start on the 8; so do the hill's
+  places. The old rule drew from the safer half only, 4 of 8, which the players learnt.
+- The point is drawn at the wreck, looked at again 0.7 s before the car appears and at the end (src/sim/respawn.ts). A change goes to
+  one of the three good points nearest the first, so the camera only has to turn a little.
+- The hill rules out its own points: coming back on it was free points.
+- The flight ends in the chase camera's own first frame, worked out by a second ChaseCam on a car standing at the point. No blend.
+- Under roofs the way is searched through the air on a lattice, not on the bots' nav grid: asking that for a route fills its caches,
+  which the bots' choices depend on, and would desync a match.
+- A listener follows the camera on the flight; the WRECKED card moves up and the view clears.
+
+## The words (2026-12-27; test/text.ts)
+
+- One word per thing on every screen: ARENA (not stage, venue, map), RULE and RULEBOOK (not mutator; the wheel is RULE ROULETTE),
+  CPU (not bot), PICKUP for a weapon on its spot, POWER-UP for repair / shield / invisibility, the short weapon names of
+  src/ui/names.ts in the HUD, the menus and the records alike. Code ids (`mutators`, `stage`) stay.
+- The arena card's chips come from the arena's data (src/ui/arenaCard.ts): SURFACE, SIZE, LIGHT, WATCH FOR, BOOST RAMPS. No
+  weapon or spawn count: it is eight and eight in every arena.
+- Tips know the rules (src/ui/tips.ts): a tip that isn't true in this match isn't shown, half of them are about the arena
+  loading, and their numbers are read from the tuning. test/text.ts holds words to data: a changed ammo count, a moved
+  repair or a new rule fails it until the text follows.

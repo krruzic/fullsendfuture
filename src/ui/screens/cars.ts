@@ -26,7 +26,7 @@ import { PCOL, liveryEl, rimEl, segBar, setSegBar, sponsorItems } from "../broad
 import { fitText, glyphEl, h, swatch, ui } from "../dom.ts";
 import { showValue } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { ARENA_INFO, COLOURS, TEAMS, teamPaint, type PlayerSetup, LIVERY_OPTIONS } from "../setup.ts";
+import { ARENA_INFO, COLOURS, TEAMS, goalText, teamPaint, type PlayerSetup, LIVERY_OPTIONS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { TagEntry } from "../../tags/entry.ts";
 import { TagEntryView, entryPrompts } from "../tagEntry.ts";
@@ -37,7 +37,7 @@ const STAT_ROWS: [keyof Stats, string][] = [
   ["speed", "SPEED"],
   ["accel", "ACCEL"],
   ["handling", "HANDLING"],
-  ["armor", "ARMOR"],
+  ["armor", "ARMOUR"],
   ["weight", "WEIGHT"],
 ];
 const ROW_H = 48;
@@ -654,7 +654,9 @@ export class CarsScreen implements Screen {
     c.tag.classList.toggle("guest", !name);
     c.tag.replaceChildren(
       h("b", "", name ?? "Guest"),
-      ...(this.state.seats[seat].ready || remote ? [] : [glyphEl(y, "Y"), h("i", "", name ? "Change" : "Pick tag")]),
+      ...(this.state.seats[seat].ready || remote
+        ? []
+        : [h("span", "how", glyphEl(y, "Y"), h("i", "", name ? "Change" : "Pick tag"))]),
     );
   }
 
@@ -667,8 +669,8 @@ export class CarsScreen implements Screen {
     fe.segment("SEG 03", ui.phone ? "YOUR CAR" : "");
     fe.ticker.show(true);
     fe.ticker.set("TALE OF THE TAPE", [
-      "Every car tops out at the same speed: weight is the trade",
-      "Heavy cars win the collisions",
+      "Heavy cars win the shoving, light ones win the flying",
+      "Every part costs you something: read the small print",
       { brand: "glidewax" },
       "Paint by Glidewax: shine at any speed",
       { brand: "vulcore" },
@@ -781,11 +783,11 @@ export class CarsScreen implements Screen {
     const r = fe.save.rules;
     const joined = st.joined();
     const locked = joined.filter((i) => st.seats[i].ready).length;
-    const sk = `${r.arena}|${r.kills}|${locked}|${joined.length}`;
+    const sk = `${r.arena}|${goalText(r)}|${r.teams}|${locked}|${joined.length}`;
     if (this.status.dataset.key !== sk) {
       this.status.dataset.key = sk;
       this.status.replaceChildren(
-        h("span", "acc", `${ARENA_INFO[r.arena].name} · FIRST TO ${r.kills}${r.teams ? " · TEAMS" : ""}`),
+        h("span", "acc", `${ARENA_INFO[r.arena].name} · ${goalText(r).toUpperCase()}${r.teams ? " · TEAMS" : ""}`),
         h("span", locked && locked === joined.length ? "hot" : "", `${locked} OF ${joined.length} LOCKED IN`),
       );
     }

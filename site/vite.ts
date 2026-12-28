@@ -2,9 +2,10 @@
 // and the game lives at /play (tools/server.ts routes them); everything the page needs is served from /site/*.
 //   - dev / preview: /play is the game too (rewritten to /), so the page's PLAY button works; / stays the game here,
 //     so the dev tools (shots, soak clips, the online test) keep their URLs. The page itself is at /site/.
-//   - build: the page's files are copied as they are into <outDir>/site (static: no bundling, no hashes), with a .gz
+//   - build: the page's files are copied as they are into <outDir>/site (static: no bundling, the clips' versions filled in), with a .gz
 //     beside the text ones like the rest of the build.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -42,6 +43,18 @@ export function landing(): Plugin {
       mkdirSync(join(out, "site"), { recursive: true });
       for (const f of FILES)
         if (existsSync(join(src, f))) cpSync(join(src, f), join(out, "site", f), { recursive: true });
+      // the clips' content versions into the page's script: tools/server.ts lets a ?v= file be kept for good
+      const clips = readdirSync(join(src, "img")).filter((f) => f.endsWith(".mp4"));
+      const v = (f: string) =>
+        createHash("sha1")
+          .update(readFileSync(join(src, "img", f)))
+          .digest("hex")
+          .slice(0, 8);
+      const page = join(out, "site", "index.html");
+      const html = readFileSync(page, "utf8");
+      if (!html.includes("const V = {};")) throw new Error("site/index.html: no place for the clips' versions");
+      const table = JSON.stringify(Object.fromEntries(clips.map((f) => [f, v(f)])));
+      writeFileSync(page, html.replace("const V = {};", `const V = ${table};`));
       for (const f of ["index.html", "site.css"]) {
         const p = join(out, "site", f);
         writeFileSync(p + ".gz", gzipSync(readFileSync(p), { level: 9 }));

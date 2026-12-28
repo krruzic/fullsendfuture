@@ -24,7 +24,7 @@ interface Parts {
 }
 /** From here on (m) a car's extras are drawn from the distance version: other cars, never one's own. */
 const FAR = 17;
-interface PropModel {
+export interface PropModel {
   /** Close by, and for the distance. */
   near: Parts;
   far: Parts | null;

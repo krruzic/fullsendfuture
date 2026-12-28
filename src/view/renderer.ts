@@ -201,6 +201,19 @@ export class Renderer {
     (this.post.u.tone.value as THREE.Vector4).z = 2 ** stops;
   }
 
+  /** One level of the finished picture (glow.ts) in the scene's units, at this hour. */
+  get unit(): number {
+    return 1 / Math.max(1e-3, this.theme.exposure * (this.post.u.tone.value as THREE.Vector4).w);
+  }
+
+  /** The air shimmering over lava at height `y`, and over one hot thing (`at`: where, how strong); `t` runs the hazards' edges too. */
+  setHeat(y: number, k: number, t: number, at: THREE.Vector4 | null = null): void {
+    const hot = this.post.u.hotAt.value as THREE.Vector4;
+    if (at) hot.copy(at);
+    else hot.w = 0;
+    (this.post.u.heat.value as THREE.Vector3).set(y, k, t);
+  }
+
   /** Compiles the scene's shaders as render() will use them; resolves when the driver has them. */
   async compile(): Promise<void> {
     const cam = new THREE.PerspectiveCamera();
@@ -315,7 +328,13 @@ export class Renderer {
    * view's car is; the exposure follows it a little, as an eye does (Theme.adapt).
    */
   render(
-    views: { cam: THREE.PerspectiveCamera; rect: ViewRect; flash: number; level?: number }[],
+    views: {
+      cam: THREE.PerspectiveCamera;
+      rect: ViewRect;
+      flash: number;
+      level?: number;
+      edge?: THREE.Vector4 | null;
+    }[],
     before?: (i: number) => Ghost | null | void,
   ): void {
     this.fit(views.length);
@@ -389,6 +408,9 @@ export class Renderer {
       this.cull.end();
       (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
       (U.flash.value as THREE.Vector4[])[i].w = v.flash;
+      const edge = (U.edge.value as THREE.Vector4[])[i];
+      if (v.edge) edge.copy(v.edge);
+      else edge.w = 0;
       const e = v.cam.matrixWorld.elements;
       const ty = 1 / v.cam.projectionMatrix.elements[5],
         tx = 1 / v.cam.projectionMatrix.elements[0];

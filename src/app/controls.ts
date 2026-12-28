@@ -62,11 +62,11 @@ export const KEYBOARDS: KeyboardLayout<Action>[] = [
 ];
 
 export const CONTROLS_HELP = [
-  "PAD: RT gas · LT brake/reverse · A wings (in the air) · RB / X fire · B powerslide · Y look back · LB drop weapon",
-  "GAMECUBE: A gas · B brake · Z wings · R fire · L powerslide · X look back · Y drop · stick steers / pitch+roll with wings",
-  "KEYS 1: W/S gas/brake · A/D steer · Space wings · F fire · LShift slide · E look back · R drop (W/S also pitch with wings)",
-  "KEYS 2: arrows · RShift wings · . fire · / slide · , look back · ; drop",
-  "MANUAL GEARBOX: right stick (GameCube: C-stick) or d-pad up / down shifts · KEYS 1: Q / Z · KEYS 2: ' / L",
+  "XBOX PAD: RT gas · LT brake / reverse · A wings (in the air) · RB / X fire · B powerslide · Y look back · LB drop weapon",
+  "GAMECUBE: A gas · B brake · Z wings · R fire · L powerslide · X look back · Y drop · stick steers, pitches and rolls with wings",
+  "KEYS LEFT: W / S gas / brake · A / D steer · Space wings · F fire · Left Shift powerslide · E look back · R drop",
+  "KEYS RIGHT: arrows drive · Right Shift wings · . fire · / powerslide · , look back · ; drop",
+  "MANUAL GEARBOX: right stick (GameCube: C-stick) or d-pad up / down · KEYS LEFT: Q / Z · KEYS RIGHT: ' / L",
 ];
 
 /** Right stick (GameCube C-stick) flicks shift a manual box: past FLICK is a press, back under REARM re-arms it. */

@@ -1,6 +1,7 @@
 // The battle arenas (docs/arenas.md has the design notes and flow sketches): Rush 2049's eight battle arenas,
 // redesigned for wings and 2-4 players from the modular kit (kit.ts) and themed set pieces (props.ts). Each has 8
 // spawns, all 8 weapons and the three power-ups on spots (the repair somewhere hard, often by air).
+import { RESPAWNS } from "./respawns.ts";
 import { STATUE, TREE } from "./models/downtown.ts";
 import * as dm from "../dmath.ts";
 import { Mat, boostPad, profile, type ArenaDef, type Prim } from "../arena.ts";
@@ -2158,13 +2159,11 @@ function roadkill(): ArenaDef {
       { p: [-46, 11.2, -50], kind: "rocket" },
       { p: [-40, 1.2, 40], kind: "sonic" },
       { p: [113, 1.2, 0], kind: "plasma" },
-      { p: [74, 1.2, -24], kind: "gatling" },
       { p: [43, 1.2, -43], kind: "grenade" },
       { p: [0, 1.2, 18], kind: "mine" },
       { p: [86, 1.2, 86], kind: "ram" },
-      // the biggest arena by half again: two more common weapons for its south-west and west streets
+      // (the south street, not the east one: that side has the plasma, the grenades, the missile and the ram)
       { p: [-30, 1.2, -100], kind: "gatling" },
-      { p: [-84, 1.2, 22], kind: "mine" },
     ],
     powerSpots: [
       [18, 19.3, 56],
@@ -2172,6 +2171,7 @@ function roadkill(): ArenaDef {
       [53, 1.2, 52],
       [-85, 1.2, 85],
       [91, 1.2, -90],
+      [-84, 1.2, 22],
     ],
     powers: ["repair", "shield", "invis"],
     theme: "roadkill",
@@ -2664,3 +2664,4 @@ export const BATTLE_ARENAS: Record<string, ArenaDef> = {
   dungeon: dungeon(),
   hirise: hirise(),
 };
+for (const def of Object.values(BATTLE_ARENAS)) def.respawns = RESPAWNS[def.name];

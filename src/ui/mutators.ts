@@ -24,6 +24,8 @@ export interface Cond {
   rule: string;
   is?: unknown;
   not?: unknown;
+  /** What to say about a rule this keeps out of play. */
+  why?: string;
 }
 
 /** A rule as the schema describes it (one per id; sets and per-player values not yet split). */
@@ -39,7 +41,7 @@ export interface SchemaEntry {
   unit?: string;
   choices?: Choice[];
   desc: string;
-  needs?: Cond;
+  needs?: Cond[];
   conflicts?: { when?: unknown[]; rule: string; is: unknown; unless?: Cond; why: string }[];
 }
 
@@ -117,7 +119,7 @@ function choicesOf(raw: unknown): Choice[] | undefined {
  * unreadable is skipped. Field names: id | key | param, name | label | title, group | category, type (bool | boolean
  * | toggle | number | int | float | range | choice | enum | select | set | perPlayer), default | def | value, min,
  * max, step, unit, choices | options | values (strings or { value | id, name | label, desc }), desc | description,
- * needs { rule, is | not }, conflicts [{ when?, rule, is, unless?, why }].
+ * needs { rule, is | not, why? } (or a list), conflicts [{ when?, rule, is, unless?, why }].
  */
 export function normalizeSchema(raw: unknown): SchemaEntry[] {
   const list = findList(raw, ["RULE_DEFS", "RULES", "MUTATORS", "rules", "mutators", "schema", "default"]);
@@ -141,7 +143,7 @@ export function normalizeSchema(raw: unknown): SchemaEntry[] {
       name,
       group,
       desc: str(o.desc) ?? str(o.description) ?? "",
-      needs: obj(o.needs) && str(obj(o.needs)!.rule) ? (o.needs as Cond) : undefined,
+      needs: [o.needs ?? []].flat().filter((c) => str(obj(c)?.rule)) as Cond[],
       conflicts: Array.isArray(o.conflicts) ? (o.conflicts as SchemaEntry["conflicts"]) : undefined,
     };
     const t = (str(o.type) ?? "").toLowerCase();
@@ -443,7 +445,7 @@ export class Book {
           name: c.name,
           type: "bool",
           def: (s.def as string[]).includes(c.value),
-          desc: c.desc ?? s.desc,
+          desc: [c.desc, s.desc].filter(Boolean).join(" "),
           get: () => (top.get() as string[]).includes(c.value),
           set: (v) => {
             const cur = top.get() as string[];
@@ -488,6 +490,11 @@ export class Book {
       });
   }
 
+  /** How many rules there are (a weapon's switch or a seat's handicap is not a rule of its own). */
+  rules(group?: string): number {
+    return new Set(this.entries.filter((e) => !group || e.group === group).map((e) => e.parent ?? e.id)).size;
+  }
+
   /** A rule's whole value (sets / per-seat values as arrays). */
   value(id: string): unknown {
     return this.tops.get(id)?.get();
@@ -503,14 +510,24 @@ export class Book {
   /** Whether an entry matters with the current rules (its rule's `needs`). */
   active(e: RuleEntry): boolean {
     const s = this.tops.get(e.parent ?? e.id)?.schema;
-    return !s?.needs || this.holds(s.needs);
+    return this.inPlay(s);
+  }
+
+  /** Why an entry is out of play, when there is something better to say than that it is ("" otherwise). */
+  whyOff(e: RuleEntry): string {
+    const s = this.tops.get(e.parent ?? e.id)?.schema;
+    return (s?.needs ?? []).find((c) => !this.holds(c) && c.why)?.why ?? "";
+  }
+
+  private inPlay(s?: SchemaEntry): boolean {
+    return (s?.needs ?? []).every((c) => this.holds(c));
   }
 
   /** Combinations that can't run: the schema's conflicts that hold now. */
   problems(): { rule: string; other: string; why: string }[] {
     const out: { rule: string; other: string; why: string }[] = [];
     for (const s of this.schema)
-      for (const c of s.conflicts ?? []) {
+      for (const c of this.inPlay(s) ? (s.conflicts ?? []) : []) {
         if (c.when && !c.when.some((w) => sameSet(w, this.value(s.id)))) continue;
         if (!sameSet(this.value(c.rule), c.is)) continue;
         if (c.unless && this.holds(c.unless)) continue;

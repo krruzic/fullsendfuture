@@ -101,7 +101,7 @@ export function rulesTests(test: Test, ok: Ok, eq: Eq): void {
           d.options?.some((o) => o.value === d.default),
           `${d.id}: default among options`,
         );
-      for (const c of [...(d.conflicts ?? []), ...(d.needs ? [d.needs] : [])])
+      for (const c of [...(d.conflicts ?? []), ...[d.needs ?? []].flat()])
         ok(
           RULE_DEFS.some((o) => o.id === c.rule),
           `${d.id}: refers to ${c.rule}`,

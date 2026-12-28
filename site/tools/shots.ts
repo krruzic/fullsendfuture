@@ -3,15 +3,15 @@
 // rendered at twice the size it is shown on the page (deviceScaleFactor 2, the renderer's DPR cap lifted for the
 // capture: ULTRA) and stepped at 60 fps on Playwright's virtual clock, so the sim, the cameras, the effects AND the HUD
 // (which animates on the page's clock) all move exactly 1/60 s a frame. Frames are lossless PNGs; each clip is
-// encoded twice (AV1 10-bit in MP4 for browsers that have it, H.264 as the fallback; one GOP per loop, faststart) with
-// a WebP poster of its first frame; index.html's <source> codecs strings are stamped from the files.
+// encoded once, H.264 Main at 30 fps at about the size it is shown (see MB), with a WebP poster of its first frame; the
+// hero also upright for phones (hero.tall).
 //   hero     the centrepiece: four players in split screen at the Stadium (random spawn weapons, double ammo). P1 is
 //            put on the bunker's south ramp at speed and drives over the roof's crown, wings out, through the scoreboard hoop; the
 //            rest is the CPUs' own fight. Several seeds / start times are simulated first (no frames) and the window
-//            with the most going on (rockets, mines going off, rams, kills) is the one filmed. -> hero.av1.mp4, hero.mp4,
+//            with the most going on (rockets, mines going off, rams, kills) is the one filmed. -> hero.mp4,
 //            hero.webp (poster)
 //   wings    one view, chase camera: Downtown's roof boost ramp over Union Square, then the hoop run by daylight, cut
-//            together -> wings.av1.mp4, wings.mp4, wings.webp (the beats alike)
+//            together -> wings.mp4, wings.webp (the beats alike)
 //   weapons  ROCKET ARENA, one view behind a CPU: the window of a few arenas / seeds where it fires and hits most and
 //            wrecks someone mid-window (the fireball) -> weapons.mp4
 //   rules    a few presets cut together (their rules are on the HUD) -> rules.mp4
@@ -31,7 +31,7 @@
 import { type Browser, type Page } from "playwright-core";
 import { captureUrl, launchBrowser } from "../../tools/lib/capture.ts";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** The capture server of this working tree (tools/lib/capture.ts), not the playtest server. */
@@ -350,81 +350,46 @@ function size(f: string): string {
 }
 
 /**
- * Clip budgets in MB (what the page downloads for one clip). The game's footage is dense (pixel crowds, detailed floors,
- * a fast camera at 60 fps): constant-quality encodes came out 10-30 MB a beat, so both codecs aim at a size instead,
- * spending the bits where they're needed (AV1 VBR, H.264 two-pass). Checked by eye on 100% stills (HUD text, dark
- * areas): site/tools/quality.py.
+ * Clip budgets in MB, and the width each is shown at (the hero about 1060 px on a 1920 screen, a beat 860). Several
+ * 1080p60 clips at 2.5-8 Mbit/s side by side made the page choppy (owner): one small file each now, for every screen.
  */
-const MB = { hero: 3.6, beat: 2.0 } as const;
+const MB = { hero: 1.6, beat: 1.1 } as const;
+const WIDE = { hero: 1280, beat: 960 } as const;
 
 /**
- * dir/f%04d.png -> name.av1.mp4 (SVT-AV1 10-bit 4:2:0, VBR: no banding in the dark skies) and name.mp4 (x264 High,
- * two-pass, film tuning, adaptive quantisation for the dark areas), scaled with lanczos to `w` (bt709, full chroma
- * interpolation; the hero comes down from its 2560 capture: supersampled), one GOP per loop (a keyframe at the loop
- * point), faststart; and the poster name.webp (the first frame, at the clip's size).
+ * dir/f%04d.png -> name.mp4: H.264 Main, level 3.1, 8-bit 4:2:0, 30 fps, a keyframe a second, the index at the front
+ * (faststart): what every phone's and computer's decoder chip takes. Two-pass, lanczos from the 2x frames.
  */
-function encode(dir: string, name: string, w: number, mb: number): void {
+function h264(dir: string, name: string, vf: string, mb: number): void {
   const n = readdirSync(dir).filter((f) => f.endsWith(".png")).length;
-  const kbps = Math.round((mb * 8000) / (n / FPS));
-  const scale = `scale=${w}:-2:flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv`;
-  const input = ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", `${dir}/f%04d.png`];
-  const tags = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
-  const tail = ["-movflags", "+faststart", "-an"];
-  execFileSync("ffmpeg", [
-    ...input,
-    ...["-vf", `${scale},format=yuv420p10le`, "-c:v", "libsvtav1", "-preset", "4"],
-    ...["-b:v", `${kbps}k`, "-g", String(n), "-svtav1-params", "tune=0:rc=1"],
-    ...tags,
-    ...tail,
-    `${IMG}/${name}.av1.mp4`,
-  ]);
-  const x264 = (pass: number, out: string[]) =>
+  const scale = `${vf}:flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv`;
+  const pass = (k: number, out: string[]) =>
     execFileSync("ffmpeg", [
-      ...input,
-      ...["-vf", `${scale},format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-tune", "film"],
-      ...["-b:v", `${kbps}k`, "-pass", String(pass), "-passlogfile", `${TMP}/x264-${name}`, "-profile:v", "high"],
-      ...["-x264-params", `keyint=${n}:aq-mode=3:aq-strength=0.9`],
-      ...tags,
+      ...["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", `${dir}/f%04d.png`],
+      ...["-vf", `${scale},fps=30,format=yuv420p`],
+      ...["-c:v", "libx264", "-preset", "slow", "-tune", "film", "-profile:v", "main", "-level", "3.1"],
+      ...["-b:v", `${Math.round((mb * 8000) / (n / FPS))}k`, "-maxrate", "5M", "-bufsize", "8M", "-g", "30"],
+      ...["-pass", String(k), "-passlogfile", `${TMP}/x264-${name}`],
+      ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"],
       ...out,
     ]);
-  x264(1, ["-an", "-f", "null", "-"]);
-  x264(2, [...tail, `${IMG}/${name}.mp4`]);
-  // the beats' posters only show until their loop has loaded: smaller
-  still(fname(dir, 0), `${IMG}/${name}.webp`, name === "hero" ? w : 1280, name === "hero" ? 60 : 70);
-  console.log(`  ${name}: av1 ${size(`${IMG}/${name}.av1.mp4`)}, h264 ${size(`${IMG}/${name}.mp4`)}`);
+  pass(1, ["-f", "null", "-"]);
+  pass(2, ["-movflags", "+faststart", `${IMG}/${name}.mp4`]);
+  console.log(`  ${name}: ${size(`${IMG}/${name}.mp4`)}`);
 }
 
-/** The codecs strings of the clips (from the files) into index.html's <source type="..."> attributes. */
-function stamp(): void {
-  const html = `${IMG}/../index.html`;
-  let page = readFileSync(html, "utf8");
-  page = page.replace(
-    /<source (src|data-src)="\/site\/img\/([\w.]+\.mp4)" type=(?:"[^"]*"|'[^']*')/g,
-    (all, attr: string, file: string) => {
-      if (!existsSync(`${IMG}/${file}`)) return all;
-      const info = Object.fromEntries(
-        execFileSync("ffprobe", [
-          ...["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,profile,level,pix_fmt"],
-          ...["-of", "default=nw=1", `${IMG}/${file}`],
-        ])
-          .toString()
-          .trim()
-          .split("\n")
-          .map((l) => l.split("=")),
-      );
-      const [codec, profile, level, pix] = [info.codec_name, info.profile, info.level, info.pix_fmt];
-      const lv = Number(level);
-      const codecs =
-        codec === "av1"
-          ? `av01.${profile === "Main" ? 0 : 1}.${String(lv).padStart(2, "0")}M.${pix.includes("10") ? 10 : "08"}`
-          : `avc1.${profile === "High" ? "64" : "4d"}00${lv.toString(16).padStart(2, "0")}`;
-      return `<source ${attr}="/site/img/${file}" type='video/mp4; codecs="${codecs}"'`;
-    },
-  );
-  writeFileSync(html, page);
+/** A clip's file and its poster (the first frame); the hero also upright for phones. */
+function encode(dir: string, name: string): void {
+  const kind = name === "hero" ? "hero" : "beat";
+  h264(dir, name, `scale=${WIDE[kind]}:-2`, MB[kind]);
+  still(fname(dir, 0), `${IMG}/${name}.webp`, kind === "hero" ? 1920 : 1280, kind === "hero" ? 60 : 70);
+  if (kind !== "hero") return;
+  // the left half of the split: two whole views, one over the other
+  h264(dir, "hero.tall", "crop=iw/2:ih:0:0,scale=720:-2", MB.beat);
+  still(fname(dir, 0), `${IMG}/hero.tall.webp`, 900, 60, "crop=iw/2:ih:0:0,");
 }
 
-function still(src: string, out: string, w: number, q = 78): void {
+function still(src: string, out: string, w: number, q = 78, crop = ""): void {
   execFileSync("ffmpeg", [
     "-y",
     "-loglevel",
@@ -432,7 +397,7 @@ function still(src: string, out: string, w: number, q = 78): void {
     "-i",
     src,
     "-vf",
-    `scale=${w}:-2:flags=lanczos`,
+    `${crop}scale=${w}:-2:flags=lanczos`,
     "-quality",
     String(q),
     out,
@@ -508,9 +473,8 @@ async function hoopClip(
 // --encode: no capture, the clips' frames already in --tmp encoded again (after changing MB or the settings)
 if (process.argv.includes("--encode")) {
   for (const c of ["hero", "wings", "weapons", "rules", "couch"].filter((c) => ONLY.includes(c)))
-    encode(`${TMP}/${c}`, c, 1920, c === "hero" ? MB.hero : MB.beat);
+    encode(`${TMP}/${c}`, c);
   await browser.close();
-  stamp();
   process.exit(0);
 }
 
@@ -542,7 +506,7 @@ if (ONLY.includes("hero")) {
     0,
     ["", "rocket", "mine", "ram"],
   );
-  encode(dir, "hero", 1920, MB.hero);
+  encode(dir, "hero");
 }
 
 /** Cuts filmed one by one into one clip's frames. */
@@ -590,7 +554,7 @@ if (ONLY.includes("wings")) {
     3.6,
     0,
   );
-  encode(join("wings", [flight, hoop]), "wings", 1920, MB.beat);
+  encode(join("wings", [flight, hoop]), "wings");
 }
 
 if (ONLY.includes("weapons")) {
@@ -631,7 +595,7 @@ if (ONLY.includes("weapons")) {
   await lead(page, best.at);
   const dir = await film(page, "weapons", 4.5);
   await page.close();
-  encode(dir, "weapons", 1920, MB.beat);
+  encode(dir, "weapons");
 }
 
 if (ONLY.includes("rules")) {
@@ -670,7 +634,7 @@ if (ONLY.includes("rules")) {
     await page.close();
   }
   const dir = join("rules", parts);
-  encode(dir, "rules", 1920, MB.beat);
+  encode(dir, "rules");
 }
 
 if (ONLY.includes("couch")) {
@@ -730,7 +694,7 @@ if (ONLY.includes("couch")) {
   await lead(page, best.at);
   const dir = await film(page, "couch", 4);
   await page.close();
-  encode(dir, "couch", 1920, MB.beat);
+  encode(dir, "couch");
 }
 
 if (ONLY.includes("arenas")) {
@@ -884,7 +848,6 @@ if (ONLY.includes("art")) {
 }
 
 await browser.close();
-stamp();
 if (errors.length) console.log("page errors:\n" + [...new Set(errors)].join("\n"));
 const total = readdirSync(IMG).reduce((s, f) => s + statSync(`${IMG}/${f}`).size, 0);
 console.log(`site/img: ${(total / 1024 / 1024).toFixed(2)} MB`);

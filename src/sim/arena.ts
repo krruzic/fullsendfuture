@@ -162,6 +162,8 @@ export interface ArenaDef {
   name: string;
   prims: Prim[];
   spawns: { p: [number, number, number]; yaw: number }[];
+  /** More places to come back at after a wreck (src/sim/arenas/respawns.ts); a match starts on `spawns` only. */
+  respawns?: { p: [number, number, number]; yaw: number }[];
   weapons: { p: [number, number, number]; kind: WeaponKind }[];
   powerSpots: [number, number, number][];
   /** How far (m) a power-up on that spot reaches, by spot; none: tuning rules.pickupRadius (the Stadium's hoop: its whole

@@ -148,6 +148,47 @@ const PAUSE_R = 4;
 export const TOP_BAND = 0.17;
 export const STICK_TOP = 0.3;
 
+/** The on-screen controls as circles, for whatever is drawn round them. */
+export function touchDiscs(p: TouchPlan): { x: number; y: number; r: number }[] {
+  return [...p.buttons, { x: p.stick.cx, y: p.stick.cy, r: p.stick.radius }];
+}
+
+/**
+ * How far along the way from (cx, cy) to (x, y) (a share, 1: all of it) a mark `m` wide each way, reaching `tail`
+ * back toward the centre, can go and stay clear of the discs.
+ */
+export function clearOf(
+  cx: number,
+  cy: number,
+  x: number,
+  y: number,
+  m: number,
+  tail: number,
+  discs: readonly { x: number; y: number; r: number }[],
+): number {
+  const dx = x - cx,
+    dy = y - cy;
+  const l = Math.hypot(dx, dy);
+  let at = l;
+  // (each step back may run into another disc further in)
+  for (let pass = 0; pass <= discs.length; pass++) {
+    let next = at;
+    for (const d of discs) {
+      const px = d.x - cx,
+        py = d.y - cy;
+      const along = (px * dx + py * dy) / l;
+      const off = Math.abs(px * dy - py * dx) / l;
+      const R = d.r + m;
+      if (off >= R) continue;
+      const half = Math.sqrt(R * R - off * off);
+      if (at > along - half && at - tail < along + half) next = Math.min(next, along - half);
+    }
+    if (next === at) break;
+    at = next;
+  }
+  return Math.max(0, at) / l;
+}
+
 /** px per mm: phones ~5.5 CSS px, tablets ~4.8 (there is no API for the real size). */
 export function pxPerMm(w: number, h: number): number {
   return Math.min(w, h) < 520 ? 5.5 : 4.8;

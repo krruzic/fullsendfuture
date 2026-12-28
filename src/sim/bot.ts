@@ -24,6 +24,8 @@
 //   rules    (src/sim/mutators.ts) Tag: IT runs, the rest chase IT; Juggernaut: everyone hunts it; hot potato: the
 //            carrier hunts, the others keep away from it; King of the Hill: go to the zone and fight in it; lava:
 //            get to high ground before it rises; the ring: stay inside; rams (EVERYONE'S A RAM): hunt harder;
+//            Gun Game: nothing to fetch, so it hunts with any weapon; on the mine rung it runs past and away, dropping
+//            mines across the line of whoever follows;
 //            ghost cars: sense the invisible ones close by
 import * as dm from "./dmath.ts";
 import { Mulberry32 } from "@kindling/core";
@@ -832,7 +834,9 @@ export class Bot {
       else this.routeUntil = w.time + 1.6 + this.rng.next();
       const ram = car.weapon === "ram" || w.live.ramAll;
       const chase = prey >= 0 || M.bomb?.car === car.id;
-      const eager = chase ? 0.2 : ram ? 0.4 : car.weapon === "pea" ? 2.2 : car.weapon === "mine" ? 3 : 0.55;
+      // (Gun Game: there is nothing better to go and fetch, whatever it holds)
+      const poor = w.match.gun ? 0.55 : car.weapon === "pea" ? 2.2 : car.weapon === "mine" ? 3 : 0.55;
+      const eager = chase ? 0.2 : ram ? 0.4 : poor;
       // no field yet (one new field a tick across all bots): straight-line guess, steered directly
       const d = node >= 0 ? pathTo(node) : Infinity;
       const shy = nearest.o.id === this.shun && w.time < this.shunUntil && !chase ? 3 : 1;
@@ -1138,7 +1142,10 @@ export class Bot {
   private turnOrLeave(w: World, car: Car, o: Car, p: V3): V3 | null {
     const b = car.body;
     const v = len(b.vel);
+    // (Gun Game's mine rung: never turn to face it, let it give chase over the mines)
+    const lure = !!w.match.gun && car.weapon === "mine";
     if (
+      !lure &&
       this.commits(w, car, o) &&
       wheelsDown(b) >= 3 &&
       !this.edge &&
@@ -1196,7 +1203,7 @@ export class Bot {
     if (want) this.aimedAt = w.time;
     this.seenT = want ? this.seenT + w.dt : 0;
     // (one plasma bolt wrecks a car: it takes a steadier aim, but on HARD)
-    const react = (0.42 - this.skill * 0.42) * (car.weapon === "plasma" ? 3.5 : 1);
+    const react = (0.42 - this.skill * 0.42) * (car.weapon !== "plasma" ? 1 : w.match.gun ? 1.5 : 3.5);
     const warm = w.time - this.firedAt < 1.5 && car.weapon !== "plasma" ? 0.4 : 1;
     cmd.fire = want && !this.lapse && this.seenT > react * warm;
     if (cmd.fire) this.firedAt = w.time;

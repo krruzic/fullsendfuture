@@ -696,7 +696,7 @@ async function flow(browser: Browser, d: Device) {
   await scrollTo(page, ".setup .cardbox .rl .r:last-child");
   await shot(page, d, "18-match-card-scrolled", 400);
   await scrollTo(page, ".setup .cardbox .rl .r.muts");
-  await tap(page, ".setup .cardbox .rl .r", "Mutators", [0.3, 0.5]);
+  await tap(page, ".setup .cardbox .rl .r", "Rulebook", [0.3, 0.5]);
   await sleep(400);
   check(await ev<boolean>(page, "fe.screens.setup.rulebook.open"), `${d.name}: the rulebook opens by a tap`);
   await shot(page, d, "19-rulebook-presets");

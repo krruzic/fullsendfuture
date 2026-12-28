@@ -20,7 +20,8 @@
     <link rel="icon" type="image/png" href="/site/img/favicon.png" sizes="64x64" />
     <link rel="apple-touch-icon" href="/site/img/touch-icon.png" />
     <link rel="preload" href="/site/fonts/BigShouldersDisplay.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/site/img/hero.webp" as="image" fetchpriority="high" />
+    <link rel="preload" href="/site/img/hero.webp" as="image" fetchpriority="high" media="(min-width: 761px)" />
+    <link rel="preload" href="/site/img/hero.tall.webp" as="image" fetchpriority="high" media="(max-width: 760px)" />
     <link rel="stylesheet" href="/site/site.css" />
   </head>
   <body>
@@ -43,11 +44,12 @@
           <p class="phone">On a phone? Tap PLAY and turn it sideways: one thumb drives, the other flies and fires. A friend's room code gets you into their battle.</p>
         </div>
         <figure class="feed">
-          <video autoplay muted loop playsinline preload="auto" poster="/site/img/hero.webp" width="1920" height="1080">
-            <source src="/site/img/hero.av1.mp4" type='video/mp4; codecs="av01.0.09M.10"' />
-            <source src="/site/img/hero.mp4" type='video/mp4; codecs="avc1.640032"' />
-          </video>
-          <figcaption><b>LIVE</b>STADIUM · FOUR-WAY SPLIT</figcaption>
+          <div class="clip" data-clip="hero">
+            <picture><source media="(max-width: 760px)" srcset="/site/img/hero.tall.webp" /><img src="/site/img/hero.webp" alt="" width="1920" height="1080" fetchpriority="high" /></picture>
+            <video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-label="Four players in split screen at the Stadium, one flying through the hoop"></video>
+            <button type="button" aria-label="Play the clip" hidden></button>
+          </div>
+          <figcaption><b>LIVE</b>STADIUM · SPLIT SCREEN</figcaption>
         </figure>
       </section>
 
@@ -65,7 +67,7 @@
         <li><b>4</b><span>drivers, one screen</span></li>
         <li><b>9</b><span>arenas</span></li>
         <li><b>9</b><span>weapons</span></li>
-        <li><b>53</b><span>rules to break</span></li>
+        <li><b>57</b><span>rules to break</span></li>
       </ul>
 
       <section class="beats">
@@ -75,10 +77,11 @@
             <h2>Wings</h2>
             <p>Hit a ramp, pop the wings, thread the hoop. Or the wall.</p>
           </div>
-          <video muted loop playsinline preload="none" poster="/site/img/wings.webp" data-lazy width="1920" height="1080" aria-label="A car gliding over Union Square with its wings out, then one through the Stadium's hoop">
-            <source data-src="/site/img/wings.av1.mp4" type='video/mp4; codecs="av01.0.09M.10"' />
-            <source data-src="/site/img/wings.mp4" type='video/mp4; codecs="avc1.640032"' />
-          </video>
+          <div class="clip" data-clip="wings">
+            <img src="/site/img/wings.webp" alt="" width="1280" height="720" loading="lazy" />
+            <video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-label="A car gliding over Union Square with its wings out, then one through the Stadium's hoop"></video>
+            <button type="button" aria-label="Play the clip" hidden></button>
+          </div>
         </article>
         <article class="beat" style="--acc: #b6f000">
           <div class="say">
@@ -86,10 +89,11 @@
             <h2>Rockets. Mines. A ram.</h2>
             <p>Nine weapons, all of them rude.</p>
           </div>
-          <video muted loop playsinline preload="none" poster="/site/img/weapons.webp" data-lazy width="1920" height="1080" aria-label="A police car chasing an ice-cream van through Downtown with rockets, ending in a fireball">
-            <source data-src="/site/img/weapons.av1.mp4" type='video/mp4; codecs="av01.0.09M.10"' />
-            <source data-src="/site/img/weapons.mp4" type='video/mp4; codecs="avc1.640032"' />
-          </video>
+          <div class="clip" data-clip="weapons">
+            <img src="/site/img/weapons.webp" alt="" width="1280" height="720" loading="lazy" />
+            <video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-label="A police car chasing an ice-cream van through Downtown with rockets, ending in a fireball"></video>
+            <button type="button" aria-label="Play the clip" hidden></button>
+          </div>
         </article>
         <article class="beat" style="--acc: #7ccbff">
           <div class="say">
@@ -97,10 +101,11 @@
             <h2>Rule roulette</h2>
             <p>Moon gravity, giant cars, the floor is lava. Spin it.</p>
           </div>
-          <video muted loop playsinline preload="none" poster="/site/img/rules.webp" data-lazy width="1920" height="1080" aria-label="Giant cars, moon gravity, lava and tiny cars, one after another">
-            <source data-src="/site/img/rules.av1.mp4" type='video/mp4; codecs="av01.0.09M.10"' />
-            <source data-src="/site/img/rules.mp4" type='video/mp4; codecs="avc1.640032"' />
-          </video>
+          <div class="clip" data-clip="rules">
+            <img src="/site/img/rules.webp" alt="" width="1280" height="720" loading="lazy" />
+            <video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-label="Giant cars, moon gravity, lava and tiny cars, one after another"></video>
+            <button type="button" aria-label="Play the clip" hidden></button>
+          </div>
         </article>
         <article class="beat" style="--acc: #ff5fa2">
           <div class="say">
@@ -108,10 +113,11 @@
             <h2>Couch or online</h2>
             <p>Split screen on one TV, or send your mates a room code. Phones play too: one stick, two buttons.</p>
           </div>
-          <video muted loop playsinline preload="none" poster="/site/img/couch.webp" data-lazy width="1920" height="1080" aria-label="Two team-mates in split screen on the Plaza">
-            <source data-src="/site/img/couch.av1.mp4" type='video/mp4; codecs="av01.0.09M.10"' />
-            <source data-src="/site/img/couch.mp4" type='video/mp4; codecs="avc1.640032"' />
-          </video>
+          <div class="clip" data-clip="couch">
+            <img src="/site/img/couch.webp" alt="" width="1280" height="720" loading="lazy" />
+            <video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-label="Two team-mates in split screen on the Plaza"></video>
+            <button type="button" aria-label="Play the clip" hidden></button>
+          </div>
         </article>
       </section>
 
@@ -142,22 +148,140 @@
     <footer>
       <a href="https://couchbox.games">couchbox.games</a><span>games for the couch</span>
     </footer>
+    <a class="play dock" href="/play" inert><b>PLAY</b><i>FREE · IN YOUR BROWSER</i></a>
     <script>
-      // The beats' loops load and play only once they are near the screen, and pause when they leave it.
-      const seen = new IntersectionObserver(
-        (es) =>
-          es.forEach(({ target: v, isIntersecting: on }) => {
-            if (on && !v.dataset.on) {
-              v.dataset.on = 1;
-              v.querySelectorAll("source").forEach((s) => (s.src = s.dataset.src));
-              v.load();
-            }
-            if (on) v.play().catch(() => {});
-            else if (v.dataset.on) v.pause();
-          }),
-        { rootMargin: "300px 0px" },
-      );
-      document.querySelectorAll("video[data-lazy]").forEach((v) => seen.observe(v));
+      // The clips. Each has its poster under the video, which only shows while it really plays. At most two play at once,
+      // one on a phone or tablet: those most in view, nearest the middle of the screen, or under the mouse. The rest are
+      // stopped on their posters, and all but the last one played also give their decoder back. Where the browser won't
+      // start a clip by itself (autoplay off, battery saver, reduced motion) a play button shows on it.
+      (() => {
+        const touch = matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)");
+        const tall = matchMedia("(max-width: 760px)");
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
+        const clips = [...document.querySelectorAll(".clip")].map((el) => ({
+          el,
+          name: el.dataset.clip,
+          v: el.querySelector("video"),
+          tap: el.querySelector("button"),
+          seen: 0,
+          want: false,
+          asked: false,
+          file: "",
+        }));
+        // (each file's content version, filled in by the build, site/vite.ts: cached for good, so a clip comes back at once)
+        const V = {};
+        const most = () => (touch.matches ? 1 : 2);
+        let hover = null;
+        let timer = 0;
+        const recent = [];
+
+        const load = (c) => {
+          const file = c.name === "hero" && tall.matches ? "hero.tall.mp4" : `${c.name}.mp4`;
+          if (c.file === file) return;
+          c.file = file;
+          const s = document.createElement("source");
+          s.type = 'video/mp4; codecs="avc1.4d001f"';
+          s.src = `/site/img/${file}${V[file] ? `?v=${V[file]}` : ""}`;
+          c.v.replaceChildren(s);
+          c.v.load();
+        };
+        const unload = (c) => {
+          if (!c.file) return;
+          c.file = "";
+          c.v.replaceChildren();
+          c.v.load();
+        };
+        const start = (c, byHand) => {
+          if (still.matches && !byHand && !c.asked) return void (c.tap.hidden = false);
+          c.asked ||= byHand;
+          c.tap.hidden = true;
+          c.v.muted = true;
+          load(c);
+          recent.splice(0, recent.length, c, ...recent.filter((o) => o !== c));
+          recent.splice(most() + 1).forEach(unload);
+          // (a stop or a new file while it was starting is an AbortError: ours, not a refusal)
+          c.v.play()?.catch((e) => {
+            if (c.want && e.name === "NotAllowedError") c.tap.hidden = false;
+          });
+          // neither refused nor running: say so with the button
+          clearTimeout(c.slow);
+          c.slow = setTimeout(() => {
+            if (c.want && c.v.paused) c.tap.hidden = false;
+          }, 3000);
+        };
+        const stop = (c) => {
+          clearTimeout(c.slow);
+          c.v.pause();
+          c.tap.hidden = true;
+          c.el.classList.remove("on");
+        };
+        const choose = () => {
+          timer = 0;
+          const mid = (c) => {
+            const b = c.el.getBoundingClientRect();
+            return Math.abs(b.top + b.height / 2 - innerHeight / 2);
+          };
+          const rank = (c) => (c === hover ? 2 : 0) + Math.round(c.seen * 5) / 5;
+          const on = clips
+            .filter((c) => c.seen >= 0.35 && !document.hidden)
+            .sort((a, b) => rank(b) - rank(a) || mid(a) - mid(b))
+            .slice(0, most());
+          clips.filter((c) => c.want && !on.includes(c)).forEach((c) => ((c.want = false), stop(c)));
+          on.filter((c) => !c.want).forEach((c) => ((c.want = true), start(c, false)));
+        };
+
+        for (const c of clips) {
+          c.v.removeAttribute("autoplay");
+          // (a frame is up once the clock moves; "playing" alone comes before the first picture on some phones)
+          c.v.addEventListener("timeupdate", () => {
+            if (!c.want || c.v.paused || !c.v.currentTime) return;
+            c.el.classList.add("on");
+            c.tap.hidden = true;
+          });
+          // (stopped by the phone, not by us: a call, the battery saver)
+          c.v.addEventListener("pause", () => {
+            if (!c.want || document.hidden) return;
+            c.el.classList.remove("on");
+            c.tap.hidden = false;
+          });
+          c.el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && ((hover = c), soon()));
+          c.el.addEventListener("pointerleave", () => hover === c && (hover = null));
+          c.tap.addEventListener("click", () => ((c.want = true), start(c, true)));
+        }
+
+        const soon = () => {
+          timer ||= setTimeout(choose, 120);
+        };
+        const eye = new IntersectionObserver(
+          (es) => {
+            for (const e of es) clips.find((c) => c.el === e.target).seen = e.intersectionRatio;
+            soon();
+          },
+          { threshold: [0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1] },
+        );
+        // (in the middle of a long scroll too: which two are nearest the middle changes with no threshold crossed)
+        addEventListener("scroll", () => (timer ||= setTimeout(choose, 120)), { passive: true });
+        const again = () => {
+          clips.forEach((c) => ((c.want = false), stop(c)));
+          soon();
+        };
+        document.addEventListener("visibilitychange", again);
+        addEventListener("pageshow", (e) => e.persisted && again());
+        touch.addEventListener("change", again);
+        tall.addEventListener("change", again);
+
+        clips.forEach((c) => eye.observe(c.el));
+        // phones: PLAY stays at the bottom of the screen while neither of the page's own is on it
+        const dock = document.querySelector(".dock");
+        const plays = new Map();
+        const near = new IntersectionObserver((es) => {
+          for (const e of es) plays.set(e.target, e.isIntersecting);
+          const up = ![...plays.values()].some(Boolean);
+          dock.classList.toggle("up", up);
+          dock.inert = !up;
+        });
+        document.querySelectorAll(".play:not(.dock)").forEach((p) => near.observe(p));
+      })();
     </script>
   </body>
 </html>

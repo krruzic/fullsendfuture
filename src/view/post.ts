@@ -93,6 +93,9 @@ uniform vec4 accentA; uniform vec4 accentB; // the arena's own hues: direction i
 uniform vec4 views[4];
 uniform int nViews;
 uniform vec4 flash[4];
+uniform vec4 edge[4]; // a hazard's colour licking in from the view's edges
+uniform vec4 hotAt; // the same over one hot thing: where it is, how strong
+uniform vec3 heat; // shimmer over lava: its height, strength, the clock
 uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
 uniform float camFar[4];
 uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // colour + the most it hides; y0, 1 / h, density; sun dir + g; its colour
@@ -124,7 +127,25 @@ void main() {
     vec2 q = (vUv - views[i].xy) / views[i].zw;
     if (q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0) { vi = i; p = q; }
   }
-  vec4 src = texture2D(tScene, vUv);
+  vec2 at = vUv;
+  if (heat.y > 0.0) {
+    float zh = camP[vi].w * camFar[vi] / max(camFar[vi] - texture2D(tDepth, vUv).r * (camFar[vi] - camP[vi].w), 1e-4);
+    float y = camP[vi].y - heat.x + (camF[vi].y + camR[vi].y * (p.x * 2.0 - 1.0) + camU[vi].y * (p.y * 2.0 - 1.0)) * zh;
+    float k = heat.y * smoothstep(9.0, 0.5, y) * smoothstep(-1.5, 0.0, y) * smoothstep(8.0, 32.0, zh);
+    vec2 o = vec2(sin(p.y * 95.0 - heat.z * 9.0 + 2.0 * sin(p.x * 31.0 + heat.z * 2.3)), 0.6 * sin(p.x * 70.0 + p.y * 40.0 - heat.z * 7.0));
+    at = clamp(vUv + o * k * 0.0017 * views[vi].zw, views[vi].xy + 1e-3, views[vi].xy + views[vi].zw - 1e-3);
+  }
+  if (hotAt.w > 0.0) {
+    vec3 ray = camF[vi] + camR[vi] * (p.x * 2.0 - 1.0) + camU[vi] * (p.y * 2.0 - 1.0), to = hotAt.xyz - camP[vi].xyz;
+    float t = dot(to, ray) / dot(ray, ray);
+    vec3 q = ray * t - to;
+    float k = t > 0.5 ? hotAt.w * exp(-dot(q.xz, q.xz) * 5.0) * smoothstep(-0.3, 0.25, q.y) * smoothstep(1.7, 0.4, q.y) / t : 0.0;
+    if (k > 0.002) {
+      vec2 o = vec2(sin(q.y * 26.0 - heat.z * 13.0 + 3.0 * sin(q.x * 9.0 + q.z * 9.0)), 0.5 * sin(q.x * 21.0 + q.z * 17.0 - heat.z * 11.0));
+      at = clamp(at + o * k * 0.013 * views[vi].zw, views[vi].xy + 1e-3, views[vi].xy + views[vi].zw - 1e-3);
+    }
+  }
+  vec4 src = texture2D(tScene, at);
   // (a pixel that is not a number takes a neighbour's)
   for (int i = 0; i < 4 && bad(src.rgb); i++)
     src = texelFetch(tScene, ivec2(gl_FragCoord.xy) + ivec2(i < 2 ? 1 - 2 * i : 0, i < 2 ? 0 : 5 - 2 * i), 0);
@@ -132,7 +153,7 @@ void main() {
   // (src/view/carMask.ts)
   float car = 1.0 - clamp(src.a, 0.0, 1.0);
   float nr = camP[vi].w, fr = camFar[vi];
-  float z = nr * fr / max(fr - texture2D(tDepth, vUv).r * (fr - nr), 1e-4);
+  float z = nr * fr / max(fr - texture2D(tDepth, at).r * (fr - nr), 1e-4);
   if (airH.z > 0.0) {
     // the air: an exponential height haze between the eye and what is there, lit toward the sun / moon
     vec3 ray = camF[vi] + camR[vi] * (p.x * 2.0 - 1.0) + camU[vi] * (p.y * 2.0 - 1.0);
@@ -171,6 +192,11 @@ void main() {
   c = agxOut(c);
   // damage flash: a red rim
   c = mix(c, flash[vi].rgb, flash[vi].a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
+  if (edge[vi].a > 0.0) {
+    float along = abs(dv.x) > abs(dv.y) ? dv.y : dv.x + 1.7;
+    float lick = 0.5 + 0.28 * sin(along * 33.0 + heat.z * 4.1) + 0.22 * sin(along * 61.0 - heat.z * 6.7);
+    c = mix(c, edge[vi].rgb, edge[vi].a * smoothstep(0.4 - 0.1 * lick, 0.54, max(abs(dv.x), abs(dv.y))));
+  }
   // (half a step of noise: no bands in dark skies and haze)
   c += (h12(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -298,6 +324,9 @@ export class Post {
       accentB: { value: new THREE.Vector4(1, 0, 2, 1) },
       views: { value: four(() => new THREE.Vector4(0, 0, 1, 1)) },
       nViews: { value: 1 },
+      edge: { value: four(() => new THREE.Vector4()) },
+      hotAt: { value: new THREE.Vector4() },
+      heat: { value: new THREE.Vector3() },
       flash: { value: four(() => new THREE.Vector4(0.8, 0.05, 0.02, 0)) },
     };
     const px = () => ({ value: new THREE.Vector2() });

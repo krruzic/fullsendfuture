@@ -1729,7 +1729,7 @@ class Screens {
   update(w: World, now: number): void {
     const fl = now < this.flashUntil;
     this.u.uFlash.value = fl ? 0.6 * Math.max(0, Math.sin((this.flashUntil - now) * 9)) : 0;
-    const key = `${fl ? this.flashText : ""}|${w.cars.map((c) => c.score).join(",")}`;
+    const key = `${fl ? this.flashText : ""}|${w.cars.map((c) => w.mods.shown(c)).join(",")}`;
     if (key === this.key) return;
     this.key = key;
     const g = this.cv.getContext("2d")!;
@@ -1793,7 +1793,7 @@ class Screens {
         g.font = `800 50px ${BS}`;
         g.fillText(`P${i + 1}`, x, 150);
         g.font = `900 190px ${BS}`;
-        g.fillText(String(c.score), x, 272, cw - 40);
+        g.fillText(String(w.mods.shown(c)), x, 272, cw - 40);
       });
       g.fillStyle = "#f2efe8";
       g.fillRect(0, H - 62, W, 62);

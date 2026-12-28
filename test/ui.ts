@@ -239,7 +239,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     for (const id of ARENA_IDS) {
       ok(hex.test(ARENA_ACCENT[id] ?? ""), `${id}: accent`);
       ok(ARENA_INFO[id]?.name && ARENA_INFO[id].line, `${id}: name and line`);
-      ok(ARENA_INFO[id].facts.length >= 3, `${id}: facts`);
+      ok(ARENA_INFO[id].surface, `${id}: surface`);
     }
     eq(new Set(ARENA_IDS.map((id) => ARENA_ACCENT[id])).size, ARENA_IDS.length, "accents are distinct");
     eq(new Set(ARENA_IDS.map((id) => ARENA_INFO[id].n)).size, ARENA_IDS.length, "arena numbers are distinct");

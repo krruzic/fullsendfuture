@@ -6,7 +6,8 @@
 // Collision: a cone of rays from the pivot to the camera (radius = the near plane's rectangle + a margin) shortens
 // the boom; a wider "soft" cone starts pulling in early so the hard clamp rarely pops, and the boom lets out slowly.
 // A boom that would end up short is lifted (and swung) toward a clearer line; under a roof the camera stays below
-// it. Wrecked: a slow orbit pulled back and up round the wreck; respawn and look-back are clean cuts. Per car, the
+// it. Wrecked: a slow orbit pulled back and up round the wreck, then a flight to where the car comes back that ends in
+// its chase position as it appears (src/view/respawnCam.ts); look-back is a clean cut. Per car, the
 // boom scales with the car's size; per view, the field of view narrows so a very wide view (2 players stacked)
 // doesn't fisheye. Shake from hits / crashes / explosions on top.
 import * as THREE from "three";
@@ -15,6 +16,10 @@ import type { Car } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import type { Pose } from "./poses.ts";
 import { rnd } from "./rand.ts";
+import { arc, Route, settle, type CamShot, type Flight } from "./respawnCam.ts";
+import { newCarBody } from "../sim/car.ts";
+import { v3 } from "../sim/math.ts";
+import { destQuat, type Dest } from "../sim/respawn.ts";
 
 const TAU = Math.PI * 2;
 const D2R = Math.PI / 180;
@@ -54,8 +59,32 @@ class Spring {
 const UP = { x: 0, y: 1, z: 0 };
 const DOWN = { x: 0, y: -1, z: 0 };
 
+/** One wreck's trip to the respawn point. */
+interface Trip {
+  dest: Dest;
+  /** The chase camera as it will be when the car appears. */
+  end: CamShot;
+  /** World time the camera leaves the wreck. */
+  goAt: number;
+  route: Route | null;
+  /** The flight under way, and when it began. */
+  path: Flight | null;
+  from: number;
+  /** No way to fly: when the fade to black began. */
+  fadeAt: number | null;
+}
+
 export class ChaseCam {
   readonly cam: THREE.PerspectiveCamera;
+  /** Black over the view (0..1): a respawn point there is no way to fly to. */
+  fade = 0;
+  /** How far along the flight to the respawn point is (0: not flying). */
+  flying = 0;
+  /** Nothing may fly higher (scenery over the arena that the collision world doesn't have). */
+  ceil = Infinity;
+  private trip: Trip | null = null;
+  private ghost: ChaseCam | null = null;
+  private was = new THREE.Vector3();
   shake = 0;
   /** Last frame's boom: its full length, the length it has, the clear length (tools/camaudit.ts). */
   readonly boomInfo = { full: 0, now: 0, clear: 0 };
@@ -87,6 +116,101 @@ export class ChaseCam {
 
   reset(): void {
     this.init = false;
+    this.trip = null;
+    this.fade = this.flying = 0;
+  }
+
+  /** The chase camera's first frame behind this car at `d`. */
+  private arrival(car: Car, d: Dest, world: CollisionWorld): CamShot {
+    const g = (this.ghost ??= new ChaseCam(this.T));
+    g.cam.aspect = this.cam.aspect;
+    g.reset();
+    g.update({ ...car, alive: true, dest: null, body: newCarBody(car.T, d.pos, destQuat(d)) }, 1 / 60, false, world, 0);
+    return g.shot();
+  }
+
+  private shot(): CamShot {
+    const d = this.cam.getWorldDirection(new THREE.Vector3());
+    const p = this.cam.position;
+    return {
+      pos: v3(p.x, p.y, p.z),
+      yaw: Math.atan2(d.x, d.z),
+      pitch: Math.asin(clamp(d.y, -1, 1)),
+      fov: this.cam.fov,
+    };
+  }
+
+  /** Wrecked, with a place to come back at: true once the camera has left the wreck (and is placed). */
+  private fly(car: Car, dest: Dest, dt: number, world: CollisionWorld, time: number): boolean {
+    const C = this.T.camera;
+    const left = car.respawnAt - time;
+    let t = this.trip;
+    const plan = () => {
+      const here = this.shot();
+      const end = this.arrival(car, dest, world);
+      // (an arc from here now: there will be one when it leaves, no need to look for a way round)
+      const secs = Math.max(0.1, Math.min(left, C.flyMax));
+      const over = arc(world, here, v3(), end, secs, C.flyRise, this.ceil);
+      const reach = C.flyRoute * Math.max(0, left - C.flyHold);
+      return { end, route: over ? null : new Route(world, here.pos, end.pos, reach, this.ceil) };
+    };
+    if (!t) {
+      const goAt = time + Math.max(Math.min(C.flyHold, left * 0.25), left - C.flyMax);
+      t = this.trip = { dest, ...plan(), goAt, path: null, from: 0, fadeAt: null };
+    } else if (t.dest !== dest) {
+      // another place at the last moment: turn to it from where the camera is, or cut there
+      t.dest = dest;
+      if (!t.path) Object.assign(t, plan());
+      else {
+        t.end = this.arrival(car, dest, world);
+        const v = this.speed(dt);
+        const turn = left > 0.35 ? arc(world, this.shot(), v, t.end, left, C.flyRise, this.ceil) : null;
+        if (!turn) this.fade = 1;
+        t.path = turn ?? settle(world, t.end);
+        t.from = time;
+      }
+    }
+    if (time < t.goAt) {
+      t.route?.step(C.flyWork);
+      return false;
+    }
+    if (!t.path && t.fadeAt === null) {
+      const here = this.shot();
+      t.end = this.arrival(car, dest, world);
+      t.path =
+        arc(world, here, this.speed(dt), t.end, Math.max(0.1, left), C.flyRise, this.ceil) ??
+        t.route?.flight(here, t.end) ??
+        null;
+      if (t.path) t.from = time;
+      else t.fadeAt = time;
+    }
+    if (!t.path) {
+      const k = (time - t.fadeAt!) / C.flyFade;
+      this.fade = clamp(k, 0, 1);
+      if (k < 1 && left > 0.05) return false;
+      t.path = settle(world, t.end);
+      t.from = time;
+    }
+    const u = clamp((time - t.from) / Math.max(1e-3, car.respawnAt - t.from), 0, 1);
+    this.flying = Math.max(1e-3, u);
+    const s = t.path(u);
+    this.was.copy(this.cam.position);
+    const pos = this.cam.position.set(s.pos.x, s.pos.y, s.pos.z);
+    this.shake *= Math.exp(-C.shakeDecay * dt);
+    const c = Math.cos(s.pitch);
+    this.cam.up.set(0, 1, 0);
+    this.cam.lookAt(pos.x + Math.sin(s.yaw) * c, pos.y + Math.sin(s.pitch), pos.z + Math.cos(s.yaw) * c);
+    this.cam.fov = s.fov;
+    this.cam.near = C.near;
+    this.cam.updateProjectionMatrix();
+    return true;
+  }
+
+  /** The camera's own velocity over the last frame (m/s). */
+  private speed(dt: number) {
+    const v = this.v1.subVectors(this.cam.position, this.was).divideScalar(Math.max(dt, 1e-3));
+    if (v.length() > 120) v.set(0, 0, 0);
+    return v3(v.x, v.y, v.z);
   }
 
   /** `pose`: the car's render-frame pose (Poses.at); without one the car's latest tick is used. */
@@ -95,6 +219,17 @@ export class ChaseCam {
     const b = car.body;
     const p = pose ?? this.raw(car);
     const c = car.T.car;
+    this.fade = Math.max(0, this.fade - dt / (C.flyFade * 1.6));
+    if (car.alive || !car.dest) {
+      this.trip = null;
+      this.flying = 0;
+    } else if (this.init && this.fly(car, car.dest, dt, world, time)) {
+      this.wasAlive = false;
+      this.wasLook = lookBack;
+      this.last.copy(p.pos);
+      return;
+    }
+    this.was.copy(this.cam.position);
     // car size: boom height / length / pivot scale with how tall and long the car is (monster truck vs formula car)
     const groundToCom = -c.wheelY + c.suspRest * 0.6 + c.wheelRadius * this.T.wheels.tyreScale;
     const roof = groundToCom + c.height * 0.75;

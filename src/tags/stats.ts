@@ -56,6 +56,8 @@ export interface TagStats {
   /** By weapon kind ("crash" for collisions). */
   weapons: Record<string, WeaponStat>;
   best: BestMatch | null;
+  /** Gun Game: matches, wins and the highest rung finished on (1 up). */
+  gun: { matches: number; wins: number; rung: number };
   /** By the other tag's id. */
   vs: Record<string, VsStat>;
 }
@@ -78,6 +80,7 @@ export function emptyStats(): TagStats {
     arenas: {},
     weapons: {},
     best: null,
+    gun: { matches: 0, wins: 0, rung: 0 },
     vs: {},
   };
 }
@@ -186,6 +189,8 @@ export interface MatchEnd {
   cars: readonly { team: number; model: string; score: number }[];
   /** When it ended (ms since epoch). */
   at: number;
+  /** Gun Game: how many rungs the ladder had. */
+  gun?: number;
 }
 
 const add = (r: Record<string, number>, k: string, n = 1) => (r[k] = (r[k] ?? 0) + n);
@@ -221,6 +226,11 @@ export function foldMatch(
     S.deaths += L.deaths;
     S.suicides += L.suicides;
     S.score += car.score;
+    if (end.gun) {
+      S.gun.matches++;
+      if (won(i)) S.gun.wins++;
+      S.gun.rung = Math.max(S.gun.rung, Math.min(car.score + 1, end.gun));
+    }
     S.streak = Math.max(S.streak, L.best);
     S.air += L.air;
     S.glide += L.glide;

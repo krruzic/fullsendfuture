@@ -5,9 +5,9 @@
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
 // field with its huge number, name, line and facts; A confirms the stage, B goes back to the rundown. STEP 2, set the
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
-// WHEEL LOSS, WEAPONS and MUTATORS (both open the rulebook: every rule and mutator with presets,
+// WHEEL LOSS, RANDOM WEAPONS, WEAPONS and RULEBOOK (both open the rulebook: every rule and mutator with presets,
 // src/ui/screens/rulebook.ts), CPU CARS and their skill, then PICK CARS. The card's rule rows are the rulebook's own
-// entries. Left / right (or A) change a row, A opens WEAPONS and MUTATORS; the PICK CARS row, or Start / Enter from any
+// entries. Left / right (or A) change a row, A opens WEAPONS and RULEBOOK; the PICK CARS row, or Start / Enter from any
 // row, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
 // the row. An online guest only watches the host's setup: its prompts say so and nothing but leaving works.
 import type { FrontEnd } from "../frontend.ts";
@@ -19,6 +19,7 @@ import { ListMenu, type Item } from "../list.ts";
 import { formatValue, stepEntry, type Book } from "../mutators.ts";
 import type { Nav, Screen } from "../screen.ts";
 import { ARENA_IDS, ARENA_INFO, RANDOM, STAGE_IDS, stageNo } from "../setup.ts";
+import { arenaFacts } from "../arenaCard.ts";
 import { HintBar, type Hint } from "../hints.ts";
 import { SetupFlow } from "../setupFlow.ts";
 import { uiSound } from "../sfx.ts";
@@ -68,7 +69,7 @@ export class SetupScreen implements Screen {
       return [
         {
           label,
-          value: () => formatValue(e, e.get()),
+          value: () => (this.book.active(e) ? formatValue(e, e.get()) : this.book.whyOff(e) || "—"),
           toggle: e.type === "bool" ? () => !!e.get() : undefined,
           change: (dx: number) => {
             if (!stepEntry(e, dx)) return false;
@@ -93,6 +94,7 @@ export class SetupScreen implements Screen {
       ...rule("neg", "Negative points"),
       ...rule("teams", "Teams"),
       ...rule("wheels", "Wheel loss"),
+      ...rule("randomWeapons", "Random weapons"),
       {
         label: "Weapons",
         value: () => {
@@ -107,7 +109,7 @@ export class SetupScreen implements Screen {
         activate: () => this.rulebook.show(true, "WEAPONS"),
       },
       {
-        label: "Mutators",
+        label: "Rulebook",
         value: () => rulesSummary(this.book),
         activate: () => this.rulebook.show(true),
         cls: "muts",
@@ -177,7 +179,7 @@ export class SetupScreen implements Screen {
       (e) => {
         if (!fe.online.isGuest || (e.target as Element).closest(".bk")) return;
         e.stopPropagation();
-        fe.toast("THE HOST PICKS THE STAGE AND THE RULES");
+        fe.toast("THE HOST PICKS THE ARENA AND THE RULES");
       },
       true,
     );
@@ -243,14 +245,14 @@ export class SetupScreen implements Screen {
     const guest = this.fe.online.isGuest;
     this.el.classList.toggle("rules", rules);
     this.el.classList.toggle("stage", !rules);
-    this.fe.segment("SEG 02", rules ? "SET THE RULES" : "PICK THE STAGE");
+    this.fe.segment("SEG 02", rules ? "SET THE RULES" : "PICK THE ARENA");
     this.el.classList.toggle("guest", guest);
     this.sideK.textContent = rules
       ? "Step 1 / 2 · locked in"
       : guest
         ? "Step 1 / 2 · the host picks"
-        : "Step 1 / 2 · choose the venue";
-    this.sideT.textContent = rules ? "The stage" : "Pick the stage";
+        : "Step 1 / 2 · nine to choose from";
+    this.sideT.textContent = rules ? "The arena" : "Pick the arena";
     if (rules) this.menu.index = 0;
     this.goKey = "";
     this.venueTicker();
@@ -284,17 +286,6 @@ export class SetupScreen implements Screen {
       this.name.textContent = info.name;
       fitText(this.name, 150);
       this.line.textContent = info.line;
-      const def = BATTLE_ARENAS[id];
-      const facts: [string, string][] = [
-        ...info.facts,
-        ...(def
-          ? ([
-              ["PICKUPS", String(def.weapons.length + def.powerSpots.length)],
-              ["SPAWNS", String(def.spawns.length)],
-            ] as [string, string][])
-          : []),
-      ];
-      this.facts.replaceChildren(...facts.map(([k, v]) => h("div", "", h("i", "", k), h("b", "", v))));
       this.plan.replaceChildren(
         ...(random ? ARENA_IDS.map((_, k) => planEl(k, "var(--ink)")) : [planEl(i, "var(--ink)")]),
       );
@@ -303,6 +294,13 @@ export class SetupScreen implements Screen {
         void el.offsetWidth;
         el.classList.add("in");
       }
+    }
+    // (the hour is a rule: it can change while the arena stays)
+    const facts = arenaFacts(id, BATTLE_ARENAS[id], String(this.book.value("daytime") ?? "cycle"));
+    const fk = JSON.stringify(facts);
+    if (this.facts.dataset.key !== fk) {
+      this.facts.dataset.key = fk;
+      this.facts.replaceChildren(...facts.map(([k, v]) => h("div", "", h("i", "", k), h("b", "", v))));
     }
     this.menu.render();
   }
@@ -344,10 +342,10 @@ export class SetupScreen implements Screen {
 
   private venueTicker(): void {
     const rules = this.flow.step === "rules";
-    this.fe.ticker.set(rules ? "RULES" : "STAGE", [
+    this.fe.ticker.set(rules ? "RULES" : "ARENA", [
       ...(rules
-        ? ["Presets and every rule: under mutators", "Tonight's rules are saved for next time"]
-        : ["Nine stages on tonight's card", "The rules come next"]),
+        ? ["Presets and every last rule are in the rulebook", "Tonight's rules are saved for next time"]
+        : ["Nine arenas on tonight's card", "The rules come next"]),
       { brand: "crashcove" },
       "Stadium sponsor wall by Crashcove Mutual",
       { brand: "lumenx" },
@@ -379,7 +377,7 @@ export class SetupScreen implements Screen {
       this.goPad.replaceChildren(guest ? "" : glyphEl(onGo ? g : s, "START"));
       this.step1.replaceChildren(
         ...(guest
-          ? [h("span", "a", h("b", "", "The host picks the stage"))]
+          ? [h("span", "a", h("b", "", "The host picks the arena"))]
           : [h("span", "k", "Step 1 / 2"), h("span", "a", glyphEl(g), h("b", "", "Set the rules"))]),
         h(
           "span",
@@ -399,7 +397,7 @@ export class SetupScreen implements Screen {
       fe,
       guest
         ? [["back", "leave the room"]]
-        : [...this.rowHints[this.menu.index](), ...(onGo ? [] : [["start", "pick cars"] as Hint]), ["back", "stage"]],
+        : [...this.rowHints[this.menu.index](), ...(onGo ? [] : [["start", "pick cars"] as Hint]), ["back", "arenas"]],
     );
     // (touch: the card is drawn larger, as an overlay over the venue's field)
     const big = fe.touchLive && this.flow.step === "rules";

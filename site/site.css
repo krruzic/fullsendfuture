@@ -1,7 +1,7 @@
 /* FULL SEND FUTURE's landing page: the front end's FSF LIVE broadcast look (docs/style.md "Menus"; src/ui/menu.css)
    on a web page. Studio black, graphic white, signal orange, each arena's accent; hard flat slabs, hairline rules, huge
    condensed numerals (Big Shoulders Display), expanded labels (Archivo), mono data (JetBrains Mono). No glow, no
-   bevels, no screen filters. The ticker is CSS; one small script only lazy-loads the beats' loops (their posters show without it). */
+   bevels, no screen filters. The ticker is CSS; one small script plays the clip in view (the posters show without it). */
 
 @font-face {
   font-family: "Big Shoulders";
@@ -243,10 +243,59 @@ h1 {
     0 0 0 1px var(--hair),
     0 30px 60px rgba(0, 0, 0, 0.55);
 }
-.feed video {
-  width: 100%;
+/* a clip: its poster, the video over it once it plays, the play button when it can't by itself */
+.clip {
+  position: relative;
   aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--slate);
+}
+.clip img,
+.clip video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+.clip video {
+  opacity: 0;
+}
+.clip.on video {
+  opacity: 1;
+}
+.clip button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(10, 11, 15, 0.25);
+  cursor: pointer;
+}
+.clip button[hidden] {
+  display: none;
+}
+.clip button::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  box-shadow: -8px 0 0 var(--sig);
+}
+.clip button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-40%, -50%);
+  border: 16px solid transparent;
+  border-left: 24px solid var(--ink);
+  border-right: 0;
 }
 .feed figcaption {
   position: absolute;
@@ -364,11 +413,8 @@ h1 {
   flex-direction: column;
   gap: 18px;
 }
-.beat video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  background: var(--slate);
+.beat .clip {
+  box-sizing: content-box;
   box-shadow: 0 0 0 1px var(--hair);
   border-bottom: 6px solid var(--acc);
 }
@@ -498,6 +544,10 @@ footer a:hover {
   text-decoration: underline;
 }
 
+.dock {
+  display: none;
+}
+
 /* ── narrower screens ────────────────────────────── */
 
 @media (max-width: 1100px) {
@@ -550,10 +600,100 @@ footer a:hover {
   .controls span + span::before {
     display: none;
   }
+  .kick,
+  .play i,
+  .tape span,
+  .controls,
+  footer {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+  .kick {
+    font-size: min(12px, 3vw);
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  h1 {
+    font-size: 9.7vw;
+  }
+  .beat h2 {
+    text-wrap: balance;
+  }
+  .phone {
+    font-size: 16px;
+  }
+  /* the clips from edge to edge; the hero upright: two of the four views, whole, one over the other */
+  .feed,
+  .beat .clip {
+    margin: 0 calc(-1 * var(--pad));
+  }
+  .feed .clip {
+    aspect-ratio: 8 / 9;
+  }
+  .feed figcaption {
+    position: static;
+    width: max-content;
+  }
+  .hero {
+    padding-bottom: 28px;
+  }
+  .beats {
+    gap: 44px;
+  }
+  .beat {
+    gap: 14px;
+  }
+  .beat .n {
+    font-size: 76px;
+  }
+  footer {
+    padding-bottom: 110px;
+  }
+  .dock {
+    position: fixed;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    padding: 6px 60px calc(6px + env(safe-area-inset-bottom)) var(--pad);
+    border-left: 12px solid var(--sig);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+    transform: translateY(110%);
+    transition: transform 0.2s;
+  }
+  .dock b {
+    font-size: 48px;
+  }
+  .dock i,
+  .bug .tx i {
+    white-space: nowrap;
+  }
+  .dock.up,
+  .dock.up:hover,
+  .dock.up:focus-visible {
+    transform: none;
+  }
 }
 @media (max-width: 460px) {
   .arenas li span {
-    font-size: 22px;
+    gap: 8px;
+    padding-right: 6px;
+    font-size: min(22px, 5.4vw);
+  }
+  .bug .tx i {
+    letter-spacing: 0.06em;
+  }
+  .dock {
+    padding-right: 48px;
+  }
+  .dock i {
+    font-size: 11px;
+    letter-spacing: 0.04em;
   }
   .ticker .run span {
     font-size: 16px;
@@ -563,5 +703,8 @@ footer a:hover {
   .ticker .run,
   .live .rec::before {
     animation: none;
+  }
+  .dock {
+    transition: none;
   }
 }

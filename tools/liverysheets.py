@@ -1,15 +1,15 @@
 """The special liveries' overview sheets, one a set, from in-game renders: runs/liveries/sheet-set<1..3>.jpg.
 
   node --experimental-transform-types tools/liveryshots.ts runs/sheets all special,special2,special3 front34,rear \\
-      --size=2800x1400 --bg= --studio --lit --nosheet
-  (the ice-cream van's cone stands out of that picture: the same line for `freighter special2` with the views in FAR)
+      --size=2800x1400 --bg= --studio --lit --floor=202e50 --nosheet
+  (the ice-cream van's cone stands out of that picture: the same line for `freighter special2` with the views in FAR
+  and --floorr=4.6)
   python3 tools/liverysheets.py [out dir]
 """
 import os
 import sys
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SHOTS = os.path.join(ROOT, "runs", "sheets")
@@ -19,8 +19,7 @@ FONT = lambda f, n: ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", f"B
 CROP, TOP = 1815, {"stomper": 185, "freighter": 203}
 # from further back along the same line
 FAR = {"freighter2": {"front34": "6.21:1.97:8.1:0:0.08:0:34", "rear": "-5.67:2.24:-8.37:0:0.08:0:34"}}
-# the showroom's floor, and the mock-ups'
-LIT, FLOOR = (66, 89, 133), (32, 46, 80)
+
 
 SETS = [
     {
@@ -76,21 +75,7 @@ def picture(car, n, view):
     view = FAR.get(f"{car}{n}", {}).get(view, view).replace(":", "_")
     im = Image.open(os.path.join(SHOTS, livery, f"{car}-{view}.jpg")).convert("RGB")
     x, y = (im.width - CROP) / 2, TOP.get(car, 212)
-    im = im.resize((1290, 642), Image.Resampling.LANCZOS, (x, y, x + CROP, y + CROP * 321 / 645))
-    # the floor: the mock-ups' darker blue, on to the bottom edge
-    a = np.asarray(im, np.float32)
-    lit, back = np.array(LIT, np.float32), a[4, 4]
-    # (from the row where the round floor is widest)
-    on = np.abs(a - lit).max(2) < 12
-    wide = max((np.flatnonzero(q)[-1] - np.flatnonzero(q)[0], i) if q.sum() > 40 else (0, i) for i, q in enumerate(on))[0]
-    row = next(i for i, q in enumerate(on) if q.sum() > 40 and np.flatnonzero(q)[-1] - np.flatnonzero(q)[0] >= wide - 2)
-    below = (np.abs(a - back).max(2) < 14) & (np.arange(642)[:, None] >= max(row, 330))
-    a = np.where(below[..., None], lit, a)
-    m = Image.fromarray(((np.abs(a - lit).max(2) < 12) * 255).astype(np.uint8))
-    m = m.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.BoxBlur(1))
-    k = np.asarray(m, np.float32)[..., None] / 255
-    a = a * (1 - k + k * np.array(FLOOR) / lit)
-    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((645, 321), Image.Resampling.LANCZOS)
+    return im.resize((645, 321), Image.Resampling.LANCZOS, (x, y, x + CROP, y + CROP * 321 / 645))
 
 
 for n, cars in enumerate(SETS, 1):

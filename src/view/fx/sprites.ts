@@ -523,7 +523,9 @@ export class Sprites {
     // (the fx clock can stand still or start over with a new match, never run back within one)
     this.mesh.visible = this.used > 0 && shared.uTime.value < this.until;
     if (this.dirtyN === 0) return;
-    attr.clearUpdateRanges();
+    // (three.js clears them once they are on the GPU: a clip steps many times between two pictures)
+    if (attr.updateRanges.length > 60) this.dirtyN = this.cap;
+    if (this.dirtyN >= this.cap) attr.clearUpdateRanges();
     if (this.dirtyN >= this.cap) attr.addUpdateRange(0, this.cap * STRIDE);
     else {
       const end = this.dirtyFrom + this.dirtyN;

@@ -8,6 +8,7 @@
 // rotated second sample on stochastic layers, grime at wall feet and streaks from the tops, worn edges).
 // Emissive output goes above 1 into the half-float target, so the bloom pass picks it up.
 import * as THREE from "three";
+import { clearRules, RULE_NAMES, RULE_U, withRules, type RuleFeats } from "./fx/hazards.ts";
 import { GLOW, glsl } from "./glow.ts";
 import { arenaImages, loadImage } from "./images.ts";
 import type { Arena, ArenaDef } from "../sim/arena.ts";
@@ -82,7 +83,7 @@ void main() {
 const BEAM = { range: 75, cone: 0.62 };
 const BLAST = 40;
 
-const frag = /* glsl */ `
+const arenaFrag = /* glsl */ `
 precision highp sampler2DArray;
 uniform vec3 ambient; uniform vec3 fill; uniform vec3 bounce; uniform vec3 neonA; uniform vec3 skyTop; uniform vec3 skyHor;
 uniform vec3 fogCol; uniform float fogDensity; uniform float fogNear;
@@ -438,6 +439,7 @@ vec3 awning(vec3 alb) {
   return alb * c * 1.25;
 }
 
+//@RULES
 void main() {
   float snowLip = 0.0, retro = 0.0;
   vec3 n = normalize(vN);
@@ -1072,6 +1074,7 @@ void main() {
   // road paint and hazard stripes are retroreflective: in the headlights they answer straight back
   col += alb * uHead * beam * retro * 1.6;
   col += emit * uLook.w;
+  //@RULED
   float fog = (1.0 - exp(-fogDensity * (1.0 + uLowFog.x * exp(-max(vPos.y, 0.0) * uLowFog.y)) * max(vFog - fogNear, 0.0)));
   // (themes.ts fogSun: the haze toward a low sun glows; zero elsewhere)
   float sunward = max(dot(-v, fogSunDir), 0.0);
@@ -1287,12 +1290,22 @@ const LIVE = [
   "uBoomY",
   ...SHADOW_NAMES,
   ...SCREEN_NAMES,
+  ...RULE_NAMES,
 ];
 /** What stays a uniform in the shader compiled for one arena: those, the clock, and the reflection probes, which are taken
  * of the finished arena, after its shader is compiled. */
 const KEPT = new Set([...LIVE, "time", "uEnvN", "uEnvLo", "uEnvHi", "uEnvP"]);
 
-export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer, day: Day | null = null): ArenaMesh {
+/** `rules`: the marks the match's rules may lay on the ground (src/view/fx/hazards.ts). */
+export function buildArenaMesh(
+  arena: Arena,
+  th: Theme,
+  gl?: THREE.WebGLRenderer,
+  day: Day | null = null,
+  rules: RuleFeats | null = null,
+): ArenaMesh {
+  clearRules();
+  const frag = withRules(arenaFrag, rules);
   arenaImages(arena.def.name);
   const built = arenaGeo(arena.def);
   const geo = arenaGeometry(built);
@@ -1437,6 +1450,7 @@ export function buildArenaMesh(arena: Arena, th: Theme, gl?: THREE.WebGLRenderer
     uMirror: { value: 1 },
     ...SHADOW_U,
     ...SCREEN_U,
+    ...RULE_U,
     tLights: { value: grid.tex as THREE.Texture | null },
     uLightMap: { value: grid.map },
     uShowP: {

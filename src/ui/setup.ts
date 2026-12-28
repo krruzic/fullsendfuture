@@ -9,6 +9,8 @@ import { PICKUP_WEAPONS, type WeaponKind } from "../sim/tuning.ts";
 import { LIVERIES, PALETTE, RIMS, RIM_DESIGNS } from "../view/carModels.ts";
 import { SPECIAL_LIVERIES } from "../view/liveries.ts";
 import { CAR_DEFS } from "../sim/cars.ts";
+import { ruleDef } from "../sim/rules.ts";
+import { TEAM_NAMES } from "./names.ts";
 import type { TouchOpts } from "../app/touchMap.ts";
 import type { Gfx, Level } from "../view/gfx/settings.ts";
 
@@ -36,10 +38,10 @@ export const RESERVED = new Set([
 ]);
 /** Team colours, in team order (red, blue, yellow, green: Rush's four). */
 export const TEAMS = [
-  { id: "blue", name: "BLUE", css: "#2a5cff" },
-  { id: "red", name: "RED", css: "#ff2a2a" },
-  { id: "yellow", name: "YELLOW", css: "#ffc020" },
-  { id: "green", name: "GREEN", css: "#30c040" },
+  { id: "blue", name: TEAM_NAMES[0], css: "#2a5cff" },
+  { id: "red", name: TEAM_NAMES[1], css: "#ff2a2a" },
+  { id: "yellow", name: TEAM_NAMES[2], css: "#ffc020" },
+  { id: "green", name: TEAM_NAMES[3], css: "#30c040" },
 ];
 export const ARENA_IDS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
 /** The stage list's last entry: `rules.arena` keeps this, and each battle rolls its own arena (rollArena). */
@@ -56,117 +58,74 @@ export function rollArena(last: string, rnd: () => number = Math.random): string
 /** A stage's number as the menus print it. */
 export const stageNo = (id: string): string => (id === RANDOM ? "?" : String(ARENA_INFO[id].n).padStart(2, "0"));
 
-export const ARENA_INFO: Record<string, { name: string; line: string; n: number; facts: [string, string][] }> = {
+/** `surface`: what the main floor is made of; `slick`: its word for a floor with no grip, where it has one (the card's
+ * other chips come from the arena's data: src/ui/arenaCard.ts). */
+export const ARENA_INFO: Record<string, { name: string; line: string; n: number; surface: string; slick?: string }> = {
   random: {
     name: "RANDOM",
-    line: "One of the nine, a new one every match, never the same twice running. The loading card tells you which.",
+    line: "A new arena every match, never the same one twice running. The loading card tells you which.",
     n: 0,
-    facts: [
-      ["STAGES", "NINE"],
-      ["REVEALED", "ON THE LOADING CARD"],
-    ],
+    surface: "",
   },
   stadium: {
     n: 1,
     name: "STADIUM",
-    line: "A floodlit bowl: jumps round the rim launch you onto the sniper decks; the tower top only wings reach.",
-    facts: [
-      ["SURFACE", "ASPHALT"],
-      ["LIGHT", "FLOODLIGHTS"],
-      ["TIME", "NIGHT"],
-    ],
+    line: "A packed house, a clay track with eight kickers, and a hoop in the middle. Yes, you can fly through it.",
+    surface: "CLAY",
   },
   melee: {
     n: 2,
     name: "MELEE",
-    line: "Two floors in a teal hangar, ramps at either end, gaps to fly across and a hidden loft.",
-    facts: [
-      ["SURFACE", "TEAL TILE"],
-      ["LIGHT", "ROOF STRIPS"],
-      ["TIME", "INDOOR"],
-    ],
+    line: "An aircraft hangar on two floors, joined by a bridge with the middle missing. No rails, plenty of drop.",
+    surface: "PAINTED CONCRETE",
+    slick: "THE POOL",
   },
   tundra: {
     n: 3,
     name: "TUNDRA",
-    line: "Ice, a frozen river and a quarter-pipe that throws you onto the upper ring.",
-    facts: [
-      ["SURFACE", "ICE"],
-      ["LIGHT", "SKYLIGHTS"],
-      ["TIME", "COVERED HALL"],
-    ],
+    line: "Race the frozen river, dive through the tunnel, or take the ski jump over both.",
+    surface: "SNOW",
+    slick: "ICE",
   },
   atomic: {
     n: 4,
     name: "ATOMIC",
-    line: "Four ramps to a reactor apex; leap off it to the floating pads over the ring.",
-    facts: [
-      ["SURFACE", "CONCRETE"],
-      ["LIGHT", "REACTOR LAMPS"],
-      ["TIME", "NIGHT"],
-    ],
+    line: "A reactor with a hole in the middle and a bowl for a wall. Ride the bank, jump the core, miss the shaft.",
+    surface: "CONCRETE",
+    slick: "SPILLS",
   },
   downtown: {
     n: 5,
     name: "DOWNTOWN",
-    line: "A street grid between building shells; ramps at the street ends, rooftop routes by air.",
-    facts: [
-      ["SURFACE", "STREETS"],
-      ["LIGHT", "SODIUM LAMPS"],
-      ["TIME", "DUSK"],
-    ],
+    line: "Three terraces of steep streets, and the roofs are fair game. Two boost ramps jump Union Square.",
+    surface: "ASPHALT",
   },
   plaza: {
     n: 6,
     name: "PLAZA",
-    line: "Car parks, a tunnel under the square and gantries only the brave can reach.",
-    facts: [
-      ["SURFACE", "GRANITE"],
-      ["LIGHT", "TUNNEL LAMPS"],
-      ["TIME", "DAWN"],
-    ],
+    line: "A civic deck you can cross flat out, a tunnel under it, and a car park with a jump on the roof.",
+    surface: "GRANITE",
   },
   roadkill: {
     n: 7,
     name: "ROAD KILL",
-    line: "The big one: twilight highways, interchanges and the longest glides in the game.",
-    facts: [
-      ["SURFACE", "HIGHWAY"],
-      ["LIGHT", "SODIUM LAMPS"],
-      ["TIME", "SUNRISE"],
-    ],
+    line: "The big one: streets, a viaduct over them, a flyover over that. Mind the gaps in the rails. And the road.",
+    surface: "ASPHALT",
   },
   dungeon: {
     n: 8,
     name: "DUNGEON",
-    line: "A mossy stone vault: two levels of tunnels, glowing blocks and narrow high platforms.",
-    facts: [
-      ["SURFACE", "FLAGSTONE"],
-      ["LIGHT", "GREEN GLOW"],
-      ["TIME", "UNDERGROUND"],
-    ],
+    line: "A stone vault round a bottomless chasm. Lap it flat out, or try the bridge. The bridge is broken.",
+    surface: "FLAGSTONE",
   },
   hirise: {
     n: 9,
     name: "HIRISE",
-    line: "Four decks of a car park among the towers: a corkscrew, ramps, a car lift, and holes to drop through.",
-    facts: [
-      ["SURFACE", "CONCRETE"],
-      ["LIGHT", "TUBE LIGHTS"],
-      ["TIME", "NIGHT"],
-    ],
+    line: "Four decks of a car park up among the towers: a corkscrew, a car lift, and holes to drop through.",
+    surface: "CONCRETE",
   },
 };
-export const WEAPON_NAMES: Record<string, string> = {
-  gatling: "GATLING",
-  grenade: "GRENADES",
-  missile: "MISSILE",
-  sonic: "SONIC",
-  mine: "MINES",
-  plasma: "PLASMA",
-  rocket: "ROCKETS",
-  ram: "RAM",
-};
+export { WEAPON_NAMES } from "./names.ts";
 export const LIVERY_OPTIONS: (string | null)[] = [null, ...LIVERIES, ...SPECIAL_LIVERIES];
 
 export interface PlayerSetup {
@@ -361,6 +320,14 @@ export function cleanSave(raw: unknown): Save {
       ),
     ),
   };
+  // (MYSTERY pickups became RANDOM WEAPONS)
+  if (rules.mutators.only === "random") {
+    delete rules.mutators.only;
+    rules.mutators.randomWeapons = true;
+  }
+  // (Gun Game was a switch of its own for a build)
+  if (rules.mutators.gunGame === true) rules.mutators.mode ??= "gungame";
+  delete rules.mutators.gunGame;
   const rc = (r.cheats ?? {}) as Partial<Cheats>;
   const cheats: Cheats = {
     bigTyres: pick(rc.bigTyres, isBool, false),
@@ -454,7 +421,7 @@ export const QUALITY = [
     shadows: 0,
     ao: 0,
     refl: 0,
-    note: "phones: adapts to hold the frame rate",
+    note: "for phones",
   },
   {
     id: "low",
@@ -466,7 +433,7 @@ export const QUALITY = [
     ao: 0,
     refl: 0,
     picture: { aa: "off" },
-    note: "half resolution: integrated graphics",
+    note: "half the pixels",
   },
   {
     id: "medium",
@@ -478,7 +445,7 @@ export const QUALITY = [
     ao: 1,
     refl: 0,
     picture: { aa: "fast" },
-    note: "three-quarter resolution",
+    note: "three quarters of the pixels",
   },
   {
     id: "high",
@@ -490,7 +457,7 @@ export const QUALITY = [
     ao: 2,
     refl: 2,
     picture: { aa: "full", over: [1.25, 1.5], least: 0.625, cap: 8.3 },
-    note: "the screen's full resolution, adapts to hold the frame rate",
+    note: "every pixel of the screen",
   },
   {
     id: "ultra",
@@ -502,7 +469,7 @@ export const QUALITY = [
     ao: 2,
     refl: 2,
     picture: { aa: "full", over: [1.5, 2], least: 1, cap: 14 },
-    note: "more than the screen's resolution: strong graphics cards",
+    note: "more pixels than the screen has",
   },
 ] as const;
 
@@ -537,6 +504,18 @@ export function botSetup(i: number, seed: number): PlayerSetup {
       : LIVERIES[(seed + i) % LIVERIES.length];
   p.team = i % 2;
   return p;
+}
+
+/** What wins under these rules, in a few words (the loading card, the car select). */
+export function goalText(r: Rules): string {
+  const m = r.mutators;
+  if (m.mode === "gungame") return "gun game";
+  if (m.mode === "stock") {
+    const lives = Number(m.lives ?? ruleDef("lives")?.default);
+    return lives === 1 ? "one life each" : `${lives} lives each`;
+  }
+  const min = Number(m.time ?? 0);
+  return r.kills ? `first to ${r.kills}` : `${min} minute${min === 1 ? "" : "s"} on the clock`;
 }
 
 /** The Game's params for a battle of `players` (seats in order) under these rules and cheats; CPU cars fill the

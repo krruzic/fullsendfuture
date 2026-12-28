@@ -95,7 +95,8 @@ What we keep and what we change (src/view/camera.ts, `camera` in data/tuning.jso
 stretch, no roll, the flight-path pitch in the air (55% of it: Rush's full follow puts the camera level with the car
 on take-off and looks straight down in dives), the wreck pull-back and the respawn cut. Our boom is a little longer
 and higher (6.3 m / 2.8 m for a 4.4 m car) because our field of view is wider and the battle HUD's health bar sits
-under the car. Rush's camera clips walls in tight spots; ours doesn't (docs/decisions.md, Chase camera).
+under the car. The cut was measured in the Stunt arena; in battle, the owner remembers, Rush pans and travels to the
+respawn point, and ours does that (src/view/respawnCam.ts). Rush's camera clips walls in tight spots; ours doesn't (docs/decisions.md, Chase camera).
 
 ## How it maps to our tuning (data/tuning.json)
 

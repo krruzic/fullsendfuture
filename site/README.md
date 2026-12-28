@@ -1,7 +1,7 @@
 # The landing page
 
 `site/` is FULL SEND FUTURE's front page: static HTML and one stylesheet, no framework and no build step of its
-own (as QUICKLORE's and Grudge's); the only script loads the beats' loops when they come near the screen. In
+own (as QUICKLORE's and Grudge's); the only script plays the clip in view. In
 production it is the front door at `/` and the game is at `/play`
 (`tools/server.ts`; an old `/?arena=...` style link is redirected to `/play?...`); on the dev server the game stays at
 `/` (and `/play`) and the page is at `/site/`. `pnpm build` copies `index.html`, `site.css`, `img/` and `fonts/` into
@@ -21,7 +21,6 @@ whenever the arenas, cars or HUD change:
 ```
 pnpm site:shots                                  # everything (~25 min in four runs side by side), or --only=hero,wings,weapons,rules,couch,arenas,art
 pnpm site:check                                  # full-page screenshots at 390 to 3840 wide into runs/site/, checks, page weight
-python3 site/tools/quality.py                    # old vs new clips at 100% (copies of the old ones in runs/site/quality/old)
 ```
 
 - **Hours** are pinned per shot (`hour=`; on CYCLE a match starts at any), spread over day, dusk and night, and several
@@ -50,11 +49,19 @@ python3 site/tools/quality.py                    # old vs new clips at 100% (cop
   two columns below 1100 px with the ninth running the full width.
 - `art`: the share image `og.jpg` and the PNG icons (the mark), laid out in
   `site/tools/art.html` with the page's fonts over the hero's poster.
-- Quality (the owner: "much higher quality"): every clip is rendered at 2x the size it is shown (deviceScaleFactor 2,
-  the ULTRA preset: the beats 1920 x 1080, the hero 2560 x 1440 brought down to 1920 x 1080, which
-  supersamples it) and stepped at 60 fps on Playwright's virtual clock (the HUD animates on the
-  page's clock: before, it ran on wall time between slow screenshots and jumped), saved as lossless PNGs, then
-  encoded to AV1 10-bit (`<name>.av1.mp4`, first `<source>`) and H.264 (`<name>.mp4`, the fallback) at a size budget
-  (`MB` in shots.ts: hero 3.6, beats 2.0, to keep a full scroll under ~15 MB; `--encode` redoes only the encodes; constant quality made 10-30 MB beats of this dense footage), one keyframe at
-  each loop's start, faststart, with a WebP poster of the first frame (the hero's is preloaded). shots.ts stamps the
-  `<source>` codecs strings from the files. A full scroll downloads ~15 MB at most.
+- Quality: every clip is rendered at 2x the size it is shown (deviceScaleFactor 2, the ULTRA preset: the beats 1920 x
+  1080, the hero 2560 x 1440) and stepped at 60 fps on Playwright's virtual clock (the HUD animates on the page's clock),
+  saved as lossless PNGs, then encoded once at the size it is shown: H.264 Main, level 3.1, 8-bit 4:2:0, 30 fps, faststart
+  (`encode`, `MB`, `WIDE` in shots.ts: hero 1280 wide and 1.6 MB, beats 960 and 1.1 MB, and `hero.tall`, the left half
+  of the split, for phones), with a WebP poster of the first frame. `--encode` redoes only the encodes.
+
+## Playing the clips
+
+The script at the end of index.html. At most two clips play at once (one on a phone or tablet): those most in view,
+nearest the middle, or under the mouse. The others are stopped with their poster showing, and all but the last one
+played give their decoder back (no source, `load()`). Where the browser refuses to start one, a play button shows on it.
+The arena cards are pictures, never video. The page used to run up to five 1080p60 clips side by side, AV1 10-bit where
+the browser said it could: 89% of the frames dropped in Firefox (owner: "all choppy").
+
+`node --experimental-transform-types site/tools/plays.ts [--url=...]` scrolls the page in Chromium and the installed
+Firefox, desktop and phone size, counts clips at once and dropped frames, and tries blocked autoplay with a tap.

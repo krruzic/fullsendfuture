@@ -22,7 +22,7 @@ function onScreen(fe: FrontEnd, t: HTMLElement, s: HTMLElement): void {
   const def = car ? carDef(car.model) : undefined;
   const tt = def ? `CAR ${i + 1} · ${def.name}` : "";
   if (t.textContent !== tt) t.textContent = tt;
-  const st = def && car ? `${def.kind} · ${car.kills} kills` : "";
+  const st = def && car ? `${def.kind} · ${car.kills} kill${car.kills === 1 ? "" : "s"}` : "";
   if (s.textContent !== st) s.textContent = st;
 }
 
@@ -44,7 +44,7 @@ export class TitleScreen implements Screen {
   private glyph = h("span");
   private glyphKey = "";
   private pressT = h("b", "", "Press start");
-  private pressHint = h("div", "presshint", "2–4 drivers · pads or keyboard");
+  private pressHint = h("div", "presshint", "1–4 drivers · pads or keyboard");
 
   constructor(private fe: FrontEnd) {
     // (a tap anywhere starts, like any button)
@@ -103,7 +103,7 @@ export class TitleScreen implements Screen {
       this.pressT.textContent = touch ? "Tap to start" : "Press start";
       this.pressHint.textContent = touch
         ? "Touch controls · online with a room code"
-        : "2–4 drivers · pads or keyboard";
+        : "1–4 drivers · pads or keyboard";
     }
     const seated = fe.input.players.filter((p) => p.connected).length;
     if (seated > this.seated) uiSound("join");
@@ -129,10 +129,10 @@ export class MainScreen implements Screen {
 
   constructor(private fe: FrontEnd) {
     const items = [
-      { label: "Battle", note: () => "2–4 drivers · 9 arenas", activate: () => fe.go("setup") },
+      { label: "Battle", note: () => "1–4 drivers · 9 arenas", activate: () => fe.go("setup") },
       { label: "Online", note: () => "Host or join a room · 4 cars", activate: () => fe.go("online") },
       { label: "Records", note: () => "Tags · stats · rivals", activate: () => fe.go("records") },
-      { label: "Options", note: () => "Video · audio · pads", activate: () => fe.go("options") },
+      { label: "Options", note: () => "Video · audio · controls", activate: () => fe.go("options") },
       { label: "Credits", note: () => "Who made the show", activate: () => fe.go("credits") },
       { label: "Quit", note: () => "Off air", activate: () => window.close(), hidden: () => !fe.canQuit },
     ];

@@ -65,6 +65,17 @@ export function shotAt(w: World, car: Car, skill: number, sense = 0): Car | null
     if (kind === "mine") {
       // someone on the tail, close enough to run into it
       const back = dot(sub(o.body.pos, b.pos), f);
+      // (Gun Game: the mines never run out, but a new one costs an old one: spread them, and drop them across the line
+      // of anyone about to come by, not only of whoever is on the tail)
+      if (w.match.gun) {
+        if (w.mines.some((m) => m.owner === car.id && dist(m.pos, b.pos) < 7)) return false;
+        const to = { x: b.pos.x - f.x * 3.5 - o.body.pos.x, y: 0, z: b.pos.z - f.z * 3.5 - o.body.pos.z };
+        const ov = { x: o.body.vel.x, y: 0, z: o.body.vel.z };
+        const v2 = dot(ov, ov);
+        const at = dot(to, ov) / Math.max(1, v2);
+        const miss = dm.hypot(to.x - ov.x * at, to.z - ov.z * at);
+        if (v2 > 36 && at > W.mine.arm && at < 2.2 && miss < 3 && Math.abs(o.body.pos.y - b.pos.y) < 3) return true;
+      }
       return d < 28 && back < -0.7 * d && (d < 9 || dot(o.body.vel, sub(b.pos, o.body.pos)) > 4 * d);
     }
     const p = leadPoint(from, o, speed);

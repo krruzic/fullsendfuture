@@ -1,4 +1,4 @@
-// The rulebook (battle setup -> MUTATORS, WEAPONS): every rule and mutator, grouped (PRESETS, MATCH, WEAPONS, CARS,
+// The rulebook (battle setup -> RULEBOOK, WEAPONS): every rule, grouped (PRESETS, MATCH, WEAPONS, CARS,
 // PHYSICS, CHAOS) down the left, the group's rows as a big card in the middle, what the selected one does on the
 // right, readable from the sofa. LB / RB (or the group list) changes group, up / down picks a row, left / right
 // changes it, A toggles / puts a preset on air, B goes back to the venue. Rules that don't matter with the current
@@ -22,7 +22,7 @@ export function makeBook(fe: FrontEnd): Book {
   return new Book(() => fe.save, schemaSources());
 }
 
-/** The match card's MUTATORS value: the preset we're on, or how many rules differ from the defaults. */
+/** The match card's RULEBOOK value: the preset we're on, or how many rules differ from the defaults. */
 export function rulesSummary(book: Book): string {
   const p = book.current();
   if (book.problems().length) return "! CLASH";
@@ -64,7 +64,7 @@ export class Rulebook {
     private onChange: () => void,
   ) {
     this.el.append(
-      h("div", "hd", h("div", "k", "The rulebook"), h("div", "t", "Mutators"), this.count),
+      h("div", "hd", h("div", "k", "Bend them, break them"), h("div", "t", "Rulebook"), this.count),
       this.tabsEl,
       this.body,
       h("div", "rside", h("div", "k", "What it does"), this.sideT, this.sideD, this.sideF, this.warn),
@@ -100,7 +100,7 @@ export class Rulebook {
       this.tab = this.tabs().includes(tab) ? tab : "PRESETS";
       this.build();
       this.fe.ticker.set("RULEBOOK", [
-        "Rules that don't matter with the others are greyed out",
+        "Greyed out: another rule has the last word",
         { brand: "razorbolt" },
         "Razorbolt: sharpen your reflexes",
       ]);
@@ -154,7 +154,7 @@ export class Rulebook {
   private ruleItem(e: RuleEntry): Item {
     return {
       label: e.name,
-      value: () => formatValue(e, e.get()),
+      value: () => this.book.whyOff(e) || formatValue(e, e.get()),
       toggle: e.type === "bool" ? () => !!e.get() : undefined,
       change: (dx) => {
         if (!stepEntry(e, dx)) return false;
@@ -175,7 +175,7 @@ export class Rulebook {
             ? `${b.presets.length} · ${b.current()?.name ?? "CUSTOM"}`
             : n
               ? `${n} changed`
-              : `${list.length} rules`;
+              : `${b.rules(t)} rules`;
         const el = h("div", `g${t === this.tab && !this.query ? " sel" : ""}`, h("b", "", t), h("i", "", sub));
         el.addEventListener("click", () => {
           this.query = this.find.value = "";
@@ -186,7 +186,7 @@ export class Rulebook {
       }),
     );
     const ch = b.summary().length;
-    this.count.textContent = `${b.entries.length} rules · ${ch} changed`;
+    this.count.textContent = `${b.rules()} rules · ${ch} changed`;
     if (this.menu && (this.tab !== "PRESETS" || this.query))
       this.rows.forEach((e, i) => this.menu!.el.children[i]?.classList.toggle("changed", b.changed(e)));
     this.describe();
@@ -230,7 +230,9 @@ export class Rulebook {
         h("span", "", formatValue(e, e.def)),
         h("i", "", e.type === "choice" ? "Choices" : "Range"),
         h("span", "", range),
-        ...(b.active(e) ? [] : [h("i", "", "Not in play"), h("span", "", "It only matters with other rules set")]),
+        ...(b.active(e)
+          ? []
+          : [h("i", "", "Not in play"), h("span", "", b.whyOff(e) || "Another rule has to be on first")]),
       );
     }
     const pr = b.problems();

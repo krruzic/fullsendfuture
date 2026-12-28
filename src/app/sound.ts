@@ -435,6 +435,15 @@ export class Sound {
           // borrowed: the boost pad's whoosh, a little higher (AUDIO: a wing-thrust sample would be better)
           this.one("boost", 0.8, this.at(h, world.cars[e.car].body.pos, e.car), 1.15, 1);
           break;
+        case "rule": {
+          // Gun Game (borrowed from the menus: AUDIO could give it its own)
+          const c = e.car >= 0 ? this.at(h, world.cars[e.car].body.pos, e.car, MINOR) : null;
+          if (e.what === "gunUp") this.one("ui_confirm", 1, c, 1.15, 3);
+          else if (e.what === "gunDown") this.one("ui_error", 0.8, c, 0.8, 2);
+          else if (e.what === "gunFinal")
+            this.audio.play("go", 0.8, { bus: "ui", rate: 0.85, jitter: 0, priority: true });
+          break;
+        }
         case "win":
           if (!this.won) {
             this.won = true;

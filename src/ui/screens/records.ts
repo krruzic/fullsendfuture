@@ -15,6 +15,7 @@ import { h, ui } from "../dom.ts";
 import { HintBar, type Hint } from "../hints.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
+import { THING_NAMES } from "../names.ts";
 import { ARENA_IDS, ARENA_INFO, WEAPON_NAMES } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { TagEntryView, entryPrompts } from "../tagEntry.ts";
@@ -22,8 +23,7 @@ import { TagEntryView, entryPrompts } from "../tagEntry.ts";
 const PAGES = ["The numbers", "Weapons", "Rivals"];
 const ACTIONS = ["Rename", "Delete", "Cancel"];
 const WEAPON_ORDER = ["pea", "gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram", "crash"];
-export const weaponName = (k: string): string =>
-  ({ pea: "PEA SHOOTER", crash: "RAMMING", ...WEAPON_NAMES })[k] ?? k.toUpperCase();
+export const weaponName = (k: string): string => THING_NAMES[k] ?? k.toUpperCase();
 const carName = (id: string) => carDef(id)?.name.toUpperCase() ?? id.toUpperCase();
 const arenaName = (id: string) => ARENA_INFO[id]?.name ?? id.toUpperCase();
 
@@ -34,7 +34,7 @@ export function duration(s: number): string {
   return m ? `${m}M ${String(Math.floor(s % 60)).padStart(2, "0")}S` : `${s.toFixed(1)}S`;
 }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} KM` : `${Math.round(m)} M`);
+const miles = (m: number) => `${(m / 1609.344).toFixed(1)} MILES`;
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 const date = (ms: number) =>
   ms ? new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase() : "";
@@ -500,7 +500,7 @@ export class RecordsScreen implements Screen {
         fact("Wheels lost", String(s.wheels)),
         fact("Airtime", duration(s.air)),
         fact("Wing time", duration(s.glide)),
-        fact("Distance", km(s.dist)),
+        fact("Distance", miles(s.dist)),
         fact("Time driven", duration(s.time)),
       ),
       h(
@@ -531,6 +531,13 @@ export class RecordsScreen implements Screen {
               `${plural(b.kills, "kill", "kills")} · ${plural(b.deaths, "death", "deaths")} · ${b.won ? "won" : "lost"} · ${carName(b.car)} · ${arenaName(b.arena)}${b.at ? ` · ${date(b.at)}` : ""}`,
             )
           : h("b", "", "Still to come"),
+        s.gun.matches
+          ? h(
+              "span",
+              "",
+              `Gun Game: best rung ${s.gun.rung}, ${plural(s.gun.wins, "win", "wins")} in ${plural(s.gun.matches, "match", "matches")}`,
+            )
+          : null,
         tag.setup ? h("span", "", `Garage: ${carName(tag.setup.car)}, ${tag.setup.zones[0]} paint`) : null,
       ),
     ];
@@ -592,14 +599,14 @@ export class RecordsScreen implements Screen {
           "fav",
           h("i", "", "Nemesis"),
           h("b", "", nem[1].deaths ? this.book.name(nem[0])! : "—"),
-          h("span", "", nem[1].deaths ? `destroyed ${tag.name} ${nem[1].deaths} times` : ""),
+          h("span", "", nem[1].deaths ? `destroyed ${tag.name} ${plural(nem[1].deaths, "time", "times")}` : ""),
         ),
         h(
           "div",
           "fav",
           h("i", "", "Favourite target"),
           h("b", "", prey[1].kills ? this.book.name(prey[0])! : "—"),
-          h("span", "", prey[1].kills ? `${prey[1].kills} kills` : ""),
+          h("span", "", prey[1].kills ? plural(prey[1].kills, "kill", "kills") : ""),
         ),
       ),
       h(

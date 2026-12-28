@@ -16,8 +16,10 @@ import * as THREE from "three";
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
 import { cueAt, isManual, revs, type Cue } from "../sim/gearbox.ts";
+import { MPH, TEAM_NAMES, THING_NAMES as NAMES } from "../ui/names.ts";
 import type { ViewRect } from "../view/renderer.ts";
 import { HudGl, type HudCtx } from "./hudGl.ts";
+import { clearOf } from "./touchMap.ts";
 import type { BugInfo, RulesHud, Strap } from "./rulesHud.ts";
 import {
   DIM,
@@ -40,27 +42,6 @@ import {
   shape,
 } from "./hudKit.ts";
 
-const NAMES: Record<string, string> = {
-  pea: "PEA SHOOTER",
-  gatling: "GATLING GUN",
-  grenade: "GRENADES",
-  missile: "GUIDED MISSILE",
-  sonic: "SONIC BLASTER",
-  mine: "LAND MINES",
-  plasma: "PLASMA CANNON",
-  rocket: "ROCKETS",
-  ram: "BATTERING RAM",
-  repair: "REPAIR",
-  shield: "SHIELD",
-  invis: "INVISIBILITY",
-  crash: "CRASH",
-  wreck: "WRECK",
-  lava: "LAVA",
-  ring: "THE RING",
-  meteor: "METEOR",
-  bomb: "BOMB",
-  chain: "CHAIN REACTION",
-};
 const KICK: Record<string, string> = {
   tag: "TAG",
   jugg: "JUGGERNAUT",
@@ -73,6 +54,7 @@ const KICK: Record<string, string> = {
   out: "OUT",
   mutator: "ROULETTE",
   meteor: "METEORS",
+  gunFinal: "GUN GAME",
 };
 const SHIELD = "#7fc0ff";
 const GREEN = "#3ddc84";
@@ -89,11 +71,11 @@ const CUE_COL: Record<Cue, string> = {
 const TACH = 12;
 /** Segments of the health bar. */
 const SEGS = 10;
-const MPH = 2.237;
 const PLACE = ["1ST", "2ND", "3RD", "4TH"];
 
 type Rect = { x: number; y: number; w: number; h: number };
-type View = { rect: ViewRect; car: number; cam: THREE.PerspectiveCamera };
+type Disc = { x: number; y: number; r: number };
+type View = { rect: ViewRect; car: number; cam: THREE.PerspectiveCamera; fade?: number; flying?: number };
 interface Call {
   t: number;
   life: number;
@@ -137,6 +119,8 @@ export class Hud {
   private hurtFrom: { t: number; x: number; z: number }[][] = [[], [], [], []];
   private killedBy: { by: number; weapon: string; forced?: string }[] = [];
   private scoreAt: { s: number; t: number }[] = [0, 1, 2, 3].map(() => ({ s: 0, t: -9 }));
+  /** Gun Game: each car's last step on the ladder: when, and up or down. */
+  private gunAt: { t: number; up: boolean }[] = [];
   private world: World | null = null;
   private v = new THREE.Vector3();
   private f = new THREE.Vector3();
@@ -151,9 +135,9 @@ export class Hud {
   boxes: [string, number, number, number, number, number][] | null = null;
   /**
    * The touch layout (one view): the safe-area insets and the width the PAUSE button takes in the top outer corner
-   * (CSS px), and whether the controls are mirrored (PAUSE top left). Null: the pad / keyboard layout.
+   * (CSS px), whether the controls are mirrored (PAUSE top left) and where they are. Null: the pad / keyboard layout.
    */
-  touch: { l: number; t: number; r: number; b: number; corner: number; lefty: boolean } | null = null;
+  touch: { l: number; t: number; r: number; b: number; corner: number; lefty: boolean; discs: Disc[] } | null = null;
   /** The touch layout's top row this frame (device px): where the plate starts, the tile ends, the bug's centre. */
   private tl: { x0: number; x1: number; top: number; left: boolean } | null = null;
   private vi = -1;
@@ -240,6 +224,7 @@ export class Hud {
       this.hitMark = [-9, -9, -9, -9];
       this.shiftAt = [0, 1, 2, 3].map(() => ({ t: -9, clean: false }));
       this.overT = undefined;
+      this.gunAt = [];
     }
     const t = world.time;
     for (const e of events) {
@@ -271,6 +256,8 @@ export class Hud {
         const color = w?.color ?? (this.T.powerups as Record<string, { color: string }>)[e.kind]?.color ?? PAPER;
         this.call(world, e.car, w ? "PICKUP" : "POWER-UP", NAMES[e.kind] ?? e.kind.toUpperCase(), color);
       }
+      if (e.type === "rule" && (e.what === "gunUp" || e.what === "gunDown"))
+        this.gunAt[e.car] = { t, up: e.what === "gunUp" };
       if (e.type === "rule" && e.text)
         for (let i = 0; i < Math.min(4, world.cars.length); i++) {
           let s = e.text.replace(/\bP([1-4])\b/g, (_m, d: string) => this.label(Number(d) - 1));
@@ -278,6 +265,7 @@ export class Hud {
             if (e.what === "tag") s = "YOU'RE IT!";
             else if (e.what === "jugg") s = "YOU'RE THE JUGGERNAUT!";
             else if (e.what === "bomb" || e.what === "bombPass") s = "YOU HAVE THE BOMB!";
+            else if (e.what === "gunFinal") s = "LAST WEAPON: ONE KILL WINS";
             else if (e.what === "out") s = "YOU'RE OUT";
           }
           this.call(world, i, KICK[e.what] ?? "RULES", s, e.what === "mutator" ? "#7fe8ff" : this.accent);
@@ -401,7 +389,7 @@ export class Hud {
       this.killFeed(
         world,
         this.tl.left ? this.tl.x1 : this.tl.x0,
-        this.tl.top + k0 * 13 + k0 * 0.8,
+        this.tl.top + k0 * 13 + k0 * 0.8 + (world.match.gun ? k0 * 7.5 : 0),
         k0,
         this.tl.left ? "r" : "l",
         1,
@@ -440,7 +428,7 @@ export class Hud {
     const teams = world.T.rules.teams;
     const ids = teams ? [...new Set(world.cars.map((c) => c.team))].sort() : world.cars.map((c) => c.id);
     const scores = ids.map((i) =>
-      stock && !teams ? world.match.lives[i] : teams ? world.teamScore(i) : world.cars[i].score,
+      stock && !teams ? world.match.lives[i] : teams ? world.teamScore(i) : world.mods.shown(world.cars[i]),
     );
     // the clock ticks every second: its slab is in the sprite, its digits are drawn live (meta: slab x, width)
     const shape0 = B.big.replace(/[0-9]/g, "0");
@@ -591,6 +579,10 @@ export class Hud {
     const tl = this.tl;
     const left = tl ? tl.left : n < 3 || r.x + r.w / 2 < W / 2;
     const scoreLeft = tl ? !tl.left : n <= 2 ? false : left;
+    if (view.fade) {
+      g.fillStyle = `rgba(0,0,0,${view.fade})`;
+      g.fillRect(r.x, r.y, r.w, r.h);
+    }
     // the world's own markers first (under the panels)
     if (rules) rules.drawWorld(g, this.kit, world, id, view.cam, r, k);
     this.rivals(world, view, r, k, rules);
@@ -615,7 +607,7 @@ export class Hud {
       }
       g.stroke();
     }
-    if (!car.alive) this.wrecked(world, id, r, k);
+    if (!car.alive) this.wrecked(world, id, r, k, view.flying ?? 0);
     // the driver plate, bottom outer corner
     const plate = this.plate(world, id, k, !left);
     const px = Math.round(tl ? (left ? tl.x0 : tl.x1 - plate.w) : left ? r.x + m : r.x + r.w - m - plate.w);
@@ -627,7 +619,7 @@ export class Hud {
     const gw = tl ? this.gaugeSprite(k, isManual(car.T.car)).w + Math.ceil(k * 0.6) : 0;
     if (tl) this.gauge(world, id, k, left ? px : px + plate.w, py + plate.h + Math.ceil(k * 0.6), !left);
     else this.gauge(world, id, k, left ? px + plate.w + Math.ceil(k * 0.6) : px - Math.ceil(k * 0.6), py, !left);
-    if (car.ammo >= 0 && !(car.weapon !== "pea" && world.live.ammo === "infinite")) {
+    if (car.ammo >= 0 && !(car.weapon !== "pea" && !world.mods.usesAmmo())) {
       const low = car.ammo <= 2 && car.weapon !== "pea";
       label(
         g,
@@ -683,20 +675,20 @@ export class Hud {
     // the score tile, top outer corner
     this.score(world, id, r, k, scoreLeft, m);
     // mode straps, top centre
+    let sy = Math.max(r.y + m, under + k * 0.8);
     if (rules) {
       const straps = rules.straps(world, id, (i) => this.label(i)).slice(0, 2);
-      let sy = Math.max(r.y + m, under + k * 0.8);
       for (const st of straps) sy = this.strap(st, r.x + r.w / 2, sy, k, t);
     }
     if (world.over) this.winner(world, id, r, k);
+    else if (world.match.gun) this.rung(world, id, r, k, Math.max(sy + k, r.y + r.h * 0.15));
   }
 
   /** The plate's still parts as a sprite; meta = [body x, body width] for the live health bar. */
   private plate(world: World, id: number, k: number, mirror: boolean) {
     const car = world.cars[id];
     const col = this.col(world, id);
-    const ammo =
-      car.ammo < 0 || (car.weapon !== "pea" && world.live.ammo === "infinite") ? "∞" : String(Math.max(0, car.ammo));
+    const ammo = car.ammo < 0 || (car.weapon !== "pea" && !world.mods.usesAmmo()) ? "∞" : String(Math.max(0, car.ammo));
     const name = this.label(id);
     const ic = hasIcon(car.weapon);
     const inf = ammo === "∞";
@@ -1025,7 +1017,8 @@ export class Hud {
     const teams = world.T.rules.teams;
     const stock = R.mode === "stock";
     const kills = world.T.rules.killsToWin;
-    const val = stock ? world.match.lives[id] : teams ? world.teamScore(car.team) : car.score;
+    const gun = world.match.gun;
+    const val = stock ? world.match.lives[id] : teams ? world.teamScore(car.team) : world.mods.shown(car);
     const mine = teams ? world.teamScore(car.team) : car.score;
     let place = 1;
     let tie = false;
@@ -1038,15 +1031,17 @@ export class Hud {
         else if (s === mine) tie = true;
       }
     }
-    const kick = stock
-      ? "LIVES"
-      : R.mode === "frag"
-        ? teams
-          ? "TEAM KILLS"
-          : "KILLS"
-        : teams
-          ? "TEAM POINTS"
-          : "POINTS";
+    const kick = gun
+      ? "WEAPON"
+      : stock
+        ? "LIVES"
+        : R.mode === "frag"
+          ? teams
+            ? "TEAM KILLS"
+            : "KILLS"
+          : teams
+            ? "TEAM POINTS"
+            : "POINTS";
     const l2 = stock ? "LEFT" : kills > 0 ? `OF ${kills}` : "TO THE CLOCK";
     const l3 = stock
       ? `${world.cars.filter((c, i) => !world.match.out[i]).length} IN`
@@ -1092,6 +1087,11 @@ export class Hud {
     const y = this.tl ? this.tl.top : r.y + m;
     blit(g, s, x, y);
     this.box("score", x, y, s.w, s.h);
+    if (gun) {
+      const n = this.nextSprite(gun.ladder, val, k, s.w);
+      blit(g, n, x, y + s.h + Math.ceil(k * 0.5));
+      this.box("next", x, y + s.h + Math.ceil(k * 0.5), n.w, n.h);
+    }
     // a flash round the number when it changes
     const sa = this.scoreAt[id];
     if (sa.s !== val) {
@@ -1107,6 +1107,84 @@ export class Hud {
       g.strokeRect(x - grow, y - grow, s.w + grow * 2, s.h + grow * 2);
       g.globalAlpha = 1;
     }
+  }
+
+  /** Gun Game, under the score tile: the next weapon, and the ladder as pips (cleared, the one in hand, to come). */
+  private nextSprite(ladder: readonly string[], rung: number, k: number, w: number) {
+    const next = ladder[rung];
+    const key = `gn|${Math.round(k * 10)}|${rung}|${ladder.length}|${next ?? ""}|${w}|${this.accent}|${next && hasIcon(next) ? 1 : 0}`;
+    const hit = this.kit.get(key);
+    if (hit) return hit;
+    const H = Math.ceil(k * 7);
+    return this.kit.panel(key, w, H, (c) => {
+      c.fillStyle = next ? SLAB : RED;
+      c.fillRect(0, 0, w, H);
+      const pad = k * 1.2;
+      const mid = (H - k * 1.6) / 2;
+      if (next) {
+        const lw = labelW(this.kit, "jb", k * 2, "NEXT");
+        put(c, "jb", k * 2, this.accent, "NEXT", pad, mid, "l", "m");
+        const x = pad + lw + k;
+        if (hasIcon(next)) drawIcon(c, next, x, mid - k * 2.3, k * 4.6);
+        const tx = x + k * 5.2;
+        const name = NAMES[next] ?? next.toUpperCase();
+        const px = Math.min(k * 2.5, (k * 2.5 * (w - tx - pad)) / labelW(this.kit, "jb", k * 2.5, name));
+        put(c, "jb", px, PAPER, name, tx, mid, "l", "m");
+      } else put(c, "jb", k * 2.6, PAPER, "LAST WEAPON", w / 2, mid, "c", "m");
+      const n = ladder.length,
+        sg = k * 0.4,
+        sw = (w - pad * 2 - sg * (n - 1)) / n;
+      for (let i = 0; i < n; i++) {
+        c.fillStyle = i === rung - 1 ? (next ? this.accent : PAPER) : i < rung ? PAPER : "rgba(242,239,232,0.2)";
+        c.fillRect(pad + i * (sw + sg), H - k * 1.7, sw, k * 0.9);
+      }
+    });
+  }
+
+  /** Gun Game: a step on the ladder: the view's edge flashes in the new weapon's colour and its card drops in. */
+  private rung(world: World, id: number, r: Rect, k: number, y: number): void {
+    const at = this.gunAt[id];
+    const age = at ? world.time - at.t : 99;
+    if (age > 1.9) return;
+    const g = this.g;
+    const L = world.match.gun!.ladder;
+    const n = world.mods.shown(world.cars[id]);
+    const kind = L[n - 1];
+    const col = at.up ? ((this.T.weapons as Record<string, { color?: string }>)[kind]?.color ?? PAPER) : RED;
+    if (age < 0.6) {
+      const lw = k * 3 * (1 - age / 0.6);
+      g.globalAlpha = 1 - age / 0.6;
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.strokeRect(r.x + lw / 2, r.y + lw / 2, r.w - lw, r.h - lw);
+    }
+    const kick = at.up ? `WEAPON ${n} OF ${L.length}` : `DOWN A WEAPON · ${n} OF ${L.length}`;
+    const name = NAMES[kind] ?? kind.toUpperCase();
+    const ic = hasIcon(kind);
+    const key = `gc|${Math.round(k * 10)}|${kick}|${name}|${col}|${ic}`;
+    const s =
+      this.kit.get(key) ??
+      (() => {
+        const H = Math.ceil(k * 11);
+        const tx = k * 11.5;
+        const w = Math.ceil(
+          tx + Math.max(labelW(this.kit, "jb", k * 2.2, kick), labelW(this.kit, "bs", k * 6.5, name)) + k * 2,
+        );
+        return this.kit.panel(key, w, H, (c) => {
+          c.fillStyle = SLAB;
+          c.fillRect(0, 0, w, H);
+          c.fillStyle = col;
+          c.fillRect(0, H - k * 0.8, w, k * 0.8);
+          if (ic) drawIcon(c, kind, k * 1.2, k * 0.8, k * 9);
+          put(c, "jb", k * 2.2, col, kick, tx, k * 1.6, "l", "t");
+          put(c, "bs", k * 6.5, PAPER, name, tx, H - k * 2, "l", "b");
+        });
+      })();
+    const a = inOut(age, 1.9, 0.18, 0.3);
+    g.globalAlpha = Math.max(0, Math.min(1, a));
+    blit(g, s, Math.round(r.x + r.w / 2 - s.w / 2), Math.round(y - (1 - a) * k * 4));
+    if (a >= 1) this.box("rung", r.x + r.w / 2 - s.w / 2, y, s.w, s.h);
+    g.globalAlpha = 1;
   }
 
   private strap(st: Strap, cx: number, y: number, k: number, t: number): number {
@@ -1135,12 +1213,14 @@ export class Hud {
     return y + h + k * 0.6;
   }
 
-  private wrecked(world: World, id: number, r: Rect, k: number): void {
+  private wrecked(world: World, id: number, r: Rect, k: number, flying: number): void {
     const g = this.g;
     const car = world.cars[id];
     const t = world.time;
     const out = world.rules.mode === "stock" && world.match.out[id];
-    g.fillStyle = "rgba(10,11,15,0.42)";
+    // on the way to the respawn point the view clears and the card moves up out of it
+    const go = easeOut(flying / 0.3);
+    g.fillStyle = `rgba(10,11,15,${0.42 - 0.34 * go})`;
     g.fillRect(r.x, r.y, r.w, r.h);
     const kb = this.killedBy[id];
     const kicker = out
@@ -1170,7 +1250,7 @@ export class Hud {
     });
     const a = easeOut((t - (car.respawnAt - world.T.rules.respawnDelay)) / 0.25);
     const x = r.x + r.w / 2 - w / 2;
-    const y = r.y + r.h * 0.4 - h / 2 + (1 - a) * k * 3;
+    const y = r.y + r.h * (0.4 - 0.14 * go) - h / 2 + (1 - a) * k * 3;
     g.globalAlpha = Math.max(0.01, a);
     blit(g, s, x, y);
     if (!out) {
@@ -1187,7 +1267,7 @@ export class Hud {
     const over = world.over!;
     const teams = world.T.rules.teams;
     const won = teams ? over.team === world.cars[id].team : over.team === id;
-    const head = won ? "YOU WIN" : teams ? `TEAM ${over.team + 1} WINS` : `${this.label(over.team)} WINS`;
+    const head = won ? "YOU WIN" : teams ? `${TEAM_NAMES[over.team % 4]} TEAM WINS` : `${this.label(over.team)} WINS`;
     const kicker = "FULL TIME";
     const kp = Math.round(k * 2.4);
     const hp = Math.round(k * 14);
@@ -1287,11 +1367,18 @@ export class Hud {
       // to the view's edge, kept above the driver plate's band
       // (touch: the plate's band is at the top, the thumbs' at the bottom)
       const hw = r.w / 2 - k * 5,
-        up = r.h / 2 - k * (this.tl ? 21 : 5),
+        up = r.h / 2 - k * (this.tl ? (world.match.gun ? 28.5 : 21) : 5),
         down = r.h / 2 - k * 19;
       const sc = 1 / Math.max(Math.abs(dx) / hw, dy < 0 ? -dy / up : dy / down);
       dx *= sc;
       dy *= sc;
+      if (this.touch && this.tl) {
+        const css = this.screen.width / Math.max(1, window.innerWidth);
+        const discs = this.touch.discs.map((d) => ({ x: d.x * css, y: d.y * css, r: d.r * css }));
+        const c = clearOf(cx, cy, cx + dx, cy + dy, k * 3.6, k * 7, discs);
+        dx *= c;
+        dy *= c;
+      }
       const x = cx + dx,
         y = cy + dy;
       const ang = Math.atan2(dy, dx);
@@ -1386,7 +1473,7 @@ export class Hud {
   private table(world: World, r: Rect, k: number): void {
     const g = this.g;
     const teams = world.T.rules.teams;
-    const rows = world.cars.map((c) => ({ id: c.id, s: teams ? world.teamScore(c.team) : c.score }));
+    const rows = world.cars.map((c) => ({ id: c.id, s: teams ? world.teamScore(c.team) : world.mods.shown(c) }));
     const key = `tb|${Math.round(k * 10)}|${rows.map((x) => x.s).join(",")}|${rows.map((x) => this.label(x.id)).join(",")}|${this.accent}`;
     const s = this.kit.panel(key, r.w, r.h, (c) => {
       c.fillStyle = "rgba(10,11,15,0.94)";

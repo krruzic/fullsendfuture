@@ -1,5 +1,5 @@
 {
-  "_about": "Battle rules and mutators (src/sim/rules.ts reads this; src/sim/mutators.ts implements them). Every rule: id, group, type (bool | int | float | enum | set | perPlayer), default, range (min / max / step) or options, label, one-line desc; optional needs (only matters when another rule has a value), conflicts (combinations the setup refuses), tuning (the data/tuning.json key a plain value lands on), live (the roulette may switch it on for a while), param (URL alias). Presets are partial: unlisted rules keep their defaults. Mode numbers (hill size, bomb fuse...) live in data/tuning.json `modes`.",
+  "_about": "Battle rules and mutators (src/sim/rules.ts reads this; src/sim/mutators.ts implements them). Every rule: id, group, type (bool | int | float | enum | set | perPlayer), default, range (min / max / step) or options, label, one-line desc; optional needs (only matters when another rule has a value; a list: all of them; `why`: what the row says when it isn't in play), conflicts (combinations the setup refuses), tuning (the data/tuning.json key a plain value lands on), live (the roulette may switch it on for a while), param (URL alias). Presets are partial: unlisted rules keep their defaults. Mode numbers (hill size, bomb fuse...) live in data/tuning.json `modes`.",
   "groups": [
     { "id": "match", "label": "MATCH" },
     { "id": "weapons", "label": "WEAPONS" },
@@ -15,15 +15,16 @@
       "default": "frag",
       "options": [
         { "value": "frag", "label": "BATTLE", "desc": "A point a kill." },
-        { "value": "stock", "label": "LAST CAR STANDING", "desc": "Everyone has lives; out of lives, out of the match." },
-        { "value": "koth", "label": "KING OF THE HILL", "desc": "Points for holding the glowing zone alone; it moves." },
-        { "value": "juggernaut", "label": "JUGGERNAUT", "desc": "One huge-health car; only it scores kills; kill it to become it." },
-        { "value": "tag", "label": "TAG", "desc": "IT can't be hurt or shoot and scores while it runs; hit IT to take it." }
+        { "value": "stock", "label": "LAST CAR STANDING", "desc": "Everyone has a few lives. Out of lives, out of the match." },
+        { "value": "koth", "label": "KING OF THE HILL", "desc": "A point a second for holding the glowing zone alone. It moves every 30 s." },
+        { "value": "juggernaut", "label": "JUGGERNAUT", "desc": "One car has four times the health and hits harder. Kills score only for it, or for killing it, which makes you it." },
+        { "value": "tag", "label": "TAG", "desc": "IT can't shoot and can't be shot, and scores for as long as it lasts. Hit IT to be it." },
+        { "value": "gungame", "label": "GUN GAME", "desc": "One kill with each weapon, gatling to pea shooter, none lying about. First through wins." }
       ],
       "label": "GAME",
       "desc": "What scores and how the match ends.",
       "conflicts": [
-        { "when": ["juggernaut", "tag"], "rule": "teams", "is": true, "why": "Juggernaut and Tag are every car for itself" }
+        { "when": ["juggernaut", "tag", "gungame"], "rule": "teams", "is": true, "why": "Juggernaut, Tag and Gun Game are every car for itself" }
       ]
     },
     {
@@ -37,6 +38,7 @@
       "label": "POINTS TO WIN",
       "desc": "First to this many points wins (0: no limit, play to the clock).",
       "tuning": "rules.killsToWin",
+      "needs": [{ "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }, { "rule": "mode", "not": "stock", "why": "Lives decide it" }],
       "conflicts": [{ "when": [0], "rule": "time", "is": 0, "unless": { "rule": "mode", "is": "stock" }, "why": "No points limit and no clock: the match would never end" }]
     },
     {
@@ -76,7 +78,7 @@
       "step": 1,
       "label": "LIVES",
       "desc": "Lives per car in Last Car Standing.",
-      "needs": { "rule": "mode", "is": "stock" }
+      "needs": { "rule": "mode", "is": "stock", "why": "Last Car only" }
     },
     {
       "id": "teams",
@@ -84,7 +86,7 @@
       "type": "bool",
       "default": false,
       "label": "TEAMS",
-      "desc": "Same colour, same team: kills pool, no friendly fire.",
+      "desc": "Same colour, same team. Points add up, and team-mates can't hurt each other.",
       "tuning": "rules.teams"
     },
     {
@@ -94,7 +96,7 @@
       "default": false,
       "label": "FRIENDLY FIRE",
       "desc": "Your shots and blasts hurt your team-mates too (no points for it).",
-      "needs": { "rule": "teams", "is": true }
+      "needs": { "rule": "teams", "is": true, "why": "Teams only" }
     },
     {
       "id": "neg",
@@ -102,8 +104,18 @@
       "type": "bool",
       "default": false,
       "label": "NEGATIVE POINTS",
-      "desc": "Wrecking yourself (roll-overs, falls, hazards) costs a point.",
-      "tuning": "rules.negativePoints"
+      "desc": "Wrecking yourself (roll-overs, falls, lava) costs a point. Never below zero.",
+      "tuning": "rules.negativePoints",
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
+    },
+    {
+      "id": "gunDemote",
+      "group": "match",
+      "type": "bool",
+      "default": true,
+      "label": "GUN GAME DEMOTION",
+      "desc": "Wreck yourself, or let the arena do it, and you drop back one weapon.",
+      "needs": { "rule": "mode", "is": "gungame", "why": "Gun Game only" }
     },
     {
       "id": "knockouts",
@@ -121,7 +133,7 @@
       "default": true,
       "label": "SUDDEN DEATH",
       "desc": "A tie at the clock goes to overtime where every hit kills (off: overtime, normal damage); next point wins.",
-      "needs": { "rule": "time", "not": 0 }
+      "needs": { "rule": "time", "not": 0, "why": "No time limit" }
     },
     {
       "id": "respawnDelay",
@@ -176,17 +188,26 @@
       "type": "set",
       "default": ["gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram"],
       "options": [
-        { "value": "gatling", "label": "GATLING" },
-        { "value": "grenade", "label": "GRENADES" },
-        { "value": "missile", "label": "MISSILE" },
-        { "value": "sonic", "label": "SONIC" },
-        { "value": "mine", "label": "MINES" },
-        { "value": "plasma", "label": "PLASMA" },
-        { "value": "rocket", "label": "ROCKETS" },
-        { "value": "ram", "label": "RAM" }
+        { "value": "gatling", "label": "GATLING", "desc": "100 rounds, seven a second. Shreds up close, sprays at range." },
+        { "value": "grenade", "label": "GRENADES", "desc": "20 grenades that bounce, roll and go off next to an enemy." },
+        { "value": "missile", "label": "MISSILES", "desc": "10 small homing missiles, four to a car." },
+        { "value": "sonic", "label": "SONIC", "desc": "5 blasts that throw everyone round you, walls or no walls." },
+        { "value": "mine", "label": "MINES", "desc": "3 mines, out of the back bumper." },
+        { "value": "plasma", "label": "PLASMA", "desc": "5 bolts, each one a kill unless there's a shield in the way." },
+        { "value": "rocket", "label": "ROCKETS", "desc": "3 big slow rockets, two to a car. They steer a little." },
+        { "value": "ram", "label": "RAM", "desc": "5 hits. Close in at 32 mph or more and it's a kill." }
       ],
       "label": "WEAPONS IN THE ARENA",
-      "desc": "Which pickups stay in the arena (none: pea shooters only)."
+      "desc": "Off: not in the arena, and Gun Game skips it. All off: pea shooters only."
+    },
+    {
+      "id": "randomWeapons",
+      "group": "weapons",
+      "type": "bool",
+      "default": false,
+      "label": "RANDOM WEAPONS",
+      "desc": "Every weapon spot holds a random one, and a different one each time it comes back.",
+      "needs": [{ "rule": "only", "is": "off", "why": "One weapon only" }, { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }]
     },
     {
       "id": "only",
@@ -195,7 +216,6 @@
       "default": "off",
       "options": [
         { "value": "off", "label": "OFF" },
-        { "value": "random", "label": "MYSTERY", "desc": "Every pickup is a random weapon, re-rolled each time it comes back." },
         { "value": "pea", "label": "PEA SHOOTERS" },
         { "value": "gatling", "label": "GATLINGS" },
         { "value": "grenade", "label": "GRENADES" },
@@ -207,7 +227,8 @@
         { "value": "ram", "label": "RAMS" }
       ],
       "label": "ONE WEAPON ONLY",
-      "desc": "Every pickup in the arena becomes this weapon (pea shooters: no pickups at all)."
+      "desc": "Every weapon spot holds this one (pea shooters: no weapon spots at all).",
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
     },
     {
       "id": "spawnWeapon",
@@ -219,7 +240,7 @@
         { "value": "random", "label": "RANDOM" },
         { "value": "gatling", "label": "GATLING" },
         { "value": "grenade", "label": "GRENADES" },
-        { "value": "missile", "label": "MISSILE" },
+        { "value": "missile", "label": "MISSILES" },
         { "value": "sonic", "label": "SONIC" },
         { "value": "mine", "label": "MINES" },
         { "value": "plasma", "label": "PLASMA" },
@@ -227,7 +248,8 @@
         { "value": "ram", "label": "RAM" }
       ],
       "label": "SPAWN WITH",
-      "desc": "The weapon every car starts and respawns holding."
+      "desc": "The weapon every car starts and respawns holding.",
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
     },
     {
       "id": "ammo",
@@ -240,8 +262,9 @@
         { "value": "infinite", "label": "UNLIMITED" }
       ],
       "label": "AMMO",
-      "desc": "Unlimited: a weapon is yours until you drop it or die.",
+      "desc": "Shots to a pickup. Unlimited: it's yours until you swap it, drop it or wreck.",
       "live": true,
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" },
       "param": { "inf": "infinite", "unlimited": "infinite", "x2": "double" }
     },
     {
@@ -254,8 +277,9 @@
       "step": 1,
       "unit": "s",
       "label": "PICKUP RETURN",
-      "desc": "Seconds before a used-up or dropped weapon reappears on its spot.",
-      "tuning": "rules.pickupReturn"
+      "desc": "Seconds before a used-up or dropped weapon is back on its spot. Atomic's sonic never takes less than 25.",
+      "tuning": "rules.pickupReturn",
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
     },
     {
       "id": "pickupSwap",
@@ -263,7 +287,8 @@
       "type": "bool",
       "default": true,
       "label": "PICKUP SWAP",
-      "desc": "Drive over a weapon to swap yours for it (the same weapon reloads); off: drop yours first."
+      "desc": "Drive over a weapon to swap yours for it (the same kind reloads). Off: drop yours first.",
+      "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
     },
     {
       "id": "powerups",
@@ -276,7 +301,7 @@
         { "value": "frenzy", "label": "FRENZY", "desc": "Back after 2 s instead of 12." }
       ],
       "label": "POWER-UPS",
-      "desc": "Repair, shield and invisibility."
+      "desc": "The repair, the shield and invisibility. Each turns up on a new spot once it's used."
     },
     {
       "id": "damage",
@@ -319,7 +344,7 @@
       "type": "bool",
       "default": false,
       "label": "HOMING EVERYTHING",
-      "desc": "Pea shots, plasma, rockets and grenades all curve toward a target.",
+      "desc": "Pea shots and plasma curve onto a target, and rockets turn twice as hard. Grenades still go where they like.",
       "live": true
     },
     {
@@ -328,7 +353,7 @@
       "type": "bool",
       "default": false,
       "label": "RICOCHET",
-      "desc": "Shots bounce off walls and floors three times before they die.",
+      "desc": "Shots bounce off walls and floors up to three times.",
       "live": true
     },
     {
@@ -337,7 +362,7 @@
       "type": "bool",
       "default": false,
       "label": "EXPLOSIVE ROUNDS",
-      "desc": "Pea, gatling and plasma shots burst with splash damage.",
+      "desc": "Pea, gatling and plasma shots go off with a bang that hurts whoever is near.",
       "live": true
     },
     {
@@ -350,7 +375,7 @@
       "step": 0.25,
       "unit": "x",
       "label": "BLAST SIZE",
-      "desc": "Explosion and sonic radius and their shove.",
+      "desc": "How far weapon blasts and the sonic reach. Blasts shove harder too.",
       "live": true
     },
     {
@@ -359,7 +384,7 @@
       "type": "bool",
       "default": false,
       "label": "MINEFIELD",
-      "desc": "Live mines rain from the sky all match and hurt everyone."
+      "desc": "Live mines rain from the sky all match. They're nobody's friend."
     },
     {
       "id": "hp",
@@ -384,7 +409,7 @@
         { "value": "same", "label": "ALL THE SAME", "desc": "Everyone drives player 1's car." }
       ],
       "label": "CARS",
-      "desc": "Override the car select."
+      "desc": "Who drives what, whatever the car select said."
     },
     {
       "id": "size",
@@ -393,8 +418,8 @@
       "default": "normal",
       "options": [
         { "value": "normal", "label": "NORMAL" },
-        { "value": "giant", "label": "GIANT", "desc": "1.6x size, 3x weight." },
-        { "value": "tiny", "label": "TINY", "desc": "0.6x size, light, nimble." }
+        { "value": "giant", "label": "GIANT", "desc": "×1.6 the size, ×3 the weight." },
+        { "value": "tiny", "label": "TINY", "desc": "×0.6 the size, light and nimble." }
       ],
       "label": "CAR SIZE",
       "desc": "Monster trucks or micro machines."
@@ -409,7 +434,7 @@
       "step": 0.1,
       "unit": "x",
       "label": "TYRE SIZE",
-      "desc": "The big-tyres cheat (and tiny tyres).",
+      "desc": "Monster-truck wheels, or shopping-trolley ones.",
       "tuning": "wheels.tyreScale"
     },
     {
@@ -446,7 +471,7 @@
       "options": [
         { "value": "on", "label": "ON" },
         { "value": "off", "label": "OFF", "desc": "Rush 2049's own battle rule." },
-        { "value": "super", "label": "SUPER", "desc": "Twice the lift: soar." }
+        { "value": "super", "label": "SUPER", "desc": "More than twice the lift." }
       ],
       "label": "WINGS",
       "desc": "Hold the wing button in the air.",
@@ -459,7 +484,7 @@
       "type": "bool",
       "default": false,
       "label": "GHOST CARS",
-      "desc": "Every car is invisible to the others; firing shows you for a moment."
+      "desc": "Nobody can see anybody. Firing shows you for a moment."
     },
     {
       "id": "gravity",
@@ -509,7 +534,7 @@
         { "value": "ice", "label": "ICE RINK" },
         { "value": "slippy", "label": "SLIPPY" },
         { "value": "normal", "label": "NORMAL" },
-        { "value": "sticky", "label": "STICKY", "desc": "Glue tyres: more grip, pinned down, rights itself fast." }
+        { "value": "sticky", "label": "STICKY", "desc": "More grip, pinned to the ground, back on its wheels in no time." }
       ],
       "label": "GRIP",
       "desc": "Tyre grip everywhere.",
@@ -552,12 +577,12 @@
       "type": "enum",
       "default": "normal",
       "options": [
-        { "value": "off", "label": "OFF" },
+        { "value": "off", "label": "OFF", "desc": "Dead strips, and the ramps are just a hop." },
         { "value": "normal", "label": "NORMAL" },
-        { "value": "mega", "label": "MEGA", "desc": "Two and a half times the push." }
+        { "value": "mega", "label": "MEGA", "desc": "Strips push two and a half times as hard, ramps throw you a fifth faster." }
       ],
       "label": "BOOST PADS",
-      "desc": "The arrow strips.",
+      "desc": "The arrow strips and the boost ramps.",
       "live": true
     },
     {
@@ -569,8 +594,8 @@
       "max": 60,
       "step": 5,
       "unit": "s",
-      "label": "MUTATOR ROULETTE",
-      "desc": "Every this many seconds a random mutator takes over until the next (0: off)."
+      "label": "RULE ROULETTE",
+      "desc": "Every this many seconds a random rule kicks in until the next one does (0: off)."
     },
     {
       "id": "meteors",
@@ -583,7 +608,7 @@
         { "value": "heavy", "label": "STORM" }
       ],
       "label": "METEORS",
-      "desc": "Rocks fall from the sky; a red ring marks where.",
+      "desc": "Rocks fall from the sky. A red ring marks where, and most are aimed at somebody.",
       "live": true
     },
     {
@@ -592,7 +617,7 @@
       "type": "bool",
       "default": false,
       "label": "THE FLOOR IS LAVA",
-      "desc": "Every so often the ground floor turns to lava: get up high, jump or fly."
+      "desc": "Every half minute or so the ground floor turns to lava. Get up high, jump or fly."
     },
     {
       "id": "shrink",
@@ -600,7 +625,7 @@
       "type": "bool",
       "default": false,
       "label": "SHRINKING ARENA",
-      "desc": "A closing ring burns any car outside it (over the time limit, or 4 minutes)."
+      "desc": "A ring closes in over the match (4 minutes with no time limit) and burns any car outside it."
     },
     {
       "id": "bomb",
@@ -608,7 +633,7 @@
       "type": "bool",
       "default": false,
       "label": "HOT POTATO",
-      "desc": "One car carries a ticking bomb; bump someone to pass it; the last car to pass it scores the kill."
+      "desc": "One car carries a lit bomb. Bump someone to pass it on. Whoever passed it last gets the kill."
     },
     {
       "id": "ramAll",
@@ -639,17 +664,17 @@
     }
   ],
   "presets": [
-    { "id": "standard", "label": "STANDARD", "desc": "Our defaults: Rush's battle with wings.", "rules": {} },
+    { "id": "standard", "label": "STANDARD", "desc": "The house rules: first to 10, wings on, every weapon out.", "rules": {} },
     {
       "id": "classic",
       "label": "CLASSIC",
-      "desc": "San Francisco Rush 2049's battle rules: no wings, first to 10.",
+      "desc": "As San Francisco Rush 2049 played it: first to 10, and no wings.",
       "rules": { "wings": "off", "kills": 10 }
     },
     {
       "id": "chaos",
       "label": "CHAOS",
-      "desc": "Roulette every 20 s, meteors, a hot potato and chain reactions, for 5 minutes.",
+      "desc": "Rule roulette every 20 s, meteors, a hot potato and chain reactions. Five minutes of it.",
       "rules": { "knockouts": true,
         "roulette": 20,
         "meteors": "light",
@@ -740,6 +765,12 @@
       "rules": { "mode": "stock", "lives": 3, "shrink": true, "meteors": "light", "time": 4 }
     },
     {
+      "id": "gungame",
+      "label": "GUN GAME",
+      "desc": "One kill with each weapon, pea shooter last. First through the ladder wins.",
+      "rules": { "mode": "gungame" }
+    },
+    {
       "id": "hill",
       "label": "KING OF THE HILL",
       "desc": "Hold the zone alone; first to 20.",
@@ -748,13 +779,13 @@
     {
       "id": "juggernaut",
       "label": "JUGGERNAUT",
-      "desc": "Everyone hunts the giant; kill it to become it.",
+      "desc": "One tough car, everyone after it. Kill it and you're it. First to 10.",
       "rules": { "mode": "juggernaut", "kills": 10 }
     },
     {
       "id": "tag",
       "label": "TAG",
-      "desc": "Hit IT to take it; IT scores while it runs; first to 15.",
+      "desc": "Hit IT to be it. IT scores for as long as it lasts. First to 15.",
       "rules": { "mode": "tag", "kills": 15, "ammo": "infinite" }
     },
     {
@@ -766,25 +797,25 @@
     {
       "id": "micro",
       "label": "MICRO MACHINES",
-      "desc": "Tiny cars on sticky tyres in a huge world.",
+      "desc": "Tiny cars, sticky tyres, a gatling each that never runs dry.",
       "rules": { "size": "tiny", "grip": "sticky", "spawnWeapon": "gatling", "ammo": "infinite" }
     },
     {
       "id": "kaiju",
       "label": "KAIJU",
-      "desc": "Giant cars, every one a ram, wrecks chain-react.",
+      "desc": "Giant cars, every one a ram, twice the health. Wrecks chain-react.",
       "rules": { "knockouts": true, "size": "giant", "ramAll": true, "chainWrecks": true, "hp": 2 }
     },
     {
       "id": "ghosts",
       "label": "GHOST TOWN",
-      "desc": "Invisible cars in a minefield; fire and they see you.",
+      "desc": "Invisible cars in a minefield. Fire and they see you.",
       "rules": { "ghosts": true, "mineField": true, "ammo": "double" }
     },
     {
       "id": "minefield",
       "label": "MINEFIELD",
-      "desc": "Mines rain from the sky, mines in every pickup, endless.",
+      "desc": "Mines from the sky, mines on every spot, and you never run out.",
       "rules": { "mineField": true, "only": "mine", "ammo": "infinite" }
     },
     {

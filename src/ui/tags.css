@@ -158,20 +158,28 @@
 /* the driver's tag on a column, over the car */
 #fe .cars .col .tagname {
   position: absolute;
-  left: 18px;
-  top: 128px;
-  z-index: 2;
+  /* (beside the number, over the roof of the tallest car) */
+  left: 152px;
+  top: 47px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  cursor: pointer;
+}
+#fe .cars .col .tagname .how {
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 396px;
-  cursor: pointer;
+  gap: 4px;
+  height: 24px;
+  white-space: nowrap;
 }
 #fe .cars .col .tagname b {
   padding: 2px 12px;
   background: var(--c);
   color: var(--ink);
-  font: 900 34px/1.1 "Big Shoulders";
+  font: 900 26px/1.1 "Big Shoulders";
   text-transform: uppercase;
   white-space: nowrap;
 }

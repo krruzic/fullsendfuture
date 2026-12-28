@@ -1,10 +1,11 @@
 // The rules' part of the HUD (drawn by src/app/hud.ts into its canvas): the scorebug's mode, target and clock, each
 // view's mode strap (hill, IT, juggernaut, bomb fuse, lava, the ring, the roulette's spell) with its progress, the
-// hill as an off-screen target, and the world markers: rings on the floor (the hill, the closing ring, meteor
-// landings) and chips over the IT / Juggernaut / bomb cars. Reads the World (src/sim/mutators.ts MatchState).
+// hill as an off-screen target, and the world markers: chips over the hill and the IT / Juggernaut / bomb cars (the marks
+// on the ground are the arena's: src/view/rulesView.ts). Reads the World (src/sim/mutators.ts MatchState).
 import * as THREE from "three";
 import { ruleSummary } from "../sim/rules.ts";
 import type { GameEvent, World } from "../sim/world.ts";
+import { RING_WARN } from "../view/rulesView.ts";
 import type { HudCtx } from "./hudGl.ts";
 import { SLAB, blit, capH, labelW, type SpriteCache } from "./hudKit.ts";
 
@@ -38,6 +39,7 @@ export interface Target {
 const HILL = { free: "#ffe14a", contested: "#ff4a3a", held: "#4aff7a" };
 const IT = "#ff5af0";
 const JUGG = "#ffb020";
+const LAST = "#ff4a3a";
 const BOMB = "#ff4a20";
 const SPELL = "#7fe8ff";
 const MODE: Record<string, string> = {
@@ -46,6 +48,7 @@ const MODE: Record<string, string> = {
   koth: "KING OF THE HILL",
   juggernaut: "JUGGERNAUT",
   tag: "TAG",
+  gungame: "GUN GAME",
 };
 
 export class RulesHud {
@@ -66,7 +69,13 @@ export class RulesHud {
     const R = world.rules;
     const kills = world.T.rules.killsToWin;
     const stock = R.mode === "stock";
-    const target = stock ? `${R.lives} LIVES EACH` : kills > 0 ? `FIRST TO ${kills}` : "PLAY TO THE CLOCK";
+    const target = M.gun
+      ? `LADDER OF ${kills}`
+      : stock
+        ? `${R.lives} ${R.lives === 1 ? "LIFE" : "LIVES"} EACH`
+        : kills > 0
+          ? `FIRST TO ${kills}`
+          : "PLAY TO THE CLOCK";
     let big = "";
     let hot = false;
     if (M.overtime) {
@@ -83,7 +92,7 @@ export class RulesHud {
     const team = R.teams ? "TEAM " : "";
     return {
       mode: team + (MODE[R.mode] ?? "BATTLE"),
-      target: big === String(kills) ? "FIRST TO" : target,
+      target: big === String(kills) ? (M.gun ? "LADDER OF" : "FIRST TO") : target,
       big,
       hot,
       extras,
@@ -113,6 +122,15 @@ export class RulesHud {
     const G = M.ring;
     if (G && car.alive && Math.hypot(car.body.pos.x, car.body.pos.z) > G.r)
       out.push({ text: "GET BACK IN THE RING", color: "#ff3c6e", flash: true });
+    else if (G && t > T.shrinkDelay - RING_WARN && t < T.shrinkDelay)
+      out.push({
+        text: "THE RING CLOSES IN",
+        value: String(Math.ceil(T.shrinkDelay - t)),
+        color: "#ff3c6e",
+        flash: true,
+      });
+    else if (G && t >= T.shrinkDelay && t < T.shrinkDelay + 4)
+      out.push({ text: "THE RING IS CLOSING", color: "#ff3c6e" });
     const L = M.lava;
     if (L && L.phase !== "calm")
       out.push({
@@ -137,6 +155,12 @@ export class RulesHud {
       out.push(
         M.jugg === me ? { text: "YOU'RE THE JUGGERNAUT", color: JUGG } : { text: `HUNT ${name(M.jugg)}`, color: JUGG },
       );
+    if (M.gun) {
+      const last = M.gun.ladder.length - 1;
+      if (car.score >= last) out.push({ text: "LAST WEAPON · ONE KILL WINS", color: LAST, flash: true });
+      const by = world.cars.filter((c) => c.id !== me && c.score >= last).map((c) => name(c.id));
+      if (by.length) out.push({ text: `LAST WEAPON: ${by.join(", ")}`, color: LAST });
+    }
     if (R.ghosts) out.push({ text: "GHOSTS: FIRE AND THEY SEE YOU", color: "#c8d0ff" });
     return out;
   }
@@ -147,6 +171,7 @@ export class RulesHud {
     const out: { text: string; color: string }[] = [];
     if (M.it === id) out.push({ text: "IT", color: IT });
     if (M.jugg === id && world.rules.mode === "juggernaut") out.push({ text: "JUGGERNAUT", color: JUGG });
+    if (M.gun && world.cars[id].score >= M.gun.ladder.length - 1) out.push({ text: "LAST WEAPON", color: LAST });
     if (M.bomb?.car === id)
       out.push({ text: `BOMB ${Math.max(0, M.bomb.fuseAt - world.time).toFixed(0)}`, color: BOMB });
     return out;
@@ -164,37 +189,6 @@ export class RulesHud {
     const p = this.v.set(x, y, z).project(cam);
     if (p.z > 1) return null;
     return { x: r.x + (p.x * 0.5 + 0.5) * r.w, y: r.y + (-p.y * 0.5 + 0.5) * r.h };
-  }
-
-  /** A circle on the ground, projected (segments behind the camera skipped). */
-  private ring(
-    g: HudCtx,
-    cam: THREE.PerspectiveCamera,
-    r: Rect,
-    cx: number,
-    cy: number,
-    cz: number,
-    rad: number,
-    col: string,
-    width: number,
-  ): void {
-    const n = Math.max(32, Math.min(120, Math.round(rad * 2)));
-    g.strokeStyle = col;
-    g.lineWidth = width;
-    g.beginPath();
-    let pen = false;
-    for (let k = 0; k <= n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const p = this.project(cam, r, cx + Math.cos(a) * rad, cy + 0.15, cz + Math.sin(a) * rad);
-      if (!p) {
-        pen = false;
-        continue;
-      }
-      if (pen) g.lineTo(p.x, p.y);
-      else g.moveTo(p.x, p.y);
-      pen = true;
-    }
-    g.stroke();
   }
 
   /** A small slab with coloured text over a point (cached). */
@@ -225,19 +219,11 @@ export class RulesHud {
     k: number,
   ): void {
     const M = world.match;
-    const t = world.time;
-    const lw = Math.max(2, k * 0.45);
     const H = M.hill;
     if (H) {
       const col = H.holder === -1 ? HILL.free : H.holder === -2 ? HILL.contested : HILL.held;
-      this.ring(g, cam, r, H.pos.x, H.pos.y, H.pos.z, H.r, col, lw);
       const p = this.project(cam, r, H.pos.x, H.pos.y + 6, H.pos.z);
       if (p) this.chip(g, kit, "HILL", col, p.x, p.y, k);
-    }
-    if (M.ring) this.ring(g, cam, r, 0, world.mods.floorY, 0, M.ring.r, "rgba(255,60,110,0.85)", lw);
-    for (const m of M.warns) {
-      const a = Math.max(0, Math.min(1, (m.at - t) / world.T.modes.meteorWarn));
-      this.ring(g, cam, r, m.pos.x, m.pos.y, m.pos.z, m.r * (0.4 + 0.6 * a), `rgba(255,40,30,${0.95 - a * 0.5})`, lw);
     }
   }
 }

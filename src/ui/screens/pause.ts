@@ -34,8 +34,8 @@ const NOTE: Partial<Record<PauseRow, string>> = {
   resume: "Back on air",
   restart: "Same cars · same arena",
   cars: "Seg 03 · driver intros",
-  arena: "Seg 02 · the venue",
-  options: "Audio · video · controls",
+  arena: "Seg 02 · nine to pick from",
+  options: "Sound · picture",
   howto: "Your buttons",
   quit: "Off air",
 };
@@ -237,7 +237,7 @@ export class PauseScreen implements Screen {
           step("touchAlpha", "Opacity"),
         );
     }
-    rows.push({ label: () => "Back", note: () => "Remap pads: options on the rundown", act: () => this.open("main") });
+    rows.push({ label: () => "Back", note: () => "Remap: options, main menu", act: () => this.open("main") });
     return rows;
   }
 
@@ -406,7 +406,7 @@ export class PauseScreen implements Screen {
           name: this.name(i),
           color: this.color(i),
           shape: c.team,
-          score: c.score,
+          score: w.mods.shown(c),
           me: i === this.seat,
         }));
     entries.sort((a, b) => b.score - a.score);

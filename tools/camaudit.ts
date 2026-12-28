@@ -57,6 +57,7 @@ const LOOK_FOR = 1.2;
 interface Cam {
   cam: THREE.PerspectiveCamera;
   update(car: Car, dt: number, look: boolean, world: CollisionWorld, time: number, pose?: Pose): void;
+  flying?: number;
 }
 
 async function makeCam(T: Tuning): Promise<Cam> {
@@ -231,6 +232,8 @@ async function audit(name: string, seed: number): Promise<void> {
       const p = rendered[tr.car];
       const look = wall % LOOK_EVERY > LOOK_EVERY - LOOK_FOR;
       tr.cam.update(car, fdt, look, w.arena.world, w.time, p);
+      // (the flight to a respawn point: its way is tested as it is planned)
+      if (tr.cam.flying) continue;
       const cam = tr.cam.cam;
       cam.aspect = tr.aspect;
       cam.updateProjectionMatrix();

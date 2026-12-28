@@ -11,27 +11,30 @@ import type { FrontEnd } from "../frontend.ts";
 import type { KillLog } from "../../app/killLog.ts";
 import type { GameEvent, World } from "../../sim/world.ts";
 import { carDef } from "../../sim/cars.ts";
+import { GUN_LADDER } from "../../sim/mutators.ts";
 import { navFor } from "../../sim/nav.ts";
 import { PCOL, planEl, sponsorItems, weaponImg } from "../broadcast.ts";
 import { fitName, fitText, glyphEl, h, onColor } from "../dom.ts";
 import { ListMenu } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { ARENA_IDS, ARENA_INFO, RANDOM, TEAMS, WEAPON_NAMES, matchParams, type PlayerSetup } from "../setup.ts";
+import {
+  ARENA_IDS,
+  ARENA_INFO,
+  BOT_SKILL,
+  RANDOM,
+  TEAMS,
+  WEAPON_NAMES,
+  goalText,
+  matchParams,
+  type PlayerSetup,
+} from "../setup.ts";
 import { setWorldLevel, uiSound } from "../sfx.ts";
+import { MPH, THING_NAMES } from "../names.ts";
+import { pickTip } from "../tips.ts";
+import { parseRules } from "../../sim/rules.ts";
 import { settled } from "../../view/limit.ts";
 import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../../view/day/plan.ts";
 import { makeBook } from "./rulebook.ts";
-
-const TIPS = [
-  "Hold the wing button in the air: the stick pitches and rolls, a centred stick glides.",
-  "Can't pick up while you hold a weapon: drop it first.",
-  "Mines arm after a moment; your own car disarms them.",
-  "The sonic blaster hits through walls and flips cars.",
-  "Ram a car faster than it's going with the battering ram and it explodes.",
-  "The repair is always somewhere hard to reach. Often only by air.",
-  "Powerslide round tight corners; brake at a stop to reverse.",
-  "With negative points on, wrecking yourself costs a point.",
-];
 
 /** The battle in progress (who's playing, for rematches) and its numbers for the results. */
 export class MatchScreen implements Screen {
@@ -92,6 +95,8 @@ export class MatchScreen implements Screen {
 
   update(): void {}
 }
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Seconds on the card before it gives up (every step behind it has a shorter limit of its own). */
 const GIVE_UP = 75;
@@ -166,7 +171,7 @@ export class LoadingScreen implements Screen {
       ...(preset && preset.id !== "standard" ? [preset.name] : []),
       ...(preset && preset.id !== "standard" ? [] : muts),
     ].join(" · ");
-    this.sub.textContent = `Battle ${info.n}${r.arena === RANDOM ? " · random pick" : ""} · first to ${r.kills}${r.teams ? " · teams" : ""}${r.neg ? " · negative points" : ""}`;
+    this.sub.textContent = `Arena ${info.n} of ${ARENA_IDS.length}${r.arena === RANDOM ? " · random pick" : ""} · ${r.mutators.mode === "gungame" ? "first through the ladder" : goalText(r)}${r.teams ? " · teams" : ""}${r.neg && r.mutators.mode !== "gungame" ? " · negative points" : ""}`;
     this.drivers.replaceChildren(
       ...this.players.map((p, i) =>
         h(
@@ -177,16 +182,26 @@ export class LoadingScreen implements Screen {
         ),
       ),
       ...Array.from({ length: Math.min(r.bots, 4 - this.players.length) }, (_, k) =>
-        h("div", { class: "d cpu", style: "--c:#8a8f9c" }, h("b", "", `CPU ${k + 1}`), h("span", "", "Bot")),
+        h(
+          "div",
+          { class: "d cpu", style: "--c:#8a8f9c" },
+          h("b", "", `CPU ${k + 1}`),
+          h("span", "", `${BOT_SKILL[r.botSkill]?.name ?? "NORMAL"} skill`),
+        ),
       ),
     );
+    const gun = r.mutators.mode === "gungame";
+    const arms = gun ? GUN_LADDER.filter((w) => w === "pea" || r.weapons.includes(w)) : r.weapons;
     this.arms.replaceChildren(
-      h("i", "", "In the arena"),
-      ...(r.weapons.length ? r.weapons.map((w) => weaponImg(w)) : [h("b", "", "Pea shooters only")]),
+      h("i", "", gun ? "The ladder" : "In the arena"),
+      ...(arms.length
+        ? arms.map((w) => (w === "pea" ? h("b", "", "Pea") : weaponImg(w)))
+        : [h("b", "", "Pea shooters only")]),
     );
     this.plan.replaceChildren(planEl(ARENA_IDS.indexOf(fe.playing), "var(--ink)"));
     for (const b of this.drivers.querySelectorAll<HTMLElement>(".d b, .d span")) fitText(b, b.matches("b") ? 52 : 30);
-    this.tip.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+    const p = this.params();
+    this.tip.textContent = p ? pickTip(fe.playing, parseRules(p).rules) : "";
     this.t = 0;
     this.ready = false;
     this.started = false;
@@ -369,7 +384,7 @@ export class ResultsScreen implements Screen {
     const lines: Line[] = w.cars.map((c, i) => ({
       car: i,
       team: c.team,
-      score: c.score,
+      score: w.mods.shown(c),
       kills: c.kills,
       // (the world counts on through the seconds after the win)
       deaths: log ? log.deaths(i) : c.deaths,
@@ -402,8 +417,9 @@ export class ResultsScreen implements Screen {
     fitText(this.head.querySelector<HTMLElement>(".t")!, 166, 56);
     this.sum.replaceChildren(
       h("span", "", this.carName(top.car)),
-      h("span", "", `${top.kills} kills`),
-      h("span", "", `${top.deaths} deaths`),
+      ...(w.match.gun ? [h("span", "", `${w.match.gun.ladder.length} weapons`)] : []),
+      h("span", "", count(top.kills, "kill")),
+      h("span", "", count(top.deaths, "death")),
       h("span", "", `${Math.round(top.acc * 100)}% hit`),
     );
     this.drawTable(lines, log, win, who, col);
@@ -422,15 +438,20 @@ export class ResultsScreen implements Screen {
       wk
         ? tile(
             "Weapon of the night",
-            WEAPON_NAMES[wk[0]] ?? wk[0].toUpperCase(),
-            `${wk[1]} kills`,
+            THING_NAMES[wk[0]] ?? wk[0].toUpperCase(),
+            count(wk[1], "kill"),
             "var(--acc)",
             wk[0] in WEAPON_NAMES ? wk[0] : undefined,
           )
         : tile("Weapon of the night", "None", "Nobody scored", "var(--acc)"),
       m.bigCrash.car >= 0
-        ? tile("Biggest hit", `${Math.round(m.bigCrash.speed)} M/S`, who(m.bigCrash.car), PCOL[m.bigCrash.car % 4])
-        : tile("Biggest hit", "—", "Clean racing", "#8a8f9c"),
+        ? tile(
+            "Biggest hit",
+            `${Math.round(m.bigCrash.speed * MPH)} MPH`,
+            who(m.bigCrash.car),
+            PCOL[m.bigCrash.car % 4],
+          )
+        : tile("Biggest hit", "—", "Nobody touched", "#8a8f9c"),
       gl && gl[0] > 0.5
         ? tile("Longest glide", `${gl[0].toFixed(1)} S`, who(gl[1]), PCOL[gl[1] % 4])
         : tile("Wheels lost", String(m.wheels), "Tonight", "#8a8f9c"),
@@ -560,7 +581,7 @@ export class ResultsScreen implements Screen {
         h("span", "num", "K"),
         h("span", "num", "D"),
         h("span", "num", "Hit %"),
-        h("span", "num", "Pts"),
+        h("span", "num", w.match.gun ? "Rung" : "Pts"),
       ),
       ...rows,
     );

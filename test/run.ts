@@ -11,12 +11,16 @@ import { IDLE, World, type Command } from "../src/sim/world.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import type { Rules } from "../src/sim/rules.ts";
 import { uiTests } from "./ui.ts";
+import { respawnTests } from "./respawn.ts";
+import { respawnPoints } from "../src/sim/respawn.ts";
+import { textTests } from "./text.ts";
 import { cameraTests } from "./camera.ts";
 import { tagsTests } from "./tags.ts";
 import { rulesTests } from "./rules.ts";
 import { projectileTests } from "./projectiles.ts";
 import { weapons3Tests } from "./weapons3.ts";
 import { knockoutTests } from "./knockouts.ts";
+import { gungameTests } from "./gungame.ts";
 import { stadiumTests } from "./stadium.ts";
 import { coplanarTests, surroundTests } from "./surround.ts";
 import { physicsTests } from "./physics.ts";
@@ -638,17 +642,18 @@ import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 for (const [name, def] of Object.entries(BATTLE_ARENAS))
   test(`arena ${name}: spawns land on four wheels, pickups sit on a floor in the open`, () => {
     eq(def.spawns.length, 8, "spawns");
+    const points = respawnPoints(def);
     eq(new Set(def.weapons.map((w) => w.kind)).size, 8, "all eight weapons");
     const w = new World({
       arena: def,
-      players: def.spawns.map(() => ({ team: 0 })),
+      players: points.map(() => ({ team: 0 })),
       seed: 1,
       tuning: defaultTuning(),
-      spawnAt: def.spawns.map((_, i) => i),
     });
+    w.cars.forEach((c, i) => (c.body = newCarBody(c.T, v3(...points[i].p), qYaw((points[i].yaw * Math.PI) / 180))));
     steps(w, 120);
     w.cars.forEach((c, i) =>
-      ok(c.alive && c.body.wheels.filter((x) => x.contact).length >= 3, `spawn ${i} at ${def.spawns[i].p}`),
+      ok(c.alive && c.body.wheels.filter((x) => x.contact).length >= 3, `spawn ${i} at ${points[i].p}`),
     );
     // (a spot with a reach of its own hangs in the air: Stadium's, in the hoop)
     for (const p of [...def.weapons.map((x) => x.p), ...def.powerSpots.filter((_, i) => !def.powerReach?.[i])]) {
@@ -812,24 +817,6 @@ test("respawn shield: no damage for rules.spawnShield, cut short by firing", () 
   eq(w.cars[1].hp, w.T.car.hp - 50, "firing ended the shield");
 });
 
-test("respawn: never next to an enemy, out of its sight when it can be", () => {
-  for (let seed = 1; seed <= 6; seed++) {
-    const w = new World({
-      arena: TEST_ARENA,
-      players: [{ team: 0 }, { team: 1 }],
-      seed,
-      tuning: defaultTuning(),
-    });
-    steps(w, 10);
-    w.kill(w.cars[1], 0, "plasma");
-    const at = TEST_ARENA.spawns[0].p;
-    w.cars[0].body.pos = v3(at[0], 1, at[2]);
-    steps(w, Math.ceil(w.T.rules.respawnDelay / w.dt) + 2);
-    const d = Math.hypot(w.cars[1].body.pos.x - at[0], w.cars[1].body.pos.z - at[2]);
-    ok(w.cars[1].alive && d > 60, `seed ${seed}: respawned ${d.toFixed(0)} m from the enemy`);
-  }
-});
-
 test("blasts shove and tumble the cars near them", () => {
   const w = make(2, { weapon: "rocket" });
   place(w, 0, 0, 0);
@@ -850,7 +837,7 @@ for (const [name, def] of Object.entries(ALL_ARENAS))
   test(`arena ${name}: every spawn can drive to every other (and to some weapons) on wheels`, () => {
     const w = new World({ arena: def, players: [{ team: 0 }], seed: 1, tuning: defaultTuning() });
     const nav = navFor(w.arena.world, def.size);
-    const nodes = def.spawns.map((s) => nav.nearest(v3(s.p[0], s.p[1], s.p[2])));
+    const nodes = respawnPoints(def).map((s) => nav.nearest(v3(s.p[0], s.p[1], s.p[2])));
     nodes.forEach((n, i) => ok(n >= 0, `spawn ${i} off the nav grid`));
     for (const a of nodes) {
       const f = nav.field(a);
@@ -1011,12 +998,15 @@ netTests(test, ok, eq);
 
 dayTests(test, ok);
 uiTests(test, ok, eq);
+textTests(test, ok, eq);
 cameraTests(test, ok);
+respawnTests(test, ok, eq);
 tagsTests(test, ok, eq);
 rulesTests(test, ok, eq);
 projectileTests(test, ok, eq);
 weapons3Tests(test, ok, eq);
 knockoutTests(test, ok, eq);
+gungameTests(test, ok, eq);
 stadiumTests(test, ok);
 surroundTests(test, ok);
 coplanarTests(test, ok);

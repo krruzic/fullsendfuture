@@ -468,8 +468,9 @@ in each open lot. A highway interchange at twilight: a ground grid of roads betw
 sonic under the canopy, warehouses with an alley, a truck depot of containers, a warehouse with a roof ramp) and
 a warehouse strip along the walls. Over it an east-west viaduct (8 m; missile) and, crossing above it, the
 north-south flyover (14 m; only the catwalk's repair: owner, "the upper overpass has 3"). Rocket up the warehouse's
-roof ramp, plasma in the lane behind the viaduct's east ramps, ram in the north-east lot, a gatling and a mine each
-side of the map (10 weapons: the arena is half again the others' size). **The overpass gap**: the flyover's unfinished section, a kicker over the
+roof ramp, plasma in the lane behind the viaduct's east ramps, ram in the north-east lot, the gatling in
+the south street, the mine under the flyover (one of each weapon, as everywhere: test/gungame.ts), a power-up spot in the
+west street. **The overpass gap**: the flyover's unfinished section, a kicker over the
 construction site, a billboard catwalk beside it (repair) for the flyers. Wrecks and barriers are the traffic.
 
 ```

@@ -1,6 +1,6 @@
 // Every car x livery x view from one showroom page (docs/cars.md "Liveries"): <dir>/<livery>/<car>-<view>.jpg and a
 // sheet per car (rows: liveries, columns: views).
-//   liveryshots <dir> [cars|all] [liveries|all] [views] [--paint=blue-yellow-black] [--size=800x560] [--bg=#889] [--wings=1] [--studio] [--lit (every lamp on at once)] [--nosheet]
+//   liveryshots <dir> [cars|all] [liveries|all] [views] [--paint=blue-yellow-black] [--size=800x560] [--bg=#889] [--wings=1] [--studio] [--lit (every lamp on at once)] [--floor=202e50] [--floorr=3.4] [--nosheet]
 //   (--bg= : the showroom's own navy)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,7 +20,7 @@ const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 page.on("pageerror", (e) => console.log("page error:", String(e)));
 await page.goto(
-  `${base}/showroom.html?api${process.argv.includes("--studio") ? "&studio" : ""}${process.argv.includes("--lit") ? "&lit" : ""}${opt("wings", "") && `&wings=${opt("wings", "")}`}`,
+  `${base}/showroom.html?api${process.argv.includes("--studio") ? "&studio" : ""}${process.argv.includes("--lit") ? "&lit" : ""}${opt("floor", "") && `&floor=${opt("floor", "")}&floorr=${opt("floorr", "3.4")}`}${opt("wings", "") && `&wings=${opt("wings", "")}`}`,
 );
 await page.waitForFunction("window.showroom", null, { timeout: 60000 });
 await page.evaluate("window.showroom.ready");

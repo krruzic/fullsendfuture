@@ -13,7 +13,7 @@ import { addScaled, v3, type V3 } from "./math.ts";
 import { CAR_IDS } from "./cars.ts";
 import { ruleDef, sameValue, type Rules } from "./rules.ts";
 import { leaves, PICKUP_WEAPONS, sameLeaves, type Tuning, type WeaponKind } from "./tuning.ts";
-import type { Car, Shot, World } from "./world.ts";
+import type { Car, Pickup, Shot, World } from "./world.ts";
 
 export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain";
 
@@ -33,6 +33,8 @@ export interface MatchState {
   itAcc: number;
   /** Juggernaut car (-1 none). */
   jugg: number;
+  /** Gun Game: the weapons in order; a car's score is how many it has cleared, so it holds ladder[score]. */
+  gun: { ladder: WeaponKind[] } | null;
   /** Hot potato: carrier, who passed it (scores the kill), fuse, no pass-back until passAt. */
   bomb: { car: number; from: number; fuseAt: number; passAt: number } | null;
   bombAt: number;
@@ -74,6 +76,23 @@ export const SPELLS: { label: string; rules: Partial<Rules> }[] = [
   { label: "UNDERDOGS", rules: { underdog: true } },
 ];
 
+/**
+ * Gun Game's ladder, easy to hard: the gatling sprays, the missile homes, the rocket and the grenade need two hits or a
+ * near miss, the sonic wants you in among them, the plasma is one exact bolt, a mine has to be driven over, the ram is
+ * the car itself at speed, and the pea shooter is ten hits on somebody who has a real weapon.
+ */
+export const GUN_LADDER: readonly WeaponKind[] = [
+  "gatling",
+  "missile",
+  "rocket",
+  "grenade",
+  "sonic",
+  "plasma",
+  "mine",
+  "ram",
+  "pea",
+];
+
 const SHOT_WEAPONS: WeaponKind[] = ["pea", "gatling", "plasma", "rocket", "grenade"];
 
 export class Mutators {
@@ -87,6 +106,8 @@ export class Mutators {
   /** Height of the ground floor (the most common spawn height). */
   readonly floorY: number;
   private plain = true;
+  /** RANDOM WEAPONS: what is left of this round's deal. */
+  private bag: WeaponKind[] = [];
 
   constructor(
     private w: World,
@@ -110,6 +131,10 @@ export class Mutators {
       itSafe: 0,
       itAcc: 0,
       jugg: -1,
+      gun:
+        rules.mode === "gungame"
+          ? { ladder: GUN_LADDER.filter((k) => k === "pea" || rules.weapons.includes(k)) }
+          : null,
       bomb: null,
       bombAt: 5,
       lava: null,
@@ -128,7 +153,8 @@ export class Mutators {
     this.plain =
       ![...this.given].some((id) => ruleDef(id)?.tuning) &&
       TUNE_RULES.every((id) => sameValue(r[id], ruleDef(id)?.default)) &&
-      this.r.mode !== "juggernaut";
+      this.r.mode !== "juggernaut" &&
+      this.r.mode !== "gungame";
   }
 
   /** GIANT / TINY: the size every car is scaled by. */
@@ -193,6 +219,7 @@ export class Mutators {
       const [sec, k] = key.split(".");
       (T as unknown as Record<string, Record<string, unknown>>)[sec][k] = (R as unknown as Record<string, unknown>)[id];
     }
+    if (this.state.gun) T.rules.killsToWin = this.state.gun.ladder.length;
     T.sim.gravity *= R.gravity;
     T.weapons.grenade.gravity *= R.gravity;
     if (R.wings === "off") T.wings.minAirTime = 1e9;
@@ -513,8 +540,9 @@ export class Mutators {
     return this.w.enemies(by, victim) ? by.id : killer;
   }
 
-  /** Scoring, lives and the mode's hand-offs when a car is destroyed. */
-  onKill(victim: Car, killer: number, weapon: string): void {
+  /** Scoring, lives and the mode's hand-offs when a car is destroyed. `weapon` is what killed it, `credit` what the
+   * killer is credited with (they differ in a knockout). */
+  onKill(victim: Car, killer: number, weapon: string, credit = weapon): void {
     const w = this.w,
       S = this.state,
       R = this.base;
@@ -531,7 +559,8 @@ export class Mutators {
         if (next) this.makeJugg(next.id);
       }
     }
-    if (!k && w.T.rules.negativePoints) victim.score = Math.max(0, victim.score - 1);
+    if (S.gun) this.climb(S.gun.ladder, victim, scored ? k : null, credit);
+    else if (!k && w.T.rules.negativePoints) victim.score = Math.max(0, victim.score - 1);
     if (R.mode === "stock") {
       S.lives[victim.id] = Math.max(0, S.lives[victim.id] - 1);
       if (S.lives[victim.id] === 0) {
@@ -568,6 +597,42 @@ export class Mutators {
     }
   }
 
+  /**
+   * Gun Game: a kill with the weapon of the killer's rung is a rung up; so is one with the bodywork (a crash, a shove
+   * off the edge), but not on the last rung. Anything else (a mine or a rocket from an earlier rung, a chain reaction)
+   * is a kill and no more, so one blast is never two rungs. Wrecking yourself is a rung down (gunDemote). Clearing the
+   * last rung wins there and then: of two on the same tick, the first to land.
+   */
+  private climb(ladder: WeaponKind[], victim: Car, k: Car | null, credit: string): void {
+    const w = this.w;
+    if (!k) {
+      if (!this.base.gunDemote || victim.score === 0) return;
+      victim.score--;
+      w.give(victim, ladder[victim.score]);
+      w.ruleEvent("gunDown", victim.id, "");
+      return;
+    }
+    const last = k.score >= ladder.length - 1;
+    const body = credit === "crash" || credit === "ram";
+    if (credit !== ladder[k.score] && (last || !body)) return;
+    k.score++;
+    if (k.score >= ladder.length) return w.win(this.side(k));
+    w.give(k, ladder[k.score]);
+    w.ruleEvent("gunUp", k.id, "");
+    if (k.score === ladder.length - 1) w.ruleEvent("gunFinal", k.id, `P${k.id + 1} IS ON THE LAST WEAPON`);
+  }
+
+  /** What a scoreboard shows for a car: its score, or in Gun Game the rung it is on (1 up). */
+  shown(c: Pick<Car, "score">): number {
+    const G = this.state.gun;
+    return G ? Math.min(c.score + 1, G.ladder.length) : c.score;
+  }
+
+  /** The most live mines one car may have out (0: any number). */
+  get mineCap(): number {
+    return this.state.gun ? this.w.T.modes.gunMines : 0;
+  }
+
   /** A car-car crash: the hot potato changes hands; pinball bumpers kick apart. */
   onCrash(a: Car, b: Car, n: V3, closing: number): void {
     const S = this.state,
@@ -596,7 +661,7 @@ export class Mutators {
   }
 
   usesAmmo(): boolean {
-    return this.r.ammo !== "infinite";
+    return this.r.ammo !== "infinite" && !this.state.gun;
   }
 
   /** The car each seat drives (CARS: as chosen, random, everyone in player 1's). */
@@ -608,7 +673,9 @@ export class Mutators {
   }
 
   /** What a car (re)spawns holding (null: the pea shooter). */
-  spawnWeapon(): WeaponKind | null {
+  spawnWeapon(car: Pick<Car, "score">): WeaponKind | null {
+    const G = this.state.gun;
+    if (G) return G.ladder[Math.min(car.score, G.ladder.length - 1)];
     const s = this.base.spawnWeapon;
     if (s === "pea") return null;
     return s === "random" ? PICKUP_WEAPONS[this.rng.int(PICKUP_WEAPONS.length)] : (s as WeaponKind);
@@ -617,16 +684,40 @@ export class Mutators {
   /** The weapon a pickup spot holds (on the arena's own kind); null: the spot is removed. */
   pickupKind(kind: WeaponKind): WeaponKind | null {
     const R = this.base;
+    if (R.mode === "gungame") return null;
+    if (this.dealt) return this.deal();
     if (!R.weapons.includes(kind)) return null;
     if (R.only === "off") return kind;
     if (R.only === "pea") return null;
-    if (R.only === "random") return PICKUP_WEAPONS[this.rng.int(PICKUP_WEAPONS.length)];
     return R.only as WeaponKind;
   }
 
-  /** A pickup came back on its spot (mystery pickups re-roll). */
-  reroll(kind: WeaponKind): WeaponKind {
-    return this.base.only === "random" ? PICKUP_WEAPONS[this.rng.int(PICKUP_WEAPONS.length)] : kind;
+  /** What a spot holds next, once its weapon was used up (RANDOM WEAPONS deals it another). */
+  reroll(p: Pickup): WeaponKind {
+    return (this.dealt ? this.deal(p) : null) ?? p.kind;
+  }
+
+  private get dealt(): boolean {
+    return this.base.randomWeapons && this.base.only === "off";
+  }
+
+  /**
+   * RANDOM WEAPONS: the next weapon off a shuffled round of the enabled ones: each comes up once a round, so with as
+   * many spots as weapons a match starts with one of each. Later rounds overlap the weapons still out, so a deal also
+   * passes over what the spot just held and what two other spots have already.
+   */
+  private deal(at?: Pickup): WeaponKind | null {
+    const pool = PICKUP_WEAPONS.filter((k) => this.base.weapons.includes(k));
+    if (!pool.length) return null;
+    if (!this.bag.length) this.bag = [...pool];
+    const others = this.w.pickups.filter((p) => p !== at);
+    const most = Math.max(2, Math.ceil((others.length + 1) / pool.length));
+    const fits = (k: WeaponKind) => k !== at?.kind && others.filter((p) => p.kind === k).length < most;
+    const from = [this.bag.filter(fits), pool.filter(fits), pool].find((l) => l.length)!;
+    const kind = from[this.rng.int(from.length)];
+    const i = this.bag.indexOf(kind);
+    if (i >= 0) this.bag.splice(i, 1);
+    return kind;
   }
 
   powerupsOn(): boolean {

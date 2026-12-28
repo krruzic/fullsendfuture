@@ -77,7 +77,7 @@ export function worldSections(w: World): SectionHashes {
       cars: (h) =>
         h.arr(w.cars, (h, c) => {
           h.value(c.body);
-          h.f(c.hp).bool(c.alive).f(c.respawnAt).str(c.weapon).f(c.ammo).i32(c.pickup).f(c.nextFire);
+          h.f(c.hp).bool(c.alive).f(c.respawnAt).value(c.dest).str(c.weapon).f(c.ammo).i32(c.pickup).f(c.nextFire);
           h.f(c.shieldUntil).f(c.invisUntil).f(c.revealUntil).f(c.safeUntil);
           h.f(c.score).i32(c.kills).i32(c.deaths).i32(c.lastHitBy).f(c.lastHitAt).f(c.upsideT).f(c.stuckT);
           h.str(c.model).i32(c.team);

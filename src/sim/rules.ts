@@ -21,6 +21,8 @@ export interface RuleCond {
   rule: string;
   is?: RuleValue;
   not?: RuleValue;
+  /** What the setup says about a rule this keeps out of play. */
+  why?: string;
 }
 
 export interface RuleConflict {
@@ -45,7 +47,7 @@ export interface RuleDef {
   label: string;
   desc: string;
   /** Only matters when this holds (the setup can grey it out otherwise). */
-  needs?: RuleCond;
+  needs?: RuleCond | RuleCond[];
   conflicts?: RuleConflict[];
   /** data/tuning.json key a plain value lands on (set only when the rule is given). */
   tuning?: string;
@@ -63,13 +65,14 @@ export interface Preset {
 }
 
 export interface Rules {
-  mode: "frag" | "stock" | "koth" | "juggernaut" | "tag";
+  mode: "frag" | "stock" | "koth" | "juggernaut" | "tag" | "gungame";
   kills: number;
   time: number;
   lives: number;
   teams: boolean;
   friendlyFire: boolean;
   neg: boolean;
+  gunDemote: boolean;
   knockouts: boolean;
   suddenDeath: boolean;
   respawnDelay: number;
@@ -79,6 +82,7 @@ export interface Rules {
   daytime: "cycle" | "dawn" | "day" | "dusk" | "night";
   underdog: boolean;
   weapons: string[];
+  randomWeapons: boolean;
   only: string;
   spawnWeapon: string;
   ammo: "normal" | "double" | "infinite";
@@ -178,10 +182,18 @@ export function coerce(def: RuleDef, raw: unknown): RuleValue | null {
   }
 }
 
+/** Earlier builds' settings: ?only=random (MYSTERY) is RANDOM WEAPONS, the ?gunGame switch is GAME: GUN GAME. */
+function renamed(p: Partial<Record<string, unknown>>): Partial<Record<string, unknown>> {
+  if (p.only === "random") p = { ...p, only: "off", randomWeapons: p.randomWeapons ?? true };
+  if ([true, 1, "1", "true"].includes(p.gunGame as never) && (p.mode ?? "frag") === "frag")
+    p = { ...p, mode: "gungame" };
+  return p;
+}
+
 /** Fills and checks a partial rules object (unknown ids dropped, bad values back to default). */
 export function resolveRules(partial: Partial<Record<string, unknown>> = {}): Rules {
   const r = defaultRules() as unknown as Record<string, RuleValue>;
-  for (const [k, v] of Object.entries(partial)) {
+  for (const [k, v] of Object.entries(renamed(partial))) {
     const d = BY_ID.get(k);
     if (!d || v === undefined) continue;
     const c = coerce(d, v);
@@ -197,8 +209,10 @@ export function resolveRules(partial: Partial<Record<string, unknown>> = {}): Ru
  */
 export function parseRules(p: URLSearchParams): { rules: Rules; given: string[] } {
   const pr = preset(p.get("rules") ?? "");
-  const partial: Record<string, unknown> = { ...(pr?.rules ?? {}) };
-  for (const d of RULE_DEFS) if (p.has(d.id)) partial[d.id] = p.get(d.id);
+  const raw: Record<string, unknown> = { ...(pr?.rules ?? {}) };
+  for (const d of RULE_DEFS) if (p.has(d.id)) raw[d.id] = p.get(d.id);
+  if (p.has("gunGame")) raw.gunGame = p.get("gunGame");
+  const partial = renamed(raw);
   const rules = resolveRules(partial);
   return { rules, given: Object.keys(partial).filter((k) => BY_ID.has(k)) };
 }
@@ -229,7 +243,7 @@ function holds(rules: Record<string, RuleValue>, c: RuleCond): boolean {
 /** Whether rule `id` matters with these rules (its `needs`). */
 export function ruleActive(rules: Rules, id: string): boolean {
   const d = BY_ID.get(id);
-  return !d?.needs || holds(rules as unknown as Record<string, RuleValue>, d.needs);
+  return [d?.needs ?? []].flat().every((c) => holds(rules as unknown as Record<string, RuleValue>, c));
 }
 
 /** Combinations the setup should refuse: [rule id, the reason]. Empty: good to go. */
@@ -237,7 +251,7 @@ export function ruleProblems(rules: Rules): { rule: string; other: string; why: 
   const r = rules as unknown as Record<string, RuleValue>;
   const out: { rule: string; other: string; why: string }[] = [];
   for (const d of RULE_DEFS)
-    for (const c of d.conflicts ?? []) {
+    for (const c of ruleActive(rules, d.id) ? (d.conflicts ?? []) : []) {
       if (c.when && !c.when.some((w) => sameValue(w, r[d.id]))) continue;
       if (!sameValue(r[c.rule], c.is)) continue;
       if (c.unless && holds(r, c.unless)) continue;

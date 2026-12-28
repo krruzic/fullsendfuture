@@ -507,6 +507,21 @@ export class RoofWeapon {
   }
 }
 
+/** The ram's plate on a car's nose beside whatever weapon it holds (EVERYONE'S A RAM), or null. */
+export function ramNose(model: string, shared: Shared): THREE.Object3D | null {
+  const m = weaponMountOf(model, "ram");
+  if (!m) return null;
+  const mat = material(new THREE.Color(), new THREE.Color(glowOf("ram")), shared);
+  mat.userData.u.uGlowK.value = 1.2;
+  const b = instance("ram", mat);
+  if (!b) return null;
+  const root = new THREE.Group();
+  root.add(b.root);
+  root.position.set(...m.at);
+  root.scale.setScalar(m.scale);
+  return root;
+}
+
 /** A pickup's floating model: the weapon / power-up centred on its middle, in its own colour, its parts merged into
  * one mesh (one draw); null until the models are loaded. */
 export function pickupModel(kind: string, scale = 1.7): THREE.Object3D | null {

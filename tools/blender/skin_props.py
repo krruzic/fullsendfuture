@@ -400,9 +400,10 @@ class Model:
         self.near.write()
 
     def write(self):
-        car = self.skin.rstrip("023")
+        body = os.path.join(ROOT, "public", "models", "cars", f"{self.skin.rstrip('023')}.glb")
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "public", "models", "cars", f"{car}.glb"))
+        if os.path.exists(body):  # (the hot potato's bomb rides on any car)
+            bpy.ops.import_scene.gltf(filepath=body)
         vs, ts = [], []
         for o in bpy.data.objects:
             if o.type == "MESH":
@@ -1547,11 +1548,11 @@ def wrestler():
     strap.z = 0.0012 * n
     st = (np.abs(np.abs(v - 0.5) - 0.42) < 0.018) & ((u * 90) % 1 < 0.6)
     strap.lay(st.astype(np.float32), "#e9b93c", rough=0.4, lift=0.001)
-    z0, tilt = -1.98, 0.0
+    z0 = -2.11  # (the flat of the boot lid)
     xs = np.array([-0.79, -0.6, -0.3, 0, 0.3, 0.6, 0.79])
     path = []
     for x in xs:
-        y = top(M, float(np.clip(x, -0.9, 0.9)), z0) + 0.022
+        y = top(M, float(np.clip(x, -0.9, 0.9)), z0) + 0.0105
         path.append([x, y, z0])
     M.ribbon(smooth(path, 3), (0, 0, 1), 0.155, strap, thick=0.02)
 
@@ -1581,19 +1582,19 @@ def wrestler():
     big.lay(np.asarray(im, np.float32) / 255, "#0e8c96", rough=0.2, metal=0.3, coat=1.0, lift=0.005)
     for s, size, y in (("WORLD CHAMPION", 38, 0.60), ("EL KABOOM", 66, 0.76)):
         big.lay(text(620, 380, s, size, at=(0.5, y), wide=430), "#3a1206", rough=0.4, metal=0.2, lift=0.004)
-    b_up = (0, 1, -0.22)
-    plate_((0, top(M, 0, z0) + 0.09, z0), 0.40, 0.23, big, up=b_up, thick=0.034)
+    b_up = (0, 1, 0)
+    plate_((0, top(M, 0, z0) + 0.018, z0), 0.40, 0.21, big, up=b_up, thick=0.034)
     small = M.patch(200, 220, 0.24, 0.27, "#eeb02a", 0.24, metal=0.95, coat=0.3).wear(0.1, 75, 14)
     u, v = small.grid()
     ring = np.hypot((u - 0.5) * 2, (v - 0.5) * 2)
     small.lay(step(0.76, 0.79, ring) * (1 - step(0.88, 0.91, ring)), "#0e8c96", rough=0.2, metal=0.2, coat=1.0)
     small.lay(text(200, 220, "49", 92), "#3a1206", rough=0.4, metal=0.2, lift=0.004)
     for x in (-0.56, 0.56):
-        plate_((x, top(M, x, z0) + 0.05, z0), 0.115, 0.13, small, up=(0, 1, -0.1), thick=0.024)
+        plate_((x, top(M, x, z0) + 0.018, z0), 0.115, 0.13, small, up=(0, 1, 0), thick=0.024)
     for i in range(4):
         for s in (1, -1):
             x = s * 0.73
-            M.bolt((x, top(M, x, z0) + 0.032, z0 - 0.09 + i * 0.06), (0, 1, 0), 0.012, gold)
+            M.bolt((x, top(M, x, z0) + 0.019, z0 - 0.09 + i * 0.06), (0, 1, 0), 0.012, gold)
     M.finish()
 
 
@@ -2328,7 +2329,156 @@ def disco():
     M.finish()
 
 
-SKINS = dict(vortex=zapra, vortex2=drifter, interceptor0=cruiser, hauler0=pickup, interceptor=police, interceptor2=excop, freighter=ambulance, freighter2=icecream, hauler=recovery, hauler2=canadiana,
+# ── the hot potato (a match rule's, not a skin's: src/view/fx/bomb.ts) ──
+
+BOMB_R, BOMB_Y, BOMB_LEAN = 0.33, 0.385, math.radians(24)
+
+
+def around(p, s, size, lat, turns, font="BigShouldersDisplay.woff2"):
+    """A word round a ball's map (0..1 across and down), wide enough there to read true at its latitude."""
+    out = np.zeros((p.h, p.w), np.float32)
+    cap = round(size / p.mh * p.h)
+    w = text(p.w // 2, cap * 2, s, cap, font)
+    xs = np.where(w.max(0) > 0.1)[0]
+    w = w[:, xs[0] : xs[-1] + 1]
+    wide = round(w.shape[1] / math.cos(math.radians(lat)))
+    w = np.asarray(Image.fromarray((w * 255).astype(np.uint8)).resize((wide, w.shape[0]), Image.Resampling.LANCZOS), np.float32) / 255
+    y = round((0.5 - lat / 180) * p.h - w.shape[0] / 2)
+    for t in turns:
+        x = (round(t * p.w - wide / 2) + np.arange(wide)) % p.w
+        out[y : y + w.shape[0], x] = np.maximum(out[y : y + w.shape[0], x], w)
+    return out
+
+
+def bomb_shell(M):
+    """Cast iron, pitted, scorched, stencilled. The coat's channel holds where it cracks and glows (1 the crack's floor)."""
+    p = M.patch(1880, 940, TAU * BOMB_R, math.pi * BOMB_R, "#4b4c50", 0.60, 0.62)
+    u, v = p.grid()
+    lat = (0.5 - v) * math.pi
+    q = np.stack([np.cos(lat) * np.sin(u * TAU), np.sin(lat), np.cos(lat) * np.cos(u * TAU)], -1)
+    # everything on the ball itself, so there is no seam and nothing is drawn out at the poles
+    def field(n, seed):
+        r = np.random.default_rng(seed)
+        out = np.zeros(u.shape, np.float32)
+        for _ in range(26):
+            d = norm(r.normal(size=3)) * n * r.uniform(0.6, 1.5)
+            out += np.sin(q @ d + r.uniform(0, TAU)).astype(np.float32)
+        return np.clip(out / 26**0.5 * 0.28 + 0.5, 0, 1)
+    big, mid, fine = field(4, 1), field(13, 2), field(48, 3)
+    grain = noise(p.h, p.w, 5, 31, 2)
+    # the sand mould's skin: lumps, pits, a rough grain
+    p.z += 0.0032 * (big - 0.5) + 0.0024 * (mid - 0.5) + 0.0012 * (fine - 0.5) + 0.0011 * (grain - 0.5)
+    pits = step(0.70, 0.84, fine) * step(0.42, 0.62, mid)
+    p.z -= pits * 0.0022
+    p.c *= (0.72 + 0.34 * mid + 0.30 * (grain - 0.5) + 0.2 * (fine - 0.5))[..., None]
+    p.r = np.clip(p.r + 0.20 * (0.5 - mid) + 0.18 * (grain - 0.5), 0.34, 0.92)
+    p.lay(pits, "#1c1a1a", 0.9, 0.3)
+    rust = step(0.55, 0.78, big * 0.6 + fine * 0.4) * step(0.35, 0.7, grain + 0.15)
+    p.lay(rust * 0.7, "#6b3418", 0.92, 0.12)
+    p.lay(step(0.60, 0.72, mid) * step(0.5, 0.7, fine) * 0.6, "#8d9097", 0.36, 0.85)  # rubbed bright on the high spots
+    # the cracks: borders between random plates, broken off here and there
+    r = np.random.default_rng(77)
+    i = np.arange(34) + 0.5
+    t = i * 2.399963
+    c = norm(np.stack([np.sqrt(1 - (1 - i / 17) ** 2) * np.cos(t), 1 - i / 17, np.sqrt(1 - (1 - i / 17) ** 2) * np.sin(t)], 1) + r.normal(size=(34, 3)) * 0.13)
+    w = norm(q + 0.13 * np.stack([field(9, 4), field(9, 5), field(9, 6)], -1) - 0.065 + 0.028 * (np.stack([fine, field(40, 7), field(40, 8)], -1) - 0.5) * 2)
+    d = np.sort((w.reshape(-1, 3) @ c.T).astype(np.float32), 1)[:, ::-1][:, :2].reshape(u.shape + (2,))
+    edge = np.arccos(np.clip(d[..., 1], -1, 1)) - np.arccos(np.clip(d[..., 0], -1, 1))
+    ink = around(p, "HOT POTATO", 0.100, 25, (0.5, 0.0))
+    ink = np.maximum(ink, around(p, "DO NOT HOLD", 0.060, -21, (0.5, 0.0)))
+    # (hairlines through the words: they have to be read)
+    wide = (0.018 + 0.048 * step(0.42, 0.75, big)) * (1 - 0.6 * step(0.05, 0.3, blur(ink, 14)))
+    crack = (1 - step(wide * 0.35, wide, edge)) * step(0.30, 0.44, field(5, 9))
+    p.lay(crack, "#0d0b0b", 0.95, 0.0)
+    p.z -= crack * 0.0075
+    lip = (1 - step(wide, wide * 2.6, edge)) * (1 - crack)
+    p.lay(lip * 0.5, "#241d1b", 0.85, 0.25)
+    # the stencil: chalky yellow, to the back and to the front, scuffed
+    near_ = step(0.24, 0.40, grain * 0.5 + fine * 0.5)
+    p.lay(ink * near_ * (1 - crack) * 0.94, "#f2c02c", 0.72, 0.0, lift=0.0004)
+    # soot round the collar
+    p.lay((1 - step(0.05, 0.24, v)) * 0.75, "#121112", 0.9, 0.2)
+    p.k = np.clip(np.maximum(crack, 0.52 * np.exp(-edge / 0.085) + 0.30 * mid) * (1 - 0.62 * ink * (1 - crack)), 0, 1).astype(np.float32)
+    return p
+
+
+def bomb():
+    M = Model("bomb", 2048)
+    shell = bomb_shell(M)
+    steel = M.patch(256, 256, 0.3, 0.3, "#6d7076", 0.42, 0.85).wear(0.16, 41, 60)
+    steel.lay(step(0.56, 0.72, noise(256, 256, 34, 42)) * 0.65, "#4a2a18", 0.9, 0.15)
+    link = M.patch(128, 128, 0.1, 0.1, "#8b8f96", 0.34, 0.9).wear(0.16, 43, 26)
+    dark = M.patch(128, 128, 0.2, 0.2, "#24262b", 0.55, 0.45).wear(0.12, 44, 30)
+    brass = M.patch(256, 128, 0.6, 0.2, "#b8862f", 0.30, 0.95).wear(0.14, 45, 30)
+    brass.lay(step(0.55, 0.75, noise(128, 256, 28, 46)) * 0.6, "#4c3a1c", 0.7, 0.6)
+    pad = plain(M, "#121214", 0.9, seed=47)
+    haz = M.patch(512, 80, 0.56, 0.0875, "#efb51c", 0.5, 0.05)
+    hu, hv = haz.grid()
+    haz.lay(step(0.48, 0.52, np.abs(((hu * 6.4 + hv) % 1) * 2 - 1)), "#141416", 0.55)
+    haz.lay(step(0.60, 0.70, noise(80, 512, 18, 48)), "#7a7d82", 0.4, 0.8)
+
+    # the cradle: two runners on rubber, striped cross plates, a saddle ring on four gusseted arms
+    for s in (1, -1):
+        M.rbox((0.07, 0.022, 0.60), 0.008, pad, frame((s * 0.27, 0.011, 0)))
+        M.rbox((0.062, 0.042, 0.62), 0.008, steel, frame((s * 0.27, 0.043, 0)), n=2)
+        M.rbox((0.60, 0.082, 0.026), 0.007, steel, frame((0, 0.063, s * 0.30)), n=2, faces={"+z": haz, "-z": haz})
+        for x in (-0.27, 0.27):
+            M.bolt((x, 0.064, s * 0.20), (0, 1, 0), 0.014, link)
+    th = np.linspace(0, TAU, 33)
+    M.tube(np.stack([0.225 * np.sin(th), np.full(33, 0.128), 0.225 * np.cos(th)], 1), 0.021, 10, steel, up=(0, 1, 0), caps=False)
+    for sx in (1, -1):
+        for sz in (1, -1):
+            M.tube(smooth([(sx * 0.27, 0.055, sz * 0.25), (sx * 0.235, 0.085, sz * 0.215), (sx * 0.160, 0.126, sz * 0.158)], 5), 0.019, 8, steel)
+            # an eye at each corner for the chain
+            e = np.stack([np.full(17, sx * 0.302), 0.082 + 0.026 * np.sin(np.linspace(0, TAU, 17)), sz * 0.262 + 0.026 * np.cos(np.linspace(0, TAU, 17))], 1)
+            M.tube(e, 0.0085, 6, link, up=(1, 0, 0), caps=False)
+
+    # the bomb, about its own middle; leaned back so the fuse and the stencil face whoever drives behind it
+    M.turning((0, BOMB_Y, 0))
+    ax = np.array([0, math.cos(BOMB_LEAN), -math.sin(BOMB_LEAN)])
+    fr = frame((0, BOMB_Y, 0), ax)
+    M.ellipsoid((BOMB_R,) * 3, 30 if FAR else 72, 18 if FAR else 44, shell, fr)
+    # the riveted band over the casting's seam
+    M.lathe(round_corners([(BOMB_R - 0.006, -0.027), (BOMB_R + 0.010, -0.027), (BOMB_R + 0.010, 0.027), (BOMB_R - 0.006, 0.027)], 0.004), 64, steel, fr, crease=40)
+    R3, o = fr
+    for i in range(22):
+        a = TAU * i / 22
+        n = R3 @ np.array([math.sin(a), 0, math.cos(a)])
+        M.lathe([(0.0125, 0), (0.0115, 0.0055), (0.007, 0.0095), (0, 0.0105)], 10, link, frame(o + n * (BOMB_R + 0.009), n, ax), crease=180)
+    # brass collar with a bolted flange
+    cf = frame(o + ax * (BOMB_R - 0.012), ax)
+    M.lathe(round_corners([(0.112, -0.004), (0.112, 0.016), (0.078, 0.020), (0.072, 0.034), (0.070, 0.070), (0.078, 0.074), (0.078, 0.088), (0.056, 0.090), (0.046, 0.070), (0.0, 0.068)], 0.003), 36, brass, cf, crease=40)
+    for i in range(6):
+        a = TAU * (i + 0.5) / 6
+        M.bolt(cf[1] + cf[0] @ np.array([0.094 * math.sin(a), 0.016, 0.094 * math.cos(a)]), ax, 0.0115, link)
+    # two chains over its shoulders to the eyes, link by link
+    for s in (1, -1):
+        pts = []
+        lim = 1.12
+        side = math.asin(0.80)
+        for t in np.linspace(-lim, lim, 60):
+            d_ = np.array([s * math.sin(side) * (0.72 + 0.28 * abs(math.sin(t))), math.cos(side) * math.cos(t), math.cos(side) * math.sin(t)])
+            pts.append(o + norm(d_) * (BOMB_R + 0.021))
+        ends = [np.array([s * 0.302, 0.104, z * 0.262]) for z in (-1, 1)]
+        path = np.concatenate([np.linspace(ends[0], pts[0], 12, endpoint=False), pts, np.linspace(pts[-1], ends[1], 13)[1:]])
+        cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+        n = round(cum[-1] / 0.052)
+        for i in range(n):
+            at = (i + 0.5) / n * cum[-1]
+            pt = np.array([np.interp(at, cum, path[:, k]) for k in range(3)])
+            t = norm(np.array([np.interp(at + 0.01, cum, path[:, k]) - np.interp(at - 0.01, cum, path[:, k]) for k in range(3)]))
+            out = pt - o
+            out = norm(out - t * out.dot(t))
+            b_ = np.cross(t, out)
+            flat = norm(out + b_ * (1 if i % 2 else -1))
+            a = np.linspace(0, TAU, 9 if FAR else 13)
+            loop = pt + np.outer(np.cos(a) * 0.036, t) + np.outer(np.sin(a) * 0.0205, flat)
+            M.tube(loop, 0.0085, 6, link, up=np.cross(t, flat), caps=False)
+    M.turning(None)
+    M.finish()
+
+
+SKINS = dict(bomb=bomb, vortex=zapra, vortex2=drifter, interceptor0=cruiser, hauler0=pickup, interceptor=police, interceptor2=excop, freighter=ambulance, freighter2=icecream, hauler=recovery, hauler2=canadiana,
              cabbie2=learner, stomper2=school, inferno2=engine, vortex3=trainer, brawler3=wrestler, pip3=toaster, interceptor3=hedge, stomper3=sofa, glider3=carpet,
              sandstorm3=longship, freighter3=armoured, inferno3=band, monarch3=vampire, apex3=banana, cabbie3=disco)
 

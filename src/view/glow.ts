@@ -58,6 +58,10 @@ export const GLOW = {
   ring: 0.6,
   pickupHalo: 0.8,
   pickupRim: 1.5,
+  /** The hot potato: its cracks at white heat, the flare at the end of its fuse, the haze of light round it. */
+  bomb: 1.9,
+  fuse: 2.1,
+  bombHalo: 0.5,
   /** The owner's ring on the mines held in the dropper; their lamps wait at half of it. */
   held: 0.5,
 };

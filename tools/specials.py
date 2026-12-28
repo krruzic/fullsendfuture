@@ -235,6 +235,18 @@ def view_art(cid, v, px):
     if cid == "hauler3":  # (soft colours go grey in the arenas' cool light)
         g = c.mean(2, keepdims=True)
         c = np.clip(g + (c - g) * 1.7, 0, 1) * 1.3
+    if cid == "monarch2" and v in ("top", "left", "front"):  # the bonnet's middle came out black: its mustard runs on
+        X, Y = np.meshgrid(np.arange(dst[0]) / px, np.arange(dst[1]) / px)
+        lo, hi = BOX["monarch"]
+        if v == "top":
+            box = (lo[2] + X > 0.45) & (lo[2] + X < 2.62) & (np.abs(Y - h / 2) < 0.42)
+        elif v == "left":
+            box = (hi[2] - X > 0.45) & (hi[2] - X < 2.62) & (hi[1] - Y > -0.13)
+        else:
+            box = (np.abs(X - w / 2) < 0.42) & (hi[1] - Y > -0.10) & (hi[1] - Y < 0.06)
+        dark = Image.fromarray(((box & (c.max(2) < 0.09)) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.BoxBlur(1))
+        k = np.asarray(dark, np.float32)[..., None] / 255
+        c = c * (1 - k) + k * lin(np.array([0.86, 0.63, 0.17], np.float32))
     if cid == "hauler2":  # its reds to full strength
         red = np.clip((c[..., 0] - np.maximum(c[..., 1], c[..., 2])) * 4, 0, 1)[..., None]
         c = c * (1 - red) + red * np.stack([np.clip(c[..., 0] * 1.35, 0, 0.86), c[..., 1] * 0.2, c[..., 2] * 0.3], -1)
@@ -296,6 +308,13 @@ class Art:
     def sides(self, z, y, tile, turn=0):
         self.put("left", z, y, tile, turn)
         self.put("right", z, y, tile, -turn)
+
+    def nose(self, tile):
+        """A word on the Freighter's sloped nose. The slope takes its paint from the top view where it leans back most and
+        from the front view elsewhere, so the word goes on both, at the same place on the metal."""
+        fit = lambda k: tile.resize((tile.width, max(1, round(tile.height * k))), Image.Resampling.LANCZOS)
+        self.put("front", 0, -0.063, fit(0.68))
+        self.put("top", 2.277, 0, fit(0.73), 180)
 
     def m(self, metres):
         return metres * self.px * SS
@@ -395,10 +414,10 @@ def dress(cid, a):
         green = "#0b4d2c"
         a.sides(-0.42, 0.45, a.word("AMBULANCE", 0.3, green, wide=1.5))
         a.sides(-1.5, 0.45, medic(a, 0.4))
-        t = a.word("AMBULANCE", 0.11, green, wide=1.0)
-        a.put("front", 0, -0.095, t.transpose(Image.Transpose.FLIP_LEFT_RIGHT))  # reads right in a mirror
+        t = a.word("AMBULANCE", 0.11, green, wide=0.9)
+        a.nose(t.transpose(Image.Transpose.FLIP_LEFT_RIGHT))  # reads right in a mirror
     elif cid == "interceptor":
-        a.sides(-0.02, -0.27, a.word("POLICE", 0.25, "#0c0d10", wide=1.06, slant=0.12))
+        a.sides(0.06, -0.29, a.word("POLICE", 0.23, "#0c0d10", wide=0.9, slant=0.12))
         a.sides(0.82, -0.31, badge(a, 0.17))
         a.put("top", -1.66, 0, a.word("49", 0.27, W, slant=0.12))
         a.put("rear", 0, -0.2, a.word("POLICE", 0.1, W, slant=0.12))
@@ -417,12 +436,12 @@ def dress(cid, a):
     elif cid == "sandstorm":
         a.sides(0.22, -0.42, a.board("7", 0.27, 0.32))
         a.put("top", 1.28, 0, a.board("7", 0.36, 0.4))
-        a.sides(-0.62, -0.2, a.word("ZEPHYR OIL", 0.07, W))
+        a.sides(-0.74, -0.215, a.word("ZEPHYR OIL", 0.055, W, wide=0.34))
     elif cid == "monarch":
-        a.sides(-2.13, 0.17, a.word("Moonlite", 0.16, "#ecc46a", name="Lobster.ttf", wide=0.66), 0)
+        a.sides(-2.17, 0.17, a.word("Moonlite", 0.145, "#ecc46a", name="Lobster.ttf", wide=0.56), 0)
     elif cid == "vortex":
         a.sides(0.08, -0.43, a.board("88", 0.32, 0.21))
-        a.put("top", 1.15, 0, a.board("88", 0.5, 0.42))
+        a.put("top", 1.9, 0, a.board("88", 0.42, 0.24))
         a.sides(-0.35, -0.5, a.word("ZAPRA", 0.13, W, slant=0.16, stroke="#2a0f52", line=0.2))
         a.put("rear", 0, -0.452, a.word("ZAPRA", 0.075, W, slant=0.16))
     elif cid == "brawler":
@@ -433,10 +452,10 @@ def dress(cid, a):
         a.put("top", 1.92, 0, a.word("THUNDERPIPE", 0.2, o, slant=0.12, stroke=W, line=0.18, wide=1.3))
         a.sides(-2.2, -0.27, a.word("THUNDERPIPE", 0.09, W, slant=0.12, stroke=k, line=0.2, wide=0.44))
         a.put("rear", 0, -0.42, a.word("THUNDERPIPE", 0.09, W, slant=0.12))
-        a.sides(0.68, -0.205, stickers(a, [
+        a.sides(0.68, -0.228, stickers(a, [
             [("HYPERGRIP", "#111", "#a6e22e"), ("VULCORE", "#c8161d", "#fff")],
             [("SPARKWELL", "#f28a1a", "#10306a"), ("NITRA", "#0f6b34", "#f0c040")],
-        ], 0.56, 0.16))
+        ], 0.52, 0.13))
     elif cid == "inferno":
         a.sides(-0.68, -0.42, eight(a, 0.24))
         a.put("rear", 0, -0.32, eight(a, 0.26))
@@ -447,7 +466,7 @@ def dress(cid, a):
         a.put("top", 1.35, 0, a.word("OV-49", 0.2, n))
     elif cid == "apex":
         f = lambda s, h, w: a.word(s, h, W, slant=0.2, wide=w)
-        a.sides(-0.25, -0.55, f("FULL SEND", 0.15, 0.85))
+        a.sides(-0.09, -0.55, f("FULL SEND", 0.14, 0.7))
         a.put("top", -2.2, 0, f("FULL SEND", 0.24, 1.1))
         for x, s in ((-0.53, "FULL"), (0.53, "SEND")):
             a.put("top", 2.22, x, f(s, 0.14, 0.42), 180)

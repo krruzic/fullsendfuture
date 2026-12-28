@@ -54,7 +54,7 @@ export class TagSession {
     this.log = null;
     if (!log || !w.over) return this.saved;
     const tags = this.lineup.slice(0, humans);
-    const end = { arena, winner: w.over.team, at: Date.now(), cars: w.cars };
+    const end = { arena, winner: w.over.team, at: Date.now(), cars: w.cars, gun: w.match.gun?.ladder.length };
     if (this.book.record(log, end, tags)) this.saved = tags.filter((t): t is string => !!t);
     return this.saved;
   }

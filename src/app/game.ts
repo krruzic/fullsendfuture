@@ -37,6 +37,7 @@ import { makeProps } from "../view/props.ts";
 import { makeSurround } from "../view/surround.ts";
 import { THEMES } from "../view/themes.ts";
 import { ChaseCam } from "../view/camera.ts";
+import { flyCeil } from "../view/respawnCam.ts";
 import { Poses } from "../view/poses.ts";
 import { dropArenaEnv } from "../view/carPaint.ts";
 import { CarViews, loadCarModels } from "../view/cars.ts";
@@ -49,6 +50,8 @@ import { botAutopilot } from "../sim/bot.ts";
 import { giveNav } from "../sim/nav.ts";
 import { parseRules, type Rules } from "../sim/rules.ts";
 import { RulesView } from "../view/rulesView.ts";
+import { loadProps } from "../view/skinProps.ts";
+import { ruleFeats } from "../view/fx/hazards.ts";
 import { RulesHud } from "./rulesHud.ts";
 import { Fx } from "../view/fx.ts";
 import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
@@ -58,6 +61,7 @@ import { Sound } from "./sound.ts";
 import { Tuner } from "./tuner.ts";
 import { isManual } from "../sim/gearbox.ts";
 import { Mobile, handheld, touchCapable } from "./mobile.ts";
+import { touchDiscs } from "./touchMap.ts";
 import { prof } from "../view/prof.ts";
 import { seedView } from "../view/rand.ts";
 import { QUALITY } from "../ui/setup.ts";
@@ -405,7 +409,7 @@ export class Game {
     // (everything made from here on is made to follow it)
     daylight(!!this.day);
     this.renderer.setTheme(theme, this.day);
-    const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl, this.day);
+    const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl, this.day, ruleFeats(this.world.rules));
     am.daily();
     this.arenaFx = am;
     am.mesh.userData.match = true;
@@ -474,6 +478,7 @@ export class Game {
       ["the billboards", boards.userData.loaded],
       ["the effects' models", this.fx.loaded],
       ["the rounds' models", loadRounds()],
+      ["the bomb", world.rules.bomb ? loadProps("bomb") : undefined],
     ];
     const ready = Promise.all(files.map(([what, p]) => settled(Promise.resolve(p), 30000, what))).then(async () => {
       // (another match may have started while this one's files came in)
@@ -483,6 +488,7 @@ export class Game {
       await settled(dressed(), 10000, "the arena's dressing");
       if (!mine()) return;
       litTree(this.fx.root);
+      this.rulesView?.dress(this.carViews);
       this.passesOn();
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
       await settled(this.warm(), 10000, "the warm-up");
@@ -503,11 +509,15 @@ export class Game {
     this.fx.root.userData.match = true;
     scene.add(this.fx.root);
     yield;
-    this.rulesView = new RulesView(this.world);
+    this.rulesView = new RulesView(this.world, this.fx.systems);
+    this.rulesView.attach(this.carViews);
+    this.lighting.glow = this.rulesView.glow;
+    this.lighting.lamp = this.rulesView.lamp;
     this.rulesView.root.userData.match = true;
     scene.add(this.rulesView.root);
     seedView(this.world.spec.seed + 1);
     this.cams = this.world.cars.map(() => new ChaseCam(T));
+    for (const c of this.cams) c.ceil = flyCeil(arena.name);
     this.poses = new Poses();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
     this.hear = null;
@@ -578,6 +588,7 @@ export class Game {
     this.hud.handle(this.world, ev);
     this.rulesHud.handle(this.world, ev);
     this.fx.handle(ev);
+    this.rulesView?.handle(ev);
     this.props?.userData.crowd?.handle(this.world, ev);
     this.lighting?.handle(ev, this.world.time);
     this.sound.handle(this.world, ev, this.hearing(), cmds);
@@ -644,7 +655,7 @@ export class Game {
     const pause = t.plan?.buttons.find((b) => b.key === "pause");
     this.hud.touch =
       match && mine && t.live && t.plan && this.viewCars.length === 1
-        ? { ...t.safe, corner: pause ? pause.r * 2 + 8 : 0, lefty: t.opts.lefty }
+        ? { ...t.safe, corner: pause ? pause.r * 2 + 8 : 0, lefty: t.opts.lefty, discs: touchDiscs(t.plan) }
         : null;
     this.mobile?.keepAwake(this.mode === "match");
     // held upright mid-battle: pause it (offline; an online battle goes on, as with any pause there)
@@ -729,17 +740,23 @@ export class Game {
     }
     for (const v of this.hear.views) {
       const c = w.cars[v.owner ?? 0];
-      v.x = c.body.pos.x;
-      v.z = c.body.pos.z;
+      // (on the way to its respawn point a view hears from its camera)
+      const cam = this.cams[c.id];
+      const at = !c.alive && !this.camera && cam?.flying ? cam.cam.position : c.body.pos;
+      v.x = at.x;
+      v.z = at.z;
     }
     return this.hear;
   }
 
   private views(dt: number) {
     const w = this.world;
-    const poses = this.poses.at(w, this.clip || this.paused ? 1 : (this.net?.alpha ?? this.loop.alpha));
+    const alpha = this.clip || this.paused ? 1 : (this.net?.alpha ?? this.loop.alpha);
+    const poses = this.poses.at(w, alpha);
+    // (the cameras' clock runs between ticks as the poses do: the flight to a respawn point follows it)
+    const now = w.time - (1 - Math.min(1, alpha)) * w.simDt;
     this.carViews.sync(w, w.time, dt, poses);
-    this.rulesView?.update(w.time, this.carViews);
+    this.rulesView?.update(w.time, dt, this.renderer.unit, this.carViews);
     if (this.camera) return this.camera(dt).map((v) => ({ ...v, flash: 0 }));
     const mine = this.viewCars;
     this.renderer.fit(mine.length);
@@ -749,13 +766,18 @@ export class Game {
       const look = this.override[i] ? false : this.controls.pad(this.padOf(i)).held.look;
       // the view's shape first: the camera frames per aspect (2 players stacked are 32:9)
       this.cams[i].cam.aspect = rects[k].w / rects[k].h;
-      if (dt > 0) this.cams[i].update(car, dt, look, w.arena.world, w.time, poses[i]);
+      if (dt > 0) this.cams[i].update(car, dt, look, w.arena.world, now, poses[i]);
+      const at = this.cams[i].cam.position;
+      at.y = Math.max(at.y, this.rulesView?.floor ?? at.y);
       return {
         cam: this.cams[i].cam,
         rect: rects[k],
         flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]),
+        edge: this.rulesView?.edge(i) ?? null,
         car: i,
         level: this.lighting?.level(i),
+        fade: this.cams[i].fade,
+        flying: this.cams[i].flying,
       };
     });
   }
@@ -828,6 +850,8 @@ export class Game {
       views.map((v, i) => v.car ?? i),
     );
     prof.mark("arena");
+    const heat = this.rulesView?.heat;
+    this.renderer.setHeat(heat?.y ?? 0, heat?.k ?? 0, w.time, this.rulesView?.hotAt);
     this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
     this.renderer.render(views, (i) => {
       const car = views[i]?.car ?? i;
@@ -841,7 +865,7 @@ export class Game {
         : !this.net && joined < this.players
           ? `P${joined + 1}: press a button on a pad, or W / ↑ on the keyboard, to drive`
           : !this.sound.ready
-            ? "click or press a key for sound  ·  ` tuning  ·  P pause  ·  F2 restart  ·  H controls"
+            ? "Click or press a key for sound  ·  H for the controls"
             : this.paused
               ? "PAUSED"
               : "";

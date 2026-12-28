@@ -27,7 +27,8 @@ high decks and line up landings. Let go and they fold: you drop. They fold on la
 - Teams by colour (red, blue, yellow, green): pick the same colour as another player to team up (2v2, 3v1).
   No friendly fire. Team score is the sum.
 - Negative points option: a car that destroys itself (rolls over, wrecks, falls out) loses a point (never below 0).
-- Respawn at a random spot with the pea shooter after a short delay (2.6 s), briefly safe.
+- Respawn at a random spot with the pea shooter after a short delay (2.6 s), briefly safe. The spot is drawn at the wreck and
+  the camera flies there during the countdown, so you arrive knowing where you are.
 - One weapon at a time. A weapon pickup is gone from its spot while someone holds it, and returns a few seconds
   after its holder runs out, drops it (drop button), swaps it or dies. Driving over another weapon swaps yours for it
   (full ammo; yours goes home); the same weapon from another spot reloads to full (PICKUP SWAP off: drop first).
@@ -37,17 +38,17 @@ high decks and line up landings. Let go and they fold: you drop. They fold on la
 ### Rules and mutators (data/rules.json, src/sim/rules.ts + mutators.ts)
 
 The defaults above are the STANDARD preset; the battle setup can change ~50 rules in five groups, alone or from a
-preset. **Match:** game (Battle, Last Car Standing, King of the Hill, Juggernaut, Tag), points to win (0: none),
+preset. **Match:** game (Battle, Last Car Standing, King of the Hill, Juggernaut, Tag, Gun Game with its demotion rule), points to win (0: none),
 time limit, lives, teams, friendly fire, negative points, knockouts (on: a wreck, fall or
 hazard death within 2.5 s of an enemy's hit or shove is their kill), sudden death, respawn delay, spawn protection, handicap per seat, underdog. **Weapons:** which pickups, one
-weapon only (or mystery pickups), spawn weapon, ammo (normal / double / unlimited), pickup return, pickup swap, power-ups (off /
+weapon only, random weapons, spawn weapon, ammo (normal / double / unlimited), pickup return, pickup swap, power-ups (off /
 frenzy), damage, one-hit kills, fire rate, homing everything, ricochet, explosive rounds, blast size, minefield.
 **Cars:** toughness, cars (as chosen / random / all the same), size (giant / tiny), tyre size, weight, wheel loss
 (off / normal / always), wings (on / off / super), ghost cars. **Physics:** gravity (low gravity keeps tyre grip),
 car speed, game speed, grip (ice / slippy / sticky), crash damage, rubber world, pinball, boost pads (off / mega).
 **Chaos:** mutator roulette, meteors, the floor is lava, shrinking arena, hot potato, everyone's a ram, chain
 reaction, vampire. Presets: Standard, Classic (Rush: no wings), Chaos, Snipers Only, Demolition Derby, Moon Battle,
-Pinball, Instagib, Rocket Arena, Survivor, King of the Hill, Juggernaut, Tag, Bigfoot, Micro Machines, Kaiju, Ghost
+Pinball, Instagib, Rocket Arena, Survivor, Gun Game, King of the Hill, Juggernaut, Tag, Bigfoot, Micro Machines, Kaiju, Ghost
 Town, Minefield, Ice Capades, Floor Is Lava. CPU drivers play every one of them.
 
 ## Weapons (Rush's, from the manual and FAQ; numbers in data/tuning.json)

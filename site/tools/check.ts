@@ -1,7 +1,7 @@
 // Looks at the landing page at phone to 4K widths: a full-page screenshot per width into runs/site/, plus checks
 // (nothing wider than the window, no broken images, the PLAY links) and what the page downloads (everything, lazy
-// loops included after a scroll to the bottom: the budget is ~15 MB, the hero <= ~6 MB, a beat <= ~3 MB) with the
-// biggest files, so you can see which of each clip's <source>s the browser took.
+// loops included after a scroll to the bottom: the budget is ~8 MB, the hero <= ~2 MB, a beat <= ~1.2 MB) with the
+// biggest files. Whether it plays smoothly: site/tools/plays.ts.
 // Usage: node --experimental-transform-types site/tools/check.ts [--url=http://localhost:5230/site/]
 //        [--out=runs/site] [--sizes=390x844,768x1024,1280x720,1920x1080,3840x2160]
 import { captureUrl, launchBrowser } from "../../tools/lib/capture.ts";
@@ -41,7 +41,10 @@ for (const [w, h] of SIZES) {
   });
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
-  page.on("requestfailed", (r) => problems.push(`failed: ${r.url()}`));
+  // (a clip scrolled past is let go in the middle of its download: that is the page's own doing)
+  page.on("requestfailed", (r) => {
+    if (!r.url().includes(".mp4") || r.failure()?.errorText !== "net::ERR_ABORTED") problems.push(`failed: ${r.url()}`);
+  });
   await page.goto(URL_);
   await page.evaluate("document.fonts.ready");
   // walk down so the lazy loops load, then back up
@@ -52,6 +55,8 @@ for (const [w, h] of SIZES) {
   }
   await page.waitForLoadState("networkidle");
   await page.evaluate("window.scrollTo(0, 0)");
+  await page.evaluate("document.querySelector('.clip').scrollIntoView({ block: 'center' })");
+  await page.waitForFunction("document.querySelector('.clip.on')", null, { timeout: 5000 }).catch(() => {});
   problems.push(
     ...((await page.evaluate(`(() => {
       const out = [];
@@ -59,11 +64,11 @@ for (const [w, h] of SIZES) {
       if (document.documentElement.scrollWidth > vw) out.push("page scrolls sideways: " + document.documentElement.scrollWidth + " > " + vw);
       for (const img of document.images) if (!img.complete || !img.naturalWidth) out.push("image missing: " + img.src);
       for (const a of document.querySelectorAll("a.play")) if (a.getAttribute("href") !== "/play") out.push("PLAY goes to " + a.getAttribute("href"));
-      const v = document.querySelector("video");
-      if (v && v.readyState < 2) out.push("hero video not playing");
+      if (!document.querySelector(".clip.on")) out.push("hero video not playing");
       return out;
     })()`)) as string[]),
   );
+  await page.evaluate("window.scrollTo(0, 0)");
   const file = `${OUT}/page-${w}.png`;
   await page.screenshot({ path: file, fullPage: true });
   console.log(`${w}x${h}: ${file}, ${(bytes / 1024 / 1024).toFixed(2)} MB downloaded`);

@@ -32,6 +32,14 @@ const DRIVE: [Action, string][] = [
   ["pause", "PAUSE"],
 ];
 
+const QUALITY_HELP: Record<string, string> = {
+  mobile: "Small textures, and fewer pixels whenever the frame rate drops.",
+  low: "For laptops and graphics built into the processor.",
+  medium: "For older graphics cards.",
+  high: "Extra pixels in split screen, and fewer for a while whenever the frame rate would drop.",
+  ultra: "For strong graphics cards.",
+};
+
 function meter(v: number): HTMLSpanElement {
   const m = h("span", "meter");
   for (let i = 0; i < 10; i++) m.append(h("i", i < Math.round(v * 10) ? "on" : ""));
@@ -188,7 +196,6 @@ export class OptionsScreen implements Screen {
         change: () => {
           S().touchClassic = !S().touchClassic;
           save();
-          this.describe();
         },
         hidden: only("TOUCH"),
       },
@@ -232,28 +239,71 @@ export class OptionsScreen implements Screen {
     if (!s) this.fe.toast("CAN'T REMAP THAT DEVICE");
   }
 
+  /** What the highlighted row does: a title and a line or two. */
+  private help(): [string, string] {
+    const S = this.fe.save.settings;
+    const it = this.menu.cur.item;
+    const row = typeof it.label === "string" ? it.label : it.label();
+    switch (row) {
+      case "Quality": {
+        const q = QUALITY.find((x) => x.id === S.quality)!;
+        return [
+          `${q.name}: ${q.note}`,
+          `${QUALITY_HELP[q.id]} Quality also sets the rows under it. Change any of them by hand afterwards.`,
+        ];
+      }
+      case "Shadows":
+        return ["Shadows", "Cars, shots and wreckage throw moving shadows. High makes them finer."];
+      case "Occlusion":
+      case "Ambient occlusion":
+        return ["Ambient occlusion", "Darkens corners and the ground under the cars, so things sit where they stand."];
+      case "Reflections":
+        return ["Reflections", "Wet and polished floors mirror what is over them."];
+      case "Anti-aliasing":
+        return [
+          "Anti-aliasing",
+          "Smooths jagged edges. Fast costs next to nothing, full is the cleanest. Auto lets quality decide.",
+        ];
+      case "Brightness":
+        return ["Brightness", "Of the battle, not the menus. Turn it up for a dim screen or a bright room."];
+      case "Fullscreen":
+        return ["Fullscreen", "The whole screen for the game. F11 does it too."];
+      case "Master":
+        return ["Master", "Everything at once."];
+      case "Effects":
+        return ["Effects", "Engines, weapons, crashes and the menus."];
+      case "Music":
+        return ["Music", "In the menus and in battle."];
+      case "Auto-gas":
+        return ["Auto-gas", `The car drives by itself. ${S.touchClassic ? "BRAKE stops it." : "Pull back to brake."}`];
+      case "Left-handed":
+        return ["Left-handed", "Swaps the sides: the stick on the right, the buttons on the left."];
+      case "Size":
+      case "Button size":
+        return ["Button size", "Bigger buttons for bigger thumbs."];
+      case "Opacity":
+        return ["Opacity", "How solid the buttons look while you aren't touching them."];
+      case "Layout":
+        return S.touchClassic
+          ? [
+              "Classic: a button for everything",
+              "The left thumb only steers. GAS is in the right corner with BRAKE, SLIDE and FIRE round it. Slide your thumb from GAS onto FIRE or SLIDE and the gas stays down.",
+            ]
+          : [
+              "Stick: one thumb drives",
+              "Left thumb anywhere on the left: forward is gas, back is brake and reverse, sideways steers. On the right, FIRE, and one button that slides on the ground and opens your wings in the air.",
+            ];
+      default:
+        return [
+          "Pads and keys",
+          "Remap: press the button you want for each action, or hold one to skip. Manual gearboxes also shift with a flick of the right stick (GameCube: C-stick), up or down.",
+        ];
+    }
+  }
+
   private describe(): void {
     const sec = this.section;
-    const q = QUALITY.find((x) => x.id === this.fe.save.settings.quality)!;
-    const [t, s] =
-      sec === "VIDEO"
-        ? [
-            `${q.name}: ${q.note}`,
-            "High draws every pixel of the screen, more in split screen, and fewer for a while when the frame rate would drop. Low and medium are for integrated graphics. Anti-aliasing smooths edges: fast costs almost nothing, full is the cleanest. Quality sets the rows under it to what suits it; each can be set by hand after. Brightness is the battle's own: raise it on a dim screen or in a bright room.",
-          ]
-        : sec === "AUDIO"
-          ? ["Levels", "Effects covers the battle and the menus; music is the menu and battle music."]
-          : sec === "TOUCH"
-            ? [
-                this.fe.save.settings.touchClassic ? "Classic: separate buttons" : "Stick: one thumb drives",
-                this.fe.save.settings.touchClassic
-                  ? "The left thumb only steers; GAS in the right corner with BRAKE, SLIDE and FIRE round it: slide your thumb from GAS onto FIRE or SLIDE and the gas stays down. Auto-gas holds the gas for you: BRAKE overrides it. Left-handed mirrors everything."
-                  : "Put your left thumb down anywhere on the left: forward is gas, back is brake and reverse, sideways steers. FIRE is in the right corner; the button beside it slides on the ground and opens your wings in the air. Auto-gas drives by itself: pull back to brake. Left-handed mirrors everything.",
-              ]
-            : [
-                "Pads and keys",
-                "Remap: press each action's button in turn; hold a button to skip one. Manual gearboxes also shift with a flick of the right stick (GameCube: C-stick) up or down.",
-              ];
+    const [t, s] = this.help();
     this.noteT.textContent = t;
     this.noteS.textContent = s;
     this.binds.style.display = sec === "CONTROLS" ? "" : "none";

@@ -25,6 +25,7 @@ import { RoundViews } from "./fx/rounds.ts";
 import { SonicView } from "./fx/sonic.ts";
 import { BoomView } from "./fx/boom.ts";
 import { rnd } from "./rand.ts";
+import { noiseTexture } from "./noise.ts";
 
 /** A pickup beam's height (m). */
 const BEAM_H = 34;
@@ -196,6 +197,13 @@ const DOWN = { x: 0, y: -1, z: 0 };
 const ro = { x: 0, y: 0, z: 0 };
 const rd = { x: 0, y: 0, z: 0 };
 
+/** A pickup spot's model, and what it is a model of. */
+interface PickupView {
+  kind: string;
+  icon: THREE.Object3D;
+  acc: number;
+}
+
 export class Fx {
   /** What smoke and dust are lit by in the arena's designed look. */
   private ambient = new THREE.Color(1, 1, 1);
@@ -217,8 +225,8 @@ export class Fx {
   private trails = new Trails(2000, 4);
   private rounds: RoundViews;
   private rocks: THREE.InstancedMesh;
-  private pickupViews: { icon: THREE.Object3D; acc: number }[] = [];
-  private powerViews: { icon: THREE.Object3D; acc: number }[] = [];
+  private pickupViews: PickupView[] = [];
+  private powerViews: PickupView[] = [];
   private beams: THREE.InstancedMesh;
   private beamN = 0;
   private halos: THREE.InstancedMesh;
@@ -272,11 +280,7 @@ export class Fx {
     for (const [k, c] of this.weaponCols) this.pickupCols.set(k, lightOf(c));
     this.weaponCols.set("car", new THREE.Color("#ffb050"));
 
-    this.rocks = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(0.75, 0),
-      new THREE.MeshLambertMaterial({ color: 0x3a2a22, emissive: 0x6a1c04, flatShading: true }),
-      16,
-    );
+    this.rocks = new THREE.InstancedMesh(rockGeometry(), rockMaterial(), 16);
     this.rocks.frustumCulled = false;
     this.root.add(this.rocks);
     this.rounds = new RoundViews(
@@ -380,6 +384,11 @@ export class Fx {
     });
   }
 
+  /** The sprite systems, for the rules' effects (src/view/rulesView.ts). */
+  get systems(): { glow: Sprites; smoke: Sprites; pools: Sprites } {
+    return { glow: this.glow, smoke: this.smoke, pools: this.pools };
+  }
+
   /** Hook into the car views: the cloak shimmer sits on their bodies. */
   attach(cv: CarViews): void {
     this.carViews = cv;
@@ -393,7 +402,7 @@ export class Fx {
     });
   }
 
-  private pickupView(kind: string, color: string) {
+  private pickupView(kind: string, color: string): PickupView {
     // the weapon / power-up model (src/view/weapons.ts); a simple shape until the models load
     const icon =
       pickupModel(kind) ??
@@ -403,7 +412,7 @@ export class Fx {
       );
     void color;
     this.root.add(icon);
-    return { icon, acc: rnd() };
+    return { kind, icon, acc: rnd() };
   }
 
   /** Ground under a point: y (and the normal / surface in gHit), or null. */
@@ -638,7 +647,8 @@ export class Fx {
             G.burst(FX.hitSparks, 8, x, y, z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint.copy(hx("#7fc0ff")));
             break;
           }
-          if (e.weapon === "sonic") break;
+          // (the arena's own: src/view/rulesView.ts)
+          if (e.weapon === "sonic" || e.weapon === "ring" || e.weapon === "lava") break;
           if (e.weapon === "ram") {
             // the ram's plate landing: a white flash, a shock ring and a fan of sparks
             G.burst(FX.flash, 1, x, y, z, 0, 0, 0, 0.7);
@@ -984,7 +994,7 @@ export class Fx {
           if (nr < 16) {
             this.tmp.position.set(x, y, z);
             this.tmp.rotation.set(time * 3.1 + s.id, time * 2.3, s.id * 1.7);
-            this.tmp.scale.setScalar(1.2);
+            this.tmp.scale.setScalar(1.7);
             this.tmp.updateMatrix();
             this.rocks.setMatrixAt(nr++, this.tmp.matrix);
           }
@@ -1069,6 +1079,7 @@ export class Fx {
               py = f.ly + ddy * spacing,
               pz = f.lz + ddz * spacing;
             this.smoke.burst(FX.trailPuff, 1, px, py, pz, 0, 0, 0, s.meteor ? 2.2 : s.kind === "missile" ? 1.1 : 0.8);
+            if (s.meteor) this.smoke.burst(FX.fire, 2, px, py, pz, 0, 0, 0, 2.6);
             f.lx = px;
             f.ly = py;
             f.lz = pz;
@@ -1328,6 +1339,13 @@ export class Fx {
         );
       }
     };
+    // RANDOM WEAPONS: a spot came back with another weapon
+    w.pickups.forEach((p, i) => {
+      const old = this.pickupViews[i];
+      if (old.kind === p.kind) return;
+      this.root.remove(old.icon);
+      this.pickupViews[i] = { ...this.pickupView(p.kind, this.T.weapons[p.kind].color), acc: old.acc };
+    });
     w.pickups.forEach((p, i) =>
       viewsOf(this.pickupViews, i, p.holder < 0 && w.time >= p.readyAt, p.pos.x, p.pos.y, p.pos.z, p.kind, 0),
     );
@@ -1714,6 +1732,45 @@ export class Fx {
       if (d.life <= 0) d.obj.visible = false;
     }
   }
+}
+
+/** A meteor: a lumpy boulder. */
+function rockGeometry(): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(0.75, 3),
+    p = g.attributes.position;
+  const n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    n.fromBufferAttribute(p, i).normalize();
+    const lump =
+      Math.sin(n.x * 4.1 + 1) * Math.sin(n.y * 3.7 + 2) * Math.sin(n.z * 4.4) * 0.22 +
+      Math.sin(n.x * 9 + n.y * 7) * Math.sin(n.z * 8 - n.y * 5) * 0.08;
+    n.multiplyScalar(0.75 * (1 + lump));
+    p.setXYZ(i, n.x, n.y, n.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Black crust, split by glowing cracks. */
+function rockMaterial(): THREE.Material {
+  const m = new THREE.MeshLambertMaterial({ color: 0x2c221d, flatShading: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tNoise = { value: noiseTexture() };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRock;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRock = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRock; uniform sampler2D tNoise;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        float rn = texture2D(tNoise, vRock.xy * 0.21 + vRock.z * 0.13).r;
+        float split = pow(max(1.0 - abs(rn * 2.0 - 1.0), 0.0), 7.0);
+        totalEmissiveRadiance += mix(vec3(0.5, 0.05, 0.005), vec3(3.0, 1.2, 0.2), split * split) * (0.12 + split);`,
+      );
+  };
+  m.customProgramCacheKey = () => "meteor";
+  return m;
 }
 
 const WHITE = new THREE.Color(1, 1, 1);

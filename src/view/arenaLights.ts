@@ -90,6 +90,12 @@ export class ArenaLighting {
     return p;
   }
 
+  /** A lamp of the rules' own (the hot potato): on the ground, the walls and every car near it. */
+  lamp: (() => { pos: THREE.Vector3; r: number; color: THREE.Color } | null) | null = null;
+  /** Light the match's rules throw on a car at p (src/view/rulesView.ts): added to `out`, its share returned and where
+   * it comes from in `dir`. */
+  glow: ((p: { x: number; y: number; z: number }, out: THREE.Color, dir: THREE.Vector3) => number) | null = null;
+
   /** How much of the day's key reaches each car (0..1), eased: only asked for where no shadow map tells its paint. */
   private open: number[] = [];
   private sunOn(w: World, i: number, dt: number): number {
@@ -169,6 +175,11 @@ export class ArenaLighting {
           color: lit.clone().multiplyScalar(0.5),
         });
     });
+    const lamp = this.lamp?.();
+    if (lamp) {
+      const pos = lamp.pos.clone();
+      picks.push({ pos, y: this.near(w, "lamp", pos, dt), r: lamp.r, color: lamp.color.clone() });
+    }
     // the nearest to any car somebody looks at; the last ones fade as the first left out draws level, so none jumps
     const eyes = w.cars.filter((_, i) => i === 0 || viewed.includes(i));
     const far = new Map(
@@ -248,6 +259,10 @@ export class ArenaLighting {
         target.r += (b.k * 0.3) / (1 + d * d * 0.03);
         target.g += (b.k * 0.16) / (1 + d * d * 0.03);
         target.b += (b.k * 0.06) / (1 + d * d * 0.03);
+      }
+      if (this.glow) {
+        const k = this.glow(c.body.pos, target, this.tmpD);
+        if (k > 0) to.lerp(this.tmpD, Math.min(1, dt * 5) * Math.min(1, k));
       }
       // (a car keeps its paint: a lamp's colour tints it, a sodium tube or a sunset must not repaint it)
       const grey = 0.3 * target.r + 0.5 * target.g + 0.2 * target.b;

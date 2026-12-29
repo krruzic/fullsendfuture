@@ -1,13 +1,36 @@
 // The battle arenas (docs/arenas.md has the design notes and flow sketches): Rush 2049's eight battle arenas,
 // redesigned for wings and 2-4 players from the modular kit (kit.ts) and themed set pieces (props.ts). Each has 8
 // spawns, all 8 weapons and the three power-ups on spots (the repair somewhere hard, often by air).
+import { atomicCore, bridgeSteel } from "./atomicCore.ts";
+import { ATOMIC_OOZE, oozeFilm } from "./ooze.ts";
 import { RESPAWNS } from "./respawns.ts";
 import { STATUE, TREE } from "./models/downtown.ts";
 import * as dm from "../dmath.ts";
 import { Mat, boostPad, profile, type ArenaDef, type Prim } from "../arena.ts";
 import type { WeaponKind } from "../tuning.ts";
-import { ARCH_X, snowPine, tundraFittings, tundraIcicles, tundraStation } from "./tundraDeco.ts";
-import { gallery, HUMP, humpBridge, inRun, inRunPad, LIP, rimFittings, riverGround, TUNNEL } from "./tundraRiver.ts";
+import {
+  ARCH_X,
+  cornerPines,
+  snowPine,
+  tundraFittings,
+  tundraIcicles,
+  tundraRoofSnow,
+  tundraStation,
+} from "./tundraDeco.ts";
+import {
+  gallery,
+  HUMP,
+  humpBridge,
+  inRun,
+  inRunPad,
+  RIVER,
+  rimFittings,
+  riverGround,
+  tableFront,
+  TUNNEL,
+} from "./tundraRiver.ts";
+import { iceArch } from "./tundraArch.ts";
+import { tundraDress } from "./tundraDress.ts";
 import { booth, stationWalls } from "./tundraWalls.ts";
 import { drift, lakeShore, tundraYard } from "./tundraYard.ts";
 import { Surface } from "../collide.ts";
@@ -73,7 +96,7 @@ import {
   tyreWall,
 } from "./props.ts";
 import { hirise } from "./hirise.ts";
-import { PLAZA_TREES, plazaBenches, plazaTrunks } from "./plazaGreen.ts";
+import { PLAZA_POST, PLAZA_TREES, plazaBenches, plazaTrunks } from "./plazaGreen.ts";
 import { SEDAN } from "./models/hirise.ts";
 import { downtownWall, wallAt, wallLamps } from "./downtownWall.ts";
 import { dungeonDress } from "./dungeonDress.ts";
@@ -93,6 +116,7 @@ import {
   spanDeck,
   tanker,
   wreck,
+  structureDetail,
 } from "./roadkillDress.ts";
 
 const RAD = Math.PI / 180;
@@ -479,7 +503,7 @@ function stadium(): ArenaDef {
     { p: at(99, 0, 7.2), kind: "missile" },
     { p: at(99, 180, 7.2), kind: "rocket" },
     { p: [0, 1.2, 0], kind: "sonic" },
-    { p: [46, 1.2, 0], kind: "plasma" },
+    { p: at(99, 270, 7.2), kind: "plasma" },
     { p: at(80, 315, 1.2), kind: "gatling" },
     { p: at(80, 135, 1.2), kind: "grenade" },
     { p: at(62, 45, 1.2), kind: "mine" },
@@ -493,12 +517,12 @@ function stadium(): ArenaDef {
     spawns,
     weapons,
     powerReach: [HOOP.ri - 1],
-    powerSpots: [[HOOP.x, HOOP.y, HOOP.z], at(99, 90, 7.2), at(99, 270, 7.2), [-46, 1.2, 0], at(70, 225, 1.2)],
+    powerSpots: [[HOOP.x, HOOP.y, HOOP.z], at(99, 90, 7.2), [46, 1.2, 0], [-46, 1.2, 0], at(70, 225, 1.2)],
     powers: ["repair", "shield", "invis"],
   };
 }
 
-// 3. TUNDRA: a winter-games hall under the open sky. A frozen river (a 36 m trough, 3 m deep, its banks slopes you
+// 3. TUNDRA: a winter-games hall under the open sky. A frozen river (a 48 m trough, 2 m deep, its banks slopes you
 // drive anywhere, a banked bowl at each end; tundraRiver.ts) splits it east-west, crossed by two hump bridges. THE SKI
 // JUMP: a long ramp up the south wall to a 12 m tower, the in-run down to a take-off lip at the river, and a landing
 // hill on the far bank that is itself a launch back the other way. A tunnel goes through the in-run and a gallery under
@@ -510,8 +534,8 @@ function tundra(): ArenaDef {
   const prims: Prim[] = [
     ...riverGround(HX, HZ),
     ...rimFittings(),
-    ...perimRect(HX, HZ, 10, { ribs: 15 }),
-    ...stationWalls(HZ),
+    ...perimRect(HX, HZ, 10, { ribs: 0 }),
+    ...stationWalls(HX, HZ),
     ...humpBridge(-60),
     ...humpBridge(60),
   ];
@@ -530,7 +554,7 @@ function tundra(): ArenaDef {
   // the take-off is a table: its front is a ramp down into the river (a landing slope for a short jump, and the
   // way up from the ice onto the in-run: river -> take-off -> in-run -> tower -> access ramp is a loop); its foot
   // stands on the line of the bank's
-  prims.push(...ramp(0, -17.25, 180, 24, 13.5, LIP + 3, { y: -3, shape: "linear" }));
+  prims.push(...tableFront());
   prims.push(...gallery(), ...ramp(0, 47, 180, 16, 32, 6));
   prims.push(...plinth(2.5).map((p) => xf([p], 0, 12, -76)[0]));
   // judges' booth beside the take-off (cover, a landmark)
@@ -561,7 +585,10 @@ function tundra(): ArenaDef {
     topMat: Mat.Ramp,
   });
   // the ice arch over the river east of the jump (repair, off the boost ramp or by wing)
-  prims.push({ t: "box", p: [ARCH_X, 6.4, 0], s: [9, 1.2, 38], mat: Mat.Ice, topMat: Mat.Ice });
+  // (this is what collides; what is drawn is the ice round it: tundraArch.ts)
+  const solid = { mat: Mat.Ice, topMat: Mat.Ice, ghost: true, tag: "arch" };
+  prims.push({ t: "box", p: [ARCH_X, 6.4, 0], s: [9, 1.2, 38], ...solid });
+  prims.push(...iceArch(ARCH_X));
   for (const sz of [-1, 1])
     prims.push({
       t: "poly",
@@ -570,8 +597,7 @@ function tundra(): ArenaDef {
       pts: ngon(6, 3),
       h: 8.4,
       inset: 1,
-      mat: Mat.Ice,
-      topMat: Mat.Ice,
+      ...solid,
     });
   prims.push(...plinth(2.2).map((p) => xf([p], ARCH_X, 7, 0)[0]));
   // boost ramps, both right over the river: off the north field onto the ice arch (the repair; flat out you clear it),
@@ -601,7 +627,7 @@ function tundra(): ArenaDef {
   prims.push(...xf(skin(dome(6.5, 1.5, 24)), -100, 0, 68), ...xf(skin(dome(5, 1.2, 20)), -81, 0, 72));
   prims.push(...xf(container("#ffffff"), -100, 0, 52, 90), ...xf(container("#f0e4d8"), -100, 2.62, 52, 90));
   // dressing (deco: src/sim/arenas/tundraDeco.ts): the fittings that carry the lamps, icicles, the station's details
-  prims.push(...tundraFittings(), ...tundraIcicles(), ...tundraStation());
+  prims.push(...tundraFittings(), ...tundraIcicles(), ...tundraStation(), ...tundraRoofSnow(), ...tundraDress());
   prims.push({ t: "cyl", p: [-88, 0, 60], r: 0.6, h: 22, seg: 8, mat: Mat.Rail });
   prims.push(...truss([-88, 22, 60], [-80, 22, 60], 0.8, 0.8));
   // snow humps (low and long, a slope on every side: a taller one rolled cars at 20 m/s)
@@ -610,8 +636,16 @@ function tundra(): ArenaDef {
   prims.push(...tundraYard());
   // deflectors in the open corners
   prims.push(deflector(-HX, HZ, 90), deflector(-HX, -HZ, 0), deflector(HX, -HZ, -90));
+  prims.push(
+    ...cornerPines([
+      [-HX, HZ, 1, -1],
+      [-HX, -HZ, 1, 1],
+      [HX, -HZ, -1, 1],
+    ]),
+  );
   return {
     name: "tundra",
+    rink: true,
     size: 250,
     prims,
     boards: { y: 10, hx: HX + 1, hz: HZ + 1, h: 6 },
@@ -629,18 +663,19 @@ function tundra(): ArenaDef {
       { p: [0, 13.2, -76], kind: "missile" },
       { p: [0, 7.2, 20], kind: "rocket" },
       { p: [-90.5, 1.2, 70], kind: "sonic" },
-      { p: [2, 1.2, 79], kind: "plasma" },
+      // on the ice arch: off the boost ramp north of the river, or by wing
+      { p: [ARCH_X, 8.2, 0], kind: "plasma" },
       { p: [-60, 1.2 + HUMP, 0], kind: "gatling" },
-      { p: [-30, -1.8, 0], kind: "grenade" },
+      { p: [-30, 1.2 - RIVER.deep, 0], kind: "grenade" },
       { p: [60, 1.2 + HUMP, 0], kind: "mine" },
       { p: [60, 1.2, -53], kind: "ram" },
     ],
     powerSpots: [
-      [ARCH_X, 8.2, 0],
-      [-92, -1.8, 0],
+      [2, 1.2, 79],
+      [-92, 1.2 - RIVER.deep, 0],
       [100, 1.2, 68],
       [-70, 1.2, -70],
-      [92, -1.8, 0],
+      [92, 1.2 - RIVER.deep, 0],
       [0, 1.2, TUNNEL.z],
     ],
     powers: ["repair", "shield", "invis"],
@@ -650,7 +685,7 @@ function tundra(): ArenaDef {
 // 4. ATOMIC: a reactor plant at night. The middle is the open reactor shaft (fall in and you're gone: no
 // railing, a lit kerb and hazard paint mark it), the yard's wall is a bowl you wall-ride (ATOMIC_BOWL); four bridge ramps climb over it to the APEX, a platform on the glowing core column (power-ups, like
 // Rush). From the apex you glide out over the core in any direction to four pads on pylons (repair on one). Two
-// cooling towers and two tank farms with coolant spills break up the outer ring; kickers aim at the pads.
+// cooling towers and two tank farms that leak ooze (it burns) break up the outer ring; kickers aim at the pads.
 const RIM_KERB = 0.09;
 /** The lamps on the shaft's kerb (src/view/edgeMarks.ts draws them): a line of light in 2 m lengths round all eight sides,
  * broken by a beacon at each corner and half way along, a marker between those. All of it burns by day too. */
@@ -693,17 +728,25 @@ function atomicShaft(PIT: number): Prim[] {
     const face = (r: number, y: number, w: number, h: number, d: number, mat: Mat, o: Partial<Prim> = {}): Prim =>
       ({ t: "box", p: at(r, a, y), s: [w, h, d], yaw: a, mat, deco: true, ...o }) as Prim;
     // liner plates from under the rim beam to the pool
-    out.push(face(PIT - 0.08, -23.2, side, 41.6, 0.16, Mat.Brick));
+    out.push(face(PIT - 0.08, -23.2, side, 41.6, 0.16, Mat.Brick, { skin: "shaft liner" }));
     // ring beams every 8 m, a lit strip tucked under each (the shaft's own light, level by level)
     for (const y of [-6, -14, -22, -30, -38]) {
-      out.push(face(PIT - 0.35, y, side - 0.3, 0.7, 0.7, Mat.Trim));
+      out.push(face(PIT - 0.35, y, side - 0.3, 0.7, 0.7, Mat.Trim, { skin: "shaft beam" }));
       out.push(face(PIT - 0.3, y - 0.45, side - 1.6, 0.14, 0.3, Mat.Glow));
     }
     // corner ribs
     const [cx, cz] = pol((PIT - 0.25) / cv, a + 22.5);
-    out.push({ t: "box", p: [cx, -23, cz], s: [0.7, 42, 0.7], yaw: a + 22.5, mat: Mat.Rail, deco: true });
+    out.push({
+      t: "box",
+      p: [cx, -23, cz],
+      s: [0.7, 42, 0.7],
+      yaw: a + 22.5,
+      mat: Mat.Rail,
+      skin: "shaft beam",
+      deco: true,
+    });
     // the service gallery at -14: grating on brackets
-    out.push(face(PIT - 1.15, -13.75, side - 0.9, 0.2, 1.7, Mat.Struct, { topMat: Mat.Deck }));
+    out.push(face(PIT - 1.15, -13.75, side - 0.9, 0.2, 1.7, Mat.Struct, { topMat: Mat.Deck, skin: "bridge" }));
     for (const u of [-0.3, 0.3]) {
       const [bx, bz] = turn(u * side, PIT - 1.0, a);
       out.push({
@@ -1118,6 +1161,7 @@ function atomic(): ArenaDef {
       h: 2,
       topMat: Mat.Floor,
       mat: Mat.Trim,
+      skin: "shaft rim",
     });
     // the shaft below
     const [x, z] = pol(PIT + 1, i * 45);
@@ -1151,33 +1195,22 @@ function atomic(): ArenaDef {
     deco: true,
   });
   prims.push(...atomicRimLamps(PIT));
-  // the core column (glowing bands) and the apex platform on it
-  const core: Prim = {
-    t: "lathe",
-    p: [0, -46, 0],
-    prof: [
-      [5, 0],
-      [5, 46 + AY - 4],
-      [6.5, 46 + AY - 2.5],
-      [6.5, 46 + AY - 1.2],
-    ],
-    seg: 20,
-    mat: Mat.Metal,
-    deco: true,
-  };
-  prims.push(solidCopy(core), core);
-  for (let y = -30; y < AY - 5; y += 5)
-    prims.push({
+  // the reactor and the apex platform on it: what is hit is a plain column, what is seen is src/sim/arenas/atomicCore.ts
+  prims.push(
+    solidCopy({
       t: "lathe",
-      p: [0, y, 0],
+      p: [0, -46, 0],
       prof: [
-        [5.2, 0],
-        [5.2, 1.2],
+        [5, 0],
+        [5, 46 + AY - 4],
+        [6.5, 46 + AY - 2.5],
+        [6.5, 46 + AY - 1.2],
       ],
       seg: 20,
-      mat: Mat.Glow,
-      deco: true,
-    });
+      mat: Mat.Metal,
+    }),
+    ...atomicCore(AY),
+  );
   prims.push({
     t: "lathe",
     p: [0, -42, 0],
@@ -1190,14 +1223,22 @@ function atomic(): ArenaDef {
     deco: true,
   });
   prims.push(...atomicShaft(PIT));
-  prims.push({ t: "poly", p: [0, AY - 1.2, 0], pts: octo(9.5), h: 1.2, mat: Mat.Struct, topMat: Mat.Deck });
+  prims.push({
+    t: "poly",
+    p: [0, AY - 1.2, 0],
+    pts: octo(9.5),
+    h: 1.2,
+    mat: Mat.Struct,
+    topMat: Mat.Deck,
+    skin: "apex",
+  });
   prims.push(...plinth(3).map((p) => xf([p], 0, AY, 0)[0]));
   // four bridges: a ramp from r 60 up to r 32, then a deck over the rim to the apex
   for (const a of [0, 90, 180, 270]) {
     const local: Prim[] = [
       // (open underneath from half way up: the ring round the shaft runs on under all four)
       ...ramp(0, 46, 180, 10, 28, AY, { open: { u: 0.5, slab: 0.8 } }),
-      { t: "box", p: [0, AY - 0.6, 20.5], s: [10, 1.2, 23], mat: Mat.Struct, topMat: Mat.Deck },
+      { t: "box", p: [0, AY - 0.6, 20.5], s: [10, 1.2, 23], mat: Mat.Struct, topMat: Mat.Deck, skin: "bridge" },
       // raked struts out of the shaft's wall (legs on the rim stood in the way round it)
       ...[-3.5, 3.5].map((x): Prim => ({
         t: "box",
@@ -1205,7 +1246,9 @@ function atomic(): ArenaDef {
         s: [0.7, 16, 0.7],
         tilt: [-36.3, 0],
         mat: Mat.Struct,
+        skin: "strut",
       })),
+      ...bridgeSteel(AY),
       ...truss([0, AY - 1.2, 31], [0, AY - 1.2, 10], 1.6, 6),
     ];
     prims.push(...xf(local, 0, 0, 0, a));
@@ -1231,7 +1274,7 @@ function atomic(): ArenaDef {
   // two boost ramps that throw you clean over the core: from the ring inside the bridges, over the apex, down on the
   // far side between a bridge ramp and a pylon pad
   for (const a of ATOMIC_JUMPS.angles) prims.push(...boostRamp(...pol(ATOMIC_JUMPS.r, a), a + 180, JUMP));
-  // cooling towers (north-east, south-west) and tank farms with coolant spills (north-west, south-east)
+  // cooling towers (north-east, south-west) and tank farms (north-west, south-east)
   for (const a of [45, 225]) {
     const [x, z] = pol(ATOMIC_TOWER_R, a);
     // the shell in its own material (the tower concrete), a caged ladder and band rings on it (deco)
@@ -1247,22 +1290,14 @@ function atomic(): ArenaDef {
     const [x2, z2] = pol(98, a + 9);
     const [x3, z3] = pol(98, a - 9);
     prims.push(...xf(steel(tank(3.2, 6, "#f0f0e8")), x2, 0, z2), ...xf(steel(tank(3.2, 6, "#f0f0e8")), x3, 0, z3));
-    const [cx, cz] = pol(78, a);
-    prims.push({
-      t: "poly",
-      p: [cx, 0, cz],
-      pts: octo(7),
-      h: 0.08,
-      surf: Surface.Ice,
-      mat: Mat.Glow,
-      topMat: Mat.Glow,
-    });
     // overhead pipes from the farm to the pylon pad (they used to run on to the rim on eight gantry legs)
     prims.push(
       pipe([at(90, a, 7.2), at(71, a, 7.2)], 0.5, false, "#c8b040"),
       pipe([at(90.2, a + 1.2, 7.3), at(71, a + 1.5, 7.3)], 0.35, false, "#5a8acc"),
     );
   }
+  // the tanks' leaks (src/sim/arenas/ooze.ts)
+  prims.push(...ATOMIC_OOZE.map(oozeFilm));
   // the outer ring's set pieces on the four open quarters (it was a bare ring road): pump houses with a drive-through
   // north and south, sump caps east and west
   for (const a of ATOMIC_PUMPS.angles) prims.push(...xf(atomicPumpHouse(), 0, 0, 0, a));
@@ -1278,6 +1313,7 @@ function atomic(): ArenaDef {
   });
   return {
     name: "atomic",
+    ooze: ATOMIC_OOZE,
     // (past the gallery in the shaft: the fall is seen, the wait is short)
     killY: -24,
     size: B.back * 2 + 8,
@@ -1286,19 +1322,21 @@ function atomic(): ArenaDef {
     fence: { r: B.lip - 0.4 },
     spawns,
     weapons: [
-      { p: [0, AY + 1.2, 0], kind: "rocket" },
+      { p: [0, AY + 1.2, 0], kind: "gatling" },
       { p: at(46, 0, 6.2), kind: "plasma" },
       // the sonic on a pylon pad (glide off the apex or a kicker), not by the spawns on the ring (owner: too easy)
       { p: at(66, 315, 9.2), kind: "sonic" },
       { p: at(66, 135, 9.2), kind: "missile" },
       // mine and grenade on the sump caps' crowns
       { p: at(ATOMIC_SUMPS.r, 90 + ATOMIC_SUMPS.off, ATOMIC_SUMPS.h + 1.2), kind: "mine" },
-      { p: at(46, 180, 6.2), kind: "gatling" },
-      // the ram on the pad with a ramp; the missile, a power weapon, on one only a kicker or wings reach
-      { p: at(66, 225, 9.2), kind: "ram" },
+      { p: at(46, 180, 6.2), kind: "ram" },
+      // the rocket on the pad with a ramp: one way up, and off its edge the way back round is long; the missile on one only
+      // a kicker or wings reach
+      { p: at(66, 225, 9.2), kind: "rocket" },
       { p: at(ATOMIC_SUMPS.r, 270 + ATOMIC_SUMPS.off, ATOMIC_SUMPS.h + 1.2), kind: "grenade" },
     ],
-    // (north / south: inside the pump houses' drive-through)
+    // (the pad: off the ring's kicker aimed at it, from about 24 m/s; north / south: inside the pump houses' drive-through)
+    powerReach: [4],
     powerSpots: [
       at(66, 45, 9.2),
       // on the bank behind the tank farms: ride up to it
@@ -1557,14 +1595,15 @@ function downtown(): ArenaDef {
       { p: [57, 17.2, 0], kind: "missile" },
       { p: [-57, 17.2, 0], kind: "rocket" },
       { p: [0, 9.2, 20], kind: "sonic" },
-      { p: [0, 17.2, 74], kind: "plasma" },
+      // on the garage's lift tower: off the square's boost ramp or the garage roof's kicker
+      { p: [14, 15.2, -94], kind: "plasma" },
       { p: [-33, 1.2, -76], kind: "gatling" },
       { p: [0, 17.2, 104], kind: "grenade" },
       { p: [35, 1.2, -66], kind: "mine" },
       { p: [-56, 17.2, 72], kind: "ram" },
     ],
     powerSpots: [
-      [14, 15.2, -94],
+      [0, 17.2, 74],
       [57, 9.2, -95],
       [-57, 9.2, -95],
       [-14, 1.2, -122],
@@ -1574,9 +1613,12 @@ function downtown(): ArenaDef {
   };
 }
 
+/** Where the rocket sits along the Plaza's canopy, its plinth under it. */
+const CANOPY_ITEM_X = 97;
+
 // 6. PLAZA: a corporate plaza at dusk. A raised civic deck (5 m, fountain) with the lit tunnel running under it,
 // a three-level car park in the north-west whose roof kicker is THE DIVE over the tunnel's west mouth, an office
-// tower in the south-east with a glowing canopy over its drive (repair on top, by air), parking lots of wrecks,
+// tower in the south-east with a glowing canopy over its drive (rocket on top, by air), parking lots of wrecks,
 // a loading dock of containers on the east wall.
 /** Plaza's lots: parked saloons (HIRISE's generated car, tools/hiprops.ts, tinted; collides as its own hulls) and,
  * every third bay and wherever one lies on its roof, a burnt-out wreck (tools/props.ts). */
@@ -1693,7 +1735,22 @@ function plazaDeck(): Prim[] {
     out.push({ t: "box", p: [sx * 45.2, 4.53, 0], s: [0.6, 0.9, 18], mat: Mat.Trim, deco: true });
 
   // the two landmarks, on the spine: the posts of the loop and the figure eight
-  out.push(...xf(fountain(5), -PLAZA_POST[0], Y, PLAZA_POST[1]), ...xf(armillary(), PLAZA_POST[0], Y, PLAZA_POST[1]));
+  out.push(...xf(fountain(5), -PLAZA_POST.x, Y, PLAZA_POST.z), ...xf(armillary(), PLAZA_POST.x, Y, PLAZA_POST.z));
+  // (the fountain's north side stands out over the slope: a round footing keeps it level)
+  out.push({
+    t: "lathe",
+    p: [-PLAZA_POST.x, Y, PLAZA_POST.z],
+    prof: [
+      [5.5, -0.9],
+      [5.5, 0.07],
+      [5.44, 0.11],
+      [5.2, 0.11],
+    ],
+    seg: 32,
+    mat: Mat.Trim,
+    skin: "foot",
+    tag: "fountain",
+  });
   // the court's north corners: a seat wall round each lamp
   for (const sx of [-1, 1]) out.push(...seatPlanter(sx * 38, 37.6, 11, 3.2, yLow));
 
@@ -1724,8 +1781,7 @@ const PLAZA_RAMPS: [number, number, number, number, number, number][] = [
   [55, 30, -90, 20, 20, 3],
   [-55, 30, 90, 20, 20, 3],
 ];
-/** The fountain's (-x) and the armillary's (+x) place: between the diagonals, clear of both. The pergola's row. */
-const PLAZA_POST = [30, 2.5];
+/** The pergola's row (the fountain and the armillary: plazaGreen.ts PLAZA_POST). */
 const PERGOLA_Z = -35.5;
 
 function plaza(): ArenaDef {
@@ -1776,7 +1832,7 @@ function plaza(): ArenaDef {
   for (const x of [67, 76, 85, 94, 103.5]) prims.push(...column(x, -53, 0.8, 7.4));
   prims.push({ t: "box", p: [85, 7.7, -58], s: [42, 0.6, 14], mat: Mat.Struct, topMat: Mat.Deck });
   prims.push({ t: "box", p: [85, 7.35, -58], s: [40, 0.1, 12], mat: Mat.Glow, deco: true });
-  prims.push(...plinth(2).map((p) => xf([p], 85, 8, -58)[0]));
+  prims.push(...plinth(2).map((p) => xf([p], CANOPY_ITEM_X, 8, -58)[0]));
   // parking lots: parked wrecks in rows, lamps
   const R = rng(21);
   const tints = ["#a83028", "#2850a0", "#c8a030", "#408050", "#8a8a90", "#202024"];
@@ -1879,7 +1935,7 @@ function plaza(): ArenaDef {
   }
   // planters along the north and south walls
   for (const x of [-30, 0, 30]) for (const z of [-99, 99]) prims.push(...xf(planter(), x, 0, z, z > 0 ? 180 : 0));
-  // the boost ramp to the canopy's repair: south of the civic deck, east along the canopy's length (it lands 10-14 m
+  // the boost ramp to the canopy's rocket: south of the civic deck, east along the canopy's length (it lands 10-14 m
   // in, 9 m before the kit, 30 m before the wall)
   prims.push(...boostRamp(40, -58, 90, { tint: "#35c8ff" }));
   // the canopy's west edge is a nose (the slab's square edge stopped a launch that came in 0.5 m low: now it rides up)
@@ -1936,17 +1992,20 @@ function plaza(): ArenaDef {
       { p: [-36, 4.2, 29], yaw: 90 },
     ],
     weapons: [
-      { p: [-74, 11.2, 80], kind: "missile" },
-      { p: [0, 4.2, 29], kind: "rocket" },
+      { p: [72, 1.2, 92], kind: "missile" },
+      // at the far end of the canopy: over the drive by the boost ramp, then on the brakes before the wall (it was in the
+      // middle of the deck's north lane, and every lap went through it)
+      { p: [CANOPY_ITEM_X, 9.2, -58], kind: "rocket" },
       { p: [0, 1.2, 0], kind: "sonic" },
-      { p: [72, 1.2, 92], kind: "plasma" },
+      // on the car park's roof, where the dive's run-up starts
+      { p: [-74, 11.2, 66], kind: "plasma" },
       { p: [-70, 1.2, -82], kind: "gatling" },
       { p: [88, 1.2, 12], kind: "grenade" },
       { p: [-80, 1.2, -44], kind: "mine" },
       { p: [22, 1.2, -66], kind: "ram" },
     ],
     powerSpots: [
-      [85, 9.2, -58],
+      [0, 4.2, 29],
       [-28, 1.2, 76],
       [-88, 1.2, 32],
       [48, 1.2, -85],
@@ -1966,7 +2025,7 @@ function roadkill(): ArenaDef {
   // and the gap kept their sizes)
   const H = 124;
   // container tints that read under the sodium light (blue / purple ones went near black)
-  const BRIGHT = ["#d89a28", "#c86a2c", "#9aa0a8"];
+  const BRIGHT = ["#d89a28", "#c86a2c", "#9aa0a8", "#3f8f86", "#c9b98e", "#7c9450", "#a83c30"];
   const prims: Prim[] = [floor(H * 2 + 8, H * 2 + 8), ...perimRect(H, H, 14, { ribs: 16 })];
   const lights: Light[] = [];
   // every block (x, z, w, d, h): the lamps on their fronts get fittings (roadkillDress.ts)
@@ -2189,7 +2248,7 @@ function roadkill(): ArenaDef {
     const [ax, az] = pol(1.8, yaw);
     lights.push({ p: [x + ax, y - 0.6, z + az], color: SODIUM, power: 16000, r: 0.4 });
   }
-  prims.push(...lampFittings(H, blocks));
+  prims.push(...lampFittings(H, blocks), ...structureDetail());
   // boost ramps over the viaduct: down the west side, up the east side to the ram
   prims.push(...boostRamp(-76, 34, 180, { tint: "#ffb43c" }), ...boostRamp(86, -36, 0, { tint: "#ffb43c" }));
   return {
@@ -2209,20 +2268,22 @@ function roadkill(): ArenaDef {
       { p: [0, 1.2, 80], yaw: 180 },
     ],
     weapons: [
-      // one thing on the flyover (owner: it had three): the catwalk's repair; the missile on the viaduct, the rocket up
-      // the roof ramp, the plasma in the lane behind the viaduct's east ramps
-      { p: [40, 9.2, 0], kind: "missile" },
+      // one thing on the flyover (owner: it had three): the repair in its gap; the plasma on the viaduct, the rocket up
+      // the roof ramp, the missile in the lane behind the viaduct's east ramps
+      { p: [113, 1.2, 0], kind: "missile" },
       { p: [-46, 11.2, -50], kind: "rocket" },
       { p: [-40, 1.2, 40], kind: "sonic" },
-      { p: [113, 1.2, 0], kind: "plasma" },
+      { p: [40, 9.2, 0], kind: "plasma" },
       { p: [43, 1.2, -43], kind: "grenade" },
       { p: [0, 1.2, 18], kind: "mine" },
       { p: [86, 1.2, 86], kind: "ram" },
       // (the south street, not the east one: that side has the plasma, the grenades, the missile and the ram)
       { p: [-30, 1.2, -100], kind: "gatling" },
     ],
+    // the repair hangs in the flyover's gap (it was over the catwalk beside it: wings only)
+    powerReach: [4.5],
     powerSpots: [
-      [18, 19.3, 56],
+      [0, 18.3, 39],
       [-94, 1.2, -82],
       [53, 1.2, 52],
       [-85, 1.2, 85],
@@ -2410,15 +2471,17 @@ function dungeon(): ArenaDef {
       { p: [0, 8.2, 52], kind: "missile" },
       { p: [71, 8.2, 51], kind: "rocket" },
       { p: [-70, 1.2, 10], kind: "sonic" },
-      { p: [0, 5.2, -11], kind: "plasma" },
+      { p: [-71, 8.2, 51], kind: "plasma" },
       { p: [-34, 1.2, -17], kind: "gatling" },
       { p: [34, 1.2, 17], kind: "grenade" },
       { p: [70, 1.2, 28], kind: "mine" },
       { p: [30, 2.2, 0], kind: "ram" },
     ],
+    // the repair hangs in the bridge's break: every jump across goes through it, either way, slow or flat out
+    powerReach: [3.5],
     powerSpots: [
-      [-30, 13.2, 0],
-      [-71, 8.2, 51],
+      [0, 7, 0],
+      [71, 8.2, -6],
       [22, 1.2, -34],
       [-35, 1.2, 34],
     ],
@@ -2682,15 +2745,17 @@ function melee(): ArenaDef {
       { p: [85, 1.2, -40], yaw: -45 },
     ],
     weapons: [
-      { p: [0, 7.2, -40], kind: "plasma" },
+      // on the container stack, up the leaning ones
+      { p: [58, 6.4, 6.5], kind: "plasma" },
       { p: [35, 7.2, 61], kind: "rocket" },
       { p: [0, -0.3, 0], kind: "sonic" },
       { p: [-20, 7.2, -61], kind: "missile" },
       { p: [84, 1.2, -13], kind: "mine" },
-      { p: [58, 6.4, 6.5], kind: "ram" },
+      { p: [0, 7.2, -40], kind: "ram" },
       { p: [-40, 1.2, 61], kind: "gatling" },
       { p: [-46, TABLE_H + 1.2, -36], kind: "grenade" },
     ],
+    powerReach: [3.6],
     powerSpots: [
       [0, MELEE_PALLET.item, 0],
       [-61, 4.05, -14.3],

@@ -461,6 +461,8 @@ export function works(
   b: Builder,
   o: { n: number; r0: number; r1: number; g?: number; seed: number; a0: number; a1: number },
   lights?: Spark[],
+  /** Floodlit: where given, each piece gets lamps at its foot toward the middle (the builder's own list). */
+  lamps?: Lamp[],
 ): void {
   let s = o.seed * 6007 + 29;
   const Q = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -477,6 +479,17 @@ export function works(
       z = Math.sin(a) * r;
     const yaw = Math.PI / 2 - a + (Q() - 0.5) * 0.5;
     const kind = Q();
+    if (lamps) {
+      const k = 1 - 44 / r;
+      for (const e of [-1, 1])
+        lamps.push({ p: [x * k - e * Math.sin(a) * 26, 9, z * k + e * Math.cos(a) * 26], col: [15, 10.5, 5.5], r: 15 });
+      for (let q = 0; q < 5; q++)
+        lights?.push({
+          p0: [x * k - (q - 2) * 17 * Math.sin(a), 5 + ((q * 7 + i) % 5), z * k + (q - 2) * 17 * Math.cos(a)],
+          col: (q + i) % 3 ? [2.6, 1.5, 0.6] : [2, 2.3, 2.6],
+          size: 1.3,
+        });
+    }
     if (kind < 0.6)
       shed(
         b,

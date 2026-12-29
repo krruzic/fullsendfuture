@@ -158,7 +158,8 @@ export class Casters {
     const m = o as THREE.Mesh;
     if (m.isMesh) {
       const mat = m.material as THREE.Material;
-      if (!mat.transparent && mat.depthWrite && mat.colorWrite !== false)
+      // (userData.flat: the battle's litter, which has a spot of shade of its own)
+      if (!mat.transparent && mat.depthWrite && mat.colorWrite !== false && !m.userData.flat)
         if (car === LOOSE || m === this.body || !this.part(m, car, on && o.visible)) this.put(m, car, on && o.visible);
     }
     if (!o.visible) return;

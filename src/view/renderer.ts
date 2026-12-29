@@ -159,6 +159,42 @@ export class Renderer {
     this.fit();
   }
 
+  /** Small pictures of the scene for things in it (the Stadium's screens), before the views are drawn. */
+  inset: ((views: { cam: THREE.PerspectiveCamera }[]) => void) | null = null;
+
+  /**
+   * The scene from `cam` into `to` (its own viewport), `hide` left out, at what the last frame's passes left. `wide`: a
+   * camera at the same place whose view holds all that `cam` will ever turn to: the culler's answer for it (number `n`) is
+   * worked out once and kept.
+   */
+  shoot(
+    n: number,
+    wide: THREE.PerspectiveCamera,
+    cam: THREE.PerspectiveCamera,
+    to: THREE.WebGLRenderTarget,
+    hide: THREE.Object3D[],
+  ): void {
+    const gl = this.gl,
+      clear = gl.autoClear,
+      was = hide.map((o) => o.visible);
+    hide.forEach((o) => (o.visible = false));
+    this.gfx.screen.without(() => {
+      this.once.begin();
+      this.view = 0;
+      this.sky.position.copy(cam.position);
+      syncMatrices(this.sky);
+      this.cull.view(INSET + n, wide);
+      gl.autoClear = true;
+      gl.setScissorTest(false);
+      gl.setRenderTarget(to);
+      gl.render(this.scene, cam);
+      this.cull.end();
+      gl.autoClear = clear;
+      gl.setRenderTarget(null);
+    });
+    hide.forEach((o, i) => (o.visible = was[i]));
+  }
+
   /** The day over this match, or null (src/view/day). */
   private day: Day | null = null;
   private suns = { sun: 1, hemi: 1 };
@@ -167,6 +203,8 @@ export class Renderer {
   setTheme(th: Theme, day: Day | null = null): void {
     this.day?.dispose();
     this.day = day;
+    this.drawn = "";
+    this.inset = null;
     // (the last arena's reflections are not taken again from this one's half-built scene)
     this.probeCam?.set.dispose();
     this.probeCam = null;
@@ -233,8 +271,9 @@ export class Renderer {
     return 1 / Math.max(1e-3, this.theme.exposure * (this.post.u.tone.value as THREE.Vector4).w);
   }
 
-  /** The air shimmering over lava at height `y`, and over one hot thing (`at`: where, how strong); `t` runs the hazards' edges too. */
-  setHeat(y: number, k: number, t: number, at: THREE.Vector4 | null = null): void {
+  /** The air shimmering over lava at height `y`, and over one hot thing (`at`: where, how strong; `size`: against the hot potato's); `t` runs the hazards' edges too. */
+  setHeat(y: number, k: number, t: number, at: THREE.Vector4 | null = null, size = 1): void {
+    this.post.u.hotR.value = size;
     const hot = this.post.u.hotAt.value as THREE.Vector4;
     if (at) hot.copy(at);
     else hot.w = 0;
@@ -320,6 +359,7 @@ export class Renderer {
   fit(views = this.viewsNow): void {
     this.viewsNow = views;
     const dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr) * this.scale;
+    if (this.still) return this.size(this.still.w, this.still.h, this.still.w, this.still.h, "off", false);
     const cw = Math.max(2, Math.round(window.innerWidth * dpr));
     const ch = Math.max(2, Math.round(window.innerHeight * dpr));
     const most = Math.max(this.least, Math.min(this.most[this.viewsNow > 2 ? 1 : 0], Math.sqrt(this.cap / (cw * ch))));
@@ -327,12 +367,19 @@ export class Renderer {
     // (even: split screen's seams fall on whole pixels in every pass)
     const w = over === 1 ? cw : 2 * Math.round((cw * over) / 2);
     const h = over === 1 ? ch : 2 * Math.round((ch * over) / 2);
-    this.post.resize({ w, h, cw, ch, aa: this.aa }, this.viewsNow);
-    const samples = this.aa === "full" ? Math.min(4, this.caps.samples) : 0;
+    this.size(w, h, cw, ch, this.aa, true);
+  }
+
+  private size(w: number, h: number, cw: number, ch: number, aa: AA, canvas: boolean): void {
+    this.post.resize({ w, h, cw, ch, aa }, this.viewsNow);
+    this.out = { w: cw, h: ch };
+    const samples = aa === "full" ? Math.min(4, this.caps.samples) : 0;
     const key = `${w}x${h} ${cw}x${ch} ${samples}`;
     if (key === this.sizeKey) return;
     this.sizeKey = key;
-    this.gl.setSize(cw, ch, false);
+    const c = this.gl.domElement;
+    // (setting it wipes the canvas, also to the size it has)
+    if (canvas && (c.width !== cw || c.height !== ch)) this.gl.setSize(cw, ch, false);
     if (samples !== this.samples) {
       this.samples = samples;
       this.target.samples = samples;
@@ -343,6 +390,13 @@ export class Renderer {
     this.height = h;
   }
   private samples = 0;
+  /** The finished picture's size. */
+  out = { w: 1, h: 1 };
+
+  /** Photo mode (src/app/photo.ts): the size of the picture instead of the window's, and where it goes instead of the
+   * canvas (asked with its size). */
+  still: { w: number; h: number } | null = null;
+  paper: ((w: number, h: number) => THREE.WebGLRenderTarget) | null = null;
 
   /**
    * Holds the frame rate by the resolution (every played frame, `dt` s): less when the graphics card needs most of the
@@ -428,8 +482,9 @@ export class Renderer {
     return true;
   }
 
-  /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost. */
-  private resolve(part?: { x: number; y: number; w: number; h: number }): void {
+  /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost; or view by
+   * view (`mask`, and `done` with the last) while another's picture is held. */
+  private resolve(part?: { x: number; y: number; w: number; h: number }, mask = !part, done = !part): void {
     const t = this.target;
     t.samples = this.samples;
     const at = this.gl.properties.get(t) as {
@@ -444,7 +499,7 @@ export class Renderer {
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
     const { x, y, w, h } = part ?? { x: 0, y: 0, w: t.width, h: t.height };
     gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    if (!part && this.caps.packed) {
+    if (mask && this.caps.packed) {
       if (this.flatMask?.of !== flat) {
         if (this.flatMask) gl.deleteFramebuffer(this.flatMask.fb);
         const tex = (this.gl.properties.get(t.textures[1]) as { __webglTexture: WebGLTexture }).__webglTexture;
@@ -454,10 +509,10 @@ export class Renderer {
       }
       S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.flatMask.fb);
       gl.readBuffer(gl.COLOR_ATTACHMENT1);
-      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.readBuffer(gl.COLOR_ATTACHMENT0);
     }
-    if (!part)
+    if (done)
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [
         gl.COLOR_ATTACHMENT0,
         ...(this.caps.packed ? [gl.COLOR_ATTACHMENT1] : []),
@@ -471,7 +526,9 @@ export class Renderer {
    * Draws each camera into its rect (device px, top-left origin) and grades. `before(i, picture)` runs before view i
    * (per-view visibility, the view's own HUD-only markers), first for its passes and then for its picture, and returns the view's own car when it is invisible, to be
    * drawn see-through (src/view/ghost.ts). `level`: the baked light where the
-   * view's car is; the exposure follows it a little, as an eye does (Theme.adapt).
+   * view's car is; the exposure follows it a little, as an eye does (Theme.adapt). `hold`: the view keeps the picture it
+   * has (src/app/feel.ts), which is still in the target's plain textures: nothing of it is cleared, drawn or resolved.
+   * `pulse`: a blow just taken (0..1).
    */
   render(
     views: {
@@ -480,17 +537,25 @@ export class Renderer {
       flash: number;
       level?: number;
       edge?: THREE.Vector4 | null;
+      hold?: boolean;
+      pulse?: number;
     }[],
     before?: (i: number, picture: boolean) => Ghost | null | void,
   ): void {
     this.fit(views.length);
     const gl = this.gl;
+    // (a target made anew, or cut up another way, has no picture to keep)
+    const cut = `${this.sizeKey} ${views.length}`;
+    const held = views.map((v) => !!v.hold && this.drawn === cut);
+    const holding = held.includes(true);
+    this.drawn = this.rehearsing || this.paper ? "" : cut;
     prof.gpuBegin(gl.getContext() as WebGL2RenderingContext);
     this.mend();
     this.flat.sync();
     // (the target still has the last frame: what the reflections are coloured from)
     this.gfx.begin(this.target.texture, this.width, this.height, this.over);
     this.reflect();
+    if (!this.rehearsing) this.inset?.(views);
     this.once.begin();
     prof.mark("shadows");
     // The views' own passes, all before the first is drawn: the scene's target is then drawn into in one go, and not put
@@ -501,7 +566,7 @@ export class Renderer {
       v.cam.aspect = r.w / r.h;
       v.cam.updateProjectionMatrix();
       v.cam.updateMatrixWorld();
-      if (!passes) return;
+      if (!passes || held[i]) return;
       before?.(i, false);
       this.view = i;
       this.cull.view(i, v.cam);
@@ -519,11 +584,14 @@ export class Renderer {
     // (all of it in one go, which a graphics card does without touching the pixels; to black, which it need not even
     // write out later: no pixel stays that way, the sky is a whole sphere)
     gl.setScissorTest(false);
-    this.wipe(BLACK);
+    if (!holding) this.wipe(BLACK);
     gl.setScissorTest(true);
     views.forEach((v, i) => {
       const r = v.rect;
       const y = this.height - r.y - r.h;
+      (U.flash.value as THREE.Vector4[])[i].w = v.flash;
+      (U.pulse.value as THREE.Vector4).setComponent(i, v.pulse ?? 0);
+      if (held[i]) return;
       this.sky.position.copy(v.cam.position);
       syncMatrices(this.sky);
       const ghost = before?.(i, true);
@@ -558,12 +626,11 @@ export class Renderer {
         this.target.samples = 0;
         G.quad.visible = true;
       }
-      start(used ? BLACK : undefined);
+      start(used || holding ? BLACK : undefined);
       gl.render(this.scene, v.cam);
       G.quad.visible = false;
       this.cull.end();
       (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
-      (U.flash.value as THREE.Vector4[])[i].w = v.flash;
       const edge = (U.edge.value as THREE.Vector4[])[i];
       if (v.edge) edge.copy(v.edge);
       else edge.w = 0;
@@ -582,12 +649,19 @@ export class Renderer {
     });
     U.nViews.value = views.length;
     gl.setScissorTest(false);
-    this.resolve();
-    if (!this.rehearsing) this.post.run(this.target);
+    if (!holding) this.resolve();
+    else {
+      const live = views.filter((_, i) => !held[i]).map((v) => v.rect);
+      this.target.samples = this.samples;
+      live.forEach((r, k) => this.resolve({ ...r, y: this.height - r.y - r.h }, true, k === live.length - 1));
+    }
+    if (!this.rehearsing) this.post.run(this.target, this.paper?.(this.out.w, this.out.h) ?? null);
     prof.gpuEnd();
     prof.mark("post");
   }
 
+  /** The size and the views of the picture in the target. */
+  private drawn = "";
   private probeCam: ProbeCam | null = null;
   private turn = 0;
   /** The arena's reflections, taken from the finished scene (src/view/probes.ts); `hide` stays out of them. */
@@ -626,5 +700,7 @@ export class Renderer {
 }
 
 const BLACK = new THREE.Color(0, 0, 0);
+/** The culler's views the insets have (the players' are 0 to 3, the probes' from 8: src/view/probes.ts). */
+const INSET = 40;
 const ONES = [1, 1, 1, 1];
 const VIEW_MARK = ["view0", "view1", "view2", "view3"];

@@ -1,6 +1,6 @@
 // Agent watch: a small page that shows the screenshots the agents are taking, newest first, as they appear.
 //   node tools/agentwatch.mjs [--port=5295] [--host=127.0.0.1]      then open http://localhost:5295
-// It scans each agent worktree (~/Projects/rushbattle-wt/<name>/runs and /assets), the main tree's runs/ and
+// It scans each agent worktree (~/Projects/rushbattle-wt/<name>/runs, /assets and /.agent), the main tree's runs/ and
 // /tmp/opencode for image files changed in the chosen time window. Read-only; no dependencies.
 import { createServer } from "node:http";
 import { createReadStream, promises as fs } from "node:fs";
@@ -47,9 +47,12 @@ async function roots() {
       if (e.isDirectory() && e.name !== "kindling") {
         r.push({ dir: join(WT, e.name, "runs"), group: e.name, depth: 6 });
         r.push({ dir: join(WT, e.name, "assets"), group: e.name, depth: 6 });
+        // (agents keep their working shots in <worktree>/.agent/<job>/…)
+        r.push({ dir: join(WT, e.name, ".agent"), group: e.name, depth: 6 });
       }
   } catch {}
   r.push({ dir: join(MAIN, "runs"), group: "main tree (merged work)", depth: 5 });
+  r.push({ dir: join(MAIN, ".agent"), group: "main tree (merged work)", depth: 6 });
   r.push({ dir: TMP, group: "tmp (scratch)", depth: 3 });
   return r;
 }

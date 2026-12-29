@@ -70,12 +70,17 @@ export function surroundTests(test: T, ok: Ok): void {
       const fence = fenceOf(def)!;
       let n = 0,
         draws = 0,
+        unseen = 0,
         sum = 0;
       a.root.updateMatrixWorld(true);
       a.root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
-        draws++;
+        // (what a battle's cameras do not see is not drawn in one: airfield.ts `low`)
+        let shown = true;
+        for (let q: THREE.Object3D | null = m; q; q = q.parent) if (q.userData.low) shown = false;
+        if (shown) draws++;
+        else unseen++;
         // instanced sprites / puffs carry their positions in instance attributes, drawn outside by construction
         if ((m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry || m.userData.air) return;
         const p = m.geometry.getAttribute("position");
@@ -103,6 +108,7 @@ export function surroundTests(test: T, ok: Ok): void {
       });
       ok(n === 0, `${n} vertices inside the air fence`);
       ok(draws <= 16, `${draws} draws`);
+      ok(unseen <= 22, `${unseen} draws outside the battle's view`);
       const b = makeSurround(def, th)!;
       let sum2 = 0;
       b.root.updateMatrixWorld(true);

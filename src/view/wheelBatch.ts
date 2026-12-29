@@ -20,6 +20,8 @@ export interface WheelPart {
   spin: { blur: number; k: number };
   local: THREE.Color;
   rim: THREE.Color;
+  /** Ooze on the tyre: how bright (scene units). */
+  ooze: number;
 }
 
 const mv = new THREE.Matrix4();
@@ -34,7 +36,7 @@ function shown(o: THREE.Object3D): boolean {
   return true;
 }
 
-const STRIDE = 34;
+const STRIDE = 35;
 const ATTRS: [string, number][] = [
   ["i0", 4],
   ["i1", 4],
@@ -44,7 +46,7 @@ const ATTRS: [string, number][] = [
   ["i5", 4],
   ["i6", 4],
   ["i7", 3],
-  ["i8", 3],
+  ["i8", 4],
 ];
 
 interface View {
@@ -186,6 +188,7 @@ export class WheelBatches {
       d[o + 31] = p.rim.r;
       d[o + 32] = p.rim.g;
       d[o + 33] = p.rim.b;
+      d[o + 34] = p.ooze;
     }
     for (const b of this.batches.values()) b.end();
   }

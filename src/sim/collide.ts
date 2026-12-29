@@ -72,6 +72,10 @@ export class CollisionWorld {
     readonly cell = 4,
     /** Index of the first mover triangle (they come last). */
     readonly dynFrom = tris.length,
+    /** ArenaDef.rink. */
+    readonly rink = false,
+    /** ArenaDef.ooze: its ice is ooze. */
+    readonly ooze = false,
   ) {
     const n = tris.length;
     this.count = n;

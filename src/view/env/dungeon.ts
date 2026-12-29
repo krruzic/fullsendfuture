@@ -237,7 +237,7 @@ function hallAir(c: EnvCtx, tNoise: { value: THREE.Texture }, add: (m: THREE.Mes
   const W = CX - 0.2,
     D = CZ - 0.25,
     Y0 = -12,
-    Y1 = 1.8;
+    Y1 = 3.6;
   const cp: number[] = [],
     ci: number[] = [];
   const wall = (ax: number, az: number, bx: number, bz: number) => {
@@ -273,11 +273,11 @@ function hallAir(c: EnvCtx, tNoise: { value: THREE.Texture }, add: (m: THREE.Mes
             // wisps climbing, thinning out over the lip
             float n = texture2D(tNoise, vec2(u / 19.0, vW.y / 13.0 - time * 0.022)).r * 0.6
               + texture2D(tNoise, vec2(u / 7.0 + 0.3, vW.y / 6.0 - time * 0.04)).g * 0.4;
-            float up = smoothstep(${Y1.toFixed(1)}, -3.0, vW.y);
+            float up = smoothstep(${Y1.toFixed(1)}, -4.0, vW.y);
             float a = up * up * (0.2 + 0.8 * smoothstep(0.35, 0.8, n)) * smoothstep(${Y0.toFixed(1)}, -8.0, vW.y);
             float d = length(vW - cameraPosition);
             a *= smoothstep(1.0, 7.0, d) * exp(-fogDensity * d);
-            gl_FragColor = vec4(vec3(0.07, 0.5, 0.17) * a * 0.2, 1.0);
+            gl_FragColor = vec4(vec3(0.07, 0.5, 0.17) * a * 0.34, 1.0);
           }`,
       }),
     ),

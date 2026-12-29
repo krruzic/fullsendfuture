@@ -41,6 +41,7 @@ export function stadiumTests(test: T, ok: Ok): void {
         seed: 1,
         tuning: defaultTuning(),
       });
+      for (const p of w.powers) p.readyAt = 0;
       const b = w.cars[0].body;
       const s = yaw ? -1 : 1;
       b.pos = { x: 0, y: z === -12 ? 6 : 1, z };

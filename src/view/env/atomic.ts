@@ -290,7 +290,7 @@ function groundMesh(a: Air, lite: boolean): THREE.Mesh {
           for (int i = 0; i < 16; i++) {
             vec2 q = p - FLOOD[i].xy;
             float h2 = FLOOD[i].z * FLOOD[i].z;
-            L += FLOODC[i] / pow(1.0 + dot(q, q) / (h2 * 4.0), 1.5);
+            L += 1.9 * FLOODC[i] / pow(1.0 + dot(q, q) / (h2 * 4.0), 1.5);
           }
           // contact shade at the wall's foot and under the towers' shells
           float ao = smoothstep(0.0, 5.0, r - ${R_IN.toFixed(1)});
@@ -413,19 +413,24 @@ export function atomic(c: EnvCtx): Surround {
         r: 30,
       });
     }
-  lamps.push({ p: [HALL.x - 50, 10, HALL.z + HALL.d / 2 + 16], col: mul(white, 14), r: 16 });
-  lamps.push({ p: [HALL.x + 50, 10, HALL.z + HALL.d / 2 + 16], col: mul(white, 14), r: 16 });
+  for (const u of [-78, -39, 0, 39, 78])
+    lamps.push({ p: [HALL.x + u, 7, HALL.z + HALL.d / 2 + 17], col: mul(white, 34), r: 17 });
   lamps.push({ p: [YARD.x - 20, 12, YARD.z], col: mul(white, 50), r: 12 });
-  lamps.push({ p: [DOME.x + 42, 5, DOME.z + 42], col: mul(white, 34), r: 16 });
-  lamps.push({ p: [DOME.x + 55, 5, DOME.z - 10], col: mul(white, 24), r: 16 });
-  lamps.push({ p: [FARM.x, 12, FARM.z + 30], col: mul(lin("#ffd8a0"), 5), r: 14 });
-  lamps.push({ p: [STACK.x - 14, 4, STACK.z + 14], col: mul(white, 30), r: 14 });
+  lamps.push({ p: [DOME.x + 42, 5, DOME.z + 42], col: mul(white, 60), r: 18 });
+  lamps.push({ p: [DOME.x + 55, 5, DOME.z - 10], col: mul(white, 46), r: 16 });
+  lamps.push({ p: [FARM.x, 12, FARM.z + 30], col: mul(lin("#ffd8a0"), 26), r: 16 });
+  lamps.push({ p: [STACK.x - 14, 4, STACK.z + 14], col: mul(white, 52), r: 20 });
+  // (up the stack from its platform)
+  lamps.push({ p: [STACK.x + 9, 72, STACK.z + 9], col: mul(white, 12), r: 14 });
   const bake: Bake = {
     sky: mul(lin("#7a8a88"), 2.6),
     ground: mul(lin("#8a6a3c"), 1.6),
     lamps,
     fill: mul(lin("#90a8a0"), 0.05),
   };
+  // the heads of those floods, on short masts
+  for (const L of lamps.slice(N_LAMPS))
+    lights.push({ p0: [L.p[0], L.p[1] + 1, L.p[2]], col: mul(white, 2.6), size: 1.5 });
   // one builder per texture layer (-1: plain colour), merged into six sector draws
   const layers: { b: Builder; l: number; m: number }[] = [];
   const tex = (name: string | null, m = 4): Builder => {
@@ -679,8 +684,8 @@ export function atomic(c: EnvCtx): Surround {
       r: top[0] * 0.95,
       h: 230,
       n: c.lite ? 30 : 56,
-      col: mul(lin("#8a9490"), 0.42),
-      lit: mul(lin("#d8c8a8"), 0.62),
+      col: mul(lin("#9aa4a0"), 0.5),
+      lit: mul(lin("#ffe2b4"), 1.25),
     });
   }
   // the stack: red / white bands, platforms, lamps
@@ -723,11 +728,11 @@ export function atomic(c: EnvCtx): Surround {
   }
   steamSrc.push({
     p: [STACK.x, 140, STACK.z],
-    r: 3,
-    h: 70,
-    n: 14,
+    r: 4.2,
+    h: 80,
+    n: c.lite ? 16 : 38,
     col: mul(lin("#6a6e66"), 0.2),
-    lit: mul(lin("#c88a50"), 0.3),
+    lit: mul(lin("#ffe0b8"), 0.4),
   });
   // tank farm and pipe racks west of the hall: riveted tanks with roof rails and a bund wall round them
   for (let i = 0; i < 6; i++) {
@@ -1043,8 +1048,11 @@ export function atomic(c: EnvCtx): Surround {
   });
   // the town and the other works on the horizon
   skyline(hb, { n: c.lite ? 24 : 46, r0: 600, r1: 730, g: 2, h: [14, 74], seed: 5, a0: 1.9, a1: 3.9 }, lights);
-  works(hb, { n: c.lite ? 14 : 26, r0: 590, r1: 720, seed: 9, a0: 3.9, a1: 8.2 }, lights);
-  root.add(...hb.meshes(envMaterial(c.air, c.time)));
+  works(hb, { n: c.lite ? 14 : 26, r0: 590, r1: 720, seed: 9, a0: 3.9, a1: 8.2 }, lights, lamps);
+  const hall = envMaterial(c.air, c.time);
+  // (the night shift is in: its windows are what the horizon is read by)
+  hall.uniforms.hiGain.value = 2;
+  root.add(...hb.meshes(hall));
   root.add(labels(signs, c.air));
   root.add(sparks(lights, c.air, c.time));
   if (coneList.length) root.add(cones(coneList, c.air));
@@ -1057,7 +1065,7 @@ export function atomic(c: EnvCtx): Surround {
         { r: 900, y0: 0, h: 175, len: 1500, off: 0.62, haze: 0.4 },
       ],
       c.air,
-      { light: [0.02, 0.026, 0.026] },
+      { light: [0.13, 0.135, 0.15] },
     ),
   );
   return { root };

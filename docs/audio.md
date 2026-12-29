@@ -12,6 +12,7 @@ Numbers: `data/audio.json` (mix, per-sound gains, voice limits, engine profiles,
 one-shots / loops ─┐
 engine worklet ── engines (trim) ─┐
                                   sfx ──┐
+     ambience (own bed, trim) ──────────┤
                          music ─────────┼── mix (trim) ── compressor-limiter (-2 dBFS, 20:1, 2 ms) ── soft clip ── out
                          ui ────────────┘
 ```
@@ -33,6 +34,32 @@ engine worklet ── engines (trim) ─┐
 
 - **The announcer** (docs/handoff/announcer-system.md; on by default): his own `voice` bus into the mix. `sfx` and `music` pass through a bed each that steps back
   while he talks (`underSfx`, `underMusic`) and is at unity otherwise.
+
+- **Ambience** has its own bus (`ambience`, OPTIONS > AUDIO > AMBIENCE) beside the effects, and steps back under the announcer
+  (`underAmbience`). See "Ambience" and "Space".
+
+## Ambience
+
+What an arena sounds like with nobody in it: `src/app/audio/ambience.ts`, every number in `data/ambience.json`, samples in
+`assets/amb` (built by `python3 tools/audio/ambience.py`, which also measures them; `--check` only measures). Only in a match,
+fetched per arena on its first frame, dropped when another arena's come.
+
+- **Beds**: 28 s stereo loops at -26 LUFS, each played twice at once (the second at 0.94 speed from elsewhere in the file), their
+  levels wandering apart every 4 to 10 s. `gust`: darker as it drops. `day` / `night`: level by the hour. `where`: only in the open /
+  only indoors, by how many of the views are.
+- **Spots**: loops at a place, heard by the view nearest to one. **Calls**: one-shots every so often, anywhere or at a place.
+- **The crowd** (`crowd.ts`, Stadium): `energy` 0..1 lifts the cheering bed; a kill is a cheer, two in 5 s or the hoop a roar, a wreck
+  nobody caused a groan, the win a roar and air horns; on match point it stays up. Others can call `game.sound.crowd("cheer" |
+  "roar" | "groan" | "horn", 0..1, pos?)`: the same twice within a second or three is said once.
+- **A dip** of 4 dB round 2.2 kHz in beds and spots leaves room for the announcer's words.
+
+## Space
+
+`src/app/audio/space.ts`: one convolution reverb per arena, a second where part of it is indoors (`zones`: Stadium's bunker,
+Tundra's tunnel, Atomic's pump houses, Downtown's garage, Plaza's tunnel and car park, under Road Kill's decks, HIRISE's decks).
+The impulse responses are made at the start of the match from the numbers in `spaces`; nothing is downloaded. A sound goes
+into the space its source is in; engines go in 4 dB lower (`engineSpace`). Little under 400 Hz comes back. The returns are on
+the effects bus, so they follow EFFECTS and the announcer. On phones tails stop at 1.4 s.
 
 ## Split screen (decided)
 

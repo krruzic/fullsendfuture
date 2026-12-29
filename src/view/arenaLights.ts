@@ -92,6 +92,8 @@ export class ArenaLighting {
 
   /** A lamp of the rules' own (the hot potato): on the ground, the walls and every car near it. */
   lamp: (() => { pos: THREE.Vector3; r: number; color: THREE.Color } | null) | null = null;
+  /** Atomic's ooze: its pools' light and that of what sticks to the cars. */
+  ooze: (() => { id: string; pos: THREE.Vector3; r: number; color: THREE.Color }[]) | null = null;
   /** Light the match's rules throw on a car at p (src/view/rulesView.ts): added to `out`, its share returned and where
    * it comes from in `dir`. */
   glow: ((p: { x: number; y: number; z: number }, out: THREE.Color, dir: THREE.Vector3) => number) | null = null;
@@ -185,6 +187,8 @@ export class ArenaLighting {
       const pos = lamp.pos.clone();
       picks.push({ pos, y: this.near(w, "lamp", pos, dt), r: lamp.r, color: lamp.color.clone() });
     }
+    for (const o of this.ooze?.() ?? [])
+      picks.push({ pos: o.pos.clone(), y: this.near(w, o.id, o.pos, dt), r: o.r, color: o.color.clone() });
     // the nearest to any car somebody looks at; the last ones fade as the first left out draws level, so none jumps
     const eyes = w.cars.filter((_, i) => i === 0 || viewed.includes(i));
     const far = new Map(

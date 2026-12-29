@@ -27,6 +27,7 @@ import {
 } from "./kit.ts";
 import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 import { pines, ranges, type Tree } from "./ranges.ts";
+import { ridgePlumes, roofMasts } from "./tundraBanks.ts";
 import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 
 const HX = 124,
@@ -89,6 +90,24 @@ export function tundra(c: EnvCtx): Surround {
   const inLake = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 0.97;
   const nearHall = (x: number, z: number) => Math.abs(x) < HX + 2 && Math.abs(z) < HZ + 2;
   root.add(snowTerrain(c, b, moonDir, nearHall));
+  // snow banked against the outside of the walls (from above there was a dark gap between them and the snowfield)
+  {
+    const bank = as("snow", mul(snow, 0.92)),
+      X0 = 124,
+      Z0 = 92,
+      X1 = 142,
+      Z1 = 110;
+    const run = (a: V3, bb: V3, cc: V3, d: V3) => b.quad(a, bb, cc, d, bank, [0, 1, 0], { sub: 9 });
+    for (const s of [-1, 1]) {
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        const lift = (k: number) => 2.7 + 0.7 * Math.sin(k * 1.9 + s) + 0.4 * Math.sin(k * 4.3);
+        const at = (h: number, k: number) => -h + (2 * h * k) / n;
+        run([at(X0, i), lift(i), s * Z0], [at(X0, i + 1), lift(i + 1), s * Z0], [at(X1, i + 1), -0.2, s * Z1], [at(X1, i), -0.2, s * Z1]); // prettier-ignore
+        run([s * X0, lift(i), at(Z0, i)], [s * X0, lift(i + 1), at(Z0, i + 1)], [s * X1, -0.2, at(Z1, i + 1)], [s * X1, -0.2, at(Z1, i)]); // prettier-ignore
+      }
+    }
+  }
   // the frozen lake: snow-dusted ice, darker clear patches swept by the wind
   b.disc(LAKE.x, LAKE.z, LAKE.rx * 1.02, LAKE.rz * 1.02, -0.6, (x, z) => {
     // snow-dusted ice in the moonlight, darker clear lanes swept by the wind, drifts toward the shore
@@ -336,6 +355,14 @@ export function tundra(c: EnvCtx): Surround {
     if (g > 150 + R() * 60) continue;
     trees.push({ p: [x, g - 0.4, z], h: 10 + R() * 13, kind: Math.floor(R() * 4), shade: 0.82 + R() * 0.3 });
   }
+  // clumps close behind the bare end walls: their tops stand over the windbreak from inside
+  for (const s of [-1, 1])
+    for (const z0 of s < 0 ? [-66, -30, 14, 40] : [-70, -34, 6, 30])
+      for (let k = 0; k < 4; k++) {
+        const x = s * (131 + k * 3.4 + R() * 3),
+          z = z0 + (R() - 0.5) * 17;
+        trees.push({ p: [x, height(x, z) + 0.2, z], h: 15 + R() * 6, kind: Math.floor(R() * 4), shade: 0.85 + R() * 0.25 }); // prettier-ignore
+      }
   root.add(pines(trees, c.air, { sky: [0.21, 0.25, 0.32], key: mul(lin("#f0f4ff"), 0.42), dir: moonDir }));
   root.add(...b.meshes(envMaterial(c.air, c.time)));
   // the arena's own lamps glowing in the cold air (data/lights.json: every baked lamp gets a halo in its colour),
@@ -367,10 +394,9 @@ export function tundra(c: EnvCtx): Surround {
   });
   for (const [x, z, h] of TUNDRA_YARD.masts)
     lights.push({ p0: [x, h + 0.15, z], col: [3.2, 0.12, 0.06], size: 1.6, blink: 0.55, duty: 0.35, phase: 0.25 });
-  for (const sz of [-1, 1])
-    for (let x = -124; x <= 124; x += 62)
-      lights.push({ p0: [x, 30.7, sz * 104.5], col: [2.4, 0.1, 0.05], size: 1.5, blink: 0.4, duty: 0.6, phase: 0.2 });
-  // the light banks' throw in the snowy air: one leaning cone per bay, from the frame down to where its spot lands
+  for (const p0 of roofMasts(HZ - 4))
+    lights.push({ p0, col: [2.4, 0.1, 0.05], size: 1.5, blink: 0.4, duty: 0.6, phase: 0.2 });
+  // the floodlights' throw in the snowy air: a leaning cone each, from its bracket down to where its spot lands
   // (data/lights.json `spots`), and the rig's soffit lamps
   const spots = (lightsJson.tundra as unknown as { spots: { p: V3; at: V3 }[] }).spots;
   const bankCol = mul(lin("#dfe8ff"), c.lite ? 0.012 : 0.018);
@@ -381,13 +407,13 @@ export function tundra(c: EnvCtx): Surround {
         ...spots
           .filter((_, i) => !c.lite || i % 2 === 0)
           .map((S) => ({
-            p: [S.p[0], S.p[1] - 0.5, S.p[2] + (S.p[2] < 0 ? 6 : -6)] as V3,
-            w: 22,
-            d: 2,
-            h: S.p[1] - 0.5,
-            spread: 5,
+            p: [S.p[0], S.p[1] - 0.2, S.p[2]] as V3,
+            w: 2.4,
+            d: 0.8,
+            h: S.p[1] - 0.2,
+            spread: 11,
             col: bankCol,
-            lean: [S.at[0] - S.p[0], S.at[2] - S.p[2] - (S.p[2] < 0 ? 6 : -6)] as [number, number],
+            lean: [S.at[0] - S.p[0], S.at[2] - S.p[2]] as [number, number],
           })),
         ...RIG_SOFFITS.map(([x, z]) => ({
           p: [TUNDRA_YARD.rig[0] + x, 4.8, TUNDRA_YARD.rig[1] + z] as V3,
@@ -422,6 +448,7 @@ export function tundra(c: EnvCtx): Surround {
   );
   root.add(gondolas(cabins, c));
   root.add(snowfall(c.def, c.air, c.time, c.lite));
+  if (!c.lite) root.add(ridgePlumes(HZ - 4, c.time));
   // mountains: three ranges, the nearest darkest; snow lit by the moon
   const range = lin("#2c3548"),
     cap = mul(lin("#c8d6f0"), 0.75);

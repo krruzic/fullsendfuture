@@ -24,6 +24,8 @@ import { arenaHash, layoutLightmap, THIN_CHARTS } from "./lightmapUV.ts";
 import { shopBays, sideSpans, type ShopBay } from "./shopBays.ts";
 import { shopOffset } from "./shopPick.ts";
 import { skinOf } from "./matNames.ts";
+import { isParked } from "./parkedAt.ts";
+import { buildSeams, type SeamMap } from "./seams.ts";
 import type { Tri } from "../sim/arena.ts";
 import hints from "../../data/lightmaps.json" with { type: "json" };
 import shops from "../../data/shops.json" with { type: "json" };
@@ -82,6 +84,8 @@ export interface ArenaGeo {
   floor: Faces;
   /** The Stadium: drawn faces that reach the ground (stadiumGround.ts). */
   foot: Faces | null;
+  /** Where two grounds meet without a kerb (seams.ts); null: nowhere. */
+  seams: SeamMap | null;
   bays: ShopBay[];
   boards: Board[];
   /** Tundra: the top surface's height per cell (env/snow.ts). */
@@ -104,8 +108,10 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
   const hash = arenaHash(tris);
   // (the search for the density is skipped when the bake left its answer for this geometry: the same uvs)
   const k = KNOWN[def.name];
-  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(def.name), k && k.hash === hash ? k : undefined);
+  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(def.name), k && k.hash === hash ? k : undefined);
   const mesh = attributes(tris, q);
+  if (def.rink) foldLips(tris, mesh, lay.uv);
+  if (def.name === "tundra") softDrifts(tris, mesh.nor, mesh.pos);
   const spans = sideSpans(arena);
   const bays = shopBays(arena, spans);
   const canv = awningSpans(tris, spans);
@@ -150,10 +156,11 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
               hi = Math.max(t.a.y, t.b.y, t.c.y);
             return !t.hidden && !(lo > 0.35 || hi < 0.06 || t.mat === Mat.Boost);
           }),
+    seams: buildSeams(tris, def.theme ?? def.name, def.size),
     bays,
     boards: placeBoards(def, q.boards, layoutOf(arena)),
     roof: def.name === "tundra" ? roofHeights(def, arena.tris) : null,
-    model: tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props")?.tex?.name,
+    model: tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props" && !isParked(t))?.tex?.name,
     props: tris.some((t) => t.tex?.name === "props" && !t.hidden),
     meshes: q.models.map(meshArrays),
     nav: new NavGrid(arena.world, def.size).data(),
@@ -167,7 +174,7 @@ export function buffersOf(g: ArenaGeo): ArrayBuffer[] {
     if (ArrayBuffer.isView(v)) out.add(v.buffer as ArrayBuffer);
     else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
   };
-  walk([g.cull, g.attrs, g.spots, g.probe, g.floor, g.foot, g.roof, g.meshes, g.nav]);
+  walk([g.cull, g.attrs, g.spots, g.probe, g.floor, g.foot, g.seams, g.roof, g.meshes, g.nav]);
   return [...out];
 }
 
@@ -236,7 +243,8 @@ function attributes(tris: Tri[], q: ArenaGeoInput) {
     tint = new Float32Array(n * 9).fill(1);
   const skins = new Map(q.skins.map((s, i) => [s.name, i]));
   tris.forEach((t, i) => {
-    if (t.hidden) return;
+    // (ordinary cars are drawn by src/view/parkedCars.ts: these triangles only hold their place in the light map)
+    if (t.hidden || isParked(t)) return;
     const { a, b, c: d } = t;
     // the face's normal
     const ax = b.x - a.x,
@@ -308,6 +316,79 @@ function attributes(tris: Tri[], q: ArenaGeoInput) {
     }
   });
   return { pos, nor, col, mat, edge, dir, tuv, tint };
+}
+
+/** The ice sheets on the snow stand a hand high: their sides are drawn as the last of their tops, laid out flat over the snow
+ * round them (the top's light, its place in the seams' map), or a line round each outlined the sheet under the snow that is
+ * blown over it. */
+function foldLips(tris: Tri[], mesh: ReturnType<typeof attributes>, uv: Float32Array): void {
+  const key = (p: Tri["a"]) => `${Math.round(p.x * 100)},${Math.round(p.z * 100)}`;
+  const tops = new Map<string, number>(),
+    lips: number[] = [],
+    mid = [0, 0, 0, 0, 0, 0];
+  tris.forEach((t, i) => {
+    if (t.mat !== Mat.Ice || t.hidden || Math.max(t.a.y, t.b.y, t.c.y) > 0.2 || Math.min(t.a.y, t.b.y, t.c.y) < -0.01)
+      return;
+    if (mesh.nor[i * 9 + 1] > 0.5 && t.a.y > 0.06)
+      [t.a, t.b, t.c].forEach((p, k) => {
+        tops.set(key(p), i * 3 + k);
+        // (the middle of the sheet on this side of the arena)
+        const s = p.x > 0 ? 3 : 0;
+        ((mid[s] += p.x), (mid[s + 1] += p.z), mid[s + 2]++);
+      });
+    else if (Math.abs(mesh.nor[i * 9 + 1]) < 0.5) lips.push(i);
+  });
+  for (const i of lips) {
+    const from = [tris[i].a, tris[i].b, tris[i].c].map((p) => tops.get(key(p)));
+    if (from.some((f) => f === undefined)) continue;
+    from.forEach((f, k) => {
+      mesh.nor.set([0, 1, 0], i * 9 + k * 3);
+      uv.copyWithin((i * 3 + k) * 2, f! * 2, f! * 2 + 2);
+      const o = i * 9 + k * 3;
+      if (mesh.pos[o + 1] > 0.04) return;
+      const s = mesh.pos[o] > 0 ? 3 : 0,
+        x = mesh.pos[o] - mid[s] / mid[s + 2],
+        z = mesh.pos[o + 2] - mid[s + 1] / mid[s + 2],
+        l = Math.hypot(x, z) || 1;
+      mesh.pos[o] += (x / l) * 1.1;
+      mesh.pos[o + 1] = 0.004;
+      mesh.pos[o + 2] += (z / l) * 1.1;
+    });
+  }
+}
+
+/** Drifts and mounds collide as a few flat faces; drawn, they are one soft shape that runs out level into the snow, its hem a
+ * step wider than it was baked: the ground's light has a dark ragged edge along it, from the texels half under it. */
+function softDrifts(tris: Tri[], nor: Float32Array, pos: Float32Array): void {
+  const at: number[] = [],
+    p: Tri["a"][] = [],
+    n: RGB[] = [];
+  tris.forEach((t, i) => {
+    if (t.hidden || t.part?.[1] !== "drift" || nor[i * 9 + 1] < 0.4) return;
+    const f = crossOf(t);
+    [t.a, t.b, t.c].forEach((q, k) => (at.push(i * 9 + k * 3), p.push(q), n.push(f)));
+  });
+  at.forEach((o, i) => {
+    let x = 0,
+      y = 0,
+      z = 0;
+    p.forEach((q, j) => {
+      if (Math.abs(q.x - p[i].x) > 0.7 || Math.abs(q.z - p[i].z) > 0.7) return;
+      x += n[j][0];
+      y += n[j][1];
+      z += n[j][2];
+    });
+    if (p[i].y < 0.06) {
+      const h = Math.hypot(x, z) || 1;
+      pos[o] += (x / h) * 0.75;
+      pos[o + 1] = 0.004;
+      pos[o + 2] += (z / h) * 0.75;
+      x = z = 0;
+      y = 1;
+    }
+    const l = Math.hypot(x, y, z) || 1;
+    nor.set([x / l, y / l, z / l], o);
+  });
 }
 
 /** The mesh's bounding box and sphere as three.js computes them (the sphere: the box's centre, the farthest vertex). */

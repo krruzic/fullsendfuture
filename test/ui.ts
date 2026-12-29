@@ -179,6 +179,8 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(bad.settings.brightness, 0, "brightness out of range -> standard");
     eq(cleanSave({ settings: { fps: 2 } as never }).settings.fps, 2, "SHOW FPS kept");
     eq(cleanSave({ settings: {} as never }).settings.fps, 0, "and off by default");
+    eq(cleanSave({ settings: { intro: "short" } as never }).settings.intro, "short", "MATCH INTRO kept");
+    eq(cleanSave({ settings: { intro: "never" } as never }).settings.intro, "on", "and on by default");
     eq(cleanSave({ settings: { brightness: -2 } }).settings.brightness, -2, "brightness kept");
     const mem = new Map<string, string>();
     const store: KeyStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
@@ -526,8 +528,8 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
   });
 
   test("pause rows: offline everything; online nothing that would end the room's match but QUIT", () => {
-    eq(pauseRows(false).join(), "resume,restart,cars,arena,options,howto,quit", "offline");
-    eq(pauseRows(true).join(), "resume,options,howto,quit", "online");
+    eq(pauseRows(false).join(), "resume,photo,restart,cars,arena,options,howto,quit", "offline");
+    eq(pauseRows(true).join(), "resume,photo,options,howto,quit", "online");
     for (const r of ["restart", "cars", "arena", "quit"] as const) ok(CONFIRM.has(r), `${r} asks twice`);
     ok(!CONFIRM.has("resume") && !CONFIRM.has("options"), "resume / options don't ask");
   });

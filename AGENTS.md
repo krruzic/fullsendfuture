@@ -27,6 +27,8 @@ marathons, bakes and the queue behind them.
   `tools/agent-worktree.sh finish` rebases onto master, runs `pnpm check`, fast-forwards master and removes the
   worktree (`sync` just rebases). The main tree and **:5230 are the owner's playtest server on master**: don't edit
   there, don't restart it.
+- **Scratch files go in a folder of your own**: `/tmp/opencode/<your worktree name>/`, never loose in `/tmp/opencode`
+  (two agents once shared `/tmp/opencode/ed.py` and one's edit script ran in the other's tree).
 - **Never `sleep` to wait for a job.** Start long commands with your shell tool's background mode (you are told when
   they end) and keep working, or `tools/waitfor.sh <pid|pidfile>` / `tools/waitfor.sh <log> <regex>`, which return the
   moment the job ends or prints its line.
@@ -66,6 +68,7 @@ marathons, bakes and the queue behind them.
 - Camera: `node --experimental-transform-types tools/camaudit.ts [arena|all] [secs] [--old] [--hz=60] [--snap]` (CPU
   drivers, every camera frame checked; per-issue counts by situation) and `tools/camclips.ts <case|all> [--old]`
   (scripted cases, before / after clips in runs/camera/; dev server running). Run both after a camera change.
+- Match opening, replay, winner (src/ui/scenes.ts, docs/handoff/broadcast.md): off under automation, `?scenes` turns them on.
 - Menus (src/ui, docs/menus-reference.md): `node --experimental-transform-types tools/uishots.ts [1080|4k]` screenshots
   every screen into runs/ui/ (dev server running); the art kit is rebuilt from runs/gen/ui sheets by
   `python3 tools/uikit.py`; `python3 tools/uisquint.py` is the 25% legibility sheet; `?menu=cars` opens a screen.

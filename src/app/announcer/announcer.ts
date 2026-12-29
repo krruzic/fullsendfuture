@@ -6,13 +6,16 @@ import type { GameEvent, World } from "../../sim/world.ts";
 import { matchHour, partOf, PLANS, type DayRule } from "../../view/day/plan.ts";
 import { safeArea } from "../mobile.ts";
 import type { Sound } from "../sound.ts";
-import { Director, Memory, type LogEntry, type Mode, type Said } from "./director.ts";
+import { Director, Memory, type LogEntry, type Mode, type Moment, type Said } from "./director.ts";
 import { Moments } from "./moments.ts";
 import { EVENTS, Script, type EventId } from "./script.ts";
 import { Voice } from "./voice.ts";
 
 const KEY = "rushbattle.announcer.v1";
 const FONT = "HudJB,'JetBrains Mono',monospace";
+
+/** What he says of a match that is decided, after the deciding kill. */
+const CALLS: EventId[] = ["win", "team.win", "close", "rout"];
 
 /** What a menu tells him: the arena, its hour. */
 export interface Stage {
@@ -78,13 +81,31 @@ export class Announcer {
       document.body.append(this.logEl);
     }
   }
+  /** The broadcast's scenes after the win (src/ui/scenes.ts): how much later the winner is called, s. */
+  later: (() => number) | null = null;
+  private late: Moment[] = [];
   private heard = false;
   private live = false;
   private views = 1;
   private touch = false;
 
   private newMoments(): Moments {
-    return new Moments((m) => this.director.request(m), { skins: this.skins, hour: () => this.hour() });
+    this.late = [];
+    const ask = (m: Moment) => {
+      const by = CALLS.includes(m.event) ? (this.later?.() ?? 0) : 0;
+      if (by > 0) {
+        m.at += by;
+        this.late.push(m);
+      }
+      this.director.request(m);
+    };
+    return new Moments(ask, { skins: this.skins, hour: () => this.hour() });
+  }
+
+  /** The scene he was waiting for is skipped: the winner now. */
+  callNow(): void {
+    for (const m of this.late) m.at = Math.min(m.at, this.clock - EVENTS[m.event].delay);
+    this.late = [];
   }
 
   private hour(): string {

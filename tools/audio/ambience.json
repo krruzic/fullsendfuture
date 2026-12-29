@@ -1,0 +1,602 @@
+[
+ {
+  "out": "runs/gen/audio/amb/stadium_murmur.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge open-air stadium crowd of fifty thousand waiting between plays, wide distant murmur and chatter, unintelligible, a few far-off whistles. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: stadium_murmur 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/stadium_cheer.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge stadium crowd cheering and applauding non-stop with excitement, wide roaring wash of voices heard from the pitch, unintelligible, constant intensity, no music, no announcer, no chanting",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: stadium_cheer 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/tundra_wind.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Cold arctic wind blowing across an open snowfield, low hollow howl with airy fine snow hiss, slow gentle gusts. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: tundra_wind 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/melee_hangar.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Interior room tone of an enormous empty aircraft hangar: deep soft ventilation airflow, faint far-off airfield rumble through steel walls, spacious hush. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: melee_hangar 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/atomic_plant.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Inside a nuclear power plant yard at night: deep reactor hum, large coolant pumps throbbing slowly, faint steady steam hiss in the distance. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: atomic_plant 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/downtown_day.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "City ambience heard from a rooftop in the daytime: dense distant traffic hum, soft engine wash, faraway city bustle, no close cars, no horns. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: downtown_day 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/downtown_night.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Quiet downtown city at 3 am heard from a rooftop: low distant traffic rumble, sparse, wide, echoing between tall buildings, soft air. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: downtown_night 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/plaza_day.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "City park plaza in the daytime: breeze rustling the leaves of trees, small songbirds chirping here and there, faint distant city. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: plaza_day 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/plaza_night.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "City park at night: gentle crickets, soft breeze in the leaves, very faint distant city hum. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: plaza_night 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/roadkill_highway.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Under a highway overpass at dusk: constant distant highway traffic drone, wind blowing between concrete pillars, hollow and wide. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: roadkill_highway 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/dungeon_hall.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Deep dark stone dungeon hall: very low hollow cavernous drone, cold air moving slowly through a huge underground vault. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: dungeon_hall 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/hirise_garage.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Inside a concrete multi-storey car park: ventilation fans humming, fluorescent tube electrical buzz, hollow concrete room tone. Continuous steady ambience recording, no music, no speech, no sudden events.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: hirise_garage 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/fountain.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Ornamental stone fountain in a plaza, water jets splashing steadily into a shallow basin, close, clean, steady, no birds, no people",
+   "duration_seconds": 12,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: fountain 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/torch.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Large wall torch flame burning, soft fire crackle and low flutter, close, steady, dry",
+   "duration_seconds": 10,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: torch 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/generator.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Diesel generator running steadily in a metal container, close, constant rpm, muffled low chug",
+   "duration_seconds": 8,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: generator 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/steam.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Industrial pressurised steam vent hissing steadily from a pipe, constant, airy, no start or end",
+   "duration_seconds": 8,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: steam 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/ooze.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Thick toxic slime bubbling slowly, heavy gloopy pops and simmering, close, steady, dry",
+   "duration_seconds": 10,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: ooze 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/lap.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Gentle water lapping against the concrete edges of an indoor pool, soft reverberant slaps, calm",
+   "duration_seconds": 12,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: lap 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/fan.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Large rooftop air conditioning chiller fan running, steady airflow and motor hum, constant",
+   "duration_seconds": 8,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: fan 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/lift.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Heavy freight elevator machinery running, electric motor whirr and steel cable hum, constant speed, no start or stop",
+   "duration_seconds": 6,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: lift 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/roar.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Massive stadium crowd erupts into a huge roar of joy at a winning goal, explosive start, tens of thousands of voices, slowly fading, no music, no announcer",
+   "duration_seconds": 7,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: roar 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/roar.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Massive stadium crowd erupts into a huge roar of joy at a winning goal, explosive start, tens of thousands of voices, slowly fading, no music, no announcer",
+   "duration_seconds": 7,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: roar 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/cheer.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Stadium crowd bursts into a quick cheer with applause and whistles, then settles, large crowd, no music, no announcer",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: cheer 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/cheer.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Stadium crowd bursts into a quick cheer with applause and whistles, then settles, large crowd, no music, no announcer",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: cheer 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/groan.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge stadium crowd groans together in disappointment, a falling collective 'ohhh', large crowd, no music",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: groan 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/groan.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge stadium crowd groans together in disappointment, a falling collective 'ohhh', large crowd, no music",
+   "duration_seconds": 3.5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: groan 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/horn.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Handheld air horn blasts from a stadium crowd in the distance, two short honks, echoing across a big stadium",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: horn 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/horn.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Handheld air horn blasts from a stadium crowd in the distance, two short honks, echoing across a big stadium",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: horn 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/pa.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Stadium public address chime, three soft tones over distant loudspeakers, long slapback echo round a big empty stadium, no voice",
+   "duration_seconds": 5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: pa 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/gust.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Single strong gust of freezing wind rising, whistling past and dying away, open snowfield",
+   "duration_seconds": 7,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: gust 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/ice.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Thick frozen river ice creaking and groaning, deep eerie stretching crack, with distant echo",
+   "duration_seconds": 5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: ice 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/ice.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Thick frozen river ice creaking and groaning, deep eerie stretching crack, with distant echo",
+   "duration_seconds": 5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: ice 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/jet.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Passenger jet taking off far away, heard muffled from inside a large hangar, low rumble slowly rising and fading",
+   "duration_seconds": 12,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: jet 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/tick.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Metal roof of a large hangar ticking and pinging as it cools, a few sparse metallic ticks, big reverberant space",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: tick 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/tick.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Metal roof of a large hangar ticking and pinging as it cools, a few sparse metallic ticks, big reverberant space",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: tick 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/alarm.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Industrial warning klaxon tone sounding twice very far away across a power plant, faint, echoing, muffled",
+   "duration_seconds": 6,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: alarm 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/siren.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Police siren passing several blocks away in a city at night, distant, muffled, echoing between buildings, fading",
+   "duration_seconds": 10,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: siren 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/train.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Elevated city metro train rumbling past a block away, steel wheels clacking on a viaduct, approaching and fading",
+   "duration_seconds": 12,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: train 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/carhorn.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Two car horns honking far away in city streets, distant, echoing off buildings",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: carhorn 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/trainhorn.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Freight train horn blowing long and low, miles away across open land at night, distant, echoing",
+   "duration_seconds": 8,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: trainhorn 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/clank.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Shipping container set down in a distant container yard, a single heavy hollow metal clank and boom, echoing, far away",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: clank 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/clank.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Shipping container set down in a distant container yard, a single heavy hollow metal clank and boom, echoing, far away",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: clank 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/drip.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A few single water drops falling into a puddle in a huge stone cave, long clear echo, sparse",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: drip 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/drip.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A few single water drops falling into a puddle in a huge stone cave, long clear echo, sparse",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: drip 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/breath.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A slow deep breath of air rising out of a bottomless chasm, low hollow moaning wind swelling and dying away, no voice",
+   "duration_seconds": 9,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: breath 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/bird.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A blackbird singing one short clear phrase in a tree, a little way off, outdoors, no other sounds",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: bird 0"
+ },
+ {
+  "out": "runs/gen/audio/amb/lap.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Very calm still water in a large indoor swimming pool at night, tiny soft ripples gently lapping at the tiled edge, quiet, slow, no splashes, no people",
+   "duration_seconds": 12,
+   "loop": true,
+   "prompt_influence": 0.6,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: lap 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/lift.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Constant steady electric motor whirr of a freight elevator already moving, smooth hum with faint steel cable rattle, seamless, unchanging, no clunk, no doors",
+   "duration_seconds": 6,
+   "loop": true,
+   "prompt_influence": 0.6,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: lift 1"
+ },
+ {
+  "out": "runs/gen/audio/amb/ice.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Frozen lake singing: long deep eerie groan and booming moan of a thick ice sheet under pressure, far away, echoing across the lake, no footsteps, no crunching",
+   "duration_seconds": 5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: ice 2"
+ },
+ {
+  "out": "runs/gen/audio/amb/ice.3.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Wooden-ship-like slow deep creak and groan of a glacier shifting, low pitched, distant, echoing over open snow, no crunching, no debris",
+   "duration_seconds": 5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "arenasound: ice 3"
+ }
+]

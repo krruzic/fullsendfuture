@@ -5,4 +5,5 @@
 @import "./menu.css" layer(fe);
 @import "./tags.css" layer(fe);
 @import "./online.css" layer(fe);
+@import "./scenes.css" layer(fe);
 @import "./phone.css";

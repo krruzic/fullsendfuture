@@ -22,3 +22,8 @@
 - Not checked: a phone, an integrated GPU, a full match by CPU drivers.
 - **Loading** (plazaload, 2026-12-28): the lawn map was worked out at load, a million places on the main thread, 4 to 5 s of the loading card. It is a file now (public/textures/lawn_plaza.webp, 25 KB, the same
   pixels). **After any change in plazaGreen.ts: `node --experimental-transform-types tools/lawnmap.ts`**; a test fails until then. The card: 6.4 s -> 2.6 s, 2.5 s before the lawns.
+- **Second pass** (plazagreen2, 2026-12-28; owner: round the statue and the fountain "it gets wonky", and kerbs). The landmarks stood 1.75 m off their panels' axis (z 2.5, the diagonals' is 4.25), so the fountain ran over
+  its panel's edge and the flowers round it were cut flat on one side. They stand at (-31, 4.25) and (31, 4.25) now (`PLAZA_POST`: its lights, water, flowers and collision follow it; tools/plazalights.py has a
+  copy), each in the same paved ring, the fountain on a footing where the slope falls away under it. The brown worn arcs are gone. The yellow band across the deck was the tunnel's reflection box reaching over the deck.
+- **Kerbs**: the outline is a list of sides (`LAWN_EDGES`), written under the lawn map as a table. The arena shader takes the nearest side from the map and draws the units along it (`KERB`, 22 cm; joints, bevels, mitres, a
+  strip of earth). Drawn only. A side on a wall (`walled`) has its course on the lawn's side. Path strips hold only between their ends.

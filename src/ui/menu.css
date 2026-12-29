@@ -953,6 +953,13 @@
 #fe .opts .body .r:last-child {
   border-bottom: 1px solid var(--hair);
 }
+/* (ten rows of VIDEO, seven of CONTROLS over four pads' lines, all above the hint bar) */
+#fe .opts .body .r {
+  height: 52px;
+}
+#fe .opts[data-section="CONTROLS"] .body .r {
+  height: 50px;
+}
 #fe .opts .r.section {
   display: none;
 }
@@ -1389,21 +1396,15 @@
 #fe .sheet .rl.card .r.sel .v {
   color: var(--acc);
 }
-#fe .wpips {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+/* (six rows, seven with ?watchmenu: either way the card ends above the arena's field) */
+#fe .setup .cardbox .rl.card .r {
+  height: 58px;
 }
-#fe .wpips img {
-  width: 26px;
-  height: 26px;
+#fe .setup .cardbox .rl.card .l {
+  font-size: 18px;
 }
-#fe .wpips img.off {
-  opacity: 0.22;
-  filter: grayscale(1);
-}
-#fe .wpips b {
-  margin-left: 8px;
+#fe .setup .cardbox .rl.card .v {
+  font-size: 22px;
 }
 #fe .setup .go {
   display: flex;

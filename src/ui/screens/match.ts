@@ -96,6 +96,11 @@ export class MatchScreen implements Screen {
     fe.input.joining = fe.game.humans === 0;
     this.seated = this.joined();
     setWorldLevel(1);
+    fe.scenes.begin();
+  }
+
+  leave(): void {
+    this.fe.scenes.stop();
   }
 
   private seated: number[] = [];
@@ -104,12 +109,13 @@ export class MatchScreen implements Screen {
   }
 
   /** A battle to watch: the press that takes a seat opens the pause menu, there is nothing else to press it for. */
-  update(): void {
+  update(_dt: number, nav: Nav): void {
+    const busy = this.fe.scenes.update(nav);
     if (this.fe.game.humans) return;
     const now = this.joined();
     const fresh = now.find((i) => !this.seated.includes(i));
     this.seated = now;
-    if (fresh !== undefined && !this.fe.game.world.over) this.fe.openPause(fresh);
+    if (fresh !== undefined && !busy && !this.fe.game.world.over) this.fe.openPause(fresh);
   }
 }
 
@@ -230,8 +236,8 @@ export class LoadingScreen implements Screen {
     const p = this.params();
     const rules = p ? parseRules(p).rules : null;
     this.tip.textContent = rules ? pickTip(fe.playing, rules) : "";
-    if (p && rules)
-      fe.game.announce("open", {
+    const says = p &&
+      rules && {
         arena: fe.playing,
         hour: PLANS[fe.playing]
           ? partOf(matchHour(fe.playing, rules.daytime as DayRule, Number(p.get("seed")), 0))
@@ -240,7 +246,8 @@ export class LoadingScreen implements Screen {
         rules:
           rules.lava || rules.shrink || rules.bomb || rules.meteors !== "off" || rules.mineField || rules.roulette > 0,
         teams: rules.teams,
-      });
+      };
+    if (says) fe.game.announce("open", says, !fe.scenes.next(p, says));
     this.t = 0;
     this.ready = false;
     this.started = false;
@@ -432,6 +439,7 @@ export class ResultsScreen implements Screen {
   constructor(private fe: FrontEnd) {
     const again = (to: "loading" | "cars" | "setup" | "main") => () => {
       fe.game.hud.canvas.style.visibility = "hidden";
+      fe.scenes.rematch = to === "loading";
       if (to === "loading") fe.go("loading", (fe.screens.match as MatchScreen).players);
       else fe.go(to);
     };

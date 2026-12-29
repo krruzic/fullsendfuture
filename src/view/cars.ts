@@ -87,6 +87,9 @@ export interface CarView {
   weaponOff: Flying | null;
   /** A special skin's working lamps, or null. */
   lights: SpecialLights | null;
+  /** The special skin's id, or null, and the car's colours: what its wreck leaves (src/view/fx/litter.ts). */
+  skin: string | null;
+  zones: THREE.Color[];
 }
 
 /** The contact shadow: the car's plan (a soft-edged rounded box), dark under the sills, a faint wide penumbra. */
@@ -168,6 +171,7 @@ export class CarViews {
         spin: wheelsSpin,
         local: bu.uLocal.value,
         rim: bu.uRim.value,
+        ooze: 0,
       });
       root.add(mesh);
       return { mesh, front: sw.front, left: sw.left, off: null };
@@ -215,6 +219,8 @@ export class CarViews {
       spin: wheelsSpin,
       weaponOff: null,
       lights: (body.userData.lights as SpecialLights | undefined) ?? null,
+      skin: skinOf(car.model, paint.livery),
+      zones: zones.map((z) => new THREE.Color(PALETTE[z] ?? z)),
     };
   }
 

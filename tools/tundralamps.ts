@@ -3,8 +3,9 @@
 // yard, tower, arch) stays as it is in the file: a lamp made here carries "auto": 1.
 // Usage: node --experimental-transform-types tools/tundralamps.ts   (then pnpm bake tundra)
 import { readFileSync, writeFileSync } from "node:fs";
-import { HUMP, rimLights, TUNNEL, TUNNEL_LAMPS, GALLERY } from "../src/sim/arenas/tundraRiver.ts";
-import { MODULES } from "../src/sim/arenas/tundraWalls.ts";
+import { HUMP, rimLights, RIVER, TUNNEL, TUNNEL_LAMPS, GALLERY } from "../src/sim/arenas/tundraRiver.ts";
+import { DRESS_LAMPS } from "../src/sim/arenas/tundraDress.ts";
+import { wallLamps } from "../src/sim/arenas/tundraWalls.ts";
 
 const file = "data/lights.json";
 const text = readFileSync(file, "utf8");
@@ -23,7 +24,7 @@ const AMBER = "#ffa24a",
 const auto: Lamp[] = [
   ...rimLights().map(([x, z]) => lamp(x, 1, z, AMBER, 2300)),
   ...[-60, 60].flatMap((x) =>
-    [-7, 0, 7].map((z) => lamp(x, HUMP * Math.cos((Math.PI * z) / 36) ** 2 - 0.95, z, AMBER, 2200)),
+    [-7, 0, 7].map((z) => lamp(x, HUMP * Math.cos((Math.PI * z) / (RIVER.tight * 2)) ** 2 - 0.95, z, AMBER, 2200)),
   ),
   ...TUNNEL_LAMPS.flatMap((x) => [-1, 1].map((s) => lamp(x, 3.8, TUNNEL.z + s * 5.3, WARM, 1800))),
   // the portals' light on the snow outside
@@ -31,8 +32,8 @@ const auto: Lamp[] = [
   ...[-3, 3].flatMap((x) => [21, 27].map((z) => lamp(x, GALLERY.y - GALLERY.th - 0.4, z, WARM, 2400))),
   ...[-1, 1].map((s) => lamp(s * (GALLERY.w + 0.8), 4.6, 24.5, AMBER, 2600)),
 ];
-// the modules' windows on the long walls
-auto.push(...MODULES.map(([x, s]) => lamp(x, 5.4, s * 86.4, WARM, 3200)));
+// the lit windows and the hooded lamps along the walls (tundraWalls.ts), the tower's, the booth's
+auto.push(...[...wallLamps(120, 88), ...DRESS_LAMPS].map((l) => lamp(...l.p, l.color, l.power)));
 const lamps = (all.tundra.lamps as Lamp[]).filter((l) => !l.auto);
 all.tundra.lamps = [...lamps, ...auto];
 writeFileSync(file, JSON.stringify(all, null, 2) + "\n");

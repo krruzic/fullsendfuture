@@ -4,7 +4,7 @@
 // contains a pattern, or `@file` a whole test file (test/select.ts).
 import type { ArenaDef } from "../src/sim/arena.ts";
 import { newCarBody, upOf } from "../src/sim/car.ts";
-import { qYaw, v3 } from "../src/sim/math.ts";
+import { dist, qYaw, v3 } from "../src/sim/math.ts";
 import { rearMountOf } from "../src/sim/mounts.ts";
 import { defaultTuning, PICKUP_WEAPONS, type Tuning, type WeaponKind } from "../src/sim/tuning.ts";
 import { IDLE, World, type Command } from "../src/sim/world.ts";
@@ -20,6 +20,8 @@ import { rulesTests } from "./rules.ts";
 import { projectileTests } from "./projectiles.ts";
 import { weapons3Tests } from "./weapons3.ts";
 import { knockoutTests } from "./knockouts.ts";
+import { oozeTests } from "./ooze.ts";
+import { battlemarksTests } from "./battlemarks.ts";
 import { gungameTests } from "./gungame.ts";
 import { stadiumTests } from "./stadium.ts";
 import { coplanarTests, surroundTests } from "./surround.ts";
@@ -28,8 +30,11 @@ import { flipTests } from "./flips.ts";
 import { bowlTests } from "./bowl.ts";
 import { touchTests } from "./touch.ts";
 import { padTests } from "./pads.ts";
+import { feelTests } from "./feel.ts";
 import { carlightTests } from "./carlights.ts";
 import { announcerTests } from "./announcer.ts";
+import { photoTests } from "./photo.ts";
+import { sceneTests } from "./scenes.ts";
 import { timed, wanted } from "./select.ts";
 
 let failed = 0,
@@ -80,7 +85,14 @@ const FLAT: ArenaDef = {
 
 function make(
   n: number,
-  o: { tune?: (T: Tuning) => void; weapon?: WeaponKind; teams?: number[]; rules?: Partial<Rules>; car?: string } = {},
+  o: {
+    tune?: (T: Tuning) => void;
+    weapon?: WeaponKind;
+    teams?: number[];
+    rules?: Partial<Rules>;
+    car?: string;
+    seed?: number;
+  } = {},
 ): World {
   const T = defaultTuning();
   T.rules.respawnDelay = 1;
@@ -89,7 +101,7 @@ function make(
   return new World({
     arena: FLAT,
     players: Array.from({ length: n }, (_, i) => ({ team: o.teams?.[i] ?? i, car: o.car })),
-    seed: 3,
+    seed: o.seed ?? 3,
     tuning: T,
     startWeapon: o.weapon,
     spawnAt: [0, 1, 2, 3],
@@ -160,11 +172,11 @@ test("pickups: weapon taken, gone from its spot, back after the holder runs out"
   fireOnce(w, 0);
   eq(w.cars[0].weapon, "pea", "ran out: pea shooter again");
   eq(w.pickups[1].holder, -1, "released");
-  ok(w.pickups[1].readyAt > w.time, "not back yet");
+  ok(w.pickups[1].readyAt > w.time, "a one-shot: not back yet");
+  place(w, 0, 0, 0);
+  steps(w, Math.ceil(w.T.arenaPickups.any.rocket.return * 60) + 2);
   place(w, 0, -150, 150);
   steps(w, 2);
-  eq(w.cars[0].weapon, "pea", "can't take it before it returns");
-  steps(w, Math.ceil(w.T.rules.pickupReturn * 60) + 2);
   eq(w.cars[0].weapon, "rocket", "back on its spot and taken again");
 });
 
@@ -180,14 +192,14 @@ test("one weapon at a time: a different pickup swaps it, the old one goes home; 
   eq(w.cars[0].ammo, w.T.weapons.gatling.ammo, "gatling full");
   eq(w.pickups[0].holder, 0, "gatling held");
   eq(w.pickups[1].holder, -1, "rocket released");
-  ok(w.pickups[1].readyAt > w.time, "rocket returns after pickupReturn");
+  ok(w.pickups[1].readyAt > w.time, "rocket: back after its 3 s");
   steps(w, 30);
   eq(w.cars[0].weapon, "gatling", "no ping-pong while parked on it");
   place(w, 0, 0, 0);
   steps(w, 1, [{ drop: true }]);
   eq(w.cars[0].weapon, "pea", "dropped");
   eq(w.pickups[0].holder, -1, "gatling released");
-  steps(w, Math.ceil(w.T.rules.pickupReturn * 60) + 2);
+  steps(w, Math.ceil(w.T.arenaPickups.any.rocket.return * 60) + 2);
   place(w, 0, -150, 150);
   steps(w, 2);
   eq(w.cars[0].weapon, "rocket", "rocket back on its spot");
@@ -231,7 +243,9 @@ test("pickup swap off: a held weapon blocks other pickups (drop first)", () => {
 test("power-ups are taken while armed", () => {
   const w = make(1, { weapon: "gatling" });
   w.cars[0].hp = 10;
-  const spot = w.powerPos(w.powers.find((p) => p.kind === "repair")!);
+  const rep = w.powers.find((p) => p.kind === "repair")!;
+  rep.readyAt = 0;
+  const spot = w.powerPos(rep);
   place(w, 0, spot.x, spot.z);
   steps(w, 2);
   eq(w.cars[0].hp, w.cars[0].T.car.hp, "repaired");
@@ -392,10 +406,121 @@ test("battering ram: kills at speed, five uses", () => {
   eq(w.cars[0].ammo, 4, "one use spent");
 });
 
+test("a held weapon's spot is empty for everybody until it is used up, dropped, swapped or its holder is wrecked", () => {
+  // (pickup 0 is the gatling at 150, 150: nothing makes it wait)
+  const ends: Record<string, (w: World) => void> = {
+    "used up": (w) => {
+      w.cars[0].ammo = 1;
+      fireOnce(w, 0);
+    },
+    dropped: (w) => steps(w, 1, [{ drop: true }]),
+    swapped: (w) => {
+      place(w, 0, -150, 150);
+      steps(w, 2);
+    },
+    wrecked: (w) => {
+      w.kill(w.cars[0], 1, "pea");
+    },
+  };
+  for (const [how, end] of Object.entries(ends)) {
+    const w = make(2);
+    place(w, 0, 150, 150);
+    steps(w, 2);
+    eq(w.cars[0].weapon, "gatling", `${how}: held`);
+    place(w, 0, 0, 0);
+    place(w, 1, 150, 150);
+    steps(w, 600);
+    eq(w.cars[1].weapon, "pea", `${how}: ten seconds on the spot, nothing there`);
+    end(w);
+    steps(w, 2);
+    eq(w.pickups[0].holder, 1, `${how}: back at once, for the car that waits there`);
+    ok(w.cars[1].weapon === "gatling" && w.cars[0].weapon !== "gatling", `${how}: one gatling in the match`);
+  }
+  const w = make(1);
+  place(w, 0, 150, 150);
+  steps(w, 2);
+  steps(w, 1, [{ drop: true }]);
+  steps(w, 120);
+  eq(w.cars[0].weapon, "pea", "dropped on its spot: not taken again while it sits there");
+  place(w, 0, 0, 0);
+  steps(w, 2);
+  place(w, 0, 150, 150);
+  steps(w, 2);
+  eq(w.cars[0].weapon, "gatling", "away and back: taken");
+});
+
+test("weapons that were given empty no spot: SPAWN WITH, ONE WEAPON ONLY", () => {
+  const w = make(2, { weapon: "gatling" });
+  ok(w.cars.every((c) => c.weapon === "gatling") && w.pickups.every((p) => p.holder < 0), "every spot still full");
+});
+
+test("power-ups: one of each, gone for everybody for their time, wreck or no wreck; the same on every machine", () => {
+  const run = (seed: number) => {
+    const out: number[] = [];
+    for (const kind of ["repair", "shield", "invis"] as const) {
+      const w = make(2, { seed });
+      const P = w.T.powerups[kind];
+      const pw = w.powers.find((p) => p.kind === kind)!;
+      ok(w.powers.filter((p) => p.kind === kind).length === 1, `one ${kind}`);
+      w.powers = [pw];
+      ok(
+        pw.readyAt >= P.firstMin && pw.readyAt <= P.firstMax + w.T.rules.powerupLate,
+        `${kind} first at ${pw.readyAt}`,
+      );
+      pw.readyAt = 0;
+      const at = w.powerPos(pw);
+      place(w, 0, at.x, at.z);
+      steps(w, 2);
+      const wait = pw.readyAt - w.time;
+      ok(wait > P.backMin - 0.1 && wait <= P.backMax, `${kind}: ${wait.toFixed(1)} s to wait`);
+      out.push(pw.readyAt, pw.spot);
+      const next = w.powerPos(pw);
+      ok(dist(next, at) > 1, `${kind}: not on the same spot again`);
+      w.kill(w.cars[0], 1, "pea");
+      steps(w, Math.ceil(w.T.rules.respawnDelay * 60) + 2);
+      ok(w.cars[0].alive && w.cars[0].shieldUntil === 0, "its shield went with the wreck");
+      for (const i of [0, 1]) place(w, i, next.x + i * 0.5, next.z);
+      const up = pw.readyAt;
+      w.cars[0].shieldUntil = w.cars[1].shieldUntil = 0;
+      steps(w, 30);
+      ok(up <= w.time || pw.readyAt === up, `${kind}: nobody takes it before its time`);
+    }
+    return out.join();
+  };
+  eq(run(5), run(5), "same seed, same times and spots");
+  ok(run(5) !== run(6), "drawn anew each match");
+});
+
+test("the repair in a gap (Dungeon's bridge, Road Kill's flyover): every jump across takes it, both ways, wings shut", () => {
+  for (const [name, x, z, y, from] of [
+    ["dungeon", 0, 0, 1, 40],
+    ["roadkill", 0, 39, 15, 40],
+  ] as const)
+    for (const s of [1, -1])
+      for (const v of [14, 24, 36])
+        for (const car of ["apex", "stomper"]) {
+          const w = new World({
+            arena: BATTLE_ARENAS[name],
+            players: [{ team: 0, car }],
+            seed: 1,
+            tuning: defaultTuning(),
+          });
+          const rep = w.powers[0];
+          rep.readyAt = 0;
+          const b = w.cars[0].body;
+          b.pos = v3(x + 1.5, y, z - s * from);
+          b.q = qYaw(s > 0 ? 0 : Math.PI);
+          b.vel = v3(0, 0, s * v);
+          for (let k = 0; k < 360 && rep.readyAt === 0; k++) w.step([{ ...IDLE, throttle: 1 }]);
+          ok(rep.readyAt > 0, `${name}: ${car} at ${v} m/s, heading ${s}`);
+        }
+});
+
 test("power-ups: shield cuts damage, repair heals, both move on", () => {
   const w = make(2);
   w.cars[0].hp = 30;
   const rep = w.powers.find((p) => p.kind === "repair")!;
+  rep.readyAt = 0;
   const pos = w.powerPos(rep);
   place(w, 0, pos.x, pos.z);
   steps(w, 2);
@@ -635,7 +760,9 @@ test("wheels: a big hit on a damaged car knocks one off; it drives on the hub; r
   ok(car.alive && v > 20, `drives on three wheels and a hub: ${v.toFixed(1)} m/s`);
   ok(fr.contact, "still on its other wheels");
   car.body.vel = v3(0, 0, 0);
-  const spot = w.spec.arena.powerSpots[w.powers.find((p) => p.kind === "repair")!.spot];
+  const rep = w.powers.find((p) => p.kind === "repair")!;
+  rep.readyAt = 0;
+  const spot = w.spec.arena.powerSpots[rep.spot];
   car.body.pos = v3(spot[0], 0.95, spot[2]);
   steps(w, 2);
   ok(!car.body.wheels.some((x) => x.lost), "repaired");
@@ -965,7 +1092,7 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
     const meta = JSON.parse(readFileSync(new URL(`../public/light/${name}.json`, import.meta.url), "utf8"));
     const tris = drawnTris(a);
     ok(meta.hash === arenaHash(tris), "geometry changed since the bake");
-    const full = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(name));
+    const full = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(name));
     ok(Math.abs(meta.density - full.density) < 1e-3, "chart layout changed");
     // the map without the key light's direct part, which the live shadows need
     const L = (LIGHTS as unknown as Record<string, { key?: unknown; moon?: unknown }>)[name];
@@ -985,7 +1112,7 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
     // the client's short cut (data/lightmaps.json, written by the bake) gives the same uvs as the search
     const k = (LM_HINTS as Record<string, { hash: string; density: number; mode: number }>)[name];
     ok(k?.hash === meta.hash, `data/lightmaps.json is behind the bake (node tools/lighthints.ts ${name})`);
-    const quick = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(name), k);
+    const quick = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(name), k);
     ok(
       quick.density === full.density && quick.uv.every((v, i) => v === full.uv[i]),
       "the hinted layout differs from the searched one",
@@ -1009,6 +1136,8 @@ rulesTests(test, ok, eq);
 projectileTests(test, ok, eq);
 weapons3Tests(test, ok, eq);
 knockoutTests(test, ok, eq);
+oozeTests(test, ok, eq);
+battlemarksTests(test, ok);
 gungameTests(test, ok, eq);
 stadiumTests(test, ok);
 surroundTests(test, ok);
@@ -1018,8 +1147,11 @@ flipTests(test, ok);
 bowlTests(test, ok);
 touchTests(test, ok, eq);
 padTests(test, ok, eq);
+feelTests(test, ok, eq);
 carlightTests(test, ok);
 announcerTests(test, ok, eq);
+photoTests(test, ok, eq);
+sceneTests(test, ok, eq);
 import { gearboxTests } from "./gearbox.ts";
 gearboxTests(test, ok, eq);
 import { balanceTests } from "./balance.ts";

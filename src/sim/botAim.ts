@@ -135,7 +135,10 @@ export function mineSpot(w: World, car: Car): boolean {
   const p = car.body.pos;
   if (dot(car.body.vel, car.body.vel) < 60) return false;
   const near = (q: V3) => Math.abs(q.y - p.y) < 3 && dm.hypot(q.x - p.x, q.z - p.z) < 5;
-  if (!w.pickups.some((k) => k.id !== car.pickup && near(k.pos)) && !w.powers.some((k) => near(w.powerPos(k))))
+  if (
+    !w.pickups.some((k) => k.id !== car.pickup && near(k.pos)) &&
+    !w.powers.some((k) => w.time >= k.readyAt && near(w.powerPos(k)))
+  )
     return false;
   return !w.mines.some((m) => dist(m.pos, p) < 14);
 }

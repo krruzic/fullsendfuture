@@ -131,7 +131,6 @@ export const FX = {
     c1: "#ff5a10",
     i1: 1.5,
   }),
-  scorch: spec({ tile: Tile.Scorch, mode: Mode.Plane, life: 40, size: 1, c0: "#000000", a0: 0.92, a1: 0, add: 0 }),
 
   // muzzles and impacts
   muzzleStar: spec({ tile: Tile.Star, life: 0.07, size: 1.8, grow: 1.3, c0: "#ffffff", i0: 5, i1: 2, inherit: 1 }),
@@ -357,6 +356,22 @@ export const FX = {
     a0: 0.75,
     add: 0,
     fadeIn: 0.08,
+  }),
+  // off a wreck's place, long after
+  smoulder: spec({
+    ...PUFF,
+    life: [2.2, 3.8],
+    size: [0.35, 0.6],
+    grow: [3, 4.5],
+    speed: [0.05, 0.25],
+    up: [0.9, 1.7],
+    drag: 0.4,
+    spin: 0.5,
+    c0: "#4a4644",
+    c1: "#3a3838",
+    a0: 0.34,
+    add: 0,
+    fadeIn: 0.25,
   }),
   hubSparks: spec({
     tile: Tile.Streak,

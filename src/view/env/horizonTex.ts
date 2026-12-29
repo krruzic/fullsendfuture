@@ -14,5 +14,5 @@ export const HORIZON = {
 /** The mountains an arena looks out on. */
 export function ridgeOf(arena: string): string | null {
   if (arena === "tundra") return "ridge_snow.ktx2";
-  return ["atomic", "roadkill", "melee", "downtown"].includes(arena) ? "ridge_dry.ktx2" : null;
+  return ["atomic", "roadkill", "melee", "downtown", "stadium"].includes(arena) ? "ridge_dry.ktx2" : null;
 }

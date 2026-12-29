@@ -18,6 +18,10 @@ the frames cost. Works from any worktree. The address lives in `docs/perf.local.
 Results: a table, and `runs/perf3400/<label>.json` with every frame. `tools/perf3400/trace.py` and `profile.py` read the
 traces and profiles. `tools/perf3400.ts` lists the options.
 
+By hand: `?watch` (`&arena=plaza&seed=7&kills=5`, any rule) opens straight on a battle of four CPU cars in four views.
+`?watchmenu` puts the same thing in the menus, as WATCH 4 CPU CARS on the match card, until the tab closes; without it the row
+is not there.
+
 ## What it holds still
 
 - **The same frames.** `Game.every` gives each drawn frame exactly 1/60 s of game time, and the seed is fixed, so frame n shows

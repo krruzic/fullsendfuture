@@ -220,7 +220,7 @@ function streets(a: Air, lite: boolean): THREE.Mesh {
   );
 }
 
-interface Car {
+export interface Car {
   p0: V3;
   p1: V3;
   /** Lengths a second (0: parked at p0, nose toward p1). */
@@ -233,7 +233,7 @@ interface Car {
 }
 
 /** Low-poly cars on segments (one instanced draw): a body, a glazed cabin, wheels, lit head and tail lamps. */
-function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mesh {
+export function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mesh {
   const pos: number[] = [],
     nor: number[] = [],
     part: number[] = [];

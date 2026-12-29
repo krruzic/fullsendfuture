@@ -5,6 +5,10 @@ import { readdirSync } from "node:fs";
 import { EngineVoice, type EngineProfile } from "../src/app/audio/engineDsp.ts";
 import { engineRpm } from "../src/app/audio/rpm.ts";
 import { CAR_IDS } from "../src/sim/cars.ts";
+import { Crowd } from "../src/app/audio/crowd.ts";
+import { ARENAS, impulse, samplesOf, spaceAt } from "../src/app/audio/space.ts";
+import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import type { GameEvent, World } from "../src/sim/world.ts";
 import audio from "../data/audio.json" with { type: "json" };
 import music from "../data/music.json" with { type: "json" };
 
@@ -62,6 +66,49 @@ export function audioTests(test: T, ok: Ok): void {
       ...["squeal", "scrape", "rocketfly", "ui_move", "ui_select", "ui_back", "ui_confirm", "ui_error", "count", "go"],
     ];
     for (const id of want) ok(have.has(id), `missing sample ${id}`);
+  });
+
+  test("every arena has its ambience and its space, and their samples are in assets/amb", () => {
+    const have = new Set(readdirSync(new URL("../assets/amb", import.meta.url)).map((f) => f.split(".")[0]));
+    for (const name of Object.keys(BATTLE_ARENAS)) {
+      const a = ARENAS[name];
+      ok(a?.beds.length && a.spaces.length, `${name} has none`);
+      ok(!a.zones || a.spaces.length === 2, `${name}: zones without a second space`);
+      for (const id of samplesOf(a)) ok(have.has(id), `${name}: missing ${id}`);
+    }
+    const h = ARENAS.hirise;
+    ok(spaceAt(h, 0, 9, 0) === 1 && spaceAt(h, 0, 25, 0) === 0, "HIRISE: a deck is indoors, the roof is not");
+  });
+
+  test("the spaces' impulse responses are finite and of unit energy", () => {
+    for (const [name, a] of Object.entries(ARENAS))
+      for (const d of a.spaces)
+        for (const ch of impulse(d, 48000)) {
+          const e = ch.reduce((s, x) => s + x * x, 0);
+          ok(Math.abs(e - 1) < 1e-3, `${name}: energy ${e}`);
+        }
+  });
+
+  test("the crowd cheers a kill, groans at a self-wreck, roars at the win, and settles", () => {
+    const w = {
+      time: 10,
+      over: null,
+      cars: [0, 1].map((i) => ({ team: i, alive: true, body: { pos: { x: 30, y: 1, z: 0 } } })),
+      T: { rules: { killsToWin: 5 } },
+      mods: { points: () => 0 },
+    };
+    const world = w as unknown as World;
+    const c = new Crowd();
+    const said = (e: GameEvent[]) => (c.handle(world, e), c.update(world, 0.05).map((s) => s.id));
+    const kill = (killer: number): GameEvent => ({ type: "kill", victim: 1, killer, weapon: "rocket" });
+    ok(said([kill(0)]).join() === "cheer", "no cheer");
+    ok(c.energy > 0.2, "not worked up");
+    w.time = 30;
+    ok(said([kill(-1)]).join() === "groan", "no groan");
+    c.update(world, 60);
+    ok(c.energy < 0.01, "never settles");
+    w.time = 50;
+    ok(said([kill(0), { type: "win", team: 0 }]).join() === "roar,horn,horn,horn", "no roar at the win");
   });
 
   test("music loop points are inside the tracks and at least 30 s long", () => {

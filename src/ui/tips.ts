@@ -1,6 +1,7 @@
 // The loading card's tips (no DOM: test/text.ts checks them against the game's data). A tip only comes up when it is true
 // under the match's rules (`when`), an arena's own only in that arena; numbers are read from the tuning, never typed.
-// `repairAt`: where the tip says the repair starts, held against the arena's first power-up spot by the test.
+// `repairAt`: where the tip says the repair starts, held against the arena's first power-up spot by the test;
+// `weaponAt`: the same for a weapon's spot.
 import { DAY_SECS } from "../view/day/plan.ts";
 import { defaultTuning, type Tuning } from "../sim/tuning.ts";
 import type { Rules as SimRules } from "../sim/rules.ts";
@@ -11,6 +12,7 @@ export interface Tip {
   arena?: string;
   when?: (r: SimRules) => boolean;
   repairAt?: [number, number, number];
+  weaponAt?: { kind: string; p: [number, number, number] };
 }
 
 const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -30,6 +32,9 @@ const armed = (r: SimRules, kind: string) =>
   r.damage === 1 &&
   r.hp === 1 &&
   !r.instagib;
+
+/** ... and each on its own spot. */
+const placed = (r: SimRules, kind: string) => armed(r, kind) && r.only === "off" && !r.randomWeapons;
 
 export function makeTips(T: Tuning = defaultTuning()): Tip[] {
   const W = T.weapons;
@@ -81,10 +86,18 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       text: `Hit someone, and if they wreck within ${T.rules.assistTime} seconds it's your kill.`,
       when: (r) => r.knockouts,
     },
-    { text: "The repair fixes everything, lost wheels too. Then it turns up somewhere else.", when: power },
+    { text: "The repair fixes everything, lost wheels too. Seconds later it turns up somewhere else.", when: power },
     {
       text: `A shield lasts ${P.shield.time} seconds and takes ${Math.round((1 - P.shield.damageScale) * 100)}% off every hit.`,
       when: power,
+    },
+    {
+      text: `There's one shield. Once it's taken, nobody sees it again for ${P.shield.backMin} seconds or more. Same with invisibility.`,
+      when: (r) => r.powerups === "normal",
+    },
+    {
+      text: "A dark ghost of a weapon means somebody has it. Wreck them and it's back on its spot.",
+      when: (r) => !gun(r) && !r.randomWeapons && r.only === "off" && r.weapons.length > 0,
     },
     {
       text: `Invisible lasts ${P.invis.time} seconds. Fire, and they see you for a moment.`,
@@ -137,41 +150,53 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       arena: "tundra",
       text: "The river's banks are ramps. Drive in, drive out, or come round in the bowl at the end.",
     },
+    {
+      arena: "tundra",
+      text: "The plasma is on the ice arch. The boost ramp north of the river throws you at it.",
+      when: (r) => placed(r, "plasma") && pads(r),
+      weaponAt: { kind: "plasma", p: [30, 8.2, 0] },
+    },
     { arena: "atomic", text: "The wall is a bowl. Drive up it and keep going round." },
     {
       arena: "atomic",
       text: `The sonic takes ${T.arenaPickups.atomic.sonic.first} seconds to turn up, on a pad out over the ring.`,
-      when: (r) => armed(r, "sonic") && r.only === "off" && !r.randomWeapons,
+      when: (r) => placed(r, "sonic"),
     },
     {
       arena: "downtown",
-      text: "The repair starts on the lift tower. The boost ramp on Union Square throws you onto it.",
-      when: (r) => power(r) && pads(r),
-      repairAt: [14, 15.2, -94],
+      text: "The plasma is on the lift tower. The boost ramp on Union Square throws you onto it.",
+      when: (r) => placed(r, "plasma") && pads(r),
+      weaponAt: { kind: "plasma", p: [14, 15.2, -94] },
     },
     { arena: "downtown", text: "No rails on the roofs. Two boost ramps jump Union Square, one each way.", when: pads },
     {
       arena: "plaza",
-      text: "The repair starts on the glowing canopy. The boost ramp south of the deck puts you on it.",
-      when: (r) => power(r) && pads(r),
-      repairAt: [85, 9.2, -58],
+      text: "The rockets are on the glowing canopy. The boost ramp south of the deck puts you up there. Then brake.",
+      when: (r) => placed(r, "rocket") && pads(r),
+      weaponAt: { kind: "rocket", p: [97, 9.2, -58] },
+    },
+    {
+      arena: "plaza",
+      text: "The repair starts in the middle of the deck. Everybody else knows that too.",
+      when: power,
+      repairAt: [0, 4.2, 29],
     },
     {
       arena: "roadkill",
-      text: "The repair starts on the billboard catwalk, beside the gap in the flyover. Bring wings.",
-      when: (r) => power(r) && wings(r),
-      repairAt: [18, 19.3, 56],
+      text: "The repair starts in the gap in the flyover. Jump the gap and it's yours.",
+      when: power,
+      repairAt: [0, 18.3, 39],
     },
     {
       arena: "dungeon",
-      text: "The repair starts on the high beam over the chasm. You'll have to fly.",
-      when: (r) => power(r) && wings(r),
-      repairAt: [-30, 13.2, 0],
+      text: "The repair starts in the gap in the broken bridge. Jump the gap and it's yours. Miss, and it's a long way down.",
+      when: power,
+      repairAt: [0, 7, 0],
     },
     { arena: "dungeon", text: "The gallery has no rails. Drop off it wherever somebody deserves it." },
     {
       arena: "hirise",
-      text: "The repair starts on the cradle in the middle of the hole. Drop in from the roof.",
+      text: "The repair starts on the cradle in the big hole. Roll off the roof's east edge, slowly, and you land on it.",
       when: power,
       repairAt: [14.5, 19.8, 0],
     },

@@ -1,5 +1,5 @@
 // Paid audio generation through fal (music and sound effects), every call logged to SPEND.md, with a hard stop at
-// the audio budget (rows whose purpose starts "audio:"; "trailer:" and "announcer:" rows have their own) and at the overall budget
+// the audio budget (rows whose purpose starts "audio:"; "trailer:", "announcer:" and "arenasound:" rows have their own) and at the overall budget
 // (keep TOTAL_BUDGET the same as tools/fal.ts's BUDGET).
 //   pnpm falaudio <jobs.json> [--only <substring>] [--dry]
 // jobs.json: [{ "out": "runs/gen/audio/x.mp3", "model": "elevenlabs/sound-effects/v3", "input": {...},
@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const SPEND = join(root, "SPEND.md");
 const TOTAL_BUDGET = 91;
-const BUDGETS: Record<string, number> = { audio: 8, trailer: 3.06, announcer: 10.8 };
+const BUDGETS: Record<string, number> = { audio: 8, trailer: 3.06, announcer: 10.8, arenasound: 1.5 };
 
 /** Price per call (flat), per second of output (per), per minute, rounded up (minute), or per 1000 characters (chars). */
 const PRICE: Record<string, { flat?: number; per?: number; minute?: number; chars?: number }> = {

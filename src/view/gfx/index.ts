@@ -31,7 +31,7 @@ export class SceneGfx {
 
   /** The arena is in the scene and its meshes in the culler: those within it are solid to the passes. `baked`: its light
    * map is the one without the key; `day`: which follows the hour (src/view/day). */
-  /** `cast`: meshes that only throw shade (src/view/trees.ts). */
+  /** `cast`: meshes that only throw shade (src/view/trees.ts); `userData.solid`: that are in the depth pass too. */
   setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean, day = false, cast: THREE.Mesh[] = []): void {
     this.screen.setLevel(GFX);
     this.screen.clear();
@@ -48,6 +48,7 @@ export class SceneGfx {
       });
     cull.leave();
     if (this.screen.on) for (const m of [mesh, ...dressing]) cull.join(m, this.screen.solid(m));
+    if (this.screen.on) for (const m of cast) if (m.userData.solid) this.screen.solid(m);
     this.shadows.setArena(arena, mesh, [...dressing, ...cast], GFX.shadows, baked, day);
   }
 

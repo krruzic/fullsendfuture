@@ -30,6 +30,8 @@ export const GAME_LOOK = {
   uGlassCap: { value: 1.5 },
 };
 let gameEnv: THREE.Texture | null = null;
+/** What a car reflects before the arena has been looked at (src/view/probes.ts). */
+export const gameEnvNow = (): THREE.Texture | null => gameEnv;
 
 type U = Record<string, THREE.IUniform>;
 
@@ -41,7 +43,7 @@ const ENV_READS = THREE.ShaderChunk.lights_fragment_maps.replace(
 );
 if (!ENV_READS.includes("uEnvDiff")) throw new Error("three.js changed lights_fragment_maps: src/view/carPaint.ts");
 /** The reflections, as bright as the car's place is. */
-const ENV_LIGHT = `${ENV_READS}
+export const ENV_LIGHT = `${ENV_READS}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envK = mix(1.0, clamp(0.45 + 1.4 * max(uLocal.r, max(uLocal.g, uLocal.b)), 0.45, 1.4), uEnvLocal);
           radiance *= envK;
@@ -53,7 +55,7 @@ const ENV_LIGHT = `${ENV_READS}
           iblIrradiance *= uEnvDiff;
         #endif`;
 /** The baked light where the car is, from where it comes. */
-const LOCAL_LIGHT = `#include <lights_fragment_end>
+export const LOCAL_LIGHT = `#include <lights_fragment_end>
         {
           // the baked light where the car is, from where it comes: form on the body, and the lamp in the clear coat
           vec3 wn = inverseTransformDirection(normal, viewMatrix);

@@ -76,3 +76,65 @@ OOB texturing changes what they show.
 - After the deploy: one combined look at master from all four perf merges; the 3400G is still in the owner's hands
   (rig paused: docs/perf.local.md.paused, git-ignored): measure the merged perf total when it is free.
 - Small open: the green blast ring on Plaza is cut off flat at the bottom (seen by perf B, predates its merge).
+
+## 2026-12-28 evening: saved for after everything else (owner: "save this until everything else is done")
+
+**Boundary wall lips.** Owner, with a picture of Dungeon's wall foot (a rocky curved skirt, about a car-height tall,
+rising steeply from the floor into the blue rune wall): "A lot of maps have like a curved lip on the edges of the
+boundaries, which I like, but I think it should be a gentler curve so you can actually use it to your advantage. Right
+now it just sends you crashing basically. […] Like, pull it out more and make it curve not so steeply."
+So: on every arena that has a curved skirt at the foot of its boundary walls, extend it further out onto the floor and
+make the curve gentler (a wider radius, a shallower start), so a car can ride up it and carve back down, or use it to
+turn, instead of being pitched over. Atomic's full bowl (docs/handoff/map3-atomic.md) is the reference for a bank that
+rides well; Tundra's river bank fix (0dd32a8) shows what a too-sharp foot does to a car (0.26 m nose clearance).
+Collision must match what is drawn; check props, pickups, spawns and lanes that sit at the wall foot; bots; bakes.
+
+Running when this was written: pickup rules (held weapons vanish, power-up timers, Dungeon repair route), Atomic ooze,
+ground material blending + ice tiling, Plaza lawn landmarks + kerbs. The 3400G rig stays paused until the owner says.
+
+## 2026-12-29: after the quiet-machine check of master (12e517e) reports
+
+Owner: start four art agents, "then deploy and push" (pre-approved; fix anything the check found that a player would
+notice first).
+1. **Melee out of bounds:** "vastly improve the OOB of Melee (I like what was done for Stadium, it looks awesome)".
+   Reference: docs/handoff/stadium2.md, runs/stadium2/high-day.jpg.
+2. **Tundra in bounds:** "vastly improve the inbounds look of Tundra, particularly the boundary walls: the new textures
+   with the orange stuff is okay but a bunch of it is nonsense still, and don't just do that: look at all the inbounds
+   stuff, just make it look better basically."
+3. **Road Kill concrete:** "make the overpass walls and pillars and stuff like that in Road Kill not look so tiled and
+   boring: like, no overpass wall is perfectly identical across the whole thing."
+4. **Atomic's centre column:** "fix the center column in Atomic: it just looks strangely textured and repetitively
+   tiled."
+Reference for all: "the walls of Dungeon are really good: they have the irregular markings and stuff that make it look
+real."
+Still saved for last after these: the boundary wall lips (gentler curve), the trailer re-cut for Plaza etc.
+
+## 2026-12-29: owner's conditions on the four art agents and the deploy
+
+"When they're done please verify the work, especially Tundra, and if there's any bad tiling or things that I'd say
+look bad, send it back to fix. And before deploy, reshoot the stage select stuff and website stuff."
+So, in order:
+1. As each of the four reports (Melee outside, Tundra inbounds, Road Kill concrete, Atomic column): LOOK at its
+   pictures myself at full size (not thumbnails), by day and night, with the owner's eye: repeated tiles, stretched or
+   nonsense surfaces, flat single colours, hard blobs, things that float, glow or look pasted on. Tundra hardest.
+   Anything like that goes back to the same agent with specifics. Repeat until clean.
+2. Then a re-shoot agent: every arena-select loop and poster (several arenas changed since they were last recorded:
+   Stadium, Tundra, Atomic, Melee, Road Kill, Dungeon, HIRISE, Plaza), and the landing page's clips, cards and share
+   image (Plaza planted, new exteriors, car lights, marks, spray, etc.).
+3. Then deploy and push.
+
+## 2026-12-29: venue map on the arena select (after the current deploy)
+
+Owner, with a picture of Rush 2049's battle stage select (a blue line-art map of the city with each arena's outline
+drawn on it as its icon): "Ours is much better, but one idea I like from it is how you can see the stages all laid out
+over the city. WITHOUT ruining our menu and UI design, is there any way we can get something similar? Like, just the
+vibes of it is neat: knowing all the stages exist in a shared world in the stage select screen." Agreed plan ("yes"):
+a quiet venue-map layer in the existing arena select: a stylised regional map in our colours, nine markers that are
+each arena's real top-down outline generated from its geometry, the selected one lit with a leader line to the card,
+RANDOM pulsing all nine; layout otherwise unchanged; drops out on phones if it crowds.
+Region: the owner wants a REAL region, not an invented name ("it would end up being corny"); not yet chosen: asked.
+Region chosen by the owner: **Calgary and the Rockies** ("Do it, Calgary is good"). Real geography only (the city's
+name, the Bow and Elbow rivers, the foothills, the Rockies to the west); no real landmarks, teams or company marks;
+made-up brands stay. Layout agreed: Downtown / Plaza / HIRISE in the core, Stadium just south, Road Kill on a highway
+interchange, Melee at an airfield on the edge of town, Atomic out on the prairie (fiction: Alberta has no nuclear
+plant), Tundra in the mountains to the west, Dungeon under the old town. The announcer may say "live from Calgary".

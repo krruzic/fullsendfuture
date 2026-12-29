@@ -7,6 +7,7 @@ import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import cfg from "../../data/textures.json" with { type: "json" };
 import shops from "../../data/shops.json" with { type: "json" };
 import { MATS, matOf, type Skin } from "./matNames.ts";
+import type { SeamRule } from "./seams.ts";
 import { TEX, keep } from "./assets.ts";
 import { twice } from "./limit.ts";
 import { ENV } from "./env/envTex.ts";
@@ -38,6 +39,9 @@ type Layer = {
   blend?: [string, number][];
   var?: number;
   atlas?: string;
+  /** Weathered by its place in the arena (arenaView.ts HAS_AGE, `age` below): 1 cast in bays and lifts, 2 smooth concrete,
+   * 3 brick. */
+  age?: number;
 };
 type MatMap = {
   top?: string;
@@ -107,6 +111,22 @@ type ArenaCfg = {
   /** The paving plan: tops (of `mats`, default floor / deck / struct / trim) inside rect [x0, z0, x1, z1] and between
    * heights y [y0, y1] (default the ground, -0.5..0.5) draw `layer`; later entries win. Up to 24. */
   zones?: { layer: string; rect: number[]; y?: number[]; mats?: string[] }[];
+  /** Where grounds meet without a kerb, and which lies over which (src/view/seams.ts). */
+  seams?: SeamRule;
+  /** How soft the edges of the patches (`blend`) on tops are, in the noise's own measure (default 0.07): for what is loose.
+   * Below 0: repairs in a built surface, cut square and sealed. */
+  patchSoft?: number;
+  /** A layer that is the whole sheet of the `seams`' natural ground, not a tile: metres along x and along z,
+   * and how far down the picture z = 0 lies (0..1: the river keeps clear of its wrap). */
+  sheet?: { layer: string; m: [number, number]; at: number };
+  /** Ice in the mass (arenaView.ts): the layer on its skin, the one seen inside it. */
+  mass?: [string, string];
+  /** Snow that knows where it lies (tools/tundra_ground.py): the layer, its map (public/textures), the ground it covers
+   * [x0, z0, w, d], how strong its slopes are, and what packed snow multiplies the layer's colour by. */
+  groundMap?: { layer: string; map: string; rect: [number, number, number, number]; relief: number; packed: number[] };
+  /** Where the layers with an `age` stand: decks [x0, z0, x1, z1, underside] that keep the rain off and the soot in, the
+   * lanes under them where traffic queues [x, z, reach], the joints across the first deck (x). */
+  age?: { decks: number[][]; lanes: number[][]; joints: number[] };
   /** This arena's own settings for shared layers (by name: tint, gain, vary, m ...), over data's shared.layers. */
   shared?: Record<string, Partial<Layer>>;
 };
@@ -155,6 +175,12 @@ export interface TexTable {
   zoneN: number;
   /** Per layer slot: paver / hex parameters (arenaView.ts uPave). */
   pave: THREE.Vector4[];
+  /** Per layer slot: Layer.age; and ArenaCfg.age. */
+  age: number[];
+  ageDecks: THREE.Vector4[];
+  ageY: THREE.Vector2;
+  ageLanes: THREE.Vector3[];
+  ageJoints: THREE.Vector4;
   /** Per layer slot: facade variants (0 none, n layers from this one, -1 the shopfront atlas). */
   vari: number[];
   /** Shopfront atlas cell (m wide, m tall), grid size, fronts; w 0 = none. */
@@ -185,6 +211,19 @@ export interface TexTable {
   edge: THREE.Vector3;
   /** Lying snow: layer (-1 none), drift height, ice-edge feather, rime. */
   snow: THREE.Vector4;
+  patchSoft: number;
+  mass: THREE.Vector2;
+  ground0: { layer: number; map: string; rect: THREE.Vector4; relief: number; packed: THREE.Vector3 } | null;
+  /** arenaView.ts uSeamK, uSeamL, uSeamO, uSeamT, uSeamX, uIceMap, uSeamE. */
+  seam: {
+    kind: number[];
+    layers: THREE.Vector3;
+    over: THREE.Vector4;
+    top: THREE.Vector4;
+    more: THREE.Vector4;
+    ice: THREE.Vector4;
+    edge: THREE.Vector4;
+  };
   /** Overgrowth: moss layer (-1 none), amount, puddles, streak strength. */
   grow: THREE.Vector4;
   /** Glow-material lens colour (linear rgb) and strength; 0 = the material's layer as before. */
@@ -250,6 +289,7 @@ export function texTable(name: string): TexTable {
   const pave = Array.from({ length: SLOTS }, () => new THREE.Vector4(1, 1, 0, 0.02));
   const blend = Array.from({ length: SLOTS }, () => new THREE.Vector4(-1, 0, -1, 0));
   const vari = new Array(SLOTS).fill(0);
+  const age = new Array(SLOTS).fill(0);
   const atlas = new THREE.Vector4(0, 0, 0, 0);
   const pbr = Array.from({ length: SLOTS }, () => new THREE.Vector4(0.8, 0, 2, 0.8));
   const fill = (i: number, l: Layer, n: string) => {
@@ -269,6 +309,7 @@ export function texTable(name: string): TexTable {
     else if (l.bomb === "hex") pave[i].set(l.hex?.[0] ?? 1.5, l.hex?.[1] ?? 1, l.hex?.[2] ?? 0, 0);
     if (l.blend) blend[i].set(idx(l.blend[0][0]), l.blend[0][1], idx(l.blend[1]?.[0]), l.blend[1]?.[1] ?? 0);
     vari[i] = l.atlas ? -1 : (l.var ?? 0);
+    age[i] = l.age ?? 0;
     if (l.atlas) atlas.set(l.m, l.h ?? l.m, Math.ceil(Math.sqrt(shops.shops.length)), shops.shops.length);
   };
   names.forEach((n, i) => fill(i, a.layers[n], n));
@@ -282,6 +323,17 @@ export function texTable(name: string): TexTable {
       (mats ?? []).reduce((m, k) => m | (1 << MATS.indexOf(k)), 0),
     );
   const z = a.mats.floor?.zone;
+  const sr = a.seams;
+  const kind = new Array(SLOTS).fill(0);
+  const known = (l: string) => {
+    const i = idx(l);
+    if (i < 0 || (l.startsWith("shared/") && i < SHARED)) throw new Error(`${name}: seams: layer ${l}?`);
+    return i;
+  };
+  const slotAt = (l: string) => (known(l) >= SHARED ? SHARED_SLOT + known(l) - SHARED : known(l));
+  sr?.under.forEach((l) => (kind[slotAt(l)] = 1));
+  sr?.over.forEach((l) => (kind[slotAt(l)] = 2));
+  if (sr?.top && !sr.litter) kind[slotAt(sr.top)] = 3;
   const foot = new THREE.Color(a.foot?.[0] ?? "#000000").convertSRGBToLinear();
   const wdust = new THREE.Color(a.wallWear?.[1] ?? "#000000").convertSRGBToLinear();
   const lamp = new THREE.Color(a.lamp?.[0] ?? "#000000").convertSRGBToLinear();
@@ -315,6 +367,11 @@ export function texTable(name: string): TexTable {
     bomb,
     pave,
     vari,
+    age,
+    ageDecks: [0, 1].map((i) => new THREE.Vector4(...(a.age?.decks[i]?.slice(0, 4) ?? [0, 0, -1, -1]))),
+    ageY: new THREE.Vector2(a.age?.decks[0]?.[4] ?? 0, a.age?.decks[1]?.[4] ?? 0),
+    ageLanes: [0, 1, 2, 3, 4, 5].map((i) => new THREE.Vector3(...(a.age?.lanes[i] ?? [0, 0, 0.001]))),
+    ageJoints: new THREE.Vector4(...(a.age?.joints ?? [1e4, 1e4, 1e4, 1e4])),
     atlas,
     ceil: idx(a.ceil),
     blocks: new THREE.Vector2(a.blocks?.[0] ?? 0, a.blocks?.[1] ?? 0),
@@ -355,6 +412,38 @@ export function texTable(name: string): TexTable {
     snow: new THREE.Vector4(a.snow ? idx(a.snow.layer) : -1, a.snow?.drift ?? 0, a.snow?.ice ?? 0, a.snow?.rime ?? 0),
     cap: band(a.cap?.layer, a.cap?.h, a.cap?.mats),
     edge: band(a.edge?.layer, a.edge?.w, a.edge?.mats),
+    patchSoft: a.patchSoft ?? 0.07,
+    mass: new THREE.Vector2(idx(a.mass?.[0]), idx(a.mass?.[1])),
+    ground0: a.groundMap
+      ? {
+          layer: known(a.groundMap.layer),
+          map: a.groundMap.map,
+          rect: new THREE.Vector4(
+            a.groundMap.rect[0],
+            a.groundMap.rect[1],
+            1 / a.groundMap.rect[2],
+            1 / a.groundMap.rect[3],
+          ),
+          relief: a.groundMap.relief,
+          packed: new THREE.Vector3(...a.groundMap.packed),
+        }
+      : null,
+    seam: {
+      kind,
+      layers: new THREE.Vector3(idx(sr?.natural), !sr || sr.crisp ? -1 : known(sr.over[0]), idx(sr?.top)),
+      over: new THREE.Vector4(...(sr?.o ?? [0, 0, 0, 1]).slice(0, 4)),
+      top: new THREE.Vector4(...(sr?.t ?? [0, 0, 0, 1]).slice(0, 4)),
+      more: new THREE.Vector4(sr?.o?.[4] ?? 0, sr?.t?.[4] ?? 0, sr?.built ?? 0, sr?.litter ?? 0),
+      edge: new THREE.Vector4(
+        sr?.edge?.joint ?? 0,
+        sr?.edge?.dirt ?? 0,
+        sr?.edge?.w ?? 0,
+        sr?.edge?.strip ? known(sr.edge.strip) : -1,
+      ),
+      ice: a.sheet
+        ? new THREE.Vector4(known(a.sheet.layer), 1 / a.sheet.m[0], 1 / a.sheet.m[1], a.sheet.at)
+        : new THREE.Vector4(-1, 1, 1, 0),
+    },
     grow: new THREE.Vector4(
       a.grow ? idx(a.grow.layer) : -1,
       a.grow?.amount ?? 0,
@@ -398,6 +487,8 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
       if (file.startsWith("pines") || file.startsWith("cards")) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       // (the shopfronts are read at a slant from the street)
       t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 16 : TEX.lite ? 4 : 16;
+      // (Tundra's relief is soft: sixteen reads a pixel of it across the whole floor bought nothing to be seen)
+      if (/^tundra_(nrm|ground|hall_nrm|roof_n)/.test(file)) t.anisotropy = 4;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
       t.needsUpdate = true;
@@ -487,6 +578,8 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   // one arena's textures at a time: the last arena's arrays (and the shops' atlases where this one has no shops,
   // and anything loaded for the other preset) leave the GPU before this one's arrive
   const mine = new Set([`${name}_alb.ktx2`, `${name}_nrm.ktx2`, "shared_alb.ktx2", "shared_nrm.ktx2", "ads.ktx2"]);
+  const gm = ARENAS[name]?.groundMap;
+  if (gm) mine.add(gm.map);
   if (usesShops(name)) (mine.add("shops.ktx2"), mine.add("shoprooms.ktx2"));
   else {
     SHOPS.tex.value = ROOMS.tex.value = null;
@@ -503,9 +596,12 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   // (the mountains on its horizon, Tundra's pines)
   const ridge = ridgeOf(name),
     pines = name === "tundra" ? "pines.ktx2" : null;
-  const cards = ["plaza", "hirise", "roadkill"].includes(name) ? "cards.ktx2" : null;
+  const cards = ["plaza", "hirise", "roadkill", "stadium", "melee"].includes(name) ? "cards.ktx2" : null;
   const green = name === "plaza" ? "green.ktx2" : null;
   for (const f of [ridge, pines, cards, green]) if (f) mine.add(f);
+  const hall = name === "tundra" ? ["tundra_hall_alb.ktx2", "tundra_hall_nrm.ktx2", "tundra_roof_n.ktx2"] : [];
+  for (const f of hall) mine.add(f);
+  HALL.on.value = 0;
   HORIZON.on.value = 0;
   dropKtx((file, key) => !mine.has(file) || key.endsWith(":m") !== TEX.lite);
   loadedArrays.clear();
@@ -521,6 +617,11 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
     cards ? load(gl, cards) : null,
     green ? load(gl, green) : null,
   ]);
+  const [ha, hn, hr] = await Promise.all(hall.map((f) => load(gl, f)));
+  HALL.alb.value = ha ?? null;
+  HALL.nrm.value = hn ?? null;
+  HALL.slope.value = hr ?? null;
+  HALL.on.value = ha ? 1 : 0;
   HORIZON.ridge.value = far;
   HORIZON.pines.value = trees;
   HORIZON.cards.value = stand;
@@ -536,6 +637,15 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   loadedArrays.set(name, a);
   return a;
 }
+
+/** The materials of Tundra's halls (tools/tundra_hall.py), once loaded. */
+export const HALL = {
+  alb: { value: null as THREE.Texture | null },
+  nrm: { value: null as THREE.Texture | null },
+  /** The roofs' snow: its slopes (tools/tundra_roof.py). */
+  slope: { value: null as THREE.Texture | null },
+  on: { value: 0 },
+};
 
 const waiting = new Map<string, ((a: ArenaArrays) => void)[]>();
 const loadedArrays = new Map<string, ArenaArrays>();

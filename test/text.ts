@@ -96,6 +96,11 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
       ok(t.text.length <= 112, `${t.text.length} characters: ${t.text}`);
       ok(!/undefined|NaN/.test(t.text), t.text);
       if (/repair starts/.test(t.text)) ok(t.repairAt, `where? ${t.text}`);
+      if (t.weaponAt) {
+        const { kind, p } = t.weaponAt;
+        const at = BATTLE_ARENAS[t.arena!].weapons.find((w) => w.kind === kind)!.p;
+        ok(Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < 1, `${t.arena}: the ${kind} is at ${at.join()} now`);
+      }
       if (!t.repairAt) continue;
       const A = BATTLE_ARENAS[t.arena!];
       eq(A.powers[0], "repair", `${t.arena}: the repair takes the first spot`);
@@ -135,8 +140,13 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
     has(desc("weapons", "ram"), Math.ceil(W.ram.killSpeed * MPH), "the ram's killing speed");
     has(desc("knockouts"), D.rules.assistTime, "knockouts");
     has(desc("pickupReturn"), D.arenaPickups.atomic.sonic.return, "Atomic's sonic");
+    for (const v of [D.arenaPickups.hirise.rocket, D.arenaPickups.hirise.plasma, D.arenaPickups.roadkill.plasma])
+      has(desc("pickupReturn"), v.return, "the flat one-shots");
+    for (const v of [D.arenaPickups.any.rocket, D.arenaPickups.any.plasma])
+      has(desc("pickupReturn"), v.return, "the one-shots");
     has(desc("powerups", "frenzy"), M.frenzy, "frenzy");
-    has(desc("powerups", "frenzy"), D.rules.powerupRespawn, "power-ups");
+    for (const P of [D.powerups.repair, D.powerups.shield, D.powerups.invis])
+      ok(desc("powerups").includes(`${P.backMin}-${P.backMax}`), "power-up times");
     has(desc("mode", "koth"), M.hillMove, "the hill moves");
     eq(M.hillPoint, 1, "a point a second on the hill");
     eq(M.juggHp, 4, "the Juggernaut: four times the health");

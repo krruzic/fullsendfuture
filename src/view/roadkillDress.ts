@@ -6,8 +6,11 @@
 //            game's own typeface; multiplied in (dst x paint), so it sits in the baked light
 //   stamps   painted ground detail from the arena's sheet C (tools/roadkill_tex.py): wind-blown dirt, gravel and
 //            weeds along the foot of every building and the perimeter wall, storm drains; drawn dst x 2 x stamp
+//   walls    stains, repairs, graffiti, posters and numbers on the overpasses and the walls (roadkillWalls.ts)
 //   signs    the PULSE station's signage (gasStation.ts)
 import * as THREE from "three";
+import RUBBER from "../../data/rubber.json" with { type: "json" };
+import { Paint, paintMesh } from "./paint.ts";
 import { dressing } from "./assets.ts";
 import { RAW } from "./caps.ts";
 import { loadImage } from "./images.ts";
@@ -16,10 +19,10 @@ import type { Arena } from "../sim/arena.ts";
 import type { Air, V3 } from "./env/kit.ts";
 import { makeGasStation } from "./gasStation.ts";
 import { makeRoadkillAir } from "./roadkillAir.ts";
+import { makeRoadkillWalls } from "./roadkillWalls.ts";
 
 const CELLS = 4;
-const GLYPHS = ["solid", "arrow", "hatch", ..."0123456789", "STOP", "FUEL", "SLOW"];
-const cellOf = (g: string) => GLYPHS.indexOf(g);
+const GLYPHS = ["arrow", ..."0123456789", "STOP", "FUEL", "SLOW"];
 
 function drawAtlas(cv: HTMLCanvasElement, font: string): void {
   const S = 256;
@@ -37,17 +40,7 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     g.rect(ox + 2, oy + 2, S - 4, S - 4);
     g.clip();
     g.translate(ox + S / 2, oy + S / 2);
-    if (name === "solid") g.fillRect(-124, -124, 248, 248);
-    else if (name === "hatch") {
-      for (let q = -8; q <= 8; q++) {
-        g.beginPath();
-        g.moveTo(q * 68 - 256, 128);
-        g.lineTo(q * 68 + 34 - 256, 128);
-        g.lineTo(q * 68 + 34, -128);
-        g.lineTo(q * 68, -128);
-        g.fill();
-      }
-    } else if (name === "arrow") {
+    if (name === "arrow") {
       g.beginPath();
       g.moveTo(0, -116);
       g.lineTo(64, -18);
@@ -153,18 +146,9 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   // (linear)
   const white = [1.0, 0.97, 0.88].map((v) => v * K),
     yellow = [1.15, 0.7, 0.04].map((v) => v * K);
-  const paint = new Quads();
+  const paint = new Paint(GLYPHS, CELLS);
   /** A flat mark: centre, size across (w) and along (l) its own heading (rad: 0 = +z, pi/2 = +x). */
-  const mark = (
-    x: number,
-    z: number,
-    w: number,
-    l: number,
-    yaw: number,
-    glyph: string,
-    col: number[],
-    rep?: [number, number],
-  ) => {
+  const mark = (x: number, z: number, w: number, l: number, yaw: number, glyph: string, col: number[], wear = 1) => {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     const r = [(-c * w) / 2, 0, (s * w) / 2],
@@ -177,12 +161,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
       [0, 0],
     ])
       if (!floorAt(x + r[0] * a + u[0] * b, z + r[2] * a + u[2] * b)) return false;
-    const i = cellOf(glyph),
-      m = 0.008,
-      d = 1 / CELLS - 2 * m;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = 1 - (Math.floor(i / CELLS) / CELLS + m + d);
-    paint.add([x, 0.025, z], r, u, [u0, v0, u0 + d, v0 + d], col, rep);
+    paint.add([x, 0.025, z], r, u, glyph, col, 1, wear);
     return true;
   };
   const number = (x: number, z: number, yaw: number, n: string, h: number, col: number[]) => {
@@ -237,8 +216,8 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   mark(-40, 25.5, 5.4, 2.6, 0, "FUEL", white);
   // the construction site: hazard hatching round the scaffold
   for (const s of [-1, 1]) {
-    mark(0, 39 + s * 11.6, 24.6, 0.8, 0, "hatch", yellow, [14, 1]);
-    mark(s * 11.9, 39, 0.8, 22.4, 0, "hatch", yellow, [1, 14]);
+    mark(0, 39 + s * 11.6, 24.6, 0.8, 0, "hatch", yellow);
+    mark(s * 11.9, 39, 0.8, 22.4, 0, "hatch", yellow);
   }
   // the alley between the NE warehouses
   mark(53, 26.6, 7.2, 0.4, 0, "solid", white);
@@ -277,11 +256,6 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     };
     const step = y !== null ? 3 : 1.25;
     const [on, off] = dash ?? [L, 0];
-    const i = cellOf("solid"),
-      m = 0.02,
-      d = 1 / CELLS - 2 * m;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = 1 - (Math.floor(i / CELLS) / CELLS + m + d);
     for (let t0 = 0; t0 < L - 0.01; t0 += on + off) {
       const t1 = Math.min(L, t0 + on);
       const n = Math.max(1, Math.ceil((t1 - t0) / step));
@@ -297,7 +271,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
           [ax + tx * (a + b) * 0.5, (ha + hb) / 2 + 0.03, az + tz * (a + b) * 0.5],
           [(-tz * w) / 2, 0, (tx * w) / 2],
           [tx * half, (hb - ha) / 2, tz * half],
-          [u0, v0, u0 + d, v0 + d],
+          n > 1 ? "open" : "solid",
           col,
         );
       }
@@ -329,13 +303,103 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
       line(sx * 10, sz * 116.5, sx * 56, sz * 116.5, 0.15, rW, null, [2.4, 3.6]);
     }
   for (const o of [-5.2, 5.2]) line(-56 + o, -9.6, -56 + o, -33.4, 0.2, rY, null);
+
+  // ── the yard: what its years as one have left on the open ground ──
+  /** A line on the ground, dropped piece by piece where something stands. */
+  const run = (x0: number, z0: number, x1: number, z1: number, w: number, col: number[], wear = 1, piece = 4) => {
+    const L = Math.hypot(x1 - x0, z1 - z0),
+      n = Math.max(1, Math.round(L / piece)),
+      yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      mark(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, w, L / n, yaw, "open", col, wear);
+    }
+  };
+  // (what is left of the markings before these: a third of the paint, most of that chipped)
+  const old = white.map((v) => 1 + (v - 1) * 0.24),
+    oldY = yellow.map((v) => 1 + (v - 1) * 0.26);
+  const tar = [0.4, 0.4, 0.42];
+  // the seams between the paver's lanes, sealed with tar, and a joint across them now and then
+  for (let k = -8; k <= 8; k++) {
+    const x = k * 14 + ((k * 37) % 5) * 0.4;
+    run(x, -121, x, 121, 0.055, tar, 0.35, 6);
+  }
+  for (const [x0, x1, z] of [
+    [-90, -20, 26.5],
+    [-28, 24, -52],
+    [12, 92, -44],
+    [-120, -60, -76],
+    [-20, 26, 81],
+    [60, 121, 98],
+    [20, 100, 9],
+  ])
+    run(x0, z, x1, z, 0.075, tar, 0.35, 5);
+  // the ring road's edges
+  for (const s of [-1, 1])
+    for (const r of [79.6, 90.4]) {
+      run(s * r, -r, s * r, r, 0.14, white, 1.25, 6);
+      run(-r, s * r, r, s * r, 0.14, white, 1.25, 6);
+    }
+  // two yard roads between the lots: broken centre lines, a stop line where they meet the ring
+  for (let t = -76; t <= 76; t += 7) {
+    mark(t, 18, 0.16, 3, HP, "solid", white, 1.15);
+    mark(-18, t, 0.16, 3, 0, "solid", white, 1.15);
+  }
+  for (const s of [-1, 1]) {
+    mark(s * 78.6, 18 + s * 1.9, 0.4, 3.5, 0, "solid", white);
+    mark(-18 - s * 1.9, s * 78.6, 3.5, 0.4, 0, "solid", white);
+  }
+  // trailer bays, numbered: south-east and west of the station
+  const bays = (x0: number, n: number, z0: number, z1: number, first: number) => {
+    const p = 3.9;
+    for (let i = 0; i <= n; i++) run(x0 + i * p, z0, x0 + i * p, z1, 0.15, white, 1, 7);
+    run(x0, z0, x0 + n * p, z0, 0.15, white, 1, p);
+    for (let i = 0; i < n; i++)
+      number(x0 + (i + 0.5) * p, z1 + (z1 > z0 ? 1.6 : -1.6), z1 > z0 ? Math.PI : 0, `${first + i}`, 1.7, white);
+  };
+  bays(50, 9, -78, -64, 31);
+  bays(-13, 6, 108, 95, 51);
+  // the container stacks' slots: 40 ft boxes end to end, their corners and rows
+  for (let r = 0; r < 5; r++)
+    for (let k = 0; k < 2; k++) {
+      const x = -89.5 + k * 13.4,
+        z = -18 - r * 3.5;
+      for (const s of [-1, 1]) {
+        mark(x, z + s * 1.3, 0.1, 12.3, HP, "solid", yellow, 1.1);
+        mark(x + s * 6.1, z, 0.1, 2.6, 0, "solid", yellow, 1.1);
+      }
+      if (!k) number(x - 7.4, z, HP, `${r + 1}`, 1.5, yellow);
+    }
+  // no standing before the depot's containers
+  mark(56, -14.5, 17, 3.2, 0, "hatch", yellow, 1.1);
+  // under all that, the lot as it was laid out before: bays askew to today's, a road that has moved, arrows for it
+  const slant = (x0: number, z0: number, n: number, dx: number, yaw: number, col: number[]) => {
+    for (let i = 0; i < n; i++) mark(x0 + i * dx, z0, 0.15, 5.4, yaw, "solid", col, 1.5);
+  };
+  slant(-74, 24, 14, 3.1, 0.6, old);
+  slant(16, 24, 5, 3.1, 0.6, old);
+  slant(-8, -60, 9, 3.1, -0.6, old);
+  slant(48, -96, 13, 3.1, 0.6, old);
+  slant(-96, -84, 10, 3.1, -0.6, old);
+  for (const s of [-1, 1]) {
+    run(s * 73.5, -58, s * 73.5, 74, 0.2, oldY, 1.5, 6);
+    run(-70, s * 74.2, 70, s * 74.2, 0.2, oldY, 1.5, 6);
+  }
+  for (const [x, z, yaw] of [
+    [-66, -8, 0],
+    [70, -52, 0],
+    [30, -92, HP],
+    [-6, 24, -HP],
+    [18, 6, Math.PI],
+    [-70, 88, HP],
+  ])
+    mark(x, z, 1.7, 5.5, yaw, "arrow", old, 1.5);
+  // the lines cars really drive (tools/rubberlines.ts: the CPU drivers' own), in their rubber
+  RUBBER.roadkill.forEach((l, i) => paint.rubber(l, 0.03, 0.55 + 0.4 * ((i * 0.618) % 1)));
   const fogU = { fogDensity: { value: fogDensity } };
   const vsh = `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW; void main(){
     vUv = uv; vC = color; vW = position.xz;
     vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-  const NOISE = `${RAW}float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }`;
   const blend = {
     transparent: true,
     depthWrite: false,
@@ -347,27 +411,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   } as const;
-  const pm = new THREE.Mesh(
-    paint.geometry(),
-    new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas }, ...fogU },
-      vertexShader: vsh,
-      fragmentShader: `uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW;
-      ${NOISE}
-      void main(){ float a = texture2D(map, vUv).a;
-        // worn: traffic has scrubbed patches of it away, cracks and flakes eat the rest
-        float patchy = smoothstep(0.3, 0.62, vn(vW * 0.55) * 0.6 + vn(vW * 2.3) * 0.4);
-        float flake = 1.0 - 0.3 * step(0.72, h(floor(vW * 38.0))) - 0.18 * vn(vW * 9.0);
-        float crack = smoothstep(0.02, 0.07, abs(vn(vW * 1.3 + 7.0) - 0.5));
-        a *= (0.72 + 0.28 * patchy) * flake * (0.3 + 0.7 * crack) * exp(-fogDensity * vD);
-        gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, clamp(a, 0.0, 1.0)), 1.0); }`,
-      ...blend,
-      blendDst: THREE.ZeroFactor,
-    }),
-  );
-  pm.renderOrder = 2;
-  pm.matrixAutoUpdate = false;
-  root.add(pm);
+  root.add(paintMesh(paint, atlas, fogDensity));
 
   // ── stamps ──
   const stamps = new Quads();
@@ -502,5 +546,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     !!q?.has("fxlite") ||
     (typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
   root.add(makeRoadkillAir(arena, air, lite));
+  // what the years and the neighbours have done to the overpasses
+  root.add(makeRoadkillWalls(fogDensity, lite));
   return root;
 }

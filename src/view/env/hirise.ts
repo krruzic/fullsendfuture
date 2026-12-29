@@ -30,7 +30,7 @@ import {
   type V3,
 } from "./kit.ts";
 import { as } from "./envTex.ts";
-import { wall } from "./facadeTex.ts";
+import { bayW, crown, crownH, facadeOf, storeyH, wall, type Crown, type Wall } from "./facadeTex.ts";
 import { skyline } from "./towers.ts";
 import { barRoof } from "./rooftop.ts";
 import { cards } from "./ranges.ts";
@@ -754,6 +754,18 @@ export function hirise(c: EnvCtx): Surround {
   });
   for (let x = -tw / 2 + 4; x < tw / 2; x += 9) bits(b, T.x + x, t0, T.z - td / 2 - 1.6, 0, 2);
   b.box(T.x, t0, T.z, tw, tH, td, 0, lin("#566472"), { fac: [Win.OfficeHi, 21], faces: "xXzZ", sub: 30 });
+  {
+    // (over its plant floor another tenant's front, a hair proud; pale transoms every six storeys)
+    const st = HI.officeStorey,
+      from = t0 + (Math.floor(tH / st / 1.6) + 1) * st;
+    b.box(T.x, from, T.z, tw + 0.2, t0 + tH - from, td + 0.2, 0, [0.98, 0.98, 1], {
+      fac: [wall("granite"), 23],
+      faces: "xXzZ",
+      sub: 30,
+    });
+    for (let y = t0 + 6 * st; y < from - 3 * st; y += 6 * st)
+      b.box(T.x, y - 0.3, T.z, tw + 0.8, 0.6, td + 0.8, 0, as("steel", lin("#a4aab4")), { sub: 60 });
+  }
   for (let x = -tw / 2; x <= tw / 2 + 0.01; x += HI.officeBay * 4)
     for (const sg of [-1, 1])
       b.box(T.x + x, t0, T.z + sg * (td / 2 + 0.3), 0.22, tH, 0.6, 0, as("steel", lin("#8a909a")));
@@ -803,6 +815,26 @@ export function hirise(c: EnvCtx): Surround {
     fac: [Surf.Brick, 2],
   });
   b.box(F.x, f0, F.z, F.w, fH, F.d, 0, brick, { fac: [Win.FlatsHi, 2], faces: "xXzZ", sub: 30 });
+  // (it was one sheet of the same window: a pale middle standing proud of the brick, the top storeys painted, stone
+  // courses every few floors; all on the same grid, so the balconies and rooms stay where they are)
+  {
+    const pale = lin("#c4b8a6");
+    let other = 40;
+    while (facadeOf(Win.FlatsHi, other, pale)?.k !== wall("council")) other++;
+    const mid = 8 * HI.flatBay,
+      up = 5 * HI.flatStorey;
+    b.box(F.x, f0, F.z, F.w + 0.5, fH - up, mid, 0, pale, { fac: [Win.FlatsHi, other], faces: "xX", sub: 30 });
+    for (const sg of [-1, 1])
+      b.box(F.x, f0, F.z + (sg * mid) / 2, F.w + 1, fH - up + 0.5, 0.5, 0, mul(pale, 1.1), { sub: 60 });
+    b.box(F.x, f0 + fH - 2 * HI.flatStorey, F.z, F.w + 0.24, 2 * HI.flatStorey, F.d + 0.24, 0, mul(pale, 0.8), {
+      fac: [Win.FlatsHi, 2],
+      faces: "xXzZ",
+      sub: 30,
+    });
+    for (const k of [4, 9, 14, 19, 24])
+      if (k * HI.flatStorey < fH - 6)
+        b.box(F.x, f0 + k * HI.flatStorey - 0.2, F.z, F.w + 0.9, 0.42, F.d + 0.6, 0, mul(pale, 1.1), { sub: 60 });
+  }
   b.box(F.x, f0 + fH - 0.2, F.z, F.w + 1.2, 1.1, F.d + 1.2, 0, mul(brick, 1.2), { faces: "xXzZ" });
   roofscape(
     F.x - F.w / 2 - 0.6,
@@ -867,14 +899,23 @@ export function hirise(c: EnvCtx): Surround {
   // ── buildings ──
   const PAL = ["#7a6a5e", "#5e6672", "#857868", "#565c68", "#6e625a", "#8a8478"];
   let signK = 0;
+  // (one after another: neighbours are never of a kind)
+  const OFFICES: Wall[] = ["granite", "cassette", "ribbon", "curtain", "deco", "eggcrate", "bronze"],
+    HOMES: Wall[] = ["balcony", "terracotta", "council", "loft", "sash"];
+  const CROWNS: Crown[] = ["louvre", "finial", "parapet", "cornice"];
+  let kind = 0;
   /** A tower on a lot: shops at the street, a precast podium with a roof, a shaft with piers at the room lines,
    * maybe a setback and a lit crown, plant on the roof; a sign toward the decks on some. */
   const tower = (x: number, z: number, w0: number, d0: number, h: number, seed: number, near: boolean) => {
     const col = mul(lin(PAL[seed % 6]), 1.8);
-    const style = seed % 3 === 0 ? Win.FlatsHi : Win.OfficeHi;
-    const office = style === Win.OfficeHi;
-    const bay = office ? HI.officeBay * 4 : HI.flatBay;
-    const st = office ? HI.officeStorey : HI.flatStorey;
+    const office = seed % 3 !== 0,
+      n = kind++;
+    const face = office ? OFFICES[n % OFFICES.length] : HOMES[n % HOMES.length],
+      style = wall(face);
+    const bay = Math.max(1, Math.round((office ? 6 : 3.6) / bayW(face))) * bayW(face);
+    const st = storeyH(face);
+    const most = Math.max(...col);
+    const paint = col.map((v) => (v / most) ** 0.35 * (0.8 + 0.2 * ((n * 0.618) % 1))) as V3;
     const w = Math.round(w0 / bay) * bay,
       d = Math.round(d0 / bay) * bay;
     const Q = rng(seed * 13 + 1);
@@ -890,7 +931,18 @@ export function hirise(c: EnvCtx): Surround {
     const cut = Q() < 0.6 ? Math.floor((h * (0.6 + Q() * 0.25)) / st) * st : 0;
     const full = Math.floor((h - SHOP_H - st) / st) * st;
     const h1 = cut || full;
-    b.box(x, pod, z, w, h1, d, 0, col, { fac: [style, seed], faces: "xXzZ", sub: 40 });
+    b.box(x, pod, z, w, h1, d, 0, paint, { fac: [style, seed], faces: "xXzZ", sub: 40 });
+    // storeys told apart: a ledge every few of them, a plant storey behind louvres half way up the tall ones
+    const every = [5, 9, 7, 12][n % 4];
+    if (Math.hypot(x, z) < 420)
+      for (let y = every * st; y < h1 - 2 * st; y += every * st)
+        b.box(x, pod + y - 0.25, z, w + 1.2, 0.5, d + 1.2, 0, mul(col, 1.2), { sub: 60 });
+    if (office && h1 > 60)
+      b.box(x, pod + Math.floor(h1 / st / 2 + 1) * st, z, w + 0.3, st, d + 0.3, 0, lin("#4a4e56"), {
+        fac: [Surf.Louvre, seed],
+        faces: "xXzZ",
+        sub: 60,
+      });
     const pier = mul(col, 1.25);
     if (Math.hypot(x, z) < (lite ? 150 : 270)) {
       for (let u = -w / 2; u <= w / 2 + 0.01; u += bay * (office ? 1 : 2))
@@ -912,7 +964,11 @@ export function hirise(c: EnvCtx): Surround {
       if (near)
         roofscape(x - rw / 2, z - rd / 2, x + rw / 2, z + rd / 2, roof - 0.9, seed + 2, mul(col, 1.1), { bare: true });
       else flat(x - rw / 2, z - rd / 2, x + rw / 2, z + rd / 2, roof, mul(col, 0.4));
-      b.box(x, roof - 0.8, z, w2, h2 + 0.8, d2, 0, mul(col, 0.95), { fac: [style, seed + 1], faces: "xXzZ", sub: 40 });
+      b.box(x, roof - 0.8, z, w2, h2 + 0.8, d2, 0, mul(paint, 0.95), {
+        fac: [style, seed + 1],
+        faces: "xXzZ",
+        sub: 40,
+      });
       b.box(x, roof + h2 - 0.3, z, w2 + 1, 1, d2 + 1, 0, mul(col, 1.15), { faces: "xXzZ" });
       roof += h2 + 0.7;
       rw = w2 + 1;
@@ -922,6 +978,33 @@ export function hirise(c: EnvCtx): Surround {
         const cc = mul(lin(["#9ac4ff", "#ffd890", "#7affd8"][seed % 3]), 0.9);
         b.box(x, roof, z, w2 - 4, 2.4, d2 - 4, 0, cc, { emit: true, faces: "xXzZ", fac: [Surf.Skylight, seed] });
         b.box(x, roof + 2.4, z, w2 - 3.4, 0.4, d2 - 3.4, 0, lin("#2a2a32"));
+      }
+    }
+    // how it ends: a band of its own kind under a coping; every third steps in twice more to a mast
+    {
+      const cr = CROWNS[(n + (office ? 0 : 3)) % 4],
+        ch = crownH(cr);
+      b.box(x, roof - 0.3, z, rw - 0.8, ch, rd - 0.8, 0, paint, { fac: [crown(cr), seed + 7], faces: "xXzZ", sub: 60 });
+      b.box(x, roof + ch - 0.4, z, rw, 0.5, rd, 0, mul(col, 1.2), { sub: 60 });
+      roof += ch + 0.1;
+      if (n % 3 === 1) {
+        for (const [k, sh] of [
+          [0.66, 2],
+          [0.4, 2],
+        ]) {
+          b.box(x, roof - 0.2, z, rw * k, st * sh, rd * k, 0, paint, {
+            fac: [style, seed + 3],
+            faces: "xXzZ",
+            sub: 60,
+          });
+          roof += st * sh - 0.2;
+          b.box(x, roof, z, rw * k + 1, 0.5, rd * k + 1, 0, mul(col, 1.2), { sub: 60 });
+          roof += 0.5;
+        }
+        rw = rw * 0.4 + 1;
+        rd = rd * 0.4 + 1;
+        b.bar([x, roof, z], [x, roof + 14, z], 0.25, lin("#3a3a3e"), true);
+        lights.push({ p0: [x, roof + 14.3, z], col: [4, 0.15, 0.05], size: 1, blink: 0.45, duty: 0.45, phase: Q() });
       }
     }
     // a sign toward the car park: letters on a frame along the roof edge, or a blade down a corner
@@ -1474,6 +1557,7 @@ export function hirise(c: EnvCtx): Surround {
 
   plan.rects!.sort((p, q) => Math.hypot(p[0] + p[2], p[1] + p[3]) - Math.hypot(q[0] + q[2], q[1] + q[3]));
   const mat = envMaterial(c.air, c.time);
+  mat.uniforms.facVary.value = 1;
   const hxo = HX + 0.5,
     hzo = HZ + 0.5,
     GR = 760;

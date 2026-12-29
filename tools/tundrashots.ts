@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 const RB = await captureUrl();
 const tag = process.argv[2] ?? "now";
 const only = process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3].split(",") : null;
+const hour = process.argv.find((a) => a.startsWith("--hour="))?.slice(7);
 const mobile = process.argv.includes("--mobile");
 const camArg = process.argv
   .find((a) => a.startsWith("--cam="))
@@ -42,6 +43,37 @@ export const CAMS: Cam[] = [
   { name: "72-wallClose", p: [-22, 2.6, 66], at: [-42, 4.5, 88] },
   { name: "73-boothUp", p: [-34, 5, -22], at: [-16, 7.4, -36], fov: 50 },
   { name: "69-fieldSE", p: [24, 2.6, -34], at: [90, 0, -60] },
+  // tundra2: the walls from across the arena and close up, the jump, bridges, floor
+  { name: "80-northFar", p: [-20, 4, -20], at: [-20, 7, 88] },
+  { name: "81-southFar", p: [-60, 4, 30], at: [-60, 7, -88] },
+  { name: "82-eastFar", p: [40, 4, -30], at: [120, 6, -40] },
+  { name: "83-westFar", p: [-50, 4, 0], at: [-120, 6, -6] },
+  { name: "84-northClose", p: [-20, 2.8, 70], at: [-52, 5, 88] },
+  { name: "85-northEast", p: [30, 2.8, 70], at: [66, 5, 88] },
+  { name: "86-southClose", p: [-60, 2.8, -68], at: [-92, 5, -88] },
+  { name: "87-southEast", p: [66, 2.8, -66], at: [100, 5, -88] },
+  { name: "88-westClose", p: [-104, 2.8, 14], at: [-120, 5, -16] },
+  { name: "89-eastClose", p: [104, 2.8, -4], at: [120, 5, -34] },
+  { name: "90-cornerSW", p: [-92, 3, -60], at: [-120, 5, -88] },
+  { name: "91-tower", p: [-44, 3, -62], at: [-4, 7, -78] },
+  { name: "92-towerE", p: [40, 3, -58], at: [6, 7, -78] },
+  { name: "93-inrun", p: [-34, 3, -20], at: [0, 3, -44] },
+  { name: "94-hill", p: [-36, 3, 56], at: [0, 3, 44] },
+  { name: "95-floor", p: [-40, 2.8, 40], at: [-100, 0, 20] },
+  { name: "96-floorS", p: [-20, 2.8, -52], at: [-90, 0, -44] },
+  { name: "97-rig", p: [54, 3, 56], at: [80, 6, 74] },
+  { name: "98-bridgeW", p: [-60, 3, 34], at: [-60, 1, 0] },
+  { name: "arch-river", p: [52, -0.2, 3], at: [28, 3, -1], fov: 62 },
+  { name: "arch-close", p: [41, 0.6, 6], at: [30, 3.4, 14], fov: 62 },
+  { name: "arch-top", p: [30, 10, 30], at: [30, 6, 0], fov: 62 },
+  // tundra3: the sheds' roofs
+  { name: "roof-northFar", p: [-30, 5, -50], at: [-10, 14, 100], fov: 60 },
+  { name: "roof-southFar", p: [20, 5, 50], at: [10, 14, -100], fov: 60 },
+  { name: "roof-northLane", p: [-2, 3.4, 58], at: [-70, 13, 96] },
+  { name: "roof-southLane", p: [-16, 3.4, -58], at: [-84, 13, -96] },
+  { name: "roof-eave", p: [14, 4.5, 76], at: [2, 13.5, 92], fov: 55 },
+  { name: "roof-air", p: [-60, 30, 30], at: [10, 14, 104], fov: 60 },
+  { name: "99-horn", p: [90, 3, 30], at: [118, 4, 64] },
 ];
 
 const browser = await launchBrowser({
@@ -64,7 +96,7 @@ await page.route("**/@vite/client", async (route) => {
   );
   await route.fulfill({ response: res, body });
 });
-await page.goto(`${RB}/?players=1&arena=tundra${mobile ? "&quality=mobile" : ""}`);
+await page.goto(`${RB}/?players=1&arena=tundra${mobile ? "&quality=mobile" : ""}${hour ? `&hour=${hour}` : ""}`);
 await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
   timeout: 90000,
 });
@@ -88,7 +120,7 @@ for (const c of cams) {
 }
 if (split) {
   // the 4-player frame: CPU drivers from a fixed seed, 8 s in
-  await page.goto(`${RB}/?players=4&arena=tundra&seed=7&watch`);
+  await page.goto(`${RB}/?players=4&arena=tundra&seed=7&watch${hour ? `&hour=${hour}` : ""}`);
   await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
     timeout: 90000,
   });

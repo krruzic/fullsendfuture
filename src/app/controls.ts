@@ -11,6 +11,7 @@ import { ACTIONS, type Action } from "./actions.ts";
 import { PAD_BINDINGS } from "./padBindings.ts";
 import { drivingOnly, GcPads, PadTriggers, PROFILES, pull, SwitchPads } from "./pads.ts";
 import { Pairing } from "./pairing.ts";
+import { Rumble } from "./rumble.ts";
 import { TOUCH_HANDLE, TouchControls } from "./touch.ts";
 
 export { ACTIONS, type Action };
@@ -106,6 +107,9 @@ export class Controls {
   readonly pairing: Pairing;
   /** The touchscreen's controls (null on machines without one). */
   readonly touch = TouchControls.make();
+  /** The browser's gamepads at the last poll. */
+  private raw: readonly (Gamepad | null)[] = [];
+  readonly rumble = new Rumble({ gamepads: () => this.raw, gc: this.gc, pro: this.pro, touch: this.touch });
   private touchSeen = -Infinity;
   private dropLatch = [false, false, false, false];
   private upLatch = [false, false, false, false];
@@ -123,7 +127,7 @@ export class Controls {
       keyboards: KEYBOARDS,
       providers: [this.gc, this.pro, ...(this.touch ? [this.touch.pad] : [])],
       profiles: PROFILES,
-      gamepads: () => this.triggers.gamepads(navigator.getGamepads?.() ?? [], this.now),
+      gamepads: () => this.triggers.gamepads((this.raw = navigator.getGamepads?.() ?? []), this.now),
       remaps: { load: loadRemaps, save: saveRemaps },
       joinActions: ["ok", "pause", "gas"],
     });

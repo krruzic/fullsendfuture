@@ -42,14 +42,14 @@ export class PauseGate {
   }
 }
 
-export type PauseRow = "resume" | "restart" | "cars" | "arena" | "options" | "howto" | "quit";
+export type PauseRow = "resume" | "photo" | "restart" | "cars" | "arena" | "options" | "howto" | "quit";
 
 /** The pause menu's rows. Online the battle goes on for everyone else, so nothing that would end it for the room
  * but QUIT (which leaves the room, or ends it for the host: src/ui/online.ts). */
 export function pauseRows(online: boolean): PauseRow[] {
   return online
-    ? ["resume", "options", "howto", "quit"]
-    : ["resume", "restart", "cars", "arena", "options", "howto", "quit"];
+    ? ["resume", "photo", "options", "howto", "quit"]
+    : ["resume", "photo", "restart", "cars", "arena", "options", "howto", "quit"];
 }
 
 /** Rows that end the match ask twice ("REALLY QUIT?"). */

@@ -1,11 +1,11 @@
 // Atomic's paint (inside the play space, flush on the floor and the yard wall; nothing collides or is baked): the
 // hazard band where the shaft's steel apron meets the concrete, keep-clear hatching and arrows at the ramp feet and
 // before the kickers, a numbered ring under each pylon pad, keep-clear rings round the cooling towers and the tank
-// farms, trefoils by the coolant spills, lettered spawn bays at the bowl's foot, the bowl's ride lines, stencils and wear.
+// farms, trefoils by the ooze, lettered spawn bays at the bowl's foot, the bowl's ride lines, stencils and wear.
 // One canvas atlas drawn with the game's own typeface (Big Shoulders Display), blended as dst x (1 + paint) so it
 // sits in the baked light, worn through by noise.
-import { RAW } from "./caps.ts";
 import * as THREE from "three";
+import { Paint, paintMesh } from "./paint.ts";
 import { GLOW } from "./glow.ts";
 import { dressing } from "./assets.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -18,14 +18,20 @@ import {
   ATOMIC_SUMPS,
   ATOMIC_TOWER_R,
 } from "../sim/arenas/battle.ts";
+import { ATOMIC_CORE } from "../sim/arenas/atomicCore.ts";
 import type { World } from "../sim/world.ts";
+import { makeCoreWear } from "./coreWear.ts";
+import { makeDeckWear } from "./deckWear.ts";
+import { DAY_U } from "./day/relight.ts";
 import { layerIndex, whenArenaArrays } from "./arenaTextures.ts";
 
 const CELLS = 6;
 const WORDS = ["PAD", "CORE", "KEEP CLEAR", "DANGER", "REACTOR 4", "COOLANT", "SECTOR", "PUMP", "SUMP"];
-const SHAPES = ["solid", "hatch", "arrow", "trefoil", "chev", "stain", "drip", "scuff", "skid"];
-const GLYPHS = [...SHAPES, ..."1234", ..."ABCDEFGH", ...WORDS];
-const cellOf = (g: string) => GLYPHS.indexOf(g);
+const PLATES = ["LEVEL", "HATCH", "MAX 40 T", "NO HOT WORK", "LOOP"];
+/** What inspectors have brushed on by hand. */
+const BRUSHED = ["OK 14/3/47 R.K.", "CRACK? SEE LOG", "STUDS 6-2-49", "RE-WELD 11/48"];
+const SHAPES = ["arrow", "trefoil", "chev", "stain", "drip", "scuff"];
+const GLYPHS = [...SHAPES, ..."1234", ..."ABCDEFGH", ...WORDS, ...PLATES, ...BRUSHED];
 /** A word's width over its height as painted (the cell holds it stretched to fill). */
 const aspect = (w: string) => 0.52 * w.length + 0.1;
 
@@ -47,35 +53,33 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     g.translate(ox + S / 2, oy + S / 2);
     const k = S / 256;
     g.scale(k, k);
-    if (name === "solid") g.fillRect(-124, -124, 248, 248);
-    else if (name === "hatch") {
-      for (let q = -8; q <= 8; q++) {
-        g.beginPath();
-        g.moveTo(q * 124 - 256, 128);
-        g.lineTo(q * 124 + 62 - 256, 128);
-        g.lineTo(q * 124 + 62, -128);
-        g.lineTo(q * 124, -128);
-        g.fill();
-      }
-    } else if (name === "stain") {
-      // a seeped puddle: soft lobes round the middle, runs toward the edges
+    if (name === "stain") {
+      // a seeped puddle: one ragged pool, darkest where it stood last, with the line it dried back from round it
       let sd = 7;
       const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      for (let b = 0; b < 46; b++) {
-        const a = rnd() * Math.PI * 2,
-          d = 60 + rnd() * 34,
-          r = 16 + rnd() * 26;
-        const gr = g.createRadialGradient(Math.cos(a) * d, Math.sin(a) * d, 0, Math.cos(a) * d, Math.sin(a) * d, r);
-        gr.addColorStop(0, "rgba(255,255,255,0.55)");
-        gr.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = gr;
-        g.fillRect(-128, -128, 256, 256);
+      const wob = [2, 3, 5, 9, 14].map((n) => [n, rnd() * 6.28, (rnd() * 0.6 + 0.4) / n]);
+      const pool = (r: number) => {
+        g.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const a = (i / 120) * Math.PI * 2;
+          const q = r * (1 + 0.42 * wob.reduce((s, [n, p, k]) => s + k * Math.sin(a * n + p), 0));
+          g.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+        }
+        g.closePath();
+      };
+      for (const [r, k] of [
+        [92, 0.3],
+        [80, 0.25],
+        [58, 0.35],
+      ]) {
+        pool(r);
+        g.fillStyle = `rgba(255,255,255,${k})`;
+        g.fill();
       }
-      const gr = g.createRadialGradient(0, 0, 40, 0, 0, 100);
-      gr.addColorStop(0, "rgba(255,255,255,0.9)");
-      gr.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = gr;
-      g.fillRect(-128, -128, 256, 256);
+      pool(92);
+      g.lineWidth = 2.5;
+      g.strokeStyle = "rgba(255,255,255,0.5)";
+      g.stroke();
       g.fillStyle = "#fff";
     } else if (name === "drip") {
       // runs down a wall from a line along the top: many thin streaks of different lengths, a soft band where they start
@@ -107,24 +111,18 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
       g.fillRect(-128, -128, 256, 256);
       g.globalCompositeOperation = "source-over";
       g.fillStyle = "#fff";
-    } else if (name === "scuff" || name === "skid") {
-      // rubber: scuff = short smears along a wall where cars rub it; skid = two tyre tracks running the cell's height
-      let sd = name === "scuff" ? 5 : 23;
+    } else if (name === "scuff") {
+      // rubber: short smears along a wall where cars rub it
+      let sd = 5;
       const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      const n = name === "scuff" ? 22 : 2;
-      for (let b = 0; b < n; b++) {
+      for (let b = 0; b < 22; b++) {
         g.save();
-        if (name === "scuff") {
-          g.translate(-90 + rnd() * 180, -90 + rnd() * 180);
-          g.rotate((rnd() - 0.5) * 0.25);
-          g.scale(30 + rnd() * 50, 3 + rnd() * 7);
-        } else {
-          g.translate(b ? 62 : -62, 0);
-          g.scale(26, 122);
-        }
+        g.translate(-90 + rnd() * 180, -90 + rnd() * 180);
+        g.rotate((rnd() - 0.5) * 0.25);
+        g.scale(30 + rnd() * 50, 3 + rnd() * 7);
         const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-        gr.addColorStop(0, `rgba(255,255,255,${name === "scuff" ? 0.35 + rnd() * 0.5 : 0.8})`);
-        gr.addColorStop(name === "scuff" ? 0.5 : 0.8, "rgba(255,255,255,0.45)");
+        gr.addColorStop(0, `rgba(255,255,255,${0.35 + rnd() * 0.5})`);
+        gr.addColorStop(0.5, "rgba(255,255,255,0.45)");
         gr.addColorStop(1, "rgba(255,255,255,0)");
         g.fillStyle = gr;
         g.fillRect(-1, -1, 2, 2);
@@ -169,6 +167,22 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     } else if (name.length === 1) {
       g.font = `900 250px ${font}`;
       g.fillText(name, 0, 12);
+    } else if (BRUSHED.includes(name)) {
+      // brushed on by hand: thin letters, none quite level or the size of the last, in two lines
+      const cut = name.lastIndexOf(" ");
+      [name.slice(0, cut), name.slice(cut + 1)].forEach((line, k) => {
+        g.font = `500 100px ${font}`;
+        const adv = 216 / line.length;
+        [...line].forEach((ch, n) => {
+          const j = Math.sin(n * 12.9 + k * 7.7 + i) * 0.5;
+          g.save();
+          g.translate(-108 + adv * (n + 0.5), (k ? 58 : -52) + j * 14 - n * 0.7);
+          g.rotate(j * 0.16);
+          g.scale(Math.min(1.1, adv / 40), 1 + j * 0.16);
+          g.fillText(ch, 0, 4);
+          g.restore();
+        });
+      });
     } else {
       // a word fills its cell (painted on a quad of the word's own shape)
       g.font = `900 100px ${font}`;
@@ -178,65 +192,6 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     }
     g.restore();
   });
-}
-
-/** Quads: centre c, half-right r, half-up u (world vectors), a glyph, a colour, wear 0..1. */
-class Quads {
-  pos: number[] = [];
-  uv: number[] = [];
-  col: number[] = [];
-  add(c: number[], r: number[], u: number[], glyph: string, col: THREE.Color, wear = 1): void {
-    const i = cellOf(glyph);
-    const m = 0.008;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = Math.floor(i / CELLS) / CELLS + m,
-      d = 1 / CELLS - 2 * m;
-    for (const [s, t] of [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 0],
-      [1, 1],
-      [0, 1],
-    ]) {
-      const fs = s * 2 - 1,
-        ft = t * 2 - 1;
-      this.pos.push(c[0] + r[0] * fs + u[0] * ft, c[1] + r[1] * fs + u[1] * ft, c[2] + r[2] * fs + u[2] * ft);
-      this.uv.push(u0 + d * s, 1 - (v0 + d * (1 - t)));
-      this.col.push(col.r, col.g, col.b, wear);
-    }
-  }
-  /** A glyph over a curved patch: f(u, v) in 0..1 (u right, v up), nu x nv cells. */
-  patch(
-    f: (u: number, v: number) => number[],
-    nu: number,
-    nv: number,
-    glyph: string,
-    col: THREE.Color,
-    wear = 1,
-  ): void {
-    const i = cellOf(glyph);
-    const m = 0.008;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = Math.floor(i / CELLS) / CELLS + m,
-      d = 1 / CELLS - 2 * m;
-    for (let a = 0; a < nu; a++)
-      for (let b = 0; b < nv; b++)
-        for (const [x, y] of [
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 0],
-          [1, 1],
-          [0, 1],
-        ]) {
-          const s = (a + x) / nu,
-            t = (b + y) / nv;
-          this.pos.push(...f(s, t));
-          this.uv.push(u0 + d * s, 1 - (v0 + d * (1 - t)));
-          this.col.push(col.r, col.g, col.b, wear);
-        }
-  }
 }
 
 const RAD = Math.PI / 180;
@@ -267,7 +222,7 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
   // (over a black backing or the steel apron)
   const bright = yellow.clone().multiplyScalar(1.9);
   const Y = 0.03;
-  const q = new Quads();
+  const q = new Paint(GLYPHS, CELLS);
   // arena polar: angle a (degrees) from +z toward +x, like the layout
   const dir = (a: number): [number, number] => [Math.sin(a * RAD), Math.cos(a * RAD)];
   /** A floor quad at polar (r, a): half sizes along the tangent (hw) and the radius (hr); its "up" points outward
@@ -284,14 +239,15 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
   ) => {
     const [dx, dz] = dir(a);
     const s = flip ? -1 : 1;
-    q.add([dx * r, Y, dz * r], [-dz * hw * s, 0, dx * hw * s], [dx * hr * s, 0, dz * hr * s], glyph, col, wear);
+    q.add([dx * r, Y, dz * r], [-dz * hw * s, 0, dx * hw * s], [dx * hr * s, 0, dz * hr * s], glyph, col, 1, wear);
   };
   /** A floor quad at (x, z) turned so its "up" points along heading h (degrees, the layout's). */
   const at = (x: number, z: number, h: number, hw: number, hl: number, glyph: string, col: THREE.Color, wear = 1) => {
     const [dx, dz] = dir(h);
-    q.add([x, Y, z], [-dz * hw, 0, dx * hw], [dx * hl, 0, dz * hl], glyph, col, wear);
+    q.add([x, Y, z], [-dz * hw, 0, dx * hw], [dx * hl, 0, dz * hl], glyph, col, 1, wear);
   };
   const ring = (cx: number, cz: number, r: number, w: number, glyph: string, col: THREE.Color, n: number, gap = 0) => {
+    if (glyph === "solid") glyph = "open";
     for (let i = 0; i < n; i++) {
       if (gap && i % gap === gap - 1) continue;
       const a = ((i + 0.5) / n) * 360;
@@ -310,7 +266,7 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       const u = (k * 2 - 7) * half;
       const c = [dx * r + dz * u, Y, dz * r - dx * u],
         t = [-dz * half, 0, dx * half];
-      q.add(c, t, [dx * 0.85, 0, dz * 0.85], "hatch", bright, 0.6);
+      q.add(c, t, [dx * 0.85, 0, dz * 0.85], "hatch", bright, 1, 0.6);
     }
   // the boost ramps over the core: chevrons on their run-up
   for (const a of ATOMIC_JUMPS.angles) for (const r of [51, 55.5]) floor(r, a, 2.2, 1.6, "chev", white, 1, true);
@@ -349,11 +305,8 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
     ring(dx * ATOMIC_TOWER_R, dz * ATOMIC_TOWER_R, 13.4, 0.5, "hatch", yellow, 64);
     floor(ATOMIC_TOWER_R - 15.8, a, 0.8 * aspect("KEEP CLEAR"), 0.8, "KEEP CLEAR", yellow);
   }
-  // tank farms (135 / 315): the spill's wet, green-stained halo on the concrete, a bay line round the tanks,
-  // COOLANT and DANGER at the spill
+  // tank farms (135 / 315): a bay line round the tanks, COOLANT and DANGER at the ooze (src/view/ooze.ts)
   for (const a of [135, 315]) {
-    floor(78, a, 11.5, 11.5, "stain", new THREE.Color(0.6, 1.25, 0.7), 0);
-    floor(78, a + 2, 9.5, 9.5, "stain", new THREE.Color(0.62, 0.7, 0.6), 0, true);
     for (let k = -4; k <= 4; k++) floor(86.6, a + k * 3.3, 2.2, 0.14, "solid", yellow);
     floor(88.4, a, 0.75 * aspect("COOLANT"), 0.75, "COOLANT", yellow);
     for (const s of [-1, 1]) {
@@ -388,8 +341,16 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       q.add([wx, 3.0, wz], [rx * 0.62 * aspect("PUMP"), 0, rz * 0.62 * aspect("PUMP")], [0, 0.62, 0], "PUMP", white, 1);
       q.add([nx, 3.0, nz], [rx * 0.55, 0, rz * 0.55], [0, 0.85, 0], String(i + 1), white, 1);
     }
-    const [tx, tz] = loc(0.15, P.r);
-    at(tx, tz, a, 1.15, P.hd + 7, "skid", new THREE.Color(0.5, 0.5, 0.5), 0);
+    for (const [o, k] of [
+      [0.15, 0.9],
+      [-0.4, 0.6],
+      [0.8, 0.45],
+    ])
+      q.rubber(
+        [-1, -0.5, 0, 0.5, 1].flatMap((t) => loc(o + t * t * o, P.r + t * (P.hd + 14))),
+        Y,
+        k,
+      );
     floor(75.2, a, 0.9 * aspect("PUMP"), 0.9, "PUMP", yellow, 1, true);
     floor(72.6, a, 0.85, 1.25, String(i + 1), yellow, 1, true);
   });
@@ -437,13 +398,17 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       (u, v) => bank(a - da * (u * 2 - 1), up + hh * (v * 2 - 1)),
       Math.ceil(hw / 1.6),
       Math.ceil(hh / 0.5),
+      hw,
+      hh,
       glyph,
       col,
+      1,
       wear,
     );
   };
   /** A line round the bowl `w` wide at `up`, n dashes of `fill` of their pitch. */
   const lane = (up: number, w: number, n: number, fill: number, glyph: string, col: THREE.Color, wear = 1) => {
+    if (glyph === "solid" && fill === 1) glyph = "open";
     for (let i = 0; i < n; i++) {
       const pitch = 360 / n;
       bankQ((i + 0.5) * pitch, up, ((pitch * fill) / 2) * RAD * 116, w / 2, glyph, col, wear);
@@ -493,44 +458,175 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       bankQ(a, 2 + rnd() * rnd() * 14, 3 + rnd() * 5, 0.35 + rnd() * 0.4, "scuff", rubber, 0);
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(q.pos, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(q.uv, 2));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(q.col, 4));
-  const m = new THREE.Mesh(
-    geo,
-    new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
-      vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW;
-      void main(){ vUv = uv; vC = color; vW = position;
-      vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD;
-      varying vec3 vW;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-      void main(){ float a = texture2D(map, vUv).a;
-        // worn: tyre-scrubbed patches in world space, flakes at the texel scale
-        vec2 w = vW.xz + vW.y * 1.7;
-        float scrub = smoothstep(0.35, 0.75, n(w * 0.35) * 0.65 + n(w * 1.9) * 0.35);
-        float wear = 1.0 - vC.a * (0.18 + 0.5 * scrub + 0.3 * step(0.72, h(floor(w * 14.0))));
-        a *= wear * exp(-fogDensity * vD);
-        gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }`,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.DstColorFactor,
-      blendDst: THREE.ZeroFactor,
-      blendEquation: THREE.AddEquation,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    }),
-  );
-  m.renderOrder = 2;
-  m.frustumCulled = false;
-  root.add(m);
+  // the reactor vessel (src/sim/arenas/atomicCore.ts): stencils, what inspectors brushed on, and the runs under what leaks.
+  // It is a pale coat, about three times as bright as the floor
+  {
+    const C = ATOMIC_CORE;
+    const pale = 1 / 0.36;
+    const ink = lin("#1a1c1e", pale),
+      red = lin("#8e2014", pale),
+      amber = lin("#e8b41c", pale),
+      chalk = lin("#f4f2e6", pale),
+      rust = new THREE.Color(0.46, 0.27, 0.15),
+      wet = new THREE.Color(0.36, 0.4, 0.36),
+      lime = new THREE.Color(1.55, 1.6, 1.45);
+    /** On the vessel at angle a, height y; half sizes; r: the radius of what it is on. */
+    const side = (a: number, y: number, hw: number, hh: number, glyph: string, col: THREE.Color, wear = 1, r = 5.04) =>
+      q.patch(
+        (s, t) => {
+          const w = a * RAD + ((s * 2 - 1) * hw) / r;
+          return [Math.sin(w) * (r + 0.02), y + (t * 2 - 1) * hh, Math.cos(w) * (r + 0.02)];
+        },
+        Math.max(1, Math.ceil(Math.abs(hw) / 0.35)),
+        1,
+        Math.abs(hw),
+        hh,
+        glyph,
+        col,
+        1,
+        wear,
+      );
+    const word = (a: number, y: number, h: number, w: string, col: THREE.Color, r = 5.04) =>
+      side(a, y, (h / 2) * (w.length > 1 ? aspect(w) : 0.62), h / 2, w, col, 0.8, r);
+    const level = (a: number, y: number, n: string, r = 5.04) => {
+      word(a, y, 0.62, "LEVEL", ink, r);
+      word(a + 14, y, 0.8, n, ink, r);
+    };
+    // (names where the bridges leave them in sight: between the four of them)
+    // (and between the ribs)
+    word(130, 3.2, 0.95, "REACTOR 4", ink);
+    word(283, 3.2, 0.7, "REACTOR 4", ink);
+    level(17, 0.2, "1", 5.0);
+    level(198, 0.2, "1", 5.0);
+    level(212, -2.7, "2");
+    level(103, -2.7, "2");
+    level(160, -10.6, "3", 5.3);
+    level(330, -10.6, "3", 5.3);
+    for (const a of [92, 272]) {
+      side(a, 0.2, 0.62, 0.62, "solid", amber, 0.8, 5.0);
+      side(a, 0.2, 0.5, 0.5, "trefoil", ink, 0.6, 5.02);
+    }
+    word(C.hatch.a - 21, 0.95, 0.34, "HATCH", red, 5.0);
+    word(C.hatch.a - 21, 0.5, 0.42, "B", red, 5.0);
+    word(130, 2.4, 0.3, "NO HOT WORK", red);
+    word(283, 2.55, 0.28, "NO HOT WORK", red);
+    for (const [a, l] of [
+      [15.5, "A"],
+      [195.5, "C"],
+    ] as const) {
+      word(a, 3.5, 0.4, "LOOP", ink);
+      word(a + 7.8, 3.5, 0.5, l, ink);
+    }
+    [
+      [148, 3.85, 0, 0.32],
+      [237, -0.9, 1, 0.38],
+      [90, 2.5, 2, 0.36],
+      [324, -3.5, 3, 0.42],
+      [272, 3.85, 2, 0.26],
+      [188, -3.5, 1, 0.36],
+      [62, 0.7, 0, 0.36],
+    ].forEach(([a, y, k, h]) => side(a, y, h * 1.5, h, BRUSHED[k], k % 2 ? red : chalk, 0.5));
+    // runs: [angle, where they start, how long, half width, what]
+    const runs: [number, number, number, number, THREE.Color, number?][] = [
+      [C.hatch.a, C.hatch.y - 1.2, 1.7, 0.7, rust],
+      [C.hatch.a - 9, C.hatch.y - 0.7, 2.4, 0.22, wet],
+      [C.handhole.a, C.handhole.y - 0.6, 2.2, 0.34, rust],
+      [343, 2.4, 3.6, 0.4, wet],
+      [162, 2.35, 2.9, 0.34, wet],
+      [58, 5.5, 2.3, 0.5, rust],
+      [147, 5.5, 3.4, 0.7, rust],
+      [199, 5.5, 1.3, 0.8, rust],
+      [262, 4.4, 2.6, 0.4, wet],
+      [322, 5.5, 2.0, 0.6, rust],
+      [96, 1.4, 3.4, 0.6, rust],
+      [178, 1.4, 1.6, 0.9, rust],
+      [272, 1.4, 4.2, 0.45, rust],
+      [20, 1.4, 2.0, 0.5, lime],
+      [212, -8.0, 7.5, 1.1, rust, 5.3],
+      [140, -8.0, 9.5, 0.9, lime, 5.3],
+      [60, -8.0, 5.0, 1.3, rust, 5.3],
+      [310, -8.0, 8.0, 1.2, lime, 5.3],
+      [262, -8.0, 10, 0.8, wet, 5.3],
+    ];
+    // (every other one the other way round)
+    runs.forEach(([a, y, long, hw, col, r], i) => side(a, y - long / 2, i % 2 ? -hw : hw, long / 2, "drip", col, 0, r));
+    for (const [a, y, r] of C.ports) side(a, y - 0.95, 0.3, 0.6, "drip", a % 4 ? rust : wet, 0, r);
+
+    // the bridges' girders and the platform's edge: load plates, and rust run down from the joints in their kerbs; the
+    // shaft's wall under the rim the same
+    let sd = 977;
+    const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const flat = (
+      c: V3,
+      along: [number, number],
+      hw: number,
+      hh: number,
+      glyph: string,
+      col: THREE.Color,
+      wear: number,
+    ) => q.add(c, [along[0] * hw, 0, along[1] * hw], [0, hh, 0], glyph, col, 1, wear);
+    const pale2 = lin("#d8d6c8", 1 / 0.2);
+    for (const a of [0, 90, 180, 270])
+      for (const s of [-1, 1]) {
+        const [dx, dz] = dir(a);
+        const on = (z: number, y: number): V3 => [dx * z + dz * s * 5.02, y, dz * z - dx * s * 5.02];
+        // (left to right for whoever looks at that side)
+        const way: [number, number] = [-dx * s, -dz * s];
+        flat(on(a % 180 ? 24.5 : 17.5, 9.42), way, 0.3 * aspect("MAX 40 T"), 0.3, "MAX 40 T", pale2, 0.8);
+        for (let k = 0; k < 7; k++) {
+          const hh = 0.22 + rnd() * 0.36;
+          flat(on(11.5 + rnd() * 19.5, 9.96 - hh), way, 0.25 + rnd() * 0.9, hh, "drip", rnd() < 0.7 ? rust : wet, 0);
+        }
+      }
+    for (let i = 0; i < 8; i++) {
+      const [dx, dz] = dir(i * 45);
+      for (let k = 0; k < 5; k++) {
+        const u = (rnd() - 0.5) * 16,
+          hh = 0.5 + rnd() * 0.85,
+          r = 21.97;
+        flat(
+          [dx * r + dz * u, -0.24 - hh, dz * r - dx * u],
+          [-dz, dx],
+          0.4 + rnd() * 1.3,
+          hh,
+          "drip",
+          rnd() < 0.65 ? rust : lime,
+          0,
+        );
+      }
+      for (let k = 0; k < 3; k++) {
+        const u = (rnd() - 0.5) * 15,
+          hh = 1.2 + rnd() * 1.6,
+          r = 21.8;
+        flat(
+          [dx * r + dz * u, -2.5 - hh, dz * r - dx * u],
+          [-dz, dx],
+          0.6 + rnd() * 1.6,
+          hh,
+          "drip",
+          rnd() < 0.5 ? rust : wet,
+          0,
+        );
+      }
+    }
+    // the platform's deck: where cars cross it and turn on it, what they have dripped
+    for (const [line, k] of [
+      [[-0.8, -30, -1.6, -12, -4.4, 0, -1.4, 13, -0.6, 30], 0.9],
+      [[1.6, 30, 2.4, 14, 5, 2, 13, -1.6, 29, -1.2], 0.75],
+      [[-30, 1.4, -13, 2.2, -4, 5, 1.8, 13, 2.2, 29], 0.6],
+      [[-29, -2, -12, -2.4, 0, -5.2, 12, -2.6, 30, 0.8], 0.8],
+    ] as [number[], number][])
+      q.rubber(line, 10.03, k);
+    for (const [x, z, h] of [
+      [-6.2, 4.4, 1.5],
+      [5.4, -5.8, 1.1],
+      [1.2, 6.9, 0.8],
+      [-3.8, -6.6, 1.3],
+    ])
+      q.add([x, 10.028, z], [h, 0, 0.2 * h], [-0.2 * h, 0, h * 0.8], "stain", new THREE.Color(0.42, 0.42, 0.42), 1, 0);
+  }
+  root.add(paintMesh(q, atlas, fogDensity));
+  root.add(makeCoreWear(fogDensity), makeDeckWear(fogDensity));
 
   // the coolant at the bottom of the shaft: the arena's own coolant layer, two samples drifting across each other,
   // glowing up through the vapour (added over the baked pool: it reads from the rim 42 m above)
@@ -538,9 +634,10 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
   // what a driver steers by)
   {
     const pos: number[] = [],
-      col: number[] = [];
+      col: number[] = [],
+      day: number[] = [];
     const strip = (p: V3[], c: number[]) => {
-      for (const k of [0, 1, 2, 0, 2, 3]) (pos.push(...p[k]), col.push(...c));
+      for (const k of [0, 1, 2, 0, 2, 3]) (pos.push(...p[k]), col.push(...c), day.push(1));
     };
     const edge = [3.4, 0.3, 0.05],
       lip = [0.3, 1.9, 1.15];
@@ -559,15 +656,37 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
         lip,
       );
     }
+    // the reactor's inspection ports, brighter at the middle, and its bulkhead lamps (out by day)
+    const C = ATOMIC_CORE;
+    const on = (a: number, r: number, y: number, u: number, v: number): V3 => {
+      const [dx, dz] = dir(a);
+      return [dx * r + dz * u, y + v, dz * r - dx * u];
+    };
+    const lens = (p: V3[], c: number[][], by: number) =>
+      p.forEach((v, i) => (pos.push(...v), col.push(...c[i].map((x) => x / GLOW.foot)), day.push(by)));
+    const core = [0.1, 1, 0.28].map((x) => x * GLOW.port),
+      rim = [0.01, 0.3, 0.08].map((x) => x * GLOW.port);
+    for (const [a, y, r] of C.ports)
+      for (let i = 0; i < 14; i++) {
+        const [s, t] = [i, i + 1].map((k) => (k / 14) * Math.PI * 2);
+        const at = (w: number) => on(a, r + 0.07, y, Math.cos(w) * 0.3, Math.sin(w) * 0.3);
+        lens([on(a, r + 0.07, y, 0.06, 0.05), at(s), at(t)], [core, rim, rim], GLOW.portDay);
+      }
+    const warm = [1, 0.62, 0.26].map((x) => x * GLOW.spark * 2.6);
+    for (const [a, y] of C.lamps) {
+      const c = [0, 1, 2, 3].map((k) => on(a, 5.28, y - 0.03, k === 1 || k === 2 ? 0.2 : -0.2, k > 1 ? 0.06 : -0.06));
+      lens([c[0], c[1], c[2], c[0], c[2], c[3]], Array(6).fill(warm), 0);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("aCol", new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute("aDay", new THREE.Float32BufferAttribute(day, 1));
     const lines = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        uniforms: { fogDensity: { value: fogDensity }, k: { value: GLOW.foot } },
-        vertexShader: `attribute vec3 aCol; varying vec3 vC; varying float vD;
-        void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+        uniforms: { fogDensity: { value: fogDensity }, k: { value: GLOW.foot }, dyLamp: DAY_U.dyLamp },
+        vertexShader: `attribute vec3 aCol; attribute float aDay; uniform vec4 dyLamp; varying vec3 vC; varying float vD;
+        void main(){ vC = aCol * mix(aDay, 1.0, dyLamp.x); vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
         fragmentShader: `uniform float fogDensity; uniform float k; varying vec3 vC; varying float vD;
         void main(){ gl_FragColor = vec4(vC * k * exp(-0.6 * fogDensity * max(vD - 8.0, 0.0)), 1.0); }`,
         side: THREE.DoubleSide,
@@ -614,7 +733,7 @@ export function makeAtomicDress(fogDensity: number, lite = false): { root: THREE
       uniforms: {
         time,
         fogDensity: { value: fogDensity },
-        uCol: { value: lin("#30f0c8", (lite ? 0.26 : 0.14) * 1.4 * GLOW.cone) },
+        uCol: { value: lin("#48f0c4", (lite ? 0.26 : 0.14) * 1.4 * GLOW.cone) },
       },
       vertexShader: `varying vec3 vW; varying vec3 vN; varying vec2 vUv;
       void main(){ vW = position; vN = normal; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,

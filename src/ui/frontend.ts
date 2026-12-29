@@ -38,6 +38,7 @@ import {
   BRIGHTNESS,
   SAVE_KEY,
   loadSave,
+  shakeLevel,
   touchOpts,
   writeSave,
   type Save,
@@ -53,6 +54,7 @@ import { LoadingScreen, MatchScreen, PauseScreen, ResultsScreen } from "./screen
 import { RecordsScreen } from "./screens/records.ts";
 import { OnlineScreen } from "./screens/online.ts";
 import { Online } from "./online.ts";
+import { Scenes } from "./scenes.ts";
 import { TagSession } from "./tags.ts";
 import { settled } from "../view/limit.ts";
 
@@ -111,6 +113,8 @@ export class FrontEnd {
   readonly tags: TagSession;
   /** Who destroyed whom in the battle on (the results). */
   readonly kills = new KillLog();
+  /** The broadcast over the battle: the opening, the replay, the winner (src/ui/scenes.ts). */
+  readonly scenes: Scenes;
   /** Online play: rooms, the mirrored menus, the lockstep battle (src/ui/online.ts). */
   readonly online: Online;
   private nav = new MenuNavigator<Action>({ ...NAV, confirm: [...NAV.confirm], back: [...NAV.back] });
@@ -210,6 +214,7 @@ export class FrontEnd {
       s.el.classList.add("screen");
       (name === "pause" ? this.stage0 : this.stage).insertBefore(s.el, name === "pause" ? null : this.bug.el);
     }
+    this.scenes = new Scenes(this);
     this.online = new Online(this);
     bindSound(game.sound);
     this.applySettings();
@@ -260,7 +265,7 @@ export class FrontEnd {
     this.booted = true;
   }
 
-  /** The next battle is one to watch: four CPU cars, a view each (the setup's WATCH row, `?watch`). */
+  /** The next battle is one to watch: four CPU cars, a view each (`?watch`, or the setup's WATCH row: `?watchmenu`). */
   watching = false;
   /** What the URL asked of it (`?watch&arena=plaza&seed=7&kills=5...`). */
   watchUrl: URLSearchParams | null = null;
@@ -635,6 +640,8 @@ export class FrontEnd {
       nav.confirm = nav.back = nav.start = false;
       for (const e of each) e.dx = e.dy = 0;
     }
+    if ((this.overlay || this.current !== "match") && !this.input.session)
+      for (const d of this.input.deviceList()) if (d.state.pressed.ok) this.game.controls.rumble.play(d.handle, "tick");
     this.online.frame(dt, nav);
     if (this.overlay) this.screens[this.overlay].update(dt, nav);
     else this.screens[this.current].update(dt, nav);
@@ -676,6 +683,8 @@ export class FrontEnd {
     this.game.setQuality(s.quality, s);
     this.game.renderer.setBrightness(s.brightness * BRIGHTNESS.stops);
     this.game.fps.level = s.fps;
+    this.game.feel.motion = shakeLevel(s);
+    this.game.controls.rumble.level = s.rumble;
     const t = this.game.controls.touch;
     if (t) {
       t.opts = touchOpts(s);
@@ -685,7 +694,7 @@ export class FrontEnd {
         this.persist();
       };
     }
-    setLevels({ master: s.master, sfx: s.sfx, music: s.music, voice: s.voice });
+    setLevels({ master: s.master, sfx: s.sfx, music: s.music, ambience: s.ambience, voice: s.voice });
     this.game.setAnnouncer(s.commentary, s.subtitles);
   }
 

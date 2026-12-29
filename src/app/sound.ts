@@ -2,7 +2,9 @@
 // continuous sounds per car (synth engine in an AudioWorklet, tyre squeal, wall scrape), per view (wind, the wing
 // glide) and per missile in flight, all pooled and updated every frame without allocating; music per screen with
 // bar-accurate loops, ducking under big moments and the results sting; the UI sound API the menus call.
-// Mix: buses sfx (engines under it) / music / ui -> mix -> a brickwall limiter -> speakers. Split screen: one
+// Each sound also goes into the space its source is in (audio/space.ts); what the arena itself sounds like is
+// audio/ambience.ts, on its own bus.
+// Mix: buses sfx (engines under it) / ambience / music / ui -> mix -> a brickwall limiter -> speakers. Split screen: one
 // listener per view; a sound plays once, at its loudest view's level, panned by where it lands on the screen
 // (each view's slice), muffled off screen; a player's own sounds never drop below a floor.
 import {
@@ -20,6 +22,9 @@ import type { EngineProfile } from "./audio/engineDsp.ts";
 import { engineRpm } from "./audio/rpm.ts";
 import { isManual, revs } from "../sim/gearbox.ts";
 import { pageAudio } from "./audio/page.ts";
+import { Ambience, nightness } from "./audio/ambience.ts";
+import type { CrowdCall } from "./audio/crowd.ts";
+import { ARENAS, Spaces, spaceAt } from "./audio/space.ts";
 import workletUrl from "./audio/engine.worklet.ts?worker&url";
 import AUDIO from "../../data/audio.json" with { type: "json" };
 import MUSIC from "../../data/music.json" with { type: "json" };
@@ -77,12 +82,16 @@ function hasView(h: Hearing, id: number): boolean {
 const HOOK: Record<string, [string, number, number]> = {
   rocketout: ["blowoff", 0.6, 0.7],
   ramhit: ["clank", 1, 0.75],
+  sizzle: ["blowoff", 0.5, 1.75],
   grenadeRoll: ["gbounce", 0.35, 1.4],
 };
 
 const POWER_SOUND: Record<string, string> = { repair: "repair", shield: "shieldon", invis: "cloak" };
 const MINOR: PlaceOpts = { minor: true, foreign: 0.3 };
 const MAXC = 4;
+/** A place in the mix, and the bus of the space it is in. */
+type Spot = Place & { room: string };
+const ROOMS = ["roomA", "roomB"];
 
 /** A looping sample (or noise) through gain -> low-pass -> pan, kept running and steered every frame. */
 class Loop {
@@ -172,12 +181,17 @@ export class Sound {
     },
     buses: {
       mix: { level: 1, trim: MIX.mix },
-      // (the two beds only step back under the announcer: Sound.under; the effects' own ducks and levels are theirs)
+      // (the three beds only step back under the announcer: Sound.under; the effects' own ducks and levels are theirs)
       sfxBed: { parent: "mix", level: 1 },
       musicBed: { parent: "mix", level: 1 },
       voice: { parent: "mix", level: MIX.defaults.voice, trim: MIX.voice },
       sfx: { parent: "sfxBed", level: MIX.defaults.sfx },
       engines: { parent: "sfx", level: 1, trim: MIX.engines },
+      // (one-shots by the space they are in: dry into the effects, and into its reverb: wire())
+      roomA: { parent: "sfx", level: 1 },
+      roomB: { parent: "sfx", level: 1 },
+      ambienceBed: { parent: "mix", level: 1 },
+      ambience: { parent: "ambienceBed", level: MIX.defaults.ambience, trim: MIX.ambience },
       ui: { parent: "mix", level: MIX.defaults.ui, trim: MIX.ui },
       music: { parent: "musicBed", level: MIX.defaults.music, trim: MIX.music },
     },
@@ -194,6 +208,11 @@ export class Sound {
   private wind: Loop[] = [];
   private flyers: Loop[] = [];
   private noise: AudioBuffer | null = null;
+  private spaces: Spaces | null = null;
+  private ambience: Ambience | null = null;
+  private arena = "";
+  /** Each car's (then each rocket's) way into the two spaces. */
+  private sends: { gain: [GainNode, GainNode]; room: number }[] = [];
   private params: AudioParam[][] = [];
   private cars: CarState[] = [];
   private cmds: Command[] = [];
@@ -255,6 +274,12 @@ export class Sound {
     const tc = on ? 0.05 : 0.2;
     this.audio.bus("musicBed").gain.setTargetAtTime(on ? MIX.underMusic : 1, ctx.currentTime, tc);
     this.audio.bus("sfxBed").gain.setTargetAtTime(on ? MIX.underSfx : 1, ctx.currentTime, tc);
+    this.audio.bus("ambienceBed").gain.setTargetAtTime(on ? MIX.underAmbience : 1, ctx.currentTime, tc);
+  }
+
+  /** The Stadium's crowd reacts (kills, the hoop and the win it sees for itself: audio/crowd.ts). `k`: how big, 0..1. */
+  crowd(what: CrowdCall, k = 1, at?: { x: number; y: number; z: number }): void {
+    if (this.matchWorld) this.ambience?.crowd?.call(what, k, this.matchWorld.time, at);
   }
 
   // ── Match ──
@@ -262,6 +287,8 @@ export class Sound {
   /** A new world: engine profiles per car, the arena's battle track. */
   startMatch(world: World, arena: string): void {
     this.matchWorld = world;
+    this.arena = arena;
+    this.spaces?.set(arena);
     this.battleTrack = ARENA_TRACK[arena] ?? "battle1";
     this.won = false;
     this.armed.clear();
@@ -313,6 +340,10 @@ export class Sound {
     post.connect(this.meterNode);
     const sfx = this.audio.bus("sfx");
     const eng = this.audio.bus("engines");
+    this.spaces = new Spaces(ctx, sfx);
+    ROOMS.forEach((r, i) => this.audio.bus(r).connect(this.spaces!.input[i]));
+    this.spaces.set(this.arena);
+    this.ambience = new Ambience(ctx, this.audio.bus("ambience"));
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0, b = 0; i < d.length; i++) d[i] = b = b * 0.6 + (Math.random() * 2 - 1) * 0.4;
@@ -326,6 +357,22 @@ export class Sound {
       this.scrape[i].start(this.audio.bank.pick("scrape")!);
       this.wind[i].start(this.noise);
       this.flyers[i].start(this.audio.bank.pick("rocketfly")!);
+    }
+    for (let i = 0; i < MAXC * 2; i++) {
+      const gain = this.spaces.input.map((to, k) => {
+        const g = ctx.createGain();
+        g.gain.value = k ? 0 : 1;
+        g.connect(to);
+        return g;
+      }) as [GainNode, GainNode];
+      this.sends.push({ gain, room: 0 });
+      const from = i < MAXC ? [this.squeal[i], this.scrape[i]] : [this.flyers[i - MAXC]];
+      for (const l of from) for (const g of gain) l.pan.connect(g);
+      if (i >= MAXC) continue;
+      const trim = ctx.createGain();
+      trim.gain.value = MIX.engines * MIX.engineSpace;
+      this.engOut[i].pan.connect(trim);
+      for (const g of gain) trim.connect(g);
     }
     void ctx.audioWorklet
       .addModule(workletUrl)
@@ -346,25 +393,28 @@ export class Sound {
       .catch((e) => console.warn("engine worklet failed", e));
   }
 
-  private at(h: Hearing, p: { x: number; y: number; z: number }, owner?: number, o?: PlaceOpts): Place | null {
-    return place(h, p.x, p.y, p.z, owner, o);
+  private at(h: Hearing, p: { x: number; y: number; z: number }, owner?: number, o?: PlaceOpts): Spot | null {
+    const s = place(h, p.x, p.y, p.z, owner, o);
+    return s && Object.assign(s, { room: ROOMS[spaceAt(ARENAS[this.arena], p.x, p.y, p.z)] });
   }
 
-  private one(
-    id: string,
-    gain: number,
-    where: Place | null,
-    rate = 1,
-    priority = 0,
-    group: string | null = null,
-  ): void {
+  /** Steers a car's (or, from MAXC on, a rocket's) continuous sounds into the space it is in. */
+  private send(i: number, p: { x: number; y: number; z: number }): void {
+    const s = this.sends[i];
+    const room = spaceAt(ARENAS[this.arena], p.x, p.y, p.z);
+    if (!s || s.room === room) return;
+    s.room = room;
+    s.gain.forEach((g, k) => g.gain.setTargetAtTime(k === room ? 1 : 0, this.audio.now, 0.08));
+  }
+
+  private one(id: string, gain: number, where: Spot | null, rate = 1, priority = 0, group: string | null = null): void {
     const a = this.audio;
     if (!where || gain * where.gain < 0.01) return;
     if (!this.limit.admit(id, group, a.now, 0.25)) return;
-    a.play(id, gain * (GAIN[id] ?? 1), { place: where, rate, priority });
+    a.play(id, gain * (GAIN[id] ?? 1), { place: where, bus: where.room, rate, priority });
   }
 
-  private hook(name: string, where: Place | null): void {
+  private hook(name: string, where: Spot | null): void {
     const [id, gain, rate] = HOOK[name];
     this.one(id, gain, where, rate, 1);
   }
@@ -372,6 +422,7 @@ export class Sound {
   /** Sim events of one tick -> one-shots. `cmds` are the tick's commands (throttle for the engines). */
   handle(world: World, events: readonly GameEvent[], hearing: Hearing, cmds?: readonly Command[]): void {
     if (cmds) for (let i = 0; i < cmds.length; i++) this.cmds[i] = cmds[i];
+    this.ambience?.crowd?.handle(world, events);
     if (!this.audio.ready) return;
     const h = hearing;
     for (const e of events) {
@@ -388,6 +439,10 @@ export class Sound {
         }
         case "hit":
           if (e.weapon === "crash") break;
+          if (e.weapon === "ooze") {
+            this.hook("sizzle", this.at(h, e.pos, e.car));
+            break;
+          }
           if (e.weapon === "ram" && !e.shielded) this.hook("ramhit", this.at(h, e.pos, e.car));
           if (e.shielded) this.one("shieldhit", 1, this.at(h, e.pos, e.car), 1, 1);
           else this.one("hit", Math.min(1, 0.55 + e.dmg / 60), this.at(h, e.pos, e.car), 1, 1);
@@ -496,13 +551,15 @@ export class Sound {
     this.audio.frame();
     this.wire();
     this.updateMusic(this.musicManual ? this.musicWant : null, false);
+    this.ambience?.stop();
     if (!this.audio.ready) return;
     for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
     for (const p of this.params) p[2].value = 0;
   }
 
-  /** Every frame: continuous sounds, alarms, music. `mode` is the game's ("match" plays battle music). */
-  update(world: World, hearing: Hearing, paused: boolean, mode: string): void {
+  /** Every frame: continuous sounds, alarms, ambience, music. `mode` is the game's ("match" plays battle music and the
+   * arena's ambience); `hour` 0..24, null where there is none. */
+  update(world: World, hearing: Hearing, paused: boolean, mode: string, hour: number | null = null): void {
     const a = this.audio;
     a.frame();
     this.wire();
@@ -512,6 +569,9 @@ export class Sound {
       return;
     }
     const h = hearing;
+    this.spaces?.hour(nightness(hour));
+    if (mode === "match") this.ambience?.update(world, this.arena, h, hour, paused);
+    else this.ambience?.stop();
     const dt = 1 / 60;
     const mute = paused;
     // more players, more engines on one output: each one a little quieter
@@ -527,7 +587,8 @@ export class Sound {
         continue;
       }
       const b = car.body;
-      const where = place(h, b.pos.x, b.pos.y, b.pos.z, car.id);
+      const where = this.at(h, b.pos, car.id);
+      this.send(i, b.pos);
       const g = where?.gain ?? 0;
       const pan = where?.pan ?? 0;
       const muf = where?.muffle ?? false;
@@ -564,11 +625,16 @@ export class Sound {
           if (p.crackle >= 0.8 && Math.random() < 0.7) {
             a.play("backfire", g * (GAIN.backfire ?? 1) * 0.8, {
               place: where,
+              bus: where?.room,
               at: 0.06 + Math.random() * 0.15,
               priority: 1,
             });
             if (p.crackle > 1.2 && Math.random() < 0.6)
-              a.play("backfire", g * (GAIN.backfire ?? 1) * 0.6, { place: where, at: 0.3 + Math.random() * 0.2 });
+              a.play("backfire", g * (GAIN.backfire ?? 1) * 0.6, {
+                place: where,
+                bus: where?.room,
+                at: 0.3 + Math.random() * 0.2,
+              });
           }
         }
         st.liftT -= dt;
@@ -588,12 +654,12 @@ export class Sound {
       st.lowBeep -= dt;
       if (hpk < 0.25 && st.lowBeep <= 0 && hasView(h, car.id)) {
         st.lowBeep = hpk < 0.12 ? 0.55 : 0.95;
-        this.one("lowhp", 1, place(h, b.pos.x, b.pos.y, b.pos.z, car.id, MINOR), 1, 2);
+        this.one("lowhp", 1, this.at(h, b.pos, car.id, MINOR), 1, 2);
       }
       const shield = world.time < car.shieldUntil;
       const invis = world.time < car.invisUntil;
       if ((st.shield && !shield) || (st.invis && !invis))
-        this.one("powerdown", 1, place(h, b.pos.x, b.pos.y, b.pos.z, car.id, MINOR), 1, 1);
+        this.one("powerdown", 1, this.at(h, b.pos, car.id, MINOR), 1, 1);
       st.shield = shield;
       st.invis = invis;
     }
@@ -627,6 +693,7 @@ export class Sound {
       if ((s.kind !== "rocket" && s.kind !== "missile") || s.burnt) continue;
       const w = place(h, s.pos.x, s.pos.y, s.pos.z);
       if (!w || mute) continue;
+      this.send(MAXC + n, s.pos);
       this.flyers[n++].set(w.gain * MIX.rocketfly, w.pan, w.muffle, s.kind === "missile" ? 1.3 : 0.9, 0.03);
     }
     for (; n < MAXC; n++) this.flyers[n].set(0, 0, false, 1, 0.05);
@@ -634,7 +701,7 @@ export class Sound {
     for (const m of world.mines)
       if (!this.armed.has(m.id) && world.time - m.born > world.T.weapons.mine.arm) {
         this.armed.add(m.id);
-        this.one("minebeep", 1, place(h, m.pos.x, m.pos.y, m.pos.z, m.owner), 1, 1);
+        this.one("minebeep", 1, this.at(h, m.pos, m.owner), 1, 1);
       }
     const battle = mode === "match" && !world.over;
     this.updateMusic(this.musicManual ? this.musicWant : battle ? this.battleTrack : null, paused);

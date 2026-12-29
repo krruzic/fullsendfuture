@@ -25,7 +25,7 @@ interface AudioHooks {
 }
 
 let sound: (Sound & AudioHooks) | null = null;
-let levels = { master: 0.8, sfx: 0.8, music: 0.6, voice: 0.9 };
+let levels = { master: 0.8, sfx: 0.8, music: 0.6, ambience: 0.8, voice: 0.9 };
 let world = 1;
 
 export function bindSound(s: Sound): void {
@@ -33,7 +33,7 @@ export function bindSound(s: Sound): void {
   applyLevels();
 }
 
-export function setLevels(l: { master: number; sfx: number; music: number; voice: number }): void {
+export function setLevels(l: typeof levels): void {
   levels = { ...l };
   applyLevels();
 }
@@ -50,6 +50,7 @@ function applyLevels(): void {
   a.setLevel("sfx", levels.master * levels.sfx * world);
   a.setLevel("ui", levels.master * levels.sfx);
   a.setLevel("music", levels.master * levels.music);
+  a.setLevel("ambience", levels.master * levels.ambience * world);
   a.setLevel("voice", levels.master * levels.voice);
 }
 

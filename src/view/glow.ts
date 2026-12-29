@@ -31,6 +31,19 @@ export const GLOW = {
   stationPool: 0.9,
   /** Lit parts of generated models. */
   model: 0.65,
+  /** Atomic's ooze (ooze.ts): its surface at night, what of that is left by day, the light it casts on what is round it, the
+   * coat on a car, its tyre marks and drops. */
+  ooze: 1.15,
+  oozeDay: 0.5,
+  oozeCast: 1.1,
+  oozeCoat: 1.1,
+  oozeMark: 0.9,
+  /** The inspection ports of Atomic's reactor (atomicDress.ts): the glass at its middle, what of that is left by day. */
+  port: 3,
+  portDay: 0.3,
+  /** The Stadium's video screens at white by night (a little over it by day), a camera's flash in the stands. */
+  screen: 1,
+  crowdFlash: 2.1,
   /** Boost pads' chevrons. */
   boost: 0.42,
   /** The lit strip at wall feet, the runes. */

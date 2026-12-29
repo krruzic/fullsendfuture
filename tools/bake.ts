@@ -91,7 +91,7 @@ for (const name of list) {
   const def = ARENAS[name];
   const arena = buildArena(def);
   const tris = drawnTris(arena);
-  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(name));
+  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(name));
   // the client packs the charts once instead of searching (src/view/lightmap.ts)
   if (outDir === "public/light") {
     const hints = JSON.parse(readFileSync("data/lightmaps.json", "utf8")) as Record<string, unknown>;

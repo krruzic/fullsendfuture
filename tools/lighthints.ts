@@ -16,7 +16,7 @@ const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys
 for (const name of names) {
   const def = ARENAS[name as keyof typeof ARENAS];
   const tris = drawnTris(buildArena(def));
-  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.has(name));
+  const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(name));
   hints[name] = { hash: arenaHash(tris), density: lay.density, mode: lay.mode };
   console.log(`${name}: ${lay.density.toFixed(4)} texels/m, order ${lay.mode}`);
 }

@@ -1,13 +1,14 @@
 // TIME OUT: the pause screen in the FSF LIVE broadcast language (docs/style.md "Menus"). Over the frozen, dimmed
 // battle: a side panel at the left (the network bug with PAUSED, a huge TIME OUT, who paused: their colour, shape,
-// P-number, tag and device; the rows RESUME, RESTART MATCH, CHANGE CARS, CHANGE ARENA, OPTIONS, HOW TO PLAY, QUIT,
+// P-number, tag and device; the rows RESUME, PHOTO MODE, RESTART MATCH, CHANGE CARS, CHANGE ARENA, OPTIONS, HOW TO PLAY, QUIT,
 // the ones that end the match asking twice) and the standings at the right as a lower-third (the game, its target
 // or clock, every car's score by shape). OPTIONS (volumes, quality, fullscreen, the touch controls on a touchscreen)
 // and HOW TO PLAY (that seat's own buttons, the shift pair with a manual box) open in the panel. Online the battle
 // goes on (src/ui/online.ts keeps it running and the pauser's car coasting): a red LIVE strip says so, the
-// standings tick live, and only RESUME / OPTIONS / HOW TO PLAY / QUIT are offered. Only the pauser drives it
+// standings tick live, and only RESUME / PHOTO MODE / OPTIONS / HOW TO PLAY / QUIT are offered. Only the pauser drives it
 // (src/ui/pauseGate.ts: the opening press is ignored, Start resumes, B backs out). Phones get the same markup laid
 // out in CSS px with 46 px rows, the main panel in two columns so every row is on screen (src/ui/pause.css).
+// PHOTO MODE (src/ui/screens/photo.ts, loaded when the menu first opens) takes the screen until it is left.
 import "../pause.css";
 import type { FrontEnd } from "../frontend.ts";
 import type { MatchScreen } from "./match.ts";
@@ -18,6 +19,7 @@ import { RulesHud } from "../../app/rulesHud.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
+import type { PhotoScreen } from "./photo.ts";
 import {
   aaName,
   aaStep,
@@ -25,9 +27,13 @@ import {
   announcerStep,
   BRIGHTNESS,
   brightnessName,
+  feelStep,
   FPS_MODES,
   passesOf,
   QUALITY,
+  RUMBLE_MODES,
+  SHAKE_MODES,
+  shakeLevel,
   TEAMS,
 } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
@@ -35,6 +41,7 @@ import { CONFIRM, PauseGate, pauseRows, type PauseRow } from "../pauseGate.ts";
 
 const LABEL: Record<PauseRow, string> = {
   resume: "Resume",
+  photo: "Photo mode",
   restart: "Restart match",
   cars: "Change cars",
   arena: "Change arena",
@@ -44,6 +51,7 @@ const LABEL: Record<PauseRow, string> = {
 };
 const NOTE: Partial<Record<PauseRow, string>> = {
   resume: "Back on air",
+  photo: "Fly round · take a picture",
   restart: "Same cars · same arena",
   cars: "Seg 03 · driver intros",
   arena: "Seg 02 · nine to pick from",
@@ -92,6 +100,8 @@ interface Row {
   act?: () => void;
   cls?: string;
 }
+
+const photoCode = () => import("./photo.ts");
 
 type Panel = "main" | "options" | "howto";
 
@@ -166,7 +176,7 @@ export class PauseScreen implements Screen {
       for (let i = 0; i < 10; i++) m.append(h("i", i < Math.round(v * 10) ? "on" : ""));
       return m;
     };
-    const vol = (k: "master" | "sfx" | "music" | "voice", label: string): Row => ({
+    const vol = (k: "master" | "sfx" | "music" | "ambience" | "voice", label: string): Row => ({
       label: () => label,
       value: () => meter(S()[k]),
       change: (dx) => {
@@ -174,7 +184,12 @@ export class PauseScreen implements Screen {
         save();
       },
     });
-    const rows: Row[] = [vol("master", "Master"), vol("sfx", "Effects"), vol("music", "Music")];
+    const rows: Row[] = [
+      vol("master", "Master"),
+      vol("sfx", "Effects"),
+      vol("music", "Music"),
+      vol("ambience", "Ambience"),
+    ];
     rows.push(
       {
         label: () => "Announcer",
@@ -230,6 +245,20 @@ export class PauseScreen implements Screen {
       change: (dx) => {
         S().fps = Math.max(0, Math.min(2, S().fps + dx)) as FpsLevel;
         save();
+      },
+    });
+    rows.push({
+      label: () => "Camera shake",
+      value: () => SHAKE_MODES[shakeLevel(S())],
+      change: (dx) => {
+        if (feelStep(S(), "shake", dx)) save();
+      },
+    });
+    rows.push({
+      label: () => "Rumble",
+      value: () => RUMBLE_MODES[S().rumble],
+      change: (dx) => {
+        if (feelStep(S(), "rumble", dx)) save();
       },
     });
     if (!this.phone)
@@ -357,6 +386,35 @@ export class PauseScreen implements Screen {
     this.build();
   }
 
+  /** The camera's screen while it is up. */
+  private photo: PhotoScreen | null = null;
+  private opening = false;
+
+  private async shoot(): Promise<void> {
+    if (this.opening || this.photo) return;
+    this.opening = true;
+    try {
+      const { PhotoScreen } = await photoCode();
+      // (resumed, or the match over, before it came)
+      if (this.gate.seat < 0 || this.fe.game.world.over) return;
+      this.photo = new PhotoScreen(this.fe, this.seat, this.online, () => this.putAway());
+      this.el.classList.add("shooting");
+    } catch (e) {
+      console.error("no photo mode:", e);
+      this.photo?.close();
+      this.photo = null;
+      this.fe.toast("PHOTO MODE DID NOT LOAD");
+    } finally {
+      this.opening = false;
+    }
+  }
+
+  private putAway(): void {
+    this.photo?.close();
+    this.photo = null;
+    this.el.classList.remove("shooting");
+  }
+
   /** The main row to come back to from a sub-panel. */
   private lastMain: PauseRow = "resume";
 
@@ -368,6 +426,7 @@ export class PauseScreen implements Screen {
       return this.draw();
     }
     if (id === "resume") return this.resume();
+    if (id === "photo") return void this.shoot();
     if (id === "options" || id === "howto") return this.open(id);
     fe.closePause();
     if (id === "restart") {
@@ -501,6 +560,7 @@ export class PauseScreen implements Screen {
     // (the broadcast stage, not Rush's 640 x 360 one: under the network bug, over the battle)
     if (this.el.parentElement !== fe.stage) fe.stage.insertBefore(this.el, fe.bug.el);
     this.seat = Number(arg ?? 0);
+    void photoCode().catch(() => undefined);
     this.gate.close();
     this.gate.open(this.seat);
     this.lastMain = "resume";
@@ -532,10 +592,12 @@ export class PauseScreen implements Screen {
   }
 
   leave(): void {
+    this.putAway();
     this.gate.close();
   }
 
-  update(_dt: number, n: Nav): void {
+  update(dt: number, n: Nav): void {
+    if (this.photo) return this.photo.update(dt, n);
     const e = n.each[this.seat];
     this.drawBoard();
     this.drawHint();

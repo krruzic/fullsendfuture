@@ -12,8 +12,10 @@ import { CAR_DEFS } from "../sim/cars.ts";
 import { ruleDef } from "../sim/rules.ts";
 import { TEAM_NAMES } from "./names.ts";
 import type { FpsLevel } from "../app/fps.ts";
+import type { RumbleLevel } from "../app/rumble.ts";
 import type { TouchOpts } from "../app/touchMap.ts";
 import type { Gfx, Level } from "../view/gfx/settings.ts";
+import { defaultShake } from "../app/reducedMotion.ts";
 
 export const COLOURS = Object.keys(PALETTE);
 /** URL params the setup itself writes: a mutator can't take these names. */
@@ -36,6 +38,8 @@ export const RESERVED = new Set([
   "neg",
   "teams",
   "weapons",
+  // (the opening's length in ticks, online: src/ui/scenes.ts)
+  "intro",
 ]);
 /** Team colours, in team order (red, blue, yellow, green: Rush's four). */
 export const TEAMS = [
@@ -93,7 +97,7 @@ export const ARENA_INFO: Record<string, { name: string; line: string; n: number;
     name: "ATOMIC",
     line: "A reactor in a bowl. Ride the wall, jump the core, miss the shaft.",
     surface: "CONCRETE",
-    slick: "SPILLS",
+    slick: "THE OOZE",
   },
   downtown: {
     n: 5,
@@ -175,9 +179,16 @@ export interface Settings {
   brightness: number;
   /** SHOW FPS (src/app/fps.ts). */
   fps: FpsLevel;
+  /** CAMERA SHAKE (src/app/feel.ts): 0 off, 1 low, 2 full; -1: never touched, as the system's reduced motion says. */
+  shake: -1 | 0 | 1 | 2;
+  /** RUMBLE (src/app/rumble.ts): 0 off, 1 light, 2 full. */
+  rumble: RumbleLevel;
+  /** The opening before a battle (src/ui/scenes.ts). */
+  intro: IntroMode;
   master: number;
   sfx: number;
   music: number;
+  ambience: number;
   /** The announcer (src/app/announcer; `commentary` in the save: the hidden option's old key said off): how much he says, how loud, and
    * his words on screen. */
   commentary: AnnouncerMode;
@@ -261,9 +272,13 @@ export function defaultSave(): Save {
       ...passesOf("high"),
       brightness: 0,
       fps: 0,
+      shake: -1,
+      rumble: 2,
+      intro: "on",
       master: 0.8,
       sfx: 0.8,
       music: 0.6,
+      ambience: 0.8,
       commentary: "full",
       voice: 0.9,
       subtitles: false,
@@ -356,9 +371,13 @@ export function cleanSave(raw: unknown): Save {
     ...Object.fromEntries(PASSES.filter((k) => [0, 1, 2].includes(rs[k] as number)).map((k) => [k, rs[k]])),
     brightness: pick(rs.brightness, (x) => Number.isInteger(x) && isNum(-BRIGHTNESS.max, BRIGHTNESS.max)(x), 0),
     fps: pick(rs.fps, isIn([0, 1, 2]), 0),
+    shake: pick(rs.shake, isIn([-1, 0, 1, 2]), -1),
+    rumble: pick(rs.rumble, isIn([0, 1, 2]), 2),
+    intro: pick(rs.intro, isIn(INTRO_MODES.map((m) => m.id)), "on"),
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
     music: pick(rs.music, isNum(0, 1), d.settings.music),
+    ambience: pick(rs.ambience, isNum(0, 1), d.settings.ambience),
     commentary: pick(rs.commentary, isIn(ANNOUNCER_MODES.map((m) => m.id)), d.settings.commentary),
     voice: pick(rs.voice, isNum(0, 1), d.settings.voice),
     subtitles: pick(rs.subtitles, isBool, d.settings.subtitles),
@@ -409,8 +428,28 @@ export const announcerStep = (id: AnnouncerMode, dx: number): AnnouncerMode => {
   return ANNOUNCER_MODES[Math.max(0, Math.min(ANNOUNCER_MODES.length - 1, i + dx))].id;
 };
 
+/** The MATCH INTRO option, and how long each is (s). */
+export const INTRO_MODES = [
+  { id: "off", name: "OFF", secs: 0 },
+  { id: "short", name: "SHORT", secs: 2 },
+  { id: "on", name: "ON", secs: 3.8 },
+] as const;
+export type IntroMode = (typeof INTRO_MODES)[number]["id"];
+
 /** The SHOW FPS option, by level. */
 export const FPS_MODES = ["OFF", "FPS", "FPS + TIME"] as const;
+/** The CAMERA SHAKE and RUMBLE options, by level. */
+export const SHAKE_MODES = ["OFF", "LOW", "FULL"] as const;
+export const RUMBLE_MODES = ["OFF", "LIGHT", "FULL"] as const;
+export const shakeLevel = (s: Pick<Settings, "shake">): Level => (s.shake < 0 ? defaultShake() : (s.shake as Level));
+/** One step of either; false at the end of its range. */
+export function feelStep(s: Settings, k: "shake" | "rumble", dx: number): boolean {
+  const was = k === "shake" ? shakeLevel(s) : s.rumble;
+  const v = Math.max(0, Math.min(2, was + dx)) as Level;
+  s[k] = v;
+  return v !== was;
+}
+
 /** The BRIGHTNESS option: -max .. max steps, each this many stops of the battle's picture. */
 export const BRIGHTNESS = { max: 3, stops: 0.35 };
 export const brightnessName = (n: number): string => (n === 0 ? "STANDARD" : n > 0 ? `+${n}` : `${n}`);

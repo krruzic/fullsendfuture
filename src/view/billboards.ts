@@ -62,6 +62,21 @@ export function makeBillboards(
     const [u0, t0, u1, t1] = r;
     uv.push(u0, t1, u1, t1, u1, t0, u0, t1, u1, t0, u0, t0);
     for (let i = 0; i < 6; i++) lit.push(bd.lit);
+    if (bd.trim) {
+      const e = 0.16;
+      const bar = (s: number, t: number, w: number, h: number) => {
+        const g = new THREE.BoxGeometry(w, h, bd.trim! + 0.1);
+        g.rotateY(a);
+        g.translate(x + rx * s + fx * (bd.trim! / 2), y + t, z + rz * s + fz * (bd.trim! / 2));
+        frames.push(g);
+      };
+      for (const s of [-1, 1]) {
+        bar(s * (hw + e / 2), bd.h / 2, e, bd.h + e * 2);
+        bar(0, bd.h / 2 + s * (bd.h / 2 + e / 2), bd.w, e);
+        // (the straps that hold it to the wall's posts)
+        for (const q of [-0.25, 0.25]) bar(q * bd.w, bd.h / 2 + s * (bd.h / 2 + 0.34), 0.12, 0.42);
+      }
+    }
     if (bd.frame) {
       const d = bd.frame;
       // a rim round the art and a panel at the frame's back, nothing close behind the art: with a solid box there the

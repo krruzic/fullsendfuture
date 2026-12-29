@@ -7,6 +7,9 @@ export function seedView(n: number): void {
   s = n | 0;
 }
 
+/** Where the stream is, for seedView() to go back to. */
+export const viewSeed = (): number => s;
+
 /** 0 <= r < 1 (mulberry32). */
 export function rnd(): number {
   s = (s + 0x6d2b79f5) | 0;

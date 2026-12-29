@@ -2737,3 +2737,68 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   The render scale finds its size in the first second. Merged by the owner's decision before the 3400G could measure it.
 - 2026-12-28 The largest 2D canvases (HIRISE's signs, Melee's floor) are painted by the processor: on the graphics card HIRISE's took 1.2 GB for a
   moment, which cost some browsers the page's WebGL context. Its peak while loading fell from 5.5 to 3.6 GB (whole card, OpenGL).
+- 2026-12-28 Tundra's river is crossed without losing speed (docs/handoff/tundrariver.md): the bank's foot turned in 5 m and struck the car's chin; it is one 17 m curve now, 2 m deep. On its ice the engine's pull holds
+  (`ArenaDef.rink`, tuning `ice.drive`), steering and brakes slide as before. Other arenas are bit-identical. Old and new builds desync online.
+- 2026-12-28 Rocket and plasma sit where they can't be circled (the owner: "rockets are too easy to get on Plaza"). Rush 2049's own placement was read from the owner's cartridge image and written up
+  (docs/handoff/rush-pickups.md: a weapon there is gone while held and back at once, so its place is the only brake). On open floor any spot of ours can be had again every 6 s; the one-shots are now
+  on decks, stacks, pads and jumps, 12 s and more, or take 12 s to come back (HIRISE, Road Kill's plasma). Plaza's rocket: the far end of the canopy. `tools/pickuploop.ts` measures it. Sim data: old and new builds desync online.
+- 2026-12-28 Wheels kick up what they drive on (docs/handoff/wheelfx.md): clay on the Stadium, turf on the Plaza's lawns, snow and ice chips on Tundra; also a splash in Atomic's coolant spills and some grit on its floor and Road
+  Kill's. By what the wheel does (power, brakes, slip, landing), never a constant puff. An invisible car's spray shows, as its tyre smoke always has. Melee's pool is lit glass, not water: no splash.
+- 2026-12-28 The match card is shorter (the owner): WEAPONS and WHEEL LOSS are set in the rulebook only (WEAPONS and CARS), and its RULEBOOK row names them when
+  they are the one change. WATCH 4 CPU CARS shows only with `?watchmenu` in the URL (kept for the tab's session); `?watch...` starts one directly as before.
+- 2026-12-28 Pickups by Rush 2049's rules (the owner): a weapon is back the moment nobody holds it (rocket and plasma 3 s; its ghost keeps the place), and the shield and the invisibility are gone for
+  everybody for 90-150 s once taken, the repair 5-15 s (all were 12 s). Dungeon's repair hangs in the bridge's break and Road Kill's in the flyover's gap: both were wings only. Numbers and what each rule does
+  with it: docs/handoff/rush-pickups.md. Sim change: old and new builds desync online.
+- 2026-12-28 The Plaza's fountain and armillary stand on the axis of their panels, each in a paved ring; every lawn has a kerb drawn along the same outline as the lawn, flush (docs/handoff/plazagreen.md). Collision moved with
+  them: old and new builds desync online.
+- 2026-12-28 Atomic's two round spills are ooze (docs/handoff/ooze.md): irregular pools that wave and splash, stick to the tyres and burn: 2 hp every 0.4 s until 2 s after the last touch, 12 to 14 of a stock car's 100 for a crossing
+  (`ooze` in the tuning). They were only slippery. CPU drivers go round them. The wheels' own splash there (wheelfx) gave way to it. Sim change: old and new builds desync online.
+- 2026-12-28 Ordinary cars (the owner: "why do they look so bad?"): Plaza's, HIRISE's and Road Kill's parked cars were one white model times one tint, tyres and windows included. Six bodies and an atlas of
+  materials built by tools/parkedcars.py, drawn instanced (src/view/parkedCars.ts) in place of the arena's triangles, which still collide and hold the light map: docs/handoff/parkedcars.md.
+- 2026-12-28 Rumble and hit feedback (docs/handoff/feel.md). Every pad feels its own car through one vocabulary with priorities, over the browser's gamepads, WebHID and `navigator.vibrate`. A kill, a wreck or a heavy hit holds that view's
+  picture for 40 to 90 ms; the sim is never paused, because other views, online play and the input would all feel it. RUMBLE and CAMERA SHAKE are options; an untouched CAMERA SHAKE is off under the system's reduced motion.
+- 2026-12-29 (blend): only loose materials thin out over what they lie on (snow, frost, clay, grit, moss); built ones meet at a straight joint or course. src/view/seams.ts, docs/handoff/blend.md. Tundra's river is one painted sheet of ice; asphalt repairs are square.
+- 2026-12-29 The Stadium has an outside (docs/handoff/stadium2.md): a ring road, car parks, a city and its own facade, drawn only for cameras that can see over the rim. The crowd is floodlit at night, wears the players' colours in
+  sections and answers kills; the screens run a trackside feed with replays (not on LOW or MOBILE). View only.
+- 2026-12-28 Photo mode on the pause menu (docs/handoff/photomode.md): a free camera, lens, film and hour over the frozen battle, 4K pictures. Depth of field and edges are the still scene drawn 24 to 128 times through
+  different points of the lens and averaged, not a filter. A local battle can be stepped on for the shot: the real battle, noted before and put back to the last bit after (the hash is compared). Online it cannot:
+  the match runs on, the picture is the last view of it, and the camera stays within 35 m.
+- 2026-12-29 Every arena has its own sound and its own space (docs/handoff/arenasound.md): beds, places and one-shots by the hour, a crowd that reacts in the Stadium, one or two reverbs an arena made from numbers. Ambience has its own
+  bus and volume, beside the effects, so turning effects down leaves the crowd; it loads per arena in a match only. Built with ElevenLabs SFX v3 and synthesis.
+- 2026-12-28 The broadcast covers the battle (docs/handoff/broadcast.md): a flight over the arena before the first tick (OPTIONS > VIDEO > MATCH INTRO: on, short, off), an instant replay of the deciding kill and the winner's
+  moment. The last two live inside the 7 s a battle always ran on after its win, so the results come on the same tick as before; offline a skip gets there early. No opening on a rematch. Online the opening is a number of
+  lockstep ticks in the battle's spec that no machine steps its World on. Nothing in the sim changed.
+- 2026-12-29 Per-arena fixes and small ambient touches (docs/handoff/arenafix.md). The black thing in Downtown's road (and in every other arena) was a taken pickup: its "ghost" was the weapon's own model painted
+  charcoal. It is a see-through outline in the pickup's colour now (fx.ts `place`). Birds, steam, leaves, motes and blown snow are one file, src/view/ambient.ts: instanced, off on LOW and MOBILE, only drawn.
+  Tundra's thin charts span three texels (lightmapUV.ts THIN_CHARTS): the day's sky and bounce are baked at half size, and a narrower one fell between their texels and drew black.
+- 2026-12-28 Battles leave marks (docs/handoff/battlemarks.md): burns, craters, pocks and glazed floor by weapon and by kind of ground, on floors and walls, for about two minutes; charred pieces, embers and a little smoke where
+  a car blew up. Marks are cut from the collision triangles and multiply the floor under them, not sprites lying on it: those hung over edges and had one brightness at every hour. The Kenney debris pieces are gone.
+- 2026-12-29 Floors (docs/handoff/floors.md): painted lines are measured in metres by one shader for every arena (src/view/paint.ts) instead of stretched
+  pictures with unfiltered noise bitten out of them; wear is chips, thin patches and cracks. The soft black blobs are gone (src/view/decals.ts removed): oil
+  with a film, scorches, damp, iron covers, no two alike side by side. Ramps are worn where wheels run (src/view/rampWear.ts), Atomic's orange is a coat over
+  steel. Road Kill's lots have a yard's markings, older ones under them, and rubber along the lines the CPU drivers drive (data/rubber.json).
+- 2026-12-29 Atomic's column is a reactor vessel (docs/handoff/atomiccore.md): plates, closures, ribs, a gallery, ladders, standpipes and brackets built as
+  geometry (drawn only, the plain column is still what is hit), each plate its own cut of a jointless sheet, wear laid once round it. The bridges, struts and
+  apex wear old bridge paint. The green lamps over the shaft are the night's: by day they dyed all of it teal.
+- 2026-12-29 Atomic's bridge grating and ramp plate are clean drawn patterns (tools/deck_tex.py); their wear lies over the whole deck (src/view/deckWear.ts,
+  rampWear.ts): marks painted into a sheet come back with every panel.
+- 2026-12-29 Tundra inside its walls (docs/handoff/tundra2.md): every bay of the perimeter is its own (modules, hut, containers, power houses,
+  cut snow, bare windbreak) instead of one module repeated 25 times; ramps and bridges are timber under packed snow. The snow is one layer with a map
+  of its slopes and of where the CPU drivers drive, not a tyre-track tile; its seams' noise is worked out once. The arena's draws cost 7 to 9% less.
+- 2026-12-29 Road Kill's concrete (docs/handoff/roadkill2.md): its tiles are even now and every mark is drawn once where it belongs, by the arena shader (tone a
+  bay, runs, damp, soot, by world position) and one draw of marks (src/view/roadkillWalls.ts: runs from joints and broken pipes, scrapes, repairs, graffiti,
+  posters, numbers; a list with a look a pier). The perimeter wall is grey, not purple; the containers have seven colours, not three.
+- 2026-12-29 Melee's airfield is a busy airbase (docs/handoff/melee2.md): stands with airliners and a heavy lifter at the hall's doors, a marked and lit runway, a terminal, open hangars, a town. Most of it is drawn only for cameras outside the
+  hall; what shows through the doorway from the floor was put there on purpose. View only.
+- 2026-12-29 Melee's apron and hangar walls have no tiles in them any more: one picture of wear for the whole apron, drawn from where things stand (src/view/env/apronWear.ts), and sheet metal in one coat with weather that runs down it.
+  Its "2 to 7% slower" was a comparison of two servers, not of two builds (docs/handoff/melee2.md). View only.
+- 2026-12-29 Tundra's roofs are buildings (docs/handoff/tundra3.md): two halls with galleries, trusses and names on the ridge, under snow painted
+  once for their whole length, instead of a grid of panels. The ice arch is carved ice round the same collision. Ice in the mass is a draw of its own,
+  so the arena's shader does not carry it.
+
+## Arena select and landing page shot again (2026-12-29)
+
+- The nine loops are one set (tools/arenaloops.ts): one encode, a budget of 720 KB each, and one brightness: each picture's mean
+  luma is measured and lifted to 76 of 255, by 1.4 stops at the most, so a night arena does not sit dim beside Tundra.
+- Hours: Stadium 18:39, Melee 9:00, Tundra 16:18, Atomic 18:39, Downtown 17:36, Plaza 5:18, Road Kill 6:33, HIRISE 18:42.
+- The hero's four cars wear no shield: two of the four views were a blue bubble.

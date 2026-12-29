@@ -7,6 +7,8 @@ import { buildArena, giveDrawn, meshArrays, type MeshModel } from "../src/sim/ar
 import { NavGrid, giveNav, navFor } from "../src/sim/nav.ts";
 import { buffersOf } from "../src/view/arenaGeo.ts";
 import { arenaGeo } from "../src/view/arenaPrep.ts";
+import { isParked, parkedCars } from "../src/view/parkedAt.ts";
+import { drawnTris } from "../src/view/coplanar.ts";
 import { meshSplit } from "../tools/lib/meshsplit.ts";
 
 type Test = (name: string, f: () => void) => void;
@@ -39,6 +41,24 @@ export async function arenaGeoTests(test: Test, ok: Ok): Promise<void> {
       f1 = theirs.field(goal);
     ok(f0.length === f1.length && f0.every((v, i) => v === f1[i]), "distance fields differ");
     ok(JSON.stringify([mine.lips, mine.ramps]) === JSON.stringify([theirs.lips, theirs.ramps]), "lips / ramps differ");
+  });
+  test("ordinary cars: each has a body of its own, the arena's triangles of it are not drawn", () => {
+    for (const [name, n] of [
+      ["hirise", 32],
+      ["plaza", 8],
+      ["roadkill", 4],
+    ] as const) {
+      const def = BATTLE_ARENAS[name];
+      ok(parkedCars(def).length === n, `${name}: ${parkedCars(def).length} cars`);
+      const tris = drawnTris(buildArena(def)),
+        { array } = arenaGeo(def).attrs.position;
+      const old = tris.flatMap((t, i) => (isParked(t) ? [i] : []));
+      ok(old.length === n * 900, `${name}: ${old.length} triangles`);
+      ok(
+        old.every((i) => array.subarray(i * 9, i * 9 + 9).every((v) => v === 0)),
+        `${name}: still drawn by the arena`,
+      );
+    }
   });
   // (test() is synchronous: everything that has to be awaited is done before it)
   const dir = new URL("../src/sim/arenas/models/", import.meta.url);

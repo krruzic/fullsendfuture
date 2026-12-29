@@ -61,18 +61,20 @@ for x0, z0, x1, z1, y in DECK_STRIPS:
         f = (i + 0.5) / n
         lamp([x0 + (x1 - x0) * f + ox, y - 0.7, z0 + (z1 - z0) * f + oz], WARM, 520, 0.2)
 
-# the fountain on the deck's spine (-30, 5, 2.5): six lights under the water
+# the fountain on the deck's spine (-31, 5, 4.25; src/sim/arenas/plazaGreen.ts PLAZA_POST): six lights under the water
 import math
 
 for i in range(6):
     a = i / 6 * math.pi * 2
-    lamp([-30 + math.sin(a) * 3.3, 6.2, 2.5 + math.cos(a) * 3.3], AQUA, 1300, 0.3)
+    lamp([-31 + math.sin(a) * 3.3, 6.2, 4.25 + math.cos(a) * 3.3], AQUA, 1300, 0.3)
 
 # the slope between the terrace and the sunken court: in-ground markers along its top (y 5) and its foot (y 3), so the
 # change of level reads from either side
 for i in range(15):
     x = -42 + 6 * i
-    lamp([x, 5.22, 7.3], WARM, 420, 0.1)
+    # (none in the paved rings round the landmarks, or under the basin)
+    if math.hypot(abs(x) - 31, 7.3 - 4.25) > 8:
+        lamp([x, 5.22, 7.3], WARM, 420, 0.1)
     lamp([x, 3.2, 20.7], WARM, 1500, 0.1)
 # markers down both sides of the south lane, inside the pergola's row and along the spine
 for i in range(8):
@@ -88,8 +90,8 @@ for sx in (-1, 1):
         for x in (17.5, 22.75, 28, 33.25, 38.5):
             lamp([sx * x, 9.75, z], WARM, 1300, 0.2)
 
-# the armillary, across the spine from the fountain (30, 5, 2.5): its lit core
-lamp([30, 10.6, 2.5], "#ffd9a0", 6500, 0.9)
+# the armillary, across the spine from the fountain (31, 5, 4.25): its lit core
+lamp([31, 10.6, 4.25], "#ffd9a0", 6500, 0.9)
 
 # the north and south walls: two in-ground uplights in every bay between the ribs (14 m), washing the granite (not
 # inside the car park or behind the tower); one to a bay left the wall dark between the arches

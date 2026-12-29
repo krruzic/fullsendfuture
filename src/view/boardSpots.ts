@@ -22,6 +22,8 @@ export interface Board {
   /** A banner standing off a wall on its frame, edge on to it, higher than a car gets: may hang inside the play
    * space as long as nothing passes through it. */
   blade?: boolean;
+  /** Flush on a wall: a steel surround this far out from it, so that it reads as a panel of the wall (m). */
+  trim?: number;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface Board {
  * rooftop frames and highway poles, the rest a handful of wall panels; most are printed (unlit), a few backlit.
  */
 const ACCENTS: Record<string, { band: boolean; panels: number; roofs: number; poles: number }> = {
-  stadium: { band: true, panels: 4, roofs: 0, poles: 0 },
+  stadium: { band: true, panels: 16, roofs: 0, poles: 0 },
   downtown: { band: false, panels: 0, roofs: 4, poles: 0 },
   roadkill: { band: false, panels: 2, roofs: 3, poles: 4 },
   plaza: { band: false, panels: 3, roofs: 1, poles: 0 },
@@ -154,10 +156,19 @@ export function boardFits(bd: Board, L: Layout): boolean {
 function placeAll(def: ArenaDef, ribbon: Board[] | null, fit: Layout): Board[] {
   const out: Board[] = [];
   /** A wall panel: the first of a few nudged / smaller variants that lies flush (clear of ribs, copings, decks). */
-  const panelAt = (p: (k: number) => P3, yaw: number, w: number, h: number, kind: Kind) => {
+  const panelAt = (p: (k: number) => P3, yaw: number, w: number, h: number, kind: Kind, trim?: number) => {
     for (const sc of [1, 0.75, 0.55])
       for (const k of [0, 1, -1, 2, -2]) {
-        const bd: Board = { p: p(k), yaw, w: w * sc, h: h * sc, kind, lit: 0, tag: "panel" };
+        const bd: Board = {
+          p: p(k),
+          yaw,
+          w: w * sc,
+          h: h * sc,
+          kind,
+          lit: trim ? 0.35 : 0,
+          tag: "panel",
+          ...(trim ? { trim } : {}),
+        };
         if (h * sc + 1.5 < wallH && boardFits(bd, fit)) return out.push(bd);
       }
   };
@@ -178,7 +189,8 @@ function placeAll(def: ArenaDef, ribbon: Board[] | null, fit: Layout): Board[] {
           w,
           h: H,
           kind: "wide",
-          lit: 0.12,
+          // (its row of lamps is on from dusk)
+          lit: 0.4,
           tag: "band",
         });
       }
@@ -215,12 +227,23 @@ function placeAll(def: ArenaDef, ribbon: Board[] | null, fit: Layout): Board[] {
     const segs = 32;
     for (let i = 0; i < segs; i += 2) {
       const a = (i / segs) * Math.PI * 2;
-      const [kind, w, h] = panel(i / 2);
+      const own = name === "stadium";
+      // (the Stadium's: a board between a rib, in the middle of its segment, and the wall's next corner, over bumper
+      // height, in a steel surround)
+      const [kind, w, h]: [Kind, number, number] = own ? ["wide", 9, 2.15] : panel(i / 2);
       const r = b.r - 3.12;
       // nudged along the wall segment (its face is flat over ~2 r tan(pi / segs))
       const tx = Math.cos(a),
         tz = -Math.sin(a);
-      panelAt((k) => [Math.sin(a) * r + tx * k * 3, 1.5, Math.cos(a) * r + tz * k * 3], deg(a) + 180, w, h, kind);
+      const on = (k: number) => (own ? 5.6 : k * 3);
+      panelAt(
+        (k) => [Math.sin(a) * r + tx * on(k), own ? 4.7 : 1.5, Math.cos(a) * r + tz * on(k)],
+        deg(a) + 180,
+        w,
+        h,
+        kind,
+        own ? 0.09 : undefined,
+      );
     }
   } else if (b) {
     const hx = (b.hx ?? 100) - 1.06,

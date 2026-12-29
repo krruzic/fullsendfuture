@@ -156,7 +156,9 @@ export function allDay(arena: string, l: LampLike): boolean {
     case "tundra":
       return is("#ffb060", "#ffb868", "#bfeeff");
     case "atomic":
-      return is("#40ffb0", "#50ff90", "#30f0c8", "#40ffc0", "#ffb060");
+      // (the glow in the vapour over the shaft and along its rim is the night's: by day it dyed the vessel and the
+      // bridges green; what is left is the light deep in the shaft)
+      return is("#5cffb4", "#50ff90", "#ffb060");
     case "downtown":
       return is("#a8dcff");
     case "plaza":

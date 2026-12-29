@@ -9,7 +9,8 @@ import type { FrontEnd } from "./frontend.ts";
 import type { ScreenName } from "./screen.ts";
 import type { Nav } from "./screen.ts";
 import { Net, type HostView, type LobbyWire, type LocalSeat, type MatchSpec, type NetGame } from "../app/net.ts";
-import type { Command } from "../sim/world.ts";
+import { IDLE, type Command } from "../sim/world.ts";
+import { Gate, skipOf } from "../app/introGate.ts";
 import { navFor } from "../sim/nav.ts";
 import { defaultPlayer, matchParams, type PlayerSetup } from "./setup.ts";
 import { h, ui } from "./dom.ts";
@@ -47,6 +48,9 @@ export class Online {
   private routing = false;
   /** The tick the battle was won on, its world hash and the scores (the online test compares machines). */
   overAt: { tick: number; hash: number; scores: number[]; team: number } | null = null;
+  /** The opening's ticks of the battle on now, and whether somebody here has pressed to skip them. */
+  gate = new Gate(0);
+  skipping = false;
   private go0: FrontEnd["go"];
 
   constructor(private fe: FrontEnd) {
@@ -164,9 +168,12 @@ export class Online {
     fe.tags.saved = [];
     // (RANDOM is rolled here, on the host alone: everyone builds the arena the spec names)
     const rules = { ...fe.save.rules, arena: fe.nextArena() };
-    const spec = this.net.prepare((players) =>
-      matchParams(players, rules, fe.save.cheats, Math.floor(Math.random() * 1e6)),
-    );
+    const spec = this.net.prepare((players) => {
+      const p = matchParams(players, rules, fe.save.cheats, Math.floor(Math.random() * 1e6));
+      const intro = fe.scenes.opening(rules.arena);
+      if (intro) p.set("intro", String(intro));
+      return p;
+    });
     this.driverNames(spec);
     this.hostReport();
   }
@@ -392,14 +399,17 @@ export class Online {
         m.players = self.playersOf(spec);
         m.reset();
         g.configure(p);
+        self.gate = new Gate(Number(p.get("intro")) || 0);
         if (g.bots && self.net.isHost) navFor(g.world.arena.world, g.world.spec.arena.size);
         self.builtFor = spec.id;
         self.namesFor = -1;
         self.overAt = null;
         self.driverNames(spec);
       },
-      step(cmds: Command[], quiet: boolean) {
+      step(sent: Command[], quiet: boolean) {
         const g = fe().game;
+        const cmds = self.gate.pass(sent);
+        if (!cmds) return;
         g.step(cmds, quiet);
         if (g.world.over && !self.overAt)
           self.overAt = {
@@ -410,11 +420,13 @@ export class Online {
           };
       },
       command(pad: number) {
-        return fe().game.controls.command(pad);
+        const c = fe().game.controls.command(pad);
+        return self.skipping && self.gate.left > 0 ? skipOf(c) : c;
       },
       cpu(car: number) {
         const g = fe().game;
-        return g.bots?.(g.world, car) ?? null;
+        // (the opening is on: nobody drives)
+        return self.gate.left > 0 ? IDLE : (g.bots?.(g.world, car) ?? null);
       },
       attach(d) {
         fe().game.net = d;

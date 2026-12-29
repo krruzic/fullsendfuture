@@ -362,7 +362,12 @@ export function rulesTests(test: Test, ok: Ok, eq: Eq): void {
     steps(w, secs(w, 2), [{ throttle: 1 }]);
     ok(w.cars[0].deaths === 1, "a world mine kills");
     eq(make(1, { powerups: "off" }).powers.length, 0, "power-ups off");
-    eq(make(1, { powerups: "frenzy" }).T.rules.powerupRespawn, 2, "frenzy");
+    const fr = make(1, { powerups: "frenzy" });
+    eq(fr.T.powerups.shield.backMax, 2, "frenzy");
+    ok(
+      fr.powers.every((p) => p.readyAt === 0),
+      "frenzy: all up from the start",
+    );
   });
 
   // ── cars ──

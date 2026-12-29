@@ -2,21 +2,23 @@
 // GPU systems (src/view/fx/): sprites (stateless ring-buffer particles: smoke, glows, sparks, decals, light pools),
 // trails (wingtip vortices, missile smoke cores, boost streaks, persistent skid marks) and per-frame "live" sprites
 // for projectiles, plus a handful of meshes (missile / rocket / grenade bodies, mines, pickup icons and beams, shield
-// shells, pooled explosion debris; the sonic blast is src/view/fx/sonic.ts). Emission is rate-based (accumulators), so
+// shells; the sonic blast is src/view/fx/sonic.ts, what a battle leaves behind fx/marks.ts and fx/litter.ts). Emission is rate-based (accumulators), so
 // effects look the same at any frame rate; nothing allocates per frame except the arena raycasts. docs/decisions.md
 // "Effects" has the reasoning.
 import * as THREE from "three";
 import { GLOW } from "./glow.ts";
 import { pickupModel } from "./weapons.ts";
-import { loadGlb } from "./assets.ts";
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning, WeaponKind } from "../sim/tuning.ts";
 import { Surface } from "../sim/collide.ts";
-import { onGrass } from "../sim/arenas/plazaGreen.ts";
 import { Sprites, hx, setFxAmbient, setFxTime } from "./fx/sprites.ts";
 import { THEMES } from "./themes.ts";
 import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
 import { FX } from "./fx/presets.ts";
+import { Loose } from "./fx/ground.ts";
+import { WheelSpray } from "./fx/wheels.ts";
+import { BattleMarks, MARKS } from "./fx/marks.ts";
+import { Litter } from "./fx/litter.ts";
 import { cloakMaterial, shieldMaterial } from "./fx/shells.ts";
 import type { Fit } from "./shieldFit.ts";
 import type { CarViews } from "./cars.ts";
@@ -93,6 +95,22 @@ function haloMaterial(gain: number): THREE.ShaderMaterial {
   });
 }
 
+/** What is left of a pickup while its weapon is in somebody's hands: its outline in its colour, see-through. */
+function placeMaterial(col: THREE.Color): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: { col: { value: col } },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 col; varying vec3 vN; varying vec3 vV;
+      void main(){ float d = length(vV), e = 1.0 - abs(dot(normalize(vN), vV / d));
+        gl_FragColor = vec4(col * 0.9, (0.16 + 0.6 * e * e) * smoothstep(3.0, 9.0, d)); }`,
+  });
+}
+
 /** A pickup's colour as light: hues the eye sees darker (blue, red, magenta) are lifted to the yellow's and the
  * white's strength. */
 function lightOf(color: THREE.Color): THREE.Color {
@@ -130,13 +148,18 @@ function iconGeometry(kind: string): THREE.BufferGeometry {
   }
 }
 
-interface Debris {
-  obj: THREE.Object3D;
-  vel: THREE.Vector3;
-  spin: THREE.Vector3;
-  life: number;
+/** Where a wreck lay: it smoulders on. */
+interface Embers {
+  x: number;
+  y: number;
+  z: number;
+  t: number;
+  /** The battle's time then. */
+  when: number;
   acc: number;
 }
+/** Seconds a wreck's place smokes. */
+const SMOULDER = 24;
 
 interface ShotFx {
   head: TrailHead;
@@ -202,6 +225,8 @@ const rd = { x: 0, y: 0, z: 0 };
 interface PickupView {
   kind: string;
   icon: THREE.Object3D;
+  /** What stands there while the weapon is out. */
+  place: THREE.Mesh;
   acc: number;
 }
 
@@ -216,7 +241,6 @@ export class Fx {
   readonly root = new THREE.Group();
   /** For the perf overlay: sprites written per second (spawns plus live projectile sprites). */
   readonly particles = { live: 0 };
-  private scorch = new Sprites({ cap: 96, order: 1, decal: true });
   private pools = new Sprites({ cap: 512, order: 2, decal: true });
   private livePools = new Sprites({ cap: 256, order: 2, decal: true, immediate: true });
   private smoke = new Sprites({ cap: 3000, order: 3 });
@@ -224,6 +248,8 @@ export class Fx {
   private live = new Sprites({ cap: 800, order: 6, immediate: true });
   private skids = new Trails(4000, 1, true);
   private trails = new Trails(2000, 4);
+  /** What the wheels kick up. */
+  readonly spray: WheelSpray;
   private rounds: RoundViews;
   private rocks: THREE.InstancedMesh;
   private pickupViews: PickupView[] = [];
@@ -235,12 +261,11 @@ export class Fx {
   private mines: MineViews;
   private sonic: SonicView;
   private boom: BoomView;
-  private debrisTpl: THREE.Object3D[] = [];
-  private debrisPool: THREE.Object3D[] = [];
-  private debrisNext = 0;
-  /** The debris models are in (a capture waits for them: wreck pieces fly, and draw random numbers, only then). */
-  loaded: Promise<unknown> = Promise.resolve();
-  private debris: Debris[] = [];
+  /** What the battle leaves on the arena, and what is left of its wrecks. */
+  readonly marks: BattleMarks;
+  readonly litter: Litter;
+  private smoulders: Embers[] = [];
+  private full = true;
   private tmp = new THREE.Object3D();
   private col = new THREE.Color();
   private now = 0;
@@ -259,8 +284,19 @@ export class Fx {
     private T: Tuning,
     private colors: string[],
   ) {
+    this.spray = new WheelSpray(world);
+    if (this.spray.on) this.root.add(this.spray.sprites.mesh);
+    this.marks = new BattleMarks(world, this.spray.ground);
+    this.litter = new Litter(world, {
+      trail: (p, hot) => {
+        this.smoke.burst(FX.dmgSmoke, 1, p.x, p.y, p.z, 0, 0, 0, 0.8, -1e5, 0, 0, 0, tint2.copy(hx("#2a2a2e")));
+        if (hot) this.smoke.burst(FX.fire, 1, p.x, p.y, p.z, 0, 0, 0, 0.7);
+      },
+      sparks: (p) => this.glow.burst(FX.hitSparks, 4, p.x, p.y, p.z, 0, 1, 0, 0.7),
+    });
     this.root.add(
-      this.scorch.mesh,
+      this.marks.root,
+      this.litter.root,
       this.pools.mesh,
       this.livePools.mesh,
       this.skids.mesh,
@@ -359,31 +395,14 @@ export class Fx {
         spawnT: -10,
       });
     }
-    // (in this order whatever arrives first: the pool's order decides which chunk a wreck throws; the files are
-    // fetched once for every match, src/view/assets.ts, and the loaded scene is only the pool's template)
-    this.loaded = Promise.all(
-      ["debris-door", "debris-bumper", "debris-plate-a", "debris-spoiler-a"].map((d) =>
-        loadGlb(`models/debris/${d}.glb`).catch(() => null),
-      ),
-    ).then((all) => {
-      for (const g of all) {
-        if (!g) continue;
-        g.scene.traverse((m) => {
-          const mesh = m as THREE.Mesh;
-          if (mesh.isMesh)
-            mesh.material = new THREE.MeshLambertMaterial({ map: (mesh.material as THREE.MeshStandardMaterial).map });
-        });
-        g.scene.scale.setScalar(2.2);
-        this.debrisTpl.push(g.scene);
-        for (let k = 0; k < 4; k++) {
-          const o = g.scene.clone(true);
-          o.visible = false;
-          o.userData.idle = true;
-          this.root.add(o);
-          this.debrisPool.push(o);
-        }
-      }
-    });
+  }
+
+  /** A quality preset. */
+  setQuality(id: string): void {
+    this.spray.setQuality(id);
+    this.marks.setQuality(id);
+    this.litter.setQuality(id);
+    this.full = id !== "low" && id !== "mobile";
   }
 
   /** The sprite systems, for the rules' effects (src/view/rulesView.ts). */
@@ -412,17 +431,18 @@ export class Fx {
         iconGeometry(kind),
         new THREE.MeshLambertMaterial({ color, emissive: new THREE.Color(color).multiplyScalar(0.7) }),
       );
-    void color;
     this.root.add(icon);
-    return { kind, icon, acc: rnd() };
+    const place = new THREE.Mesh((icon as THREE.Mesh).geometry, placeMaterial(new THREE.Color(color)));
+    place.scale.copy(icon.scale);
+    place.visible = false;
+    place.renderOrder = 5;
+    this.root.add(place);
+    return { kind, icon, place, acc: rnd() };
   }
 
   /** Ground under a point: y (and the normal / surface in gHit), or null. */
   private gN = { x: 0, y: 1, z: 0 };
   private gSurf: Surface = Surface.Road;
-  private get lawns(): boolean {
-    return this.world.arena.def.name === "plaza";
-  }
   private ground(x: number, y: number, z: number, range = 30): number | null {
     ro.x = x;
     ro.y = y + 0.5;
@@ -442,8 +462,52 @@ export class Fx {
     return tint2.copy(this.dustCol);
   }
 
-  /** An explosion: flash, fireball, smoke, sparks, embers, chunks, shock rings, light pool and a scorch mark. */
-  private explode(kind: string, x: number, y: number, z: number): void {
+  /** What an explosion leaves on the arena, by what went off (`radius`: the sim's, m). */
+  private scorch(kind: string, x: number, y: number, z: number, radius: number): void {
+    const K = this.marks,
+      W = this.T.weapons;
+    if (kind === "rocket" && radius > W.rocket.radius + 1) {
+      K.blast(MARKS.meteor, x, y, z);
+      K.blast(MARKS.pit, x, y, z);
+    } else if (kind === "rocket" || kind === "missile" || kind === "grenade" || kind === "mine" || kind === "car")
+      K.blast(MARKS[kind], x, y, z, 0.88 + 0.24 * rnd());
+    else K.blast(MARKS.burst, x, y, z, clamp(radius / 4, 0.7, 1.6));
+  }
+
+  /** Car `i` leaves its wreck: what burnt under it, its wheels, a little smoke. */
+  private leave(i: number): void {
+    const v = this.carViews?.views[i];
+    if (!v || v.alive || !v.hulk) return;
+    const p = v.root.position,
+      gy = this.ground(p.x, p.y, p.z, 3);
+    if (gy === null) return;
+    this.marks.put(MARKS.wreck, p.x, gy, p.z, this.gN.x, this.gN.y, this.gN.z, 0.9 + 0.25 * rnd());
+    // (two of the four: the rest were burnt)
+    let n = 0;
+    for (const w of v.wheels) if (w.off && w.off.life > 0 && n++ < 2) this.litter.wheel(w.mesh, w.off.r);
+    if (!this.full) return;
+    if (this.smoulders.length > 3) this.smoulders.shift();
+    this.smoulders.push({ x: p.x, y: gy, z: p.z, t: this.now, when: this.world.time, acc: 0 });
+  }
+
+  private smoulder(dt: number): void {
+    for (const s of this.smoulders) {
+      const k = 1 - (this.now - s.t) / SMOULDER;
+      if (k <= 0) continue;
+      s.acc += dt * (0.6 + 6 * k * k);
+      for (; s.acc >= 1; s.acc--) {
+        const x = s.x + (rnd() - 0.5) * 2.4,
+          z = s.z + (rnd() - 0.5) * 2.4;
+        this.smoke.burst(FX.smoulder, 1, x, s.y + 0.15, z, 0, 0, 0, 0.5 + 0.7 * k);
+        if (rnd() < 1.6 * k - 0.8) this.glow.burst(FX.embers, 1, x, s.y + 0.1, z, 0, 1, 0, 0.35, s.y + 0.03);
+      }
+    }
+    while (this.smoulders.length && this.now - this.smoulders[0].t > SMOULDER) this.smoulders.shift();
+  }
+
+  /** An explosion: flash, fireball, smoke, sparks, embers, chunks, shock rings, light pool and what it leaves. */
+  private explode(kind: string, x: number, y: number, z: number, radius: number): void {
+    this.scorch(kind, x, y, z, radius);
     const s = EXPLODE_SCALE[kind] ?? 0.7;
     const gy = this.ground(x, y, z, 12);
     const floor = gy ?? -1e5;
@@ -469,7 +533,6 @@ export class Fx {
     if (gy !== null && y - gy < 6) {
       const n = this.gN;
       this.pools.plane(FX.shockGround, x, gy, z, n.x, n.y, n.z, 2 * s);
-      if (y - gy < 3) this.scorch.plane(FX.scorch, x, gy, z, n.x, n.y, n.z, 7 * s);
       S.burst(
         FX.landDust,
         Math.round(6 * s),
@@ -570,7 +633,9 @@ export class Fx {
       if (kind !== "gatling" || rnd() < 0.3)
         S.burst(FX.chips, Math.round(4 * big), x, y, z, nx, ny, nz, 1, -1e5, 0, 0, 0, dc.multiplyScalar(0.6));
     }
+    if (kind === "gatling") this.marks.pock(MARKS.bullet, x, y, z, nx, ny, nz);
     if (kind === "plasma") {
+      this.marks.put(MARKS.plasma, x, y, z, nx, ny, nz, 0.9 + 0.25 * rnd());
       G.burst(FX.arc, 2, x, y, z, 0, 0, 0, 1.4, -1e5, 0, 0, 0, tint.copy(wc));
       const gy = this.ground(x, y, z, 4);
       if (gy !== null) this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 7, tint.copy(wc));
@@ -653,7 +718,7 @@ export class Fx {
             break;
           }
           // (the arena's own: src/view/rulesView.ts)
-          if (e.weapon === "sonic" || e.weapon === "ring" || e.weapon === "lava") break;
+          if (e.weapon === "sonic" || e.weapon === "ring" || e.weapon === "lava" || e.weapon === "ooze") break;
           if (e.weapon === "ram") {
             // the ram's plate landing: a white flash, a shock ring and a fan of sparks
             G.burst(FX.flash, 1, x, y, z, 0, 0, 0, 0.7);
@@ -676,10 +741,11 @@ export class Fx {
           break;
         }
         case "explode":
-          this.explode(e.kind, e.pos.x, e.pos.y, e.pos.z);
-          if (e.kind === "car") this.flingDebris(e.pos);
+          this.explode(e.kind, e.pos.x, e.pos.y, e.pos.z, e.radius);
           break;
         case "kill": {
+          const at = w.cars[e.victim].body.pos;
+          this.litter.wreck(e.victim, this.carViews, at.x, at.y, at.z);
           if (e.killer < 0 || e.killer === e.victim) break;
           const b = w.cars[e.victim].body;
           const kc = this.teamCols[w.cars[e.killer].team % this.teamCols.length];
@@ -719,7 +785,7 @@ export class Fx {
           break;
         }
         case "land": {
-          if (e.speed < 3) break;
+          if (e.speed < 3 || this.spray.soft(e.car)) break;
           const b = w.cars[e.car].body;
           const gy = this.ground(b.pos.x, b.pos.y, b.pos.z, 4);
           if (gy === null) break;
@@ -804,7 +870,14 @@ export class Fx {
           }
           break;
         }
+        case "sonic": {
+          const p = w.cars[e.owner]?.body.pos ?? e.pos,
+            gy = this.ground(p.x, p.y, p.z, 3);
+          if (gy !== null) this.marks.put(MARKS.sonic, p.x, gy, p.z, this.gN.x, this.gN.y, this.gN.z);
+          break;
+        }
         case "respawn": {
+          this.leave(e.car);
           const b = w.cars[e.car].body;
           const tc = this.teamCols[w.cars[e.car].team % this.teamCols.length];
           tint.copy(tc).lerp(WHITE, 0.35).multiplyScalar(1.5);
@@ -900,26 +973,6 @@ export class Fx {
     }
   }
 
-  private flingDebris(p: { x: number; y: number; z: number }): void {
-    if (!this.debrisPool.length) return;
-    for (let i = 0; i < 6; i++) {
-      const obj = this.debrisPool[this.debrisNext++ % this.debrisPool.length];
-      let d = this.debris.find((x) => x.obj === obj);
-      if (!d) {
-        d = { obj, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0, acc: 0 };
-        this.debris.push(d);
-      }
-      obj.visible = true;
-      obj.position.set(p.x, p.y + 0.5, p.z);
-      const a = rnd() * Math.PI * 2;
-      const s = 6 + rnd() * 10;
-      d.vel.set(Math.cos(a) * s, 8 + rnd() * 10, Math.sin(a) * s);
-      d.spin.set(rnd() * 12 - 6, rnd() * 12 - 6, rnd() * 12 - 6);
-      d.life = 3.5;
-      d.acc = 0;
-    }
-  }
-
   update(dt: number, time: number, cam?: THREE.Camera): void {
     void cam;
     this.now += dt;
@@ -929,7 +982,7 @@ export class Fx {
       this.dtAvg += (dt - this.dtAvg) * 0.05;
       const want = this.dtAvg > 0.021 ? 0.5 : this.dtAvg > 0.0185 ? 0.75 : 1;
       this.density += (want - this.density) * (want < this.density ? 0.2 : 0.01);
-      this.smoke.density = this.glow.density = this.density;
+      this.smoke.density = this.glow.density = this.spray.density = this.density;
     }
     this.frame++;
     const w = this.world;
@@ -940,34 +993,49 @@ export class Fx {
     this.mineDt = dt;
     this.minesAndWaves(time);
     this.carEffects(dt, time);
-    this.debrisStep(dt);
+    this.litter.update(dt, this.shade);
+    this.smoulder(dt);
+    this.marks.update();
     for (let i = 0; i < 4; i++) {
       const car = w.cars[i];
       const hpk = car && car.alive ? car.hp / car.T.car.hp : 1;
       this.lowHealth[i] = hpk < 0.25 ? 0.06 + (0.08 + 0.06 * Math.sin(time * 7)) * (1 - hpk / 0.25) : 0;
     }
     const n =
-      this.scorch.written +
       this.pools.written +
       this.livePools.written +
       this.smoke.written +
       this.glow.written +
-      this.live.written;
+      this.live.written +
+      this.spray.sprites.written;
     if (dt > 0) this.particles.live += (n / dt - this.particles.live) * Math.min(1, dt * 2);
-    this.scorch.flush();
     this.pools.flush();
     this.livePools.flush();
     this.smoke.flush();
+    this.spray.sprites.flush();
     this.glow.flush();
     this.live.flush();
     this.skids.flush();
     this.trails.flush();
   }
 
+  /** A cut to another moment of the battle: what is in the air is over, and nothing is joined up across it. `to`: back to
+   * that time of the battle, whose events since will come again; what they left on the arena is taken away till then. */
+  cut(to = Infinity): void {
+    this.now += 9;
+    this.marks.back(to);
+    this.litter.back(to);
+    this.smoulders = this.smoulders.filter((s) => s.when <= to);
+    for (const c of this.cars) for (const h of [...c.skid, ...c.hot, ...c.tips, ...c.boost]) h.live = false;
+    this.shotFx.clear();
+    this.rounds.cut();
+  }
+
   /** Everything drawn with a model that has come: before the shaders are compiled (Game.warm), not at its first use. */
   ready(): void {
     this.rounds.ready();
     this.mines.useModel();
+    if (this.carViews) this.litter.ready(this.carViews);
   }
 
   /** Per player: the low-health red rim pulse (0..1) for the grade's flash. */
@@ -1269,6 +1337,9 @@ export class Fx {
       list: typeof this.pickupViews,
       i: number,
       on: boolean,
+      // out: the weapon is in somebody's hands (its ghost keeps the place); soon 0..1: a power-up's ring closing in
+      out: boolean,
+      soon: number,
       x: number,
       y: number,
       z: number,
@@ -1277,10 +1348,23 @@ export class Fx {
     ) => {
       const pv = list[i];
       pv.icon.visible = on;
-      if (!on) return;
+      pv.place.visible = out && !on;
+      if (!on && !out && soon <= 0) return;
       pv.icon.position.set(x, y + 0.5 + Math.sin(time * 2.5 + i) * 0.25, z);
       pv.icon.rotation.set(spin * time * 0.7, time * 1.8 + i, 0);
-      const c = this.pickupCols.get(kind) ?? WHITE;
+      const full = this.pickupCols.get(kind) ?? WHITE;
+      if (!on) {
+        if (out) {
+          pv.place.position.set(x, y, z);
+          pv.place.rotation.set(pv.icon.rotation.x, i, 0);
+        }
+        const r = 4.4 + 5 * (soon > 0 ? 1 - soon : 0);
+        const k = out ? 0.25 : 0.2 + 0.5 * soon;
+        const at = this.now;
+        this.livePools.put(x, y - 1.1, z, 0, 1, 0, 1, r, 0, FX.ring, FX.ring.tile, 0, -1e5, at, 1, tint.copy(full).multiplyScalar(2 * GLOW.ring * k)); // prettier-ignore
+        return;
+      }
+      const c = full;
       this.tmp.position.set(x, y - 1.2, z);
       this.tmp.rotation.set(0, 0, 0);
       this.tmp.scale.setScalar(1);
@@ -1354,15 +1438,29 @@ export class Fx {
     w.pickups.forEach((p, i) => {
       const old = this.pickupViews[i];
       if (old.kind === p.kind) return;
-      this.root.remove(old.icon);
+      this.root.remove(old.icon, old.place);
       this.pickupViews[i] = { ...this.pickupView(p.kind, this.T.weapons[p.kind].color), acc: old.acc };
     });
     w.pickups.forEach((p, i) =>
-      viewsOf(this.pickupViews, i, p.holder < 0 && w.time >= p.readyAt, p.pos.x, p.pos.y, p.pos.z, p.kind, 0),
+      viewsOf(
+        this.pickupViews,
+        i,
+        p.holder < 0 && w.time >= p.readyAt,
+        // (1e9: a tool or the trailer has put it away)
+        p.holder >= 0 || (w.time < p.readyAt && p.readyAt < 1e8),
+        0,
+        p.pos.x,
+        p.pos.y,
+        p.pos.z,
+        p.kind,
+        0,
+      ),
     );
     w.powers.forEach((p, i) => {
       const pos = w.powerPos(p);
-      viewsOf(this.powerViews, i, w.time >= p.readyAt, pos.x, pos.y, pos.z, p.kind, 1);
+      const left = p.readyAt - w.time;
+      const soon = left > 0 ? Math.max(0, 1 - left / this.T.rules.powerupNotice) : 0;
+      viewsOf(this.powerViews, i, left <= 0, false, soon, pos.x, pos.y, pos.z, p.kind, 1);
     });
     this.beams.count = this.beamN;
     this.beams.visible = this.beamN > 0;
@@ -1414,6 +1512,12 @@ export class Fx {
       this.glow.burst(FX.hitSparks, 4, x, y + 0.1, z, 0, 1, 0, 0.5, y, 0, 0, 0, null);
     },
   };
+
+  /** Photo mode: the light over the pickups, and one car's shield, shown or not (update() shows them again). */
+  dress(beams: boolean, noShield: number): void {
+    this.beams.visible = this.halos.visible = beams && this.beamN > 0;
+    this.cars.forEach((c, i) => (c.shield.visible = i !== noShield && c.shieldOn > 0.01));
+  }
 
   /** The view about to be drawn (car index): your own mines read as safe in your view. */
   setViewer(i: number): void {
@@ -1511,6 +1615,10 @@ export class Fx {
           G.burst(FX.hubSparks, 4, ex, ey, ez, 0, 1, 0, 1, -1e5, b.vel.x, b.vel.y, b.vel.z);
       }
       // wheels: skid marks, tyre smoke / spray, missing-wheel hubs
+      v.set(0, 0, 1).applyQuaternion(q);
+      const fx = v.x,
+        fz = v.z;
+      this.spray.car(i, b, v.x, v.y, v.z);
       v.set(1, 0, 0).applyQuaternion(q);
       const rx = v.x,
         ry = v.y,
@@ -1574,25 +1682,10 @@ export class Fx {
           return;
         }
         hot.live = false;
-        // on the Plaza's lawns: blades and a little earth thrown up (only to be seen: the grip is the paving's)
-        const turf = this.lawns && speed > 6 && onGrass(px, py, pz);
-        if (turf && rnd() < dt * Math.min(7, speed * 0.25))
-          S.burst(
-            FX.chips,
-            1,
-            px,
-            py + 0.08,
-            pz,
-            -b.vel.x * 0.1,
-            1,
-            -b.vel.z * 0.1,
-            0.8,
-            py,
-            b.vel.x * 0.35,
-            1,
-            b.vel.z * 0.35,
-            tint2.copy(hx(rnd() < 0.75 ? "#5c8a34" : "#5a4630")),
-          );
+        // clay, snow, turf ... (an invisible car's too, as its tyre smoke: something drives there)
+        const loose = this.spray.under(i, k);
+        if (loose) this.spray.wheel(i, k, dt, fx, fz);
+        const soft = loose !== Loose.None && loose !== Loose.Grit;
         const slip = wh.slip;
         const sliding = slip > 4.5 || (wh.sliding && speed > 6);
         if (!sliding || wh.surface === Surface.Pad) {
@@ -1602,14 +1695,15 @@ export class Fx {
         const ice = wh.surface === Surface.Ice;
         const dirt = wh.surface === Surface.Dirt;
         const k01 = Math.min(1, (slip - 3) / 10);
-        const markCol = ice ? "#dfeeff" : dirt || turf ? "#2a1e14" : "#0b0b0c";
+        const markCol = ice && !soft ? "#dfeeff" : soft ? this.spray.mark(i, k, tint) : dirt ? "#2a1e14" : "#0b0b0c";
         const markA = ice ? 0.35 : dirt ? 0.6 : 0.5 + 0.35 * k01;
         this.skids.extend(skid, px, py, pz, 0.32, 0.32, markCol, markA, 28, 0, 0, true, rx, ry, rz, 0.25);
+        if (soft) return;
         c.tyreAcc[k] += dt * (ice ? 24 : 7 + 18 * k01);
         while (c.tyreAcc[k] >= 1) {
           c.tyreAcc[k] -= 1;
           if (ice) G.burst(FX.iceSpray, 2, px, py + 0.1, pz, -b.vel.x, 3, -b.vel.z, 0.8, py, b.vel.x, b.vel.y, b.vel.z);
-          else if (dirt || turf)
+          else if (dirt)
             S.burst(
               FX.dust,
               1,
@@ -1728,40 +1822,10 @@ export class Fx {
     });
   }
 
-  private debrisStep(dt: number): void {
-    const w = this.world;
-    for (const d of this.debris) {
-      if (d.life <= 0) continue;
-      d.life -= dt;
-      d.vel.y -= this.T.sim.gravity * dt;
-      d.obj.position.addScaledVector(d.vel, dt);
-      d.obj.rotation.x += d.spin.x * dt;
-      d.obj.rotation.y += d.spin.y * dt;
-      d.obj.rotation.z += d.spin.z * dt;
-      const p = d.obj.position;
-      if (d.life > 2.2) {
-        d.acc += dt * 20;
-        while (d.acc >= 1) {
-          d.acc -= 1;
-          this.smoke.burst(FX.dmgSmoke, 1, p.x, p.y, p.z, 0, 0, 0, 0.8, -1e5, 0, 0, 0, tint2.copy(hx("#2a2a2e")));
-          if (d.life > 3) this.smoke.burst(FX.fire, 1, p.x, p.y, p.z, 0, 0, 0, 0.7);
-        }
-      }
-      ro.x = p.x;
-      ro.y = p.y + 1;
-      ro.z = p.z;
-      const hit = d.vel.y < 0 ? w.arena.world.raycast(ro, DOWN, 1.2) : null;
-      if (hit) {
-        p.y = hit.point.y + 0.15;
-        if (d.vel.y < -4) this.glow.burst(FX.hitSparks, 4, p.x, p.y, p.z, 0, 1, 0, 0.7);
-        d.vel.y *= -0.35;
-        d.vel.x *= 0.6;
-        d.vel.z *= 0.6;
-        d.spin.multiplyScalar(0.6);
-      }
-      if (d.life <= 0) d.obj.visible = false;
-    }
-  }
+  private shade = (p: THREE.Vector3, n: THREE.Vector3, size: number): void => {
+    const S = FX.contactShadow;
+    this.livePools.put(p.x, p.y - 0.04, p.z, n.x, n.y, n.z, 1, size, 0, S, S.tile, 0, -1e5, this.now, 0.45);
+  };
 }
 
 /** A meteor: a lumpy boulder. */

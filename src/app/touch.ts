@@ -7,7 +7,7 @@
 // One canvas over the game is both the touch surface and the drawing (redrawn only when something changed). It is
 // up only while a battle is being played by touch: in the menus it steps aside and taps reach the DOM (a tap
 // anywhere seats the touch player, like a pad's first press). Haptics through navigator.vibrate where there is one
-// (Android; iOS Safari has none): a tick under each button press, pulses on hits, crashes and kills.
+// (Android; iOS Safari has none): a tick under each button press; the battle's own are src/app/rumble.ts's.
 import { INK, PAPER, RED, SLAB } from "./hudKit.ts";
 import { TOUCH_PARAM, safeArea, touchCapable } from "./mobile.ts";
 import {
@@ -24,8 +24,9 @@ import {
   type TouchPlan,
 } from "./touchMap.ts";
 import { StickPad } from "./touchStick.ts";
+import { TOUCH_HANDLE } from "./touchHandle.ts";
 
-export const TOUCH_HANDLE = "touch-1";
+export { TOUCH_HANDLE };
 /** The first battle's hints, as bits of what has been done. */
 export const COACH = { drive: 1, button: 2, all: 3 } as const;
 /** s of driving that counts as having found the stick. */
@@ -103,13 +104,27 @@ export class TouchControls {
     return this.pad.held(TOUCH_BUTTON[k]);
   }
 
+  /** The RUMBLE option: 0 off .. 1 full. */
+  haptic = 1;
+
   /** A short buzz (ms, or a pattern), where the device has one. */
   buzz(ms: number | number[]): void {
-    if (!this.live) return;
+    if (!this.live || !this.haptic) return;
+    const k = 0.4 + 0.6 * this.haptic;
     try {
-      navigator.vibrate?.(ms);
+      navigator.vibrate?.(
+        typeof ms === "number" ? Math.ceil(ms * k) : ms.map((x, i) => (i % 2 ? x : Math.ceil(x * k))),
+      );
     } catch {
       // (not allowed before a gesture, or no motor)
+    }
+  }
+
+  hush(): void {
+    try {
+      navigator.vibrate?.(0);
+    } catch {
+      // (nothing to stop)
     }
   }
 

@@ -4,13 +4,13 @@
 // these instead and switching arenas is instant. Rerun after an arena's look changes. Dev server on :5230.
 // The Dungeon has a roof: its orbit runs inside, under the fixtures, over the chasm's east end (clear of the
 // chandeliers). HIRISE stands among towers: its orbit swings round the open south-west, above the neighbour's
-// helipad, looking at the decks. Melee's runs inside, under the roof. Atomic's looks across the shaft at the
-// plant's towers, Road Kill's into the low sun, Downtown's up the avenue.
+// helipad, looking at the decks. Melee's and the Stadium's stand off outside. Atomic's looks across the shaft
+// at the plant's towers, Road Kill's into the low sun, Downtown's up the avenue.
 // Usage: node --experimental-transform-types tools/arenaloops.ts [arena...]
 import { chromium } from "playwright-core";
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 
 /** The capture server of this working tree (tools/lib/capture.ts), not the playtest server. */
 const RB = await captureUrl();
@@ -18,27 +18,39 @@ const RB = await captureUrl();
 const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
 /** The hour each is shown at: its own character (docs/handoff/mood-*.md), with colour in the sky and the lamps on. */
 export const HOURS: Record<string, number> = {
-  stadium: 18.6,
-  melee: 17,
-  tundra: 13.5,
+  stadium: 18.65,
+  melee: 9,
+  tundra: 16.3,
   atomic: 18.65,
-  downtown: 17.55,
+  downtown: 17.6,
   plaza: 5.3,
-  roadkill: 6.6,
-  hirise: 18.8,
+  roadkill: 6.55,
+  hirise: 18.7,
 };
-/** The night ones a little brighter (stops, as the player's own setting does it): the menu shows them small. */
-const BRIGHTER: Record<string, number> = { atomic: 0.45, downtown: 0.5, plaza: 0.75, hirise: 0.35, roadkill: 0.25 };
+/** Bytes a loop. */
+const BUDGET = 720e3;
+/** The set is one brightness: a picture darker than this (mean of its 8-bit luma) is lifted to it, by MOST stops at the
+ * most, the way the player's own BRIGHTNESS setting does it. */
+const LEVEL = 76,
+  MOST = 1.4;
 /** The orbit: where it starts (radians), how far out (metres, or k x the arena's size), how high, looking at what. */
 export const ORBIT: Record<string, { a: number; r?: number; k?: number; y?: number; at?: number[]; fov?: number }> = {
   any: { a: 0.6 },
+  // (far enough out for the place it stands in; the name on the drum)
+  stadium: { a: 5.1, r: 240, y: 122, at: [0, 4, 0], fov: 50 },
+  // (over the south hall's end toward the lettering on the north one)
+  tundra: { a: 4.95, k: 0.62, y: 60, at: [0, 6, 0] },
   atomic: { a: 2.2, k: 0.6, y: 48, at: [0, 13, 0] },
   downtown: { a: -0.3, k: 0.42, y: 50, at: [0, 24, 0] },
-  plaza: { a: 1.1, k: 0.56, y: 48, at: [0, 13, 0] },
-  roadkill: { a: 5.0, k: 0.58, y: 46, at: [0, 14, 0] },
-  melee: { a: 0.9, r: 66, y: 19, at: [0, 2, 0], fov: 62 },
-  dungeon: { a: 1.35, r: 50, y: 15.5 },
-  hirise: { a: 3.55, r: 98, y: 44, at: [0, 9, 0] },
+  // (the fountain, the lawns, the galleria)
+  plaza: { a: 4.1, k: 0.56, y: 48, at: [0, 11, 0] },
+  // (the PULSE station against the low sun)
+  roadkill: { a: 5.15, k: 0.58, y: 46, at: [0, 14, 0] },
+  // (from the runway's side: the aircraft at the doors, the terminal and the town behind, the battle through the roof)
+  melee: { a: 2.05, r: 215, y: 92, at: [30, 2, 26], fov: 52 },
+  dungeon: { a: 1.95, r: 50, y: 15.5 },
+  // (the open side: all the decks, the roof, the neighbours)
+  hirise: { a: 2.45, r: 98, y: 46, at: [0, 11, 0] },
 };
 const only = process.argv.slice(2);
 const W = 1320,
@@ -81,7 +93,6 @@ async function record(): Promise<void> {
     const rb = window.rb;
     const { botAutopilot } = await import("/src/sim/bot.ts");
     rb.autopilot = botAutopilot(0, 0.75);
-    rb.renderer.setBrightness(${BRIGHTER[id] ?? 0});
     rb.mode = "attract";
     rb.hud.canvas.style.display = "none";
     const cam = rb.cams[0].cam.clone();
@@ -99,6 +110,26 @@ async function record(): Promise<void> {
     };
     rb.advance(3);
   })()`);
+    let stops = 0;
+    const luma = async () => {
+      await page.waitForTimeout(400);
+      const shot = await page.screenshot({ type: "jpeg", quality: 90 });
+      const grey = execFileSync(
+        "ffmpeg",
+        ["-loglevel", "error", "-i", "-", "-vf", "scale=64:32,format=gray", "-f", "rawvideo", "-"],
+        {
+          input: shot,
+        },
+      );
+      return grey.reduce((sum, v) => sum + v, 0) / grey.length;
+    };
+    const was = await luma();
+    for (let k = 0, l = was; k < 4 && l < LEVEL - 1; k++) {
+      stops = Math.min(MOST, stops + Math.log2(LEVEL / l) * 1.2);
+      await page.evaluate(`window.rb.renderer.setBrightness(${stops})`);
+      l = await luma();
+    }
+    console.log(`  ${id}: luma ${was.toFixed(0)}, ${stops.toFixed(2)} stops up`);
     const tmp = `runs/arenaloops/${id}`;
     rmSync(tmp, { recursive: true, force: true });
     mkdirSync(tmp, { recursive: true });
@@ -112,12 +143,16 @@ async function record(): Promise<void> {
       `[0]split[a][b];[a]trim=start=${FADE},setpts=PTS-STARTPTS[main];` +
       `[b]trim=end=${FADE},setpts=PTS-STARTPTS[head];` +
       `[main][head]xfade=transition=fade:duration=${FADE}:offset=${SECS - FADE},format=yuv420p[v]`;
-    execFileSync("ffmpeg", [
-      ...["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", `${tmp}/f%03d.jpg`],
-      ...["-filter_complex", filter, "-map", "[v]"],
-      ...["-c:v", "libvpx-vp9", "-crf", "50", "-b:v", "0", "-row-mt", "1", "-an"],
-      `${out}/${id}.webm`,
-    ]);
+    // (dense ones, a full Stadium, a little coarser: a loop has a budget)
+    for (let crf = 50; crf <= 60; crf += 2) {
+      execFileSync("ffmpeg", [
+        ...["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", `${tmp}/f%03d.jpg`],
+        ...["-filter_complex", filter, "-map", "[v]"],
+        ...["-c:v", "libvpx-vp9", "-crf", String(crf), "-b:v", "0", "-row-mt", "1", "-an"],
+        `${out}/${id}.webm`,
+      ]);
+      if (statSync(`${out}/${id}.webm`).size < BUDGET) break;
+    }
     const poster = `${tmp}/f${String(FADE * FPS).padStart(3, "0")}.jpg`;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", poster, "-quality", "84", `${out}/${id}.webp`]);
     console.log(`${out}/${id}.webm`);

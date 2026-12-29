@@ -428,7 +428,10 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
       const crawl = (1 - Math.abs(vLong) / 4) * (1 - pivot);
       fLat = clamp(fLat + ((-vLat * (m / 4)) / dt) * c.latStiff * crawl, -maxLat, maxLat);
     }
-    const maxLong = mu * c.gripLong * load;
+    let maxLong = mu * c.gripLong * load;
+    // Tundra's ice: the engine's pull holds (rear-driven cars spun half of it away and crawled back up to speed)
+    if (world.rink && hit.surface === Surface.Ice && drive > 0 && !braking && !inp.handbrake)
+      maxLong = Math.max(maxLong, c.grip * T.ice.drive * c.gripLong * load);
     fLong = clamp(fLong, -maxLong, maxLong);
     const u = (fLat / Math.max(1e-6, maxLat)) ** 2 + (fLong / Math.max(1e-6, maxLong)) ** 2;
     if (u > 1) {

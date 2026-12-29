@@ -1,7 +1,7 @@
 // Snowfall round the camera (Tundra). Flakes in three depth layers (near 24 m, mid 60 m, far 130 m boxes wrapped
 // round the camera, so parallax reads), each flake with hashed random position, size, fall speed and its own sway
-// (two sines plus a slow gust on the wind) on game time, so the arena-select loops repeat. Near flakes are bigger,
-// faster and softer; far ones small points. Soft irregular sprites (a lobed disc). Lit by the arena's lights (its
+// (two sines plus a slow gust on the wind) on game time, so the arena-select loops repeat. Every flake is a small
+// round speck, a few pixels at most, drawn out a little along its fall; none within arm's reach of the lens. Lit by the arena's lights (its
 // skylight banks and lamps from data/lights.json as a few soft point lights, plus the moonlit sky), brighter as they
 // pass a lamp. They fade at their box's edges (no pop on the wrap) and close to the camera, and never fall under a
 // roof: a heightmap of the arena's highest surface per 2 m cell hides flakes below it (bridges, decks, the tower).
@@ -12,12 +12,12 @@ import lightsJson from "../../../data/lights.json" with { type: "json" };
 import { airUniforms, lin, rng, type Air, type V3 } from "./kit.ts";
 
 const LAYERS = [
-  { box: 22, share: 0.45, size: [0.04, 0.075], fall: [1.1, 1.7] },
-  { box: 56, share: 0.35, size: [0.06, 0.1], fall: [0.9, 1.4] },
-  { box: 120, share: 0.2, size: [0.1, 0.16], fall: [0.8, 1.2] },
+  { box: 26, share: 0.45, size: [0.016, 0.03], fall: [1.1, 1.7] },
+  { box: 56, share: 0.35, size: [0.03, 0.05], fall: [0.9, 1.4] },
+  { box: 120, share: 0.2, size: [0.06, 0.1], fall: [0.8, 1.2] },
 ];
 const CELL = 2;
-const MAXL = 24;
+const MAXL = 12;
 
 /** The arena's top surface height per cell (src/view/arenaGeo.ts roofHeights), as a float texture. */
 function roofMap(def: ArenaDef): { tex: THREE.DataTexture; half: number; n: number } {
@@ -56,7 +56,7 @@ const tundraLights = lightsJson.tundra as unknown as {
 };
 
 export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: boolean): THREE.Mesh {
-  const total = lite ? 800 : 2200;
+  const total = lite ? 800 : 1700;
   const R = rng(97);
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -98,7 +98,7 @@ export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: b
         attribute vec4 aA; attribute vec4 aB; attribute vec4 aC;
         uniform float time; uniform sampler2D roof; uniform float roofHalf;
         uniform vec4 lights[${MAXL}]; uniform vec3 lightC[${MAXL}]; uniform vec3 skyL;
-        varying vec2 vUv; varying vec3 vC; varying float vA; varying float vSoft; varying float vSeed; varying float vD;
+        varying vec2 vUv; varying vec3 vC; varying float vA; varying float vD;
         void main() {
           float box = aC.x, t = time;
           // wind with a slow gust, each flake's own sway (two sines) and fall
@@ -129,30 +129,26 @@ export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: b
           }
           vec4 mv = viewMatrix * vec4(p, 1.0);
           float dist = -mv.z;
-          // at least ~1.2 px; near flakes a little bigger and softer
+          // a round speck of 1.2 px at least and never more than a few, drawn out along its fall by a shutter's worth
           float pxm = 2.0 * dist / (projectionMatrix[1][1] * 540.0);
-          float s = max(aA.w, pxm * 1.2);
-          float near = smoothstep(6.0, 1.5, dist);
-          s *= 1.0 + near * 0.8;
-          mv.xy += position.xy * s;
+          float s = clamp(aA.w, pxm * 1.1, pxm * 2.6);
+          vec2 run = (viewMatrix * vec4(0.55, -aB.x * 1.5, 0.21, 0.0)).xy;
+          float fast = length(run), trail = min(fast * 0.016, s * 1.6);
+          vec2 along = fast > 1e-3 ? run / fast : vec2(0.0, 1.0);
+          mv.xy += along * position.y * (s + trail) + vec2(along.y, -along.x) * position.x * s;
           vUv = position.xy;
-          vSoft = 0.3 + near * 0.5;
-          vSeed = aC.y;
           vD = dist;
           // brightness: energy conserved as a flake grows past its size; close to the camera it fades
-          vA = edge * open * smoothstep(0.4, 1.4, dist) * min(1.0, (aA.w / s) * (aA.w / s) * 2.0 + 0.35);
+          vA = edge * open * smoothstep(2.5, 8.0, dist) * min(1.0, (aA.w / s) * (aA.w / s) * 2.0 + 0.35);
           vC = L;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
-        varying vec2 vUv; varying vec3 vC; varying float vA; varying float vSoft; varying float vSeed; varying float vD;
+        varying vec2 vUv; varying vec3 vC; varying float vA; varying float vD;
         void main() {
-          // a lobed disc: the radius wobbles with the angle (a crystal clump, not a hard dot)
-          float an = atan(vUv.y, vUv.x);
-          float r = length(vUv) * (1.0 + 0.07 * sin(an * 5.0 + vSeed * 3.0) + 0.06 * sin(an * 2.0 - vSeed * 5.0));
-          // a soft core and a fainter halo: clumped crystals, a little motion-soft
-          float a = (1.0 - smoothstep(0.0, 1.0, r)) * (0.55 + 0.45 * (1.0 - smoothstep(0.2, 0.2 + vSoft, r)));
+          float r = dot(vUv, vUv);
+          float a = r < 1.0 ? (1.0 - r) * (1.0 - r) : 0.0;
           float f = 1.0 - exp(-fogDensity * max(vD - 8.0, 0.0));
           a *= vA * (1.0 - f * 0.9);
           gl_FragColor = vec4(vC * a * 1.6, 1.0);

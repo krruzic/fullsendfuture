@@ -35,10 +35,10 @@ export function foldUniforms(
     const N = none.join("|");
     src =
       "vec4 noTex(vec2 a) { return vec4(0.0); }\nvec4 noTex(vec2 a, float b) { return vec4(0.0); }\n" +
-      "vec4 noTex(vec2 a, vec2 b, vec2 c) { return vec4(0.0); }\n" +
+      "vec4 noTex(vec2 a, vec2 b, vec2 c) { return vec4(0.0); }\nvec4 noTex(ivec2 a, int b) { return vec4(0.0); }\n" +
       src
         .replace(new RegExp(`uniform\\s+(?:mediump\\s+)?sampler2D\\s+(${N})\\s*;`, "g"), "")
-        .replace(new RegExp(`(texture2D|textureLod|textureGrad)\\((${N}),\\s*`, "g"), "noTex(");
+        .replace(new RegExp(`(texture2D|textureLod|textureGrad|texelFetch)\\((${N}),\\s*`, "g"), "noTex(");
   }
   return src.replace(
     /uniform\s+(mediump\s+)?(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;/g,

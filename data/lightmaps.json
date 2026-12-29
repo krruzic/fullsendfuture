@@ -15,13 +15,13 @@
   "mode": 0
  },
  "tundra": {
-  "hash": "a712554a-61324",
-  "density": 4.4999832149819685,
+  "hash": "4dfbe862-99762",
+  "density": 3.953533280575356,
   "mode": 1
  },
  "atomic": {
-  "hash": "fcee6a5a-30520",
-  "density": 3.9473462811032274,
+  "hash": "f9b70d76-43492",
+  "density": 3.685257579820018,
   "mode": 1
  },
  "downtown": {
@@ -30,18 +30,18 @@
   "mode": 1
  },
  "plaza": {
-  "hash": "9dbf84ed-59794",
-  "density": 4.623817326051729,
+  "hash": "c889e3e6-59986",
+  "density": 4.6170699874635215,
   "mode": 3
  },
  "roadkill": {
-  "hash": "4fcad667-62298",
-  "density": 3.300752566054416,
+  "hash": "9caae750-64638",
+  "density": 3.2499473163761197,
   "mode": 1
  },
  "dungeon": {
-  "hash": "77f5e4b3-75332",
-  "density": 3.6693419615902263,
+  "hash": "54075d6f-88548",
+  "density": 3.63686157551665,
   "mode": 1
  },
  "hirise": {

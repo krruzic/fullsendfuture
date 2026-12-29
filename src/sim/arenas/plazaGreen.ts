@@ -133,7 +133,6 @@ export function plazaBenches(place: (p: Prim[], x: number, y: number, z: number,
 
 // ── the map of the lawns ── distances in metres, positive inside
 
-type Box = [x0: number, z0: number, x1: number, z1: number, round: number];
 type Panel = [x: number, z: number][];
 /** The rise of the deck's diagonals: the panels at its foot are cut along the same two directions. */
 const SLANT = 35.5 / 90;
@@ -157,22 +156,23 @@ export const BAY_ROWS: BayRow[] = [
 ];
 const mirror = (p: Panel): Panel[] => [p, p.map(([x, z]) => [-x, z])];
 /** The ground's planting, in few pieces, each with something real on its sides. */
+/** (A side that lies on a wall is `WALLS`: no kerb there but a strip of paving at its foot.) */
 const PANELS: Panel[] = [
   // the verge at the foot of the walls: from the car park right round to the dock; from the tower to the stair tower,
   // the lot's end island grown out of it
   [
-    [-60.4, 104.4],
-    [104.4, 104.4],
-    [104.4, 25.5],
+    [-60.4, 105],
+    [105, 105],
+    [105, 25.5],
     [VERGE, 25.5],
     [VERGE, 85.5],
     [85.5, VERGE],
     [-60.4, VERGE],
   ],
   [
-    [64.2, -104.4],
-    [-104.4, -104.4],
-    [-104.4, 38.6],
+    [65, -105],
+    [-105, -105],
+    [-105, 38.6],
     [-VERGE, 38.6],
     [-VERGE, -VERGE],
     [-54.5, -VERGE],
@@ -183,11 +183,11 @@ const PANELS: Panel[] = [
     // (the grove in the corner by the tower, cut back well clear of the lap)
     [58, -77.5],
     [61.9, -76],
-    [64.2, -76],
+    [65, -76],
   ],
   [
-    [104.4, -21.5],
-    [104.4, -50],
+    [105, -21.5],
+    [105, -50],
     [VERGE, -50],
     [VERGE, -21.5],
   ],
@@ -218,29 +218,29 @@ const PANELS: Panel[] = [
   ],
   // the deck's four corners: from ramp to ramp along its walls, the outer edge along its diagonals
   ...mirror([
-    [-11.4, -41],
-    [-46, -41],
-    [-46, -34.4],
-    [-67, -34.4],
-    [-11.4, -34.4 - 55.6 * SLANT],
+    [-10.5, -40.3],
+    [-45.3, -40.3],
+    [-45.3, -33.4],
+    [-67, -33.4],
+    [-10.5, -33.4 - 56.5 * SLANT],
   ]),
   ...mirror([
-    [-11.4, 41],
-    [-46, 41],
-    [-46, 41.6],
+    [-10.5, 40.3],
+    [-46.6, 40.3],
+    [-46.6, 41.4],
     [-28, 48.7],
-    [-11.4, 48.7],
+    [-10.5, 48.7],
   ]),
   // and its sides: between the lanes' ramps and the road through the tunnel
   ...mirror([
-    [-46, 9.4],
-    [-46, 18.8],
-    [-64, 18.8],
-    [-64 + 9.4 * SLANT, 9.4],
+    [-45.3, 9.4],
+    [-45.3, 19.6],
+    [-64, 19.6],
+    [-64 + 10.2 * SLANT, 9.4],
   ]),
 ];
 /** The walk through the grove: x0, z0, x1, z1, half width. */
-const PATHS: [number, number, number, number, number][] = [[60, -97, 60, -40, 1.9]];
+const PATHS: [number, number, number, number, number][] = [[60, -106, 60, -70, 1.9]];
 /** The deck's racing lines (tools/plazalines.ts) and how much paving each keeps to either side. */
 const LINES: [number, number, number, number, number][] = [
   [0, -60, 0, 60, 8.6],
@@ -249,19 +249,95 @@ const LINES: [number, number, number, number, number][] = [
   [-45, -13.5, 45, 22, 5],
   [-45, 22, 45, -13.5, 5],
 ];
-/** The fountain and the armillary: middle, the radius they stand on, the flower ring round them. */
-const POSTS: [number, number, number, number][] = [
-  [-30, 2.5, 5.5, 7],
-  [30, 2.5, 3.1, 5],
-];
+/** The fountain (-x) and the armillary (+x) stand on the axis of their panels, half way between the diagonals. Round each,
+ * the same: a paved ring from `inner` (the basin; the edge of the armillary's flower bed) to `outer`, the lawn cut back to
+ * it, flowers along the lawn's side of it. The ring reaches over the diagonals' paving a little: a round place on the way. */
+export const PLAZA_POST = { x: 31, z: 4.25, inner: 5.5, outer: 7.7 };
+const BED = { from: 0.3, to: 1.5 };
 
-const boxAt = ([x0, z0, x1, z1, r]: Box, x: number, z: number): number => {
-  const dx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r,
-    dz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r;
-  const ox = Math.max(dx, 0),
-    oz = Math.max(dz, 0);
-  return r - Math.sqrt(ox * ox + oz * oz) - Math.min(Math.max(dx, dz), 0);
+/** One side of the lawns' outline, the lawn on its left: a line from a to b (its kerb stones are counted from a), or a
+ * circle round a with the lawn outside (`ring` 1) or inside (2). */
+export interface LawnEdge {
+  a: [number, number];
+  b: [number, number];
+  ring: 0 | 1 | 2;
+  /** The radius of a ring. */
+  r: number;
+  /** It lies at the foot of a wall. */
+  wall: boolean;
+  /** The sides before and after it, and whether the lawn turns inward there (the corner is the paving's). */
+  prev: number;
+  next: number;
+  reflex: boolean;
+}
+const line = (ax: number, az: number, bx: number, bz: number, o: Partial<LawnEdge> = {}): LawnEdge => ({
+  a: [ax, az],
+  b: [bx, bz],
+  ring: 0,
+  r: 0,
+  wall: false,
+  prev: 255,
+  next: 255,
+  reflex: false,
+  ...o,
+});
+const ring = (x: number, z: number, r: number, kind: 1 | 2): LawnEdge => ({ ...line(x, z, x, z), ring: kind, r });
+
+/** Every side, by number: the map (src/view/lawn.ts) says which is nearest, the shader draws the kerb along it. */
+export const LAWN_EDGES: LawnEdge[] = [];
+const add = (e: LawnEdge): number => LAWN_EDGES.push(e) - 1;
+/** Both sides of a strip of paving `half` wide to either side of a line: the lawn is out beyond them. Counted from the
+ * strip's middle, so that the two halves of the deck mirror each other. */
+const strip = ([x0, z0, x1, z1, half]: readonly number[]): [number, number] => {
+  const l = Math.sqrt((x1 - x0) ** 2 + (z1 - z0) ** 2),
+    ux = (x1 - x0) / l,
+    uz = (z1 - z0) / l,
+    mx = (x0 + x1) / 2,
+    mz = (z0 + z1) / 2;
+  const side = (s: number): number =>
+    add(line(mx - uz * half * s, mz + ux * half * s, mx - uz * half * s + ux * s, mz + ux * half * s + uz * s));
+  return [side(1), side(-1)];
 };
+const RIM = 1.3;
+const DECK_WAYS = LINES.map(strip);
+const DECK_SIDES = [
+  add(line(0, DECK.z0 + RIM, 1, DECK.z0 + RIM)),
+  add(line(0, DECK.z1 - RIM, -1, DECK.z1 - RIM)),
+  add(line(DECK.hx - RIM, 0, DECK.hx - RIM, 1)),
+  add(line(RIM - DECK.hx, 0, RIM - DECK.hx, -1)),
+  ...[-1, 1].map((s) => add(ring(s * PLAZA_POST.x, PLAZA_POST.z, PLAZA_POST.outer, 1))),
+];
+/** The armillary's bed: planted right up to its plinth. */
+const DRUM = add(ring(PLAZA_POST.x, PLAZA_POST.z, PLAZA_POST.inner, 2));
+/** Whether a side lies on a wall: the arena's, the tower's, the deck's own and its ramps'. */
+const walled = ([ax, az]: [number, number], [bx, bz]: [number, number]): boolean =>
+  (ax === bx && [105, 65, 45.3, 10.5].includes(Math.abs(ax))) ||
+  (az === bz && [105, 40.3, 33.4, 19.6].includes(Math.abs(az)));
+const PANEL_SIDES = PANELS.map((p) => {
+  let area = 0;
+  p.forEach(([x, z], i) => {
+    const [nx, nz] = p[(i + 1) % p.length];
+    area += x * nz - nx * z;
+  });
+  const q = area > 0 ? p : p.slice().reverse(),
+    first = LAWN_EDGES.length;
+  return q.map((a, i) => {
+    const b = q[(i + 1) % q.length],
+      c = q[(i + 2) % q.length];
+    const turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    return add(
+      line(...a, ...b, {
+        wall: walled(a, b),
+        prev: first + ((i + q.length - 1) % q.length),
+        next: first + ((i + 1) % q.length),
+        reflex: turn < 0,
+      }),
+    );
+  });
+});
+const PATH_WAYS = PATHS.map(strip);
+if (LAWN_EDGES.length > 200) throw new Error("more lawn edges than the map has numbers for");
+
 /** From (x, z) to a segment. */
 const segDist = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => {
   const ux = bx - ax,
@@ -271,60 +347,75 @@ const segDist = (ax: number, az: number, bx: number, bz: number, x: number, z: n
     dz = z - az - uz * t;
   return Math.sqrt(dx * dx + dz * dz);
 };
-const segAt = (s: readonly number[], x: number, z: number): number => segDist(s[0], s[1], s[2], s[3], x, z);
-/** Inside a panel (any simple outline), to its nearest edge. */
-const panelAt = (p: Panel, x: number, z: number): number => {
-  let d = Infinity,
-    inside = false;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [ax, az] = p[i],
-      [bx, bz] = p[j];
-    d = Math.min(d, segDist(ax, az, bx, bz, x, z));
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
-  }
-  return inside ? d : -d;
+/** How far on the lawn's side of an edge (a line: of all of it, past its ends too). */
+const sideOf = (e: LawnEdge, x: number, z: number): number => {
+  const dx = x - e.a[0],
+    dz = z - e.a[1];
+  if (e.ring) return (Math.sqrt(dx * dx + dz * dz) - e.r) * (e.ring === 1 ? 1 : -1);
+  const ux = e.b[0] - e.a[0],
+    uz = e.b[1] - e.a[1];
+  return (ux * dz - uz * dx) / Math.sqrt(ux * ux + uz * uz);
 };
 const onDeck = (x: number, z: number) => Math.abs(x) < DECK.hx && z > DECK.z0 && z < DECK.z1;
 
+/** The edge lawnAt() measured to last. */
+let nearest = 255;
 /** How far inside a lawn (m) a place is: on the deck inside its outline, on the ground elsewhere. */
 export function lawnAt(x: number, z: number): number {
+  let d = Infinity;
+  const least = (sides: number[]) => {
+    for (const i of sides) {
+      const k = sideOf(LAWN_EDGES[i], x, z);
+      if (k < d) ((d = k), (nearest = i));
+    }
+  };
+  // (beyond one side of a strip or the other)
+  const off = (ways: [number, number][]) => {
+    for (const [i, j] of ways) least([sideOf(LAWN_EDGES[i], x, z) > sideOf(LAWN_EDGES[j], x, z) ? i : j]);
+  };
   if (onDeck(x, z)) {
-    let d = boxAt([-DECK.hx + 1.3, DECK.z0 + 1.3, DECK.hx - 1.3, DECK.z1 - 1.3, 1], x, z);
-    for (const l of LINES) d = Math.min(d, segAt(l, x, z) - l[4]);
+    off(DECK_WAYS);
+    least(DECK_SIDES);
+    const drum = sideOf(LAWN_EDGES[DRUM], x, z);
+    if (drum > d) ((d = drum), (nearest = DRUM));
     return d;
   }
-  let d = -99;
-  for (const p of PANELS) d = Math.max(d, panelAt(p, x, z));
-  for (const p of PATHS) d = Math.min(d, segAt(p, x, z) - p[4]);
+  d = -99;
+  PANELS.forEach((p, k) => {
+    let e = Infinity,
+      at = 255,
+      inside = false;
+    for (const i of PANEL_SIDES[k]) {
+      const { a, b } = LAWN_EDGES[i];
+      const s = segDist(a[0], a[1], b[0], b[1], x, z);
+      if (s < e) ((e = s), (at = i));
+      if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    if (!inside) e = -e;
+    if (e > d) ((d = e), (nearest = at));
+  });
+  PATHS.forEach((p, i) => z > p[1] && z < p[3] && off([PATH_WAYS[i]]));
   return d;
+}
+/** Which side of the outline is nearest (255: none). */
+export function lawnEdgeAt(x: number, z: number): number {
+  lawnAt(x, z);
+  return nearest;
 }
 /** How far inside a flower bed: round the two landmarks, at the foot of the walls, round the garden trees. */
 export function bedAt(x: number, z: number): number {
+  const lawn = lawnAt(x, z);
   if (onDeck(x, z)) {
-    let d = -99;
-    for (const [px, pz, r0, r1] of POSTS) {
-      const r = Math.sqrt((x - px) ** 2 + (z - pz) ** 2);
-      d = Math.max(d, Math.min(r - r0 + 0.4, r1 - r));
-    }
-    return d;
+    const r = Math.sqrt((Math.abs(x) - PLAZA_POST.x) ** 2 + (z - PLAZA_POST.z) ** 2);
+    // (all of the armillary's drum)
+    if (r < PLAZA_POST.inner) return lawn;
+    return Math.min(r - PLAZA_POST.outer - BED.from, PLAZA_POST.outer + BED.to - r, lawn - 0.25);
   }
   let d = Math.max(Math.abs(x), Math.abs(z)) - 102.4;
   for (const t of PLAZA_TREES)
     if (!t.y && Math.max(Math.abs(t.x), Math.abs(t.z)) < 95)
       d = Math.max(d, 1.25 - Math.sqrt((x - t.x) ** 2 + (z - t.z) ** 2));
-  return Math.min(d, lawnAt(x, z) - 0.25);
-}
-/** How worn the grass is (0..1): beside the lines and paths, where cars run wide. */
-export function wearAt(x: number, z: number): number {
-  const near = (d: number, w: number) => Math.max(0, 1 - Math.max(0, d) / w);
-  let k = 0;
-  if (onDeck(x, z)) {
-    for (const l of LINES) k = Math.max(k, near(segAt(l, x, z) - l[4], 1.5) * 0.7);
-    // (the loop turns round the landmarks: tools/plazalines.ts)
-    const r = Math.sqrt((Math.abs(x) - 14.5) ** 2 + (z - 4) ** 2);
-    if (Math.abs(x) > 14.5) k = Math.max(k, near(Math.abs(r - 26) - 0.8, 2) * 0.85);
-  } else for (const p of PATHS) k = Math.max(k, near(segAt(p, x, z) - p[4], 1.6) * 0.8);
-  return k;
+  return Math.min(d, lawn - 0.25);
 }
 /** Whether there is grass or a bed under a wheel at (x, y, z). */
 export const onGrass = (x: number, y: number, z: number): boolean =>

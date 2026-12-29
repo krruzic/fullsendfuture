@@ -72,6 +72,8 @@ interface Track {
 const FELL = "fall";
 const SHOTS = ["pea", "gatling", "plasma", "rocket", "missile", "grenade"];
 const CLOSE = ["gatling", "plasma", "rocket", "grenade"];
+/** How far a ring to fly through reaches, by power-up spot: the Stadium's hoop (other arenas only have items in a jump). */
+const hoops = (w: World) => (w.spec.arena.name === "stadium" ? (w.spec.arena.powerReach ?? []) : []);
 const flat = (v: V3) => Math.hypot(v.x, v.z);
 
 export interface Facts {
@@ -709,7 +711,7 @@ export class Moments {
         (p.kind === "bomb" && how === "bomb") ||
         (p.kind === "wall" && (how === "wall" || how === "self")) ||
         ((p.kind === "hoop" || p.kind === "jump") && how === p.kind) ||
-        (p.kind === "hazard" && ["lava", "ring", "meteor"].includes(how));
+        (p.kind === "hazard" && ["lava", "ring", "meteor", "ooze"].includes(how));
       if (!hit && !dead) return true;
       if (hit) this.pay(p, cause);
       else this.miss(p, false);
@@ -803,7 +805,7 @@ export class Moments {
         }
         if (fly && !over) over = !this.floorBelow(w, p, pit);
         // through the hoop
-        const reach = w.spec.arena.powerReach ?? [];
+        const reach = hoops(w);
         for (let i = 0; i < reach.length; i++) {
           const r = reach[i];
           if (!r || !fly) continue;
@@ -812,7 +814,7 @@ export class Moments {
         }
       }
     }
-    (w.spec.arena.powerReach ?? []).forEach((r, i) => {
+    hoops(w).forEach((r, i) => {
       if (!r) return;
       const [x, y, z] = w.spec.arena.powerSpots[i];
       const inside = dist(b.pos, { x, y, z }) < r;

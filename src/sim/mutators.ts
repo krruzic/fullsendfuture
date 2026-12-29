@@ -15,7 +15,7 @@ import { ruleDef, sameValue, type Rules } from "./rules.ts";
 import { leaves, PICKUP_WEAPONS, sameLeaves, type Tuning, type WeaponKind } from "./tuning.ts";
 import type { Car, Pickup, Shot, World } from "./world.ts";
 
-export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain";
+export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain" | "ooze";
 
 export interface MatchState {
   /** Seconds left on the clock (Infinity: no clock). */
@@ -277,7 +277,13 @@ export class Mutators {
     }
     if (R.rubber) T.sim.fenceBounce = M.rubberFence;
     if (R.pinball) T.sim.carBounce = M.pinballBounce;
-    if (R.powerups === "frenzy") T.rules.powerupRespawn = M.frenzy;
+    if (R.powerups === "frenzy") {
+      for (const k of ["repair", "shield", "invis"] as const) {
+        const P = T.powerups[k];
+        P.firstMin = P.firstMax = 0;
+        P.backMin = P.backMax = M.frenzy;
+      }
+    }
     T.rules.carDamage *= R.crashDamage;
     if (R.mass !== 1 || R.size !== "normal" || R.mode === "juggernaut") T.blast.massExp = 0.6;
     const W = T.weapons as unknown as Record<string, { refire?: number; ammo: number; radius?: number }>;

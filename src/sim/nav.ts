@@ -20,6 +20,14 @@ const MAX_DROP = 26;
 const DOWN = { x: 0, y: -1, z: 0 };
 const UP = { x: 0, y: 1, z: 0 };
 const PROBES = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [dm.sin((k * Math.PI) / 4) * 4, dm.cos((k * Math.PI) / 4) * 4]);
+/** A node this close to ooze is in it: the cell's middle, and a car's half width round it. */
+const AROUND = [
+  [0, 0],
+  [1.4, 0],
+  [-1.4, 0],
+  [0, 1.4],
+  [0, -1.4],
+];
 
 /** A built grid as plain arrays, to hand from one thread to another (src/view/arenaGeo.ts builds it in the arena
  * worker): everything the constructor works out. */
@@ -47,7 +55,7 @@ export class NavGrid {
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly z: Float32Array;
-  /** 1 = near a wall (cost more, bots keep off them), 2 = ice, 4 = beside a pit, 8 = beside a drop to a floor below
+  /** 1 = near a wall (cost more, bots keep off them), 2 = ice, 4 = beside a pit, 16 = in ooze, 8 = beside a drop to a floor below
    * (no extra cost: bot.ts keeps both sides of the car on the deck there). */
   readonly flags: Uint8Array;
   readonly count: number;
@@ -137,7 +145,12 @@ export class NavGrid {
             const o = { x: px + ox, y: fy + 0.8, z: pz + oz };
             return world.clear({ x: px, y: fy + 0.8, z: pz }, o) && !world.raycast(o, DOWN, 12);
           });
-          fl.push((near ? 1 : 0) | (hit.surface === Surface.Ice ? 2 : 0) | (pit ? 4 : 0));
+          const ooze =
+            world.ooze &&
+            AROUND.some(
+              ([ox, oz]) => world.raycast({ x: px + ox, y: fy + 0.5, z: pz + oz }, DOWN, 1)?.surface === Surface.Ice,
+            );
+          fl.push((near ? 1 : 0) | (hit.surface === Surface.Ice ? 2 : 0) | (pit ? 4 : 0) | (ooze ? 16 : 0));
           (nxs.push(hit.normal.x), nys.push(hit.normal.y), nzs.push(hit.normal.z));
           const boost = hit.surface === Surface.Pad || hit.surface === Surface.Launch;
           const dx = boost ? world.dirs[hit.tri * 2] : 0,
@@ -442,7 +455,23 @@ export class NavGrid {
     // (a steep climb needs a run at it, on ice even a gentler one: a car at a crawl slides back down)
     const up = (this.y[b] - this.y[a]) / d;
     const steep = up > 0.45 || (up > 0.25 && f & 2) ? 5 : 1;
-    return d * steep * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1);
+    return d * steep * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1) * (f & 16 ? 5 : 1);
+  }
+
+  /** Whether the straight way from a to b leads through ooze. */
+  oozes(a: V3, b: V3): boolean {
+    if (!this.world.ooze) return false;
+    const n = Math.max(1, Math.ceil(dm.hypot(b.x - a.x, b.z - a.z) / (CELL * 0.7)));
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n,
+        z = a.z + ((b.z - a.z) * i) / n;
+      const c = Math.floor((x - this.minX) / CELL),
+        r = Math.floor((z - this.minZ) / CELL);
+      if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) continue;
+      for (const k of this.cellNodes[r * this.cols + c])
+        if (this.flags[k] & 16 && Math.abs(this.y[k] - a.y) < 2) return true;
+    }
+    return false;
   }
 
   pos(i: number): V3 {

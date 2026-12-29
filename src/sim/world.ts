@@ -47,6 +47,7 @@ import { muzzleLocal } from "./mounts.ts";
 import { shiftGear } from "./gearbox.ts";
 import type { Parts } from "./parts.ts";
 import { PICKUP_WEAPONS, type PowerKind, type Tuning, type WeaponKind } from "./tuning.ts";
+import { Surface } from "./collide.ts";
 import { Mutators, type Hazard, type MatchState } from "./mutators.ts";
 import { resolveRules, type Rules } from "./rules.ts";
 
@@ -125,6 +126,9 @@ export interface Car {
   lastHitWith: DamageKind;
   /** Next time a hazard (lava, the ring) may report a hit event. */
   hazardAt: number;
+  /** Ooze on its tyres burns until then, and when it bites next (tuning `ooze`). */
+  oozeUntil: number;
+  oozeAt: number;
   upsideT: number;
   stuckT: number;
   firing: boolean;
@@ -241,6 +245,8 @@ export interface Pickup {
   pos: V3;
   holder: number;
   readyAt: number;
+  /** The car that let go of it last, until it has been away from the spot (rules.pickupLeave); -1: anybody's. */
+  spent: number;
 }
 
 export interface Power {
@@ -366,6 +372,7 @@ export class World {
           pos: v3(...w.p),
           holder: -1,
           readyAt: this.pickupTimes(kind).first,
+          spent: -1,
         });
     }
     const spots = spec.arena.powerSpots.length;
@@ -373,8 +380,12 @@ export class World {
       spec.arena.powers.forEach((k, i) => {
         let spot = (i * 3) % spots;
         while (this.powers.length < spots && this.powers.some((p) => p.spot === spot)) spot = (spot + 1) % spots;
-        this.powers.push({ id: i, kind: k, spot, readyAt: 0 });
+        const P = this.T.powerups[k];
+        this.powers.push({ id: i, kind: k, spot, readyAt: this.between(P.firstMin, P.firstMax) });
       });
+    // the shield and the invisibility don't open the match together
+    const strong = this.powers.filter((p) => p.kind !== "repair" && p.readyAt > 0);
+    if (strong.length) strong[this.rng.int(strong.length)].readyAt += this.T.rules.powerupLate;
     const models = this.mods.carModels(spec.players.map((p) => p.car ?? "base"));
     const start = startSpawns(spec.arena.spawns, spec.players.length, spec.seed);
     spec.players.forEach((p, i) => {
@@ -408,6 +419,8 @@ export class World {
         lastHitAt: -99,
         lastHitWith: "crash",
         hazardAt: 0,
+        oozeUntil: 0,
+        oozeAt: 0,
         upsideT: 0,
         stuckT: 0,
         firing: false,
@@ -544,6 +557,7 @@ export class World {
     this.updateWaves();
     this.updatePickups();
     this.respawns();
+    this.ooze();
     this.mods.tick();
     if (!this.over) {
       const t = this.mods.winner();
@@ -703,15 +717,39 @@ export class World {
     target.lastHitWith = weapon;
   }
 
-  /** Damage over time from the arena (lava, the ring): no attacker; a hit event at most every 0.4 s. */
-  hazard(car: Car, amount: number, kind: Hazard): void {
+  /** Atomic's ooze: a wheel in it coats the car, and it burns in ticks until `linger` s after the last touch. */
+  private ooze(): void {
+    if (!this.spec.arena.ooze || this.over) return;
+    const O = this.T.ooze;
+    for (const car of this.cars) {
+      if (!car.alive) continue;
+      if (car.body.wheels.some((w) => w.contact && w.surface === Surface.Ice)) {
+        if (this.time >= car.oozeUntil) car.oozeAt = this.time + O.every;
+        car.oozeUntil = this.time + O.linger;
+      }
+      if (this.time >= car.oozeUntil || this.time < car.oozeAt) continue;
+      car.oozeAt += O.every;
+      this.hazard(car, O.damage, "ooze", true);
+    }
+  }
+
+  /** Damage over time from the arena (lava, the ring): no attacker; a hit event at most every 0.4 s, or for each `tick`. */
+  hazard(car: Car, amount: number, kind: Hazard, tick = false): void {
     if (!car.alive || this.time < car.safeUntil) return;
     const shielded = this.time < car.shieldUntil;
     car.hp -= shielded ? amount * this.T.powerups.shield.damageScale : amount;
-    if (this.time >= car.hazardAt) {
+    if (tick || this.time >= car.hazardAt) {
       car.hazardAt = this.time + 0.4;
       const pos = { ...car.body.pos };
-      this.emit({ type: "hit", car: car.id, by: -1, dmg: amount / this.simDt / 2.5, pos, weapon: kind, shielded });
+      this.emit({
+        type: "hit",
+        car: car.id,
+        by: -1,
+        dmg: tick ? amount : amount / this.simDt / 2.5,
+        pos,
+        weapon: kind,
+        shielded,
+      });
     }
     if (car.hp <= 0) this.kill(car, car.id, kind);
   }
@@ -757,19 +795,28 @@ export class World {
     victim.dest = this.mods.canRespawn(victim) ? pickRespawn(this, victim) : null;
   }
 
-  /** Per-arena pickup timing (tuning `arenaPickups`): first appearance and return after use. */
+  /** Pickup timing (tuning `arenaPickups`): first appearance and return after use. */
   private pickupTimes(kind: WeaponKind): { first: number; return: number } {
     const A = (this.T.arenaPickups as unknown as Record<string, Record<string, { first?: number; return?: number }>>)[
       this.spec.arena.name
     ]?.[kind];
-    return { first: A?.first ?? 0, return: A?.return ?? 0 };
+    const any = (this.T.arenaPickups.any as Record<string, { return?: number } | string>)[kind] as { return?: number };
+    return { first: A?.first ?? 0, return: Math.max(A?.return ?? 0, any?.return ?? 0) };
   }
 
-  /** The held weapon goes back to its spot (after pickupReturn) and the car has the pea shooter again. */
+  private between(a: number, b: number): number {
+    return a + (b - a) * this.rng.next();
+  }
+
+  /**
+   * The held weapon goes back to its spot and the car has the pea shooter again. While somebody holds a spot's weapon the
+   * spot is empty; a weapon a car was given (SPAWN WITH, Gun Game) came from no spot and empties none.
+   */
   private release(car: Car): void {
     if (car.pickup >= 0) {
       const p = this.pickups[car.pickup];
       p.holder = -1;
+      p.spent = car.id;
       p.readyAt = this.time + Math.max(this.T.rules.pickupReturn, this.pickupTimes(p.kind).return);
       p.kind = this.mods.reroll(p);
     }
@@ -801,6 +848,7 @@ export class World {
       car.shieldUntil = 0;
       car.invisUntil = 0;
       car.safeUntil = this.time + this.T.rules.spawnShield;
+      car.oozeUntil = 0;
       car.upsideT = 0;
       car.stuckT = 0;
       car.lastHitBy = -1;
@@ -1519,11 +1567,15 @@ export class World {
 
   private updatePickups(): void {
     const R = this.T.rules;
+    for (const pk of this.pickups) {
+      const c = this.cars[pk.spent];
+      if (c && (!c.alive || dist(c.body.pos, pk.pos) > R.pickupLeave)) pk.spent = -1;
+    }
     for (const car of this.cars) {
       if (!car.alive) continue;
       const p = car.body.pos;
       for (const pk of this.pickups) {
-        if (pk.holder >= 0 || this.time < pk.readyAt) continue;
+        if (pk.holder >= 0 || pk.spent === car.id || this.time < pk.readyAt) continue;
         if (car.weapon !== "pea" && !this.live.pickupSwap) continue;
         if (dist(p, pk.pos) > R.pickupRadius) continue;
         // swap: the held weapon goes home as if it ran out (same kind: a reload to full)
@@ -1547,11 +1599,12 @@ export class World {
         if (pw.kind === "shield") car.shieldUntil = this.time + this.T.powerups.shield.time;
         if (pw.kind === "invis") car.invisUntil = this.time + this.T.powerups.invis.time;
         this.emit({ type: "pickup", car: car.id, kind: pw.kind, pos: spot });
-        // it moves: another random spot, free of the other power-ups
+        // gone for everybody until its time is up, then on another random spot, free of the other power-ups
         const used = new Set(this.powers.map((o) => o.spot));
         const free = this.spec.arena.powerSpots.map((_, i) => i).filter((i) => !used.has(i));
         pw.spot = free.length ? free[this.rng.int(free.length)] : pw.spot;
-        pw.readyAt = this.time + R.powerupRespawn;
+        const P = this.T.powerups[pw.kind];
+        pw.readyAt = this.time + this.between(P.backMin, P.backMax);
       }
     }
   }

@@ -60,7 +60,7 @@ type Goal = {
   /** An item hung in a jump line: `node` is the lip, this is what to fly through. */
   over?: V3;
   /** Its run-up is a line of its own (src/sim/botHints.ts), from `node`. */
-  run?: boolean;
+  run?: number;
 };
 /** A round obstacle in the ground plane (another car, something it got stuck on). */
 type Disc = { x: number; z: number; r: number };
@@ -148,7 +148,7 @@ export class Bot {
   /** The boost ramp it is lined up on and committed to (-1: none). */
   private rampGo = -1;
   /** Run-ups to items in the air: the item, the node each starts at, its length. */
-  private runs: { item: V3; node: number; len: number }[];
+  private runs: { item: V3; node: number; len: number; ahead: number }[];
   /** When it was last on one. */
   private runTick = -999;
   /** Until when it is in a boost ramp's flight (no wings). */
@@ -204,6 +204,7 @@ export class Bot {
         item: { x, y, z },
         node: this.nav.nearest({ x: fx, y: fy + 0.5, z: fz }, 1.6, 2),
         len: dm.hypot(x - fx, z - fz),
+        ahead: r.ahead ?? 24,
       };
     });
   }
@@ -794,7 +795,7 @@ export class Bot {
       const full = w.T.weapons[car.weapon].ammo;
       const low = car.ammo > 0 && car.ammo <= full / 2;
       for (const pk of w.pickups) {
-        if (pk.holder >= 0 || w.time < pk.readyAt || !inRing(pk.pos)) continue;
+        if (pk.holder >= 0 || pk.spent === this.id || w.time < pk.readyAt || !inRing(pk.pos)) continue;
         let want = WANT[pk.kind] * this.taste[pk.id % 9];
         if (armed) {
           const gain = pk.kind === car.weapon ? (low ? 0.6 : 0) : WANT[pk.kind] - WANT[car.weapon];
@@ -811,12 +812,12 @@ export class Bot {
       const at = w.powerPos(pw);
       const lip = this.lipTo(at);
       const node = lip >= 0 ? lip : nav.nearest(at, 1.6, 1);
-      const want = pw.kind === "repair" ? (hurt < 0.35 ? 9 : hurt < 0.55 ? 5 : hurt < 0.8 ? 0.8 : 0) : 0.5;
+      const want = pw.kind === "repair" ? (hurt < 0.35 ? 9 : hurt < 0.55 ? 5 : hurt < 0.8 ? 0.8 : 0) : 1.2;
       const runs = want > 0 ? this.runs.filter((r) => dist(r.item, at) < 1) : [];
       for (const r of runs)
         consider(
-          { kind: "power", node: r.node, id: pw.id, over: at, run: true },
-          (w.tick - this.runTick < 30 ? 0 : pathTo(r.node) + r.len * 0.6) / want,
+          { kind: "power", node: r.node, id: pw.id, over: at, run: r.ahead },
+          (w.tick - this.runTick < 30 && this.goal?.node === r.node ? 0 : pathTo(r.node) + r.len * 0.6) / want,
         );
       if (want > 0 && !runs.length)
         consider({ kind: "power", node, id: pw.id, ...(lip >= 0 ? { over: at } : {}) }, pathTo(node) / want);
@@ -941,7 +942,7 @@ export class Bot {
       if (s > -9 && s < all && lat < (w.tick - this.runTick < 30 ? 8 : 5) && (s < 16 || f.x * l.x + f.z * l.z > 0.7)) {
         this.runTick = this.leapTick = w.tick;
         this.progressAt = w.time;
-        return { x: nav.x[g.node] + l.x * (s + 24), y: b.pos.y, z: nav.z[g.node] + l.z * (s + 24) };
+        return { x: nav.x[g.node] + l.x * (s + g.run), y: b.pos.y, z: nav.z[g.node] + l.z * (s + g.run) };
       }
     } else if (g.over && Math.abs(feet.y - nav.y[g.node]) < 2.5) {
       // on the run-up: hold the line through the item, off the lip and across
@@ -967,6 +968,8 @@ export class Bot {
     const ahead = clamp(Math.round(len(b.vel) / 4), 2, 7);
     let aim = nav.pos(n);
     let brink = false;
+    // (never a short cut through the ooze; one that is in it already takes the straight way out)
+    const clean = !nav.oozes(feet, feet);
     for (let k = 0; k < ahead; k++) {
       const nx = nav.next(n, f);
       if (nx < 0) break;
@@ -1022,6 +1025,7 @@ export class Bot {
       const far = dm.hypot(p.x - nav.x[n], p.z - nav.z[n]) > nav.cell * 1.6;
       brink ||= (nav.flags[nx] & 12) > 0;
       if (k > 0 && !nav.drivable(feet, p, 0.8, 0.5, HALF_W)) break;
+      if (k > 0 && clean && nav.oozes(feet, p)) break;
       if (k > 0 && brink && !far && !nav.sides(feet, p, HALF_W + 0.5)) break;
       aim = p;
       n = nx;

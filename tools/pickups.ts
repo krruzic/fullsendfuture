@@ -1,8 +1,8 @@
 // Can every pickup and power-up spot be had? Per arena, per spot (weapons, then power-up spots):
 //   route   ground: a path on the drive graph (src/sim/nav.ts) from the spawns without a launch; jump: only with a
 //           launch edge (off a ramp / kicker lip onto a deck); none: no path on wheels (wings only, `pnpm soak wings`)
-//   bots    a CPU driver (src/sim/bot.ts) alone in the arena with only that spot holding a pickup, from the three
-//           spawns farthest from it: how many got it within 60 s and the median time (the physics, not the graph)
+//   bots    a CPU driver (src/sim/bot.ts) alone in the arena with only that spot holding a pickup (a power-up spot: the
+//           repair, the car nearly dead), from the three spawns farthest from it: how many got it within 60 s and the median time (the physics, not the graph)
 // Usage: node --experimental-transform-types tools/pickups.ts [arena ...|all] [--secs=60]
 import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { buildArena, type ArenaDef } from "../src/sim/arena.ts";
@@ -47,8 +47,8 @@ for (const name of list) {
   const ground = reach(false),
     any = reach(true);
   const spots = [
-    ...def.weapons.map((w) => ({ what: w.kind as string, p: w.p })),
-    ...def.powerSpots.map((p, i) => ({ what: `power${i}`, p })),
+    ...def.weapons.map((w) => ({ what: w.kind as string, p: w.p, power: -1 })),
+    ...def.powerSpots.map((p, i) => ({ what: `power${i}`, p, power: i })),
   ];
   console.log(`\n${name}`);
   console.log("  spot        at                    route   bots (got / tries, median s)");
@@ -59,7 +59,10 @@ for (const name of list) {
     const route =
       lip >= 0 && any[lip] ? "jump" : node < 0 ? "none" : ground[node] ? "ground" : any[node] ? "jump" : "none";
     // the bot test: this spot is the arena's only pickup
-    const solo: ArenaDef = { ...def, weapons: [{ p: s.p, kind: "gatling" }], powerSpots: [], powers: [] };
+    const solo: ArenaDef =
+      s.power < 0
+        ? { ...def, weapons: [{ p: s.p, kind: "gatling" }], powerSpots: [], powers: [] }
+        : { ...def, weapons: [], powerSpots: [s.p], powerReach: [def.powerReach?.[s.power]], powers: ["repair"] };
     const far = def.spawns
       .map((sp, i) => ({ i, d: Math.hypot(sp.p[0] - s.p[0], sp.p[2] - s.p[2]) }))
       .sort((a, b) => b.d - a.d)
@@ -75,6 +78,8 @@ for (const name of list) {
         spawnAt: [f.i],
       });
       const bot = new Bot(0, w, 7 + f.i);
+      for (const p of w.powers) p.readyAt = 0;
+      if (s.power >= 0) w.cars[0].hp = w.cars[0].T.car.hp * 0.2;
       let got = -1;
       for (let k = 0; k < SECS * 60 && got < 0; k++) {
         w.step([bot.command(w)]);

@@ -126,6 +126,27 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
     hang(x, 7.8, z, 7000);
   }
 
+  // lanterns set down on the kerbs round the chasm, over the lanes either side of them
+  for (const sz of [-1, 1])
+    for (const x of [-52.4, -42, -12, 12, 42, 52.4]) {
+      const z = sz * (CZ + 0.8);
+      prims.push(iron([x, 0.84, z], [0.56, 0.08, 0.56]));
+      prims.push(mesh(LANTERN, [x, 0.88, z], x * 11));
+      lights.push({ p: [x, 0.88 + LANTERN_H + 0.34, z], color: AMBER, power: 6000, r: 0.3 });
+    }
+  // under the high beam, over the lanes it crosses
+  for (const z of [-42, -26, 26, 40]) hang(-30, 10.8, z, 15000);
+  // low on the south wall, between the high ones
+  for (const x of [-35, -25, 25, 35]) bracket(x, 4.6, -(HZ - rib), 0, 1, 7000);
+  // the violet lanterns' cold light picks out the arches and the columns from behind
+  for (const [x, z, tx, tz] of [
+    [-50, -30, -34, -17],
+    [50, -30, 44, -19],
+    [0, 30, 34, 17],
+    [0, 30, -34, 17],
+  ])
+    lights.push({ p: [x, 16.4, z], at: [tx, 6, tz], angle: 34, color: "#8f9cff", power: 90000, r: 0.8 });
+
   // ── the guardians: carved figures on the bridge-head plinths, each holding a crystal (a lamp) ──
   for (const sz of [-1, 1])
     for (const sx of [-1, 1]) {
@@ -211,7 +232,7 @@ export function dungeonDress(HX: number, HZ: number, CEIL: number, CX: number, C
   // bridge's broken ends, from below the kill height; spots, so the vault over the chasm stays dark)
   for (const x of [-46, -33, -20, -7, 7, 20, 33, 46])
     for (const sz of [-1, 1])
-      lights.push({ p: [x, -10, sz * 6], at: [x, -1.5, -sz * CZ], angle: 75, color: SLIME, power: 5000, r: 1.5 });
+      lights.push({ p: [x, -10, sz * 6], at: [x, -1.5, -sz * CZ], angle: 75, color: SLIME, power: 9500, r: 1.5 });
 
   // ── the walls: banners on iron rods between the ribs, doors off the galleries ──
   const banner = (x: number, z: number, nx: number, nz: number, y0: number, h: number) => {

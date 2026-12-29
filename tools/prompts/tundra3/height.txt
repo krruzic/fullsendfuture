@@ -1,0 +1,1 @@
+Turn this texture sheet into its height map: a pure greyscale image, black = lowest, white = highest, of exactly the same layout with every ridge, seam, rib, screw, dent, grain, crack, lump and edge in exactly the same place, smooth gradients on rounded forms, crisp steps at broken edges. Colour, stains, rust and shadows must not show at all: only relief. Keep the black gutters.

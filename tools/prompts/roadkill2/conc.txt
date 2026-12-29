@@ -1,0 +1,6 @@
+A 2x2 grid of four seamless-looking concrete surface photographs, separated by solid pure black gutters about 60 px wide. Each cell is a perfectly flat, front-on, evenly lit macro texture scan about 4 metres across: no perspective, no shadows, no vignette, no lighting gradient. Every cell must be EVEN across its whole area: no single eye-catching mark, no rust, no long drips, no graffiti, no text, no objects, no dark blotches, so that it can be repeated without anyone noticing.
+Top left: board-marked cast concrete of an old motorway retaining wall: horizontal rows of rough-sawn plank imprints about 15 cm tall with wood grain, faint seams between planks, small air holes, warm light grey.
+Top right: the same board-marked wall badly weathered: the cement skin eroded all over, fine sand and small pebbles of the aggregate showing, darker grey-brown with an even thin film of dirt and algae in the pores, plank seams almost gone.
+Bottom left: smooth concrete cast in steel forms, as on a bridge pier: pale grey, tiny pinholes, very faint vertical streaky clouding, hairline crazing.
+Bottom right: smooth precast bridge girder concrete: dense, slightly bluish mid grey, very fine even grain, sparse tiny air bubbles, faint horizontal form lines.
+Photorealistic, high detail, neutral white balance.

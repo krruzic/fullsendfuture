@@ -46,7 +46,7 @@ const DEV = [
   "seed",
   "bots",
 ];
-/** `?watch` (&arena=, &seed=, any rule): straight to four CPU cars in four views, as the setup's WATCH row does. */
+/** `?watch` (&arena=, &seed=, any rule): straight to four CPU cars in four views, as the setup's WATCH row does (`?watchmenu`). */
 const watch = params.has("watch") && !params.has("players");
 const direct = !watch && !params.has("menu") && DEV.some((k) => params.has(k));
 

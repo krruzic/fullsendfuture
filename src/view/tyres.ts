@@ -276,14 +276,14 @@ export function tyreMaterial(
  * finish, blur, normal strength and light as instance attributes instead of uniforms. */
 export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial {
   const m = tyreMaterial(rims, new THREE.Color());
-  const flat = "vec3 uTint, uLocal, uRim;\nflat varying float uBlur, uNormal;";
+  const flat = "vec3 uTint, uLocal, uRim;\nflat varying float uBlur, uNormal, uOoze;";
   m.onBeforeCompile = (sh, gl) => {
     carMask(sh, gl);
     sh.uniforms.uTyre = { value: alb };
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
-        `#include <common>\nattribute vec4 i0, i1, i2, i3, i4, i5, i6;\nattribute vec3 i7, i8;\nflat varying ${flat}`,
+        `#include <common>\nattribute vec4 i0, i1, i2, i3, i4, i5, i6;\nattribute vec3 i7;\nattribute vec4 i8;\nflat varying ${flat}`,
       )
       .replace(
         "#include <uv_vertex>",
@@ -293,7 +293,8 @@ export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial 
         uBlur = i3.w;
         uNormal = i6.w;
         uLocal = i7;
-        uRim = i8;`,
+        uRim = i8.xyz;
+        uOoze = i8.w;`,
       )
       .replace(
         "#include <defaultnormal_vertex>",
@@ -310,8 +311,20 @@ export function tyreBatchMaterial(rims: THREE.Texture): THREE.MeshPhongMaterial 
       "#include <normal_fragment_maps>",
       THREE.ShaderChunk.normal_fragment_maps.replace("normalScale", "vec2(uNormal)"),
     );
+    // Atomic's ooze on it (src/view/ooze.ts): gobs round the tread and the sidewall, spatter on the rim
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `if (uOoze > 0.0) {
+        bool rubber = vColor.g > 0.5 && vColor.r < 0.5;
+        vec2 g = rubber ? vNormalMapUv * vec2(37.7, 9.0) : vMapUv * 90.0;
+        float gob = 0.5 + 0.28 * sin(g.x + 2.0 * sin(g.y)) + 0.22 * sin(g.x * 2.0 + g.y * 1.7 + 1.3);
+        gob = mix(smoothstep(0.35, 0.7, gob), 0.5, min(uBlur * 25.0, 1.0));
+        outgoingLight = mix(outgoingLight, vec3(0.1, 1.0, 0.035) * uOoze * (0.55 + 0.45 * gob), gob * (rubber ? 0.9 : 0.4) * min(uOoze * 3.0, 1.0));
+      }
+      #include <opaque_fragment>`,
+    );
   };
-  m.customProgramCacheKey = () => "carwheels2";
+  m.customProgramCacheKey = () => "carwheels3";
   return m;
 }
 

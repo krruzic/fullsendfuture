@@ -5,16 +5,15 @@
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
 // field with its huge number, name, line and facts; A confirms the stage, B goes back to the rundown. STEP 2, set the
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
-// WHEEL LOSS, WEAPONS and RULEBOOK (both open the rulebook: every rule and mutator with presets,
-// src/ui/screens/rulebook.ts), CPU CARS and their skill, WATCH 4 CPU CARS (straight to a battle the CPU
-// drives in all four views), then PICK CARS. The card's rule rows are the rulebook's own
-// entries. Left / right (or A) change a row, A opens WEAPONS and RULEBOOK; the PICK CARS row, or Start / Enter from any
+// RULEBOOK (every rule and mutator with presets, weapons and wheel loss among them: src/ui/screens/rulebook.ts), CPU
+// CARS and their skill, then PICK CARS. With `?watchmenu` in the URL (kept for the tab's session) also WATCH 4 CPU CARS:
+// straight to a battle the CPU drives in all four views, as `?watch` does. The card's rule rows are the rulebook's own
+// entries. Left / right (or A) change a row, A opens RULEBOOK; the PICK CARS row, or Start / Enter from any
 // row but WATCH, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
 // the row. An online guest only watches the host's setup: its prompts say so and nothing but leaving works.
 import type { FrontEnd } from "../frontend.ts";
-import { PICKUP_WEAPONS } from "../../sim/tuning.ts";
 import { BATTLE_ARENAS } from "../../sim/arenas/battle.ts";
-import { ARENA_ACCENT, planEl, sponsorItems, weaponImg } from "../broadcast.ts";
+import { ARENA_ACCENT, planEl, sponsorItems } from "../broadcast.ts";
 import { fitText, glyphEl, h } from "../dom.ts";
 import { ListMenu, type Item } from "../list.ts";
 import { formatValue, stepEntry, type Book } from "../mutators.ts";
@@ -25,6 +24,18 @@ import { HintBar, type Hint } from "../hints.ts";
 import { SetupFlow } from "../setupFlow.ts";
 import { uiSound } from "../sfx.ts";
 import { Rulebook, makeBook, rulesSummary } from "./rulebook.ts";
+
+/** `?watchmenu`: WATCH 4 CPU CARS is on the match card, until the tab closes. */
+function watchMenu(): boolean {
+  const asked = new URLSearchParams(location.search).has("watchmenu");
+  try {
+    const k = "rushbattle.watchmenu";
+    if (asked) sessionStorage.setItem(k, "1");
+    return asked || sessionStorage.getItem(k) === "1";
+  } catch {
+    return asked;
+  }
+}
 
 export class SetupScreen implements Screen {
   readonly el = h("div", "setup");
@@ -86,28 +97,11 @@ export class SetupScreen implements Screen {
         },
       ];
     };
-    const weaponsOn = () => {
-      const v = this.book.value("weapons");
-      return Array.isArray(v) ? (v as string[]) : PICKUP_WEAPONS;
-    };
+    const canWatch = watchMenu();
     const items: Item[] = [
       ...rule("kills", "First to"),
       ...rule("neg", "Negative points"),
       ...rule("teams", "Teams"),
-      ...rule("wheels", "Wheel loss"),
-      {
-        label: "Weapons",
-        value: () => {
-          const on = weaponsOn();
-          const w = h("span", "wpips");
-          for (const k of PICKUP_WEAPONS) w.append(weaponImg(k, on.includes(k) ? "" : "off"));
-          w.append(
-            h("b", "", `${on.filter((k) => PICKUP_WEAPONS.includes(k as never)).length}/${PICKUP_WEAPONS.length}`),
-          );
-          return w;
-        },
-        activate: () => this.rulebook.show(true, "WEAPONS"),
-      },
       {
         label: "Rulebook",
         value: () => rulesSummary(this.book),
@@ -120,7 +114,7 @@ export class SetupScreen implements Screen {
         label: "Watch 4 CPU cars",
         value: () => "4 VIEWS",
         activate: () => this.watch(),
-        hidden: () => !!fe.online?.active,
+        hidden: () => !canWatch || !!fe.online?.active,
         cls: "watch",
       },
       {
@@ -133,7 +127,7 @@ export class SetupScreen implements Screen {
       if (it.toggle) return [[["x", "open"], it.toggle() ? "off" : "on"]];
       if (it.change) return [[["x", "open"], "change"]];
       if (it.cls === "watch") return [["open", "start watching"]];
-      return [["open", it.cls === "go" ? "pick cars" : it.cls === "muts" ? "open rulebook" : "choose weapons"]];
+      return [["open", it.cls === "go" ? "pick cars" : "open rulebook"]];
     });
     this.menu = new ListMenu(items, "card");
     this.go = this.menu.el.lastElementChild as HTMLElement;

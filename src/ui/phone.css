@@ -929,21 +929,6 @@
   margin-left: 10px;
   font-size: 22px;
 }
-#fe.phone .wpips {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-#fe.phone .wpips img {
-  height: 20px;
-  width: auto;
-}
-#fe.phone .wpips img.off {
-  opacity: 0.2;
-}
-#fe.phone .wpips b {
-  margin-left: 6px;
-}
 #fe.phone .setup .go {
   flex: none;
 }
@@ -2357,4 +2342,19 @@
 #fe.phone .rl .l {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ── the broadcast over the battle (scenes.css) ── */
+
+#fe.phone .bc {
+  --u: min(0.075vw, 0.13vh);
+}
+#fe.phone .bc .kk,
+#fe.phone .bc .ln,
+#fe.phone .bcskip,
+#fe.phone .bctag i {
+  font-size: max(9px, calc(var(--u) * 26));
+}
+#fe.phone .bctag i {
+  width: auto;
 }

@@ -67,10 +67,22 @@ export function drift(w: number, d: number, h: number, seed = 1): Prim[] {
   const h1 = h * 0.68,
     in1 = h1 / 0.36,
     in2 = (h - h1) / 0.14;
-  return named("drift", [
+  const solid: Prim[] = [
     { t: "poly", p: [0, 0, 0], pts: ring(0), h: h1, inset: in1, mat: Mat.Trim },
     { t: "poly", p: [0, h1 - 0.02, 0], pts: ring(in1 + 0.05), h: h - h1 + 0.02, inset: in2, mat: Mat.Trim },
-  ]);
+  ];
+  if (in1 + in2 < d / 2 - 0.3) return named("drift", solid);
+  // (too narrow for its crown, which folds over on itself: that collides as it always has, and one smooth back is drawn)
+  const rows: P3[][] = Array.from({ length: 9 }, (_, j) => {
+    const u = (j / 8) * (d / 2 - 0.05),
+      y = u < in1 ? 0.36 * u : h1 + (h - h1) * dm.sin((Math.PI / 2) * ((u - in1) / (d / 2 - 0.05 - in1)));
+    const r = ring(u).map(([x, z]): P3 => [x, y, z]);
+    return [...r, r[0]];
+  });
+  return named("drift", [
+    ...solid.map((p) => ({ ...p, ghost: true })),
+    { t: "patch", p: [0, 0, 0], rows, mat: Mat.Trim, deco: true },
+  ] as Prim[]);
 }
 
 /** A round snow mound, smooth: r across, h high (the rim ~16 degrees). */

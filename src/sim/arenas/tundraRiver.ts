@@ -19,31 +19,40 @@ const STEEL = "#6a7480",
   WHITE = "#dff2ff";
 
 /** The trough: half width at the rim, half width of its flat bed, depth, where the bowls' centres are, half the ice's
- * width; the bridges' x and half width. */
-export const RIVER = { rim: 18, toe: 10.5, deep: 3, end: 86, ice: 6, bridge: 60, bw: 7 };
-const BLEND = 14;
+ * width; the bridges' x and half width; the rim beside a bridge and under the gallery. */
+export const RIVER = { rim: 24, toe: 7, deep: 2, end: 84, ice: 6, bridge: 60, bw: 7, tight: 18 };
+/** Over how many metres of river the banks draw in to a bridge. */
+const BLEND = 17;
 
-/** The bank from its toe (u 0) to the rim (u 1): eased at both ends, 27 degrees between. */
-const BANK: P2[] = [
-  [0, 0],
-  [0.14, 0.045],
-  [0.3, 0.2],
-  [0.75, 0.81],
-  [0.88, 0.95],
-  [1, 1],
-];
+/** The bank from its toe (u 0) to the rim (u 1): one long curve into the climb and one out of it, no crease a wheel or a
+ * chin can strike (the foot's radius is 43 m, the crest's 29; the old bank's foot was 5 m and stopped cars dead). */
+const FOOT = 0.6;
+const BANK: P2[] = Array.from({ length: 16 }, (_, i): P2 => {
+  const u = i / 15;
+  return [u, u < FOOT ? (u * u) / FOOT : 1 - ((1 - u) * (1 - u)) / (1 - FOOT)];
+});
+
+const smooth = (t: number) => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+/** 0 at a bridge .. 1 clear of it. */
+const clearOf = (x: number) => smooth((Math.abs(Math.abs(x) - RIVER.bridge) - RIVER.bw) / BLEND);
 
 /** How far out the toe stands at x: the bed's edge, or right under the rim at a bridge. */
 function toeAt(x: number): number {
-  const d = Math.abs(Math.abs(x) - RIVER.bridge) - RIVER.bw;
-  const t = Math.min(1, Math.max(0, d / BLEND));
-  const wall = RIVER.rim - 0.7;
-  return wall + (RIVER.toe - wall) * t * t * (3 - 2 * t);
+  const wall = RIVER.tight - 0.7;
+  return wall + (RIVER.toe - wall) * clearOf(x);
+}
+/** How far out the rim stands at x on side s (1 north): drawn in at the bridges and at the gallery's columns. */
+function rimAt(x: number, s: number): number {
+  const k = Math.min(clearOf(x), s > 0 ? smooth((Math.abs(x) - 9) / 15) : 1);
+  return RIVER.tight + (RIVER.rim - RIVER.tight) * k;
 }
 
 /** Bed, banks, bowls and the snowfields' floor round them, out to the walls at hx, hz. */
 export function riverGround(hx: number, hz: number): Prim[] {
-  const { rim, toe, deep, end, ice, bridge, bw } = RIVER;
+  const { rim, toe, deep, end, ice, bridge, bw, tight } = RIVER;
   const X = hx + 4,
     Z = hz + 4;
   const out: Prim[] = [];
@@ -57,46 +66,60 @@ export function riverGround(hx: number, hz: number): Prim[] {
     }) as Prim;
   out.push(bed(-end, end, -ice, ice, { surf: Surface.Ice, mat: Mat.Ice }));
   const wide = bw + BLEND;
+  // (the bed runs on to the foot of the take-off's table)
+  out.push(bed(-12, 12, -TABLE_FOOT, -toe));
+  const N = 24;
+  const ang = Array.from({ length: N + 1 }, (_, i) => (-90 + (180 * i) / N) * RAD);
   for (const s of [-1, 1]) {
     const side = (x0: number, x1: number, z: number) =>
       out.push(bed(x0, x1, Math.min(s * ice, s * z), Math.max(s * ice, s * z)));
-    side(-(bridge - wide), bridge - wide, toe + 0.3);
-    for (const sx of [-1, 1]) {
-      side(
-        Math.min(sx * (bridge - wide), sx * (bridge + wide)),
-        Math.max(sx * (bridge - wide), sx * (bridge + wide)),
-        rim,
-      );
-      side(Math.min(sx * (bridge + wide), sx * end), Math.max(sx * (bridge + wide), sx * end), toe + 0.3);
-    }
+    side(-(bridge - wide), bridge - wide, toe);
+    for (const sx of [-1, 1])
+      side(Math.min(sx * (bridge - wide), sx * end), Math.max(sx * (bridge - wide), sx * end), tight);
     // the fields, and the strip beyond the bowl at each end
     out.push(floor(end * 2, Z - rim, 0, (s * (Z + rim)) / 2));
     for (const sz of [-1, 1]) out.push(floor(X - end, Z - rim, (s * (X + end)) / 2, (sz * (Z + rim)) / 2));
     out.push(floor(X - end - rim, rim * 2, (s * (X + end + rim)) / 2, 0));
-    const e = toe + 0.3;
-    out.push(bed(Math.min(s * end, s * (end + e)), Math.max(s * end, s * (end + e)), -e, e));
+    // the bowl's bed: half a disc that ends where the bank begins
+    out.push({
+      t: "poly",
+      p: [s * end, -deep - 2, 0],
+      pts: ang.map((a): P2 => [s * dm.cos(a) * toe, dm.sin(a) * toe]),
+      h: 2,
+      mat: Mat.Floor,
+    });
   }
-  // the banks (the south one is cut by the take-off's table, 24 m wide)
+  // the banks (the south one is cut by the take-off's table, 24 m wide); their last row runs level out to the field
   const bank = (xs: number[], s: number): Prim => ({
     t: "patch",
     p: [0, 0, 0],
-    rows: BANK.map(([u, v]) =>
-      xs.map((x): P3 => {
-        const t = toeAt(x);
-        return [x, -deep + deep * v, s * (t + (rim - t) * u)];
-      }),
-    ),
+    rows: [
+      ...BANK.map(([u, v]) =>
+        xs.map((x): P3 => {
+          const t = toeAt(x);
+          return [x, -deep + deep * v, s * (t + (rimAt(x, s) - t) * u)];
+        }),
+      ),
+      xs.map((x): P3 => [x, 0, s * rim]),
+    ],
     mat: Mat.Trim,
     skin: "bank",
   });
-  const half = [bridge - wide, 42.5, 46, 49.5, bridge - bw, bridge + bw, 70.5, 74, 77.5, bridge + wide, end];
-  const east = [12, 26, ...half];
-  out.push(bank([...east.map((x) => -x).reverse(), 0, ...east], 1));
-  out.push(bank(east, -1), bank(east.map((x) => -x).reverse(), -1));
+  const near = Array.from({ length: 9 }, (_, i) => ((i + 1) / 9) * BLEND);
+  const half = [
+    bridge - wide,
+    ...near.slice(0, -1).map((d) => bridge - wide + d),
+    bridge - bw,
+    bridge + bw,
+    ...near.slice(0, -1).map((d) => bridge + bw + d),
+    end,
+  ];
+  const east = [12, 15, 18, 21, 24, 30, ...half];
+  const west = east.map((x) => -x).reverse();
+  out.push(bank([...west, -9, 0, 9, ...east], 1));
+  out.push(bank(east, -1), bank(west, -1));
   // the bowls, and the floor between each bowl's rim and the square round it
-  const N = 16;
   for (const s of [-1, 1]) {
-    const ang = Array.from({ length: N + 1 }, (_, i) => (-90 + (180 * i) / N) * RAD);
     out.push({
       t: "patch",
       p: [s * end, 0, 0],
@@ -109,53 +132,60 @@ export function riverGround(hx: number, hz: number): Prim[] {
       mat: Mat.Trim,
       skin: "bank",
     });
-    for (const [i0, i1] of [
-      [0, N / 4],
-      [N / 4, (3 * N) / 4],
-      [(3 * N) / 4, N],
-    ])
-      for (let i = i0; i < i1; i++) {
-        const sq = (a: number): P2 => {
-          const c = dm.cos(a),
-            q = dm.sin(a);
-          const k = rim / Math.max(Math.abs(c), Math.abs(q));
-          return [c * k, q * k];
-        };
-        const [a, b] = [ang[i], ang[i + 1]];
-        const [oa, ob] = [sq(a), sq(b)];
-        out.push({
-          t: "patch",
-          p: [s * end, 0, 0],
-          rows: [
-            [
-              [s * dm.cos(a) * rim, 0, dm.sin(a) * rim],
-              [s * dm.cos(b) * rim, 0, dm.sin(b) * rim],
-            ],
-            [
-              [s * oa[0], 0, oa[1]],
-              [s * ob[0], 0, ob[1]],
-            ],
-          ],
-          mat: Mat.Floor,
-        });
-      }
+    const sq = (a: number): P3 => {
+      const c = dm.cos(a),
+        q = dm.sin(a);
+      const k = rim / Math.max(Math.abs(c), Math.abs(q));
+      return [s * c * k, 0, q * k];
+    };
+    // (one piece all the way round: in pieces each had its own patch of the light map, and their joints showed at night)
+    out.push({
+      t: "patch",
+      p: [s * end, 0, 0],
+      rows: [ang.map((a): P3 => [s * dm.cos(a) * rim, 0, dm.sin(a) * rim]), ang.map(sq)],
+      mat: Mat.Floor,
+    });
   }
   return out;
+}
+
+/** The z of the take-off table's foot. */
+const TABLE_FOOT = 9;
+/** The take-off table's front (24 m wide): down from the lip to the bed, its foot a curve over the first 7 m. */
+export function tableFront(): Prim[] {
+  const { deep } = RIVER;
+  const L = -TAKEOFF.z1 - TABLE_FOOT,
+    foot = 7,
+    k = (LIP + deep) / (L - foot / 2);
+  const at = (d: number): P2 => [-TABLE_FOOT - d, -deep + (d < foot ? (k * d * d) / (2 * foot) : k * (d - foot / 2))];
+  const ds = [0, 1, 2, 3, 4, 5, 6, foot, L].map(at);
+  return ds.slice(1).map((b, i): Prim => {
+    const a = ds[i];
+    const pts: P2[] = [[a[0], -deep - 0.5], a, b, [b[0], -deep - 0.5]];
+    return {
+      t: "hull",
+      p: [0, 0, 0],
+      faces: prismX(pts, -12, 12, false, false),
+      mat: Mat.Struct,
+      topMat: Mat.Ramp,
+      skin: "ramp",
+    };
+  });
 }
 
 /** Lamps along the rim (x, z), set flush in the snow: they draw the river's line from anywhere. */
 export function rimLights(): P2[] {
   const out: P2[] = [];
-  const z = RIVER.rim + 0.9;
+  const r = RIVER.rim + 0.9;
   for (const s of [-1, 1]) {
     for (let x = -80; x <= 80; x += 10) {
       const bridge = Math.abs(Math.abs(x) - RIVER.bridge) < RIVER.bw,
         table = s < 0 && Math.abs(x) < 14,
         gallery = s > 0 && Math.abs(x) < 9,
         arch = Math.abs(x - 30) < 4;
-      if (!bridge && !table && !gallery && !arch) out.push([x, s * z]);
+      if (!bridge && !table && !gallery && !arch) out.push([x, s * (rimAt(x, s) + 0.9)]);
     }
-    for (const a of [-67.5, -22.5, 22.5, 67.5]) out.push([s * (RIVER.end + dm.cos(a * RAD) * z), dm.sin(a * RAD) * z]);
+    for (const a of [-67.5, -22.5, 22.5, 67.5]) out.push([s * (RIVER.end + dm.cos(a * RAD) * r), dm.sin(a * RAD) * r]);
   }
   return out;
 }
@@ -178,15 +208,15 @@ export function rimFittings(): Prim[] {
 }
 
 /** A bridge's crown over the bank tops, and its height along z. */
-export const HUMP = 1.6;
+export const HUMP = 2;
 const humpY = (z: number) => {
-  const c = dm.cos((Math.PI * z) / (RIVER.rim * 2));
+  const c = dm.cos((Math.PI * z) / (RIVER.tight * 2));
   return HUMP * c * c;
 };
 
 /** A bridge over the river at x: a low hump you can leave over either side (no railings), 4 m clear in the middle. */
 export function humpBridge(x: number): Prim[] {
-  const { rim, bw } = RIVER;
+  const { tight: rim, bw } = RIVER;
   const n = 12,
     th = 0.6;
   const out: Prim[] = [];
@@ -293,6 +323,9 @@ export function inRunPad(): Prim[] {
   const tilt: P2 = [dm.atan2(T.y1 - T.y0, T.foot - T.head) / RAD, 0];
   return [{ ...boostPad(0, z, 0, 5, len, 0, 30), p: [x, runY(z) + 0.02, z], tilt } as Prim];
 }
+
+/** The in-run's top at z: straight from the tower down, then the take-off's curve. */
+export const runTop = (z: number): number => runY(Math.max(TUNNEL.head, z));
 
 /** The in-run (16 m wide) with the tunnel through it: concrete the full width of the portals round the bore. */
 export function inRun(): Prim[] {
@@ -498,7 +531,7 @@ export function gallery(): Prim[] {
     },
   ];
   for (const s of [-1, 1]) {
-    out.push({ t: "box", p: [s * 7.3, u / 2, 18.3], s: [1.2, u, 1.6], mat: Mat.Trim, skin: "portal" });
+    out.push({ t: "box", p: [s * 7.3, (u - 0.5) / 2, 18.3], s: [1.2, u + 0.5, 1.6], mat: Mat.Trim, skin: "portal" });
     // the raking struts that carry the overhang (from above a car's roof)
     out.push(strut([s * 7.3, 2.9, 17.8], [s * 7.3, u + 0.1, 5], 0.6, { tint: OXIDE, tag: "tunnel" }));
     out.push({

@@ -1,5 +1,6 @@
 // Do the CPU drivers still collect the pickups? 4 bots fight on an arena; counts pickups taken per bot-minute and
-// the spots never taken. Before / after a placement change: --defs=<module with the old BATTLE_ARENAS>.
+// the spots never taken, the share of driving time with nothing but the pea shooter, and per weapon how often it was
+// taken and what it killed. Before / after a placement change: --defs=<module with the old BATTLE_ARENAS>.
 //   node --experimental-transform-types tools/pickuprate.ts [arena ...|all] [--secs=120] [--seeds=2] [--defs=..]
 import { BATTLE_ARENAS as CURRENT } from "../src/sim/arenas/battle.ts";
 import type { ArenaDef } from "../src/sim/arena.ts";
@@ -28,7 +29,11 @@ for (const name of list) {
   for (const p of def.powerSpots) spots.set(key({ x: p[0], y: p[1], z: p[2] }), 0);
   let weapons = 0,
     powers = 0,
-    kills = 0;
+    kills = 0,
+    alive = 0,
+    unarmed = 0;
+  const took: Record<string, number> = {},
+    by: Record<string, number> = {};
   for (let seed = 1; seed <= SEEDS; seed++) {
     const T = defaultTuning();
     T.rules.killsToWin = 999;
@@ -41,9 +46,11 @@ for (const name of list) {
     const bots = w.cars.map((c) => new Bot(c.id, w, seed * 31));
     for (let k = 0; k < SECS * 60; k++) {
       w.step(bots.map((b) => b.command(w)));
+      for (const c of w.cars) if (c.alive) (alive++, c.weapon === "pea" && unarmed++);
       for (const e of w.events) {
-        if (e.type === "kill") kills++;
+        if (e.type === "kill") (kills++, (by[e.weapon] = (by[e.weapon] ?? 0) + 1));
         if (e.type !== "pickup") continue;
+        took[e.kind] = (took[e.kind] ?? 0) + 1;
         if (["repair", "shield", "invis"].includes(e.kind)) powers++;
         else weapons++;
         spots.set(key(e.pos), (spots.get(key(e.pos)) ?? 0) + 1);
@@ -54,6 +61,9 @@ for (const name of list) {
   if (flags.includes("--spots")) console.log("  " + [...spots].map(([k, n]) => `${k}: ${n}`).join("  "));
   const never = [...spots].filter(([, n]) => !n).map(([k]) => k);
   console.log(
-    `${name.padEnd(9)} per bot-minute: weapons ${(weapons / mins).toFixed(2)}  power-ups ${(powers / mins).toFixed(2)}  kills ${(kills / mins).toFixed(2)}  spots never taken ${never.length}/${spots.size}${never.length ? ": " + never.join(" | ") : ""}`,
+    `${name.padEnd(9)} per bot-minute: weapons ${(weapons / mins).toFixed(2)}  power-ups ${(powers / mins).toFixed(2)}  kills ${(kills / mins).toFixed(2)}  unarmed ${((unarmed / alive) * 100).toFixed(0)}%  spots never taken ${never.length}/${spots.size}${never.length ? ": " + never.join(" | ") : ""}`,
+  );
+  console.log(
+    `          taken / kills: ${def.weapons.map((w) => `${w.kind} ${took[w.kind] ?? 0} / ${by[w.kind] ?? 0}`).join("  ")}`,
   );
 }

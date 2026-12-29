@@ -3,14 +3,17 @@
 // like the asphalt itself.
 //  - dirt: a skirt of dark, oily grime where anything meets the ground (wall cove, bunker, ramp and kicker feet, deck
 //    legs, tyre walls, the hoop's feet, wrecks), made from the arena's own triangles, so it follows the layout;
-//  - paint: worn track markings (the outer track's edge lines and a dashed centre line, chevrons running the way the
-//    kickers face, numbered grid boxes at the spawns, hatched keep-clear boxes at the bunker's ramps), flaked away by noise;
 //  - wear that follows use (a second map): twin tyre ruts fanning into every kicker and ramp foot, through the ring's
 //    gaps and the bunker's doors and off the grid boxes, churned soil where cars come down (the kickers' landings, the
 //    ramp feet, the hoop line's run-ups), clay packed pale along the loop's line and dust drifted
 //    against the wall and whatever stands on the floor.
-// The blend is dst * (1 + src): src below 0 darkens (dirt), above 0 lightens (paint), in the HDR target.
+// The blend is dst * (1 + src): src below 0 darkens (dirt), above 0 lightens (dust), in the HDR target.
+// Over it, chalked: the track's markings (its edge lines and a dashed centre line, chevrons running the way the kickers
+// face, numbered grid boxes at the spawns, hatched keep-clear boxes at the bunker's ramps; src/view/paint.ts).
 import { RAW } from "./caps.ts";
+import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
+import { dressing } from "./assets.ts";
+import { Paint, paintMesh } from "./paint.ts";
 import * as THREE from "three";
 import { Mat, type Arena } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
@@ -80,100 +83,6 @@ function groundTexture(arena: Arena, S: number): [THREE.CanvasTexture, THREE.Can
   dg.fillStyle = "#f00";
   dg.fillRect(0, 0, S, S);
 
-  // paint: white into green, yellow into blue
-  const [paint, g] = layer();
-  const W = "#0f0",
-    Y = "#00f";
-  const ring = (r: number, w: number, col: string, dash?: [number, number]) => {
-    g.strokeStyle = col;
-    g.lineWidth = w * m;
-    g.setLineDash(dash ? dash.map((d) => d * m) : []);
-    g.beginPath();
-    g.arc(S / 2, S / 2, r * m, 0, Math.PI * 2);
-    g.stroke();
-    g.setLineDash([]);
-  };
-  // the outer track: edge lines, a dashed centre line
-  ring(66.5, 0.3, W);
-  ring(91.6, 0.3, W);
-  ring(79, 0.22, W, [5, 9]);
-  /** Draw in a frame at polar (r, a deg) with canvas "up" along the track's direction (counter-clockwise). */
-  const at = (r: number, a: number, f: () => void, turn = 0) => {
-    const x = Math.sin(a * RAD) * r,
-      z = Math.cos(a * RAD) * r;
-    const fx = Math.cos(a * RAD),
-      fz = -Math.sin(a * RAD);
-    g.save();
-    g.translate(px(x), px(z));
-    g.rotate(Math.atan2(fx, -fz) + turn);
-    g.scale(m, m);
-    f();
-    g.restore();
-  };
-  const chevron = (y: number, w: number, t: number) => {
-    g.beginPath();
-    g.moveTo(-w, y + w * 0.55);
-    g.lineTo(0, y - w * 0.45);
-    g.lineTo(w, y + w * 0.55);
-    g.lineTo(w, y + w * 0.55 + t);
-    g.lineTo(0, y - w * 0.45 + t);
-    g.lineTo(-w, y + w * 0.55 + t);
-    g.closePath();
-    g.fill();
-  };
-  // direction chevrons on the track between the kickers (clear of the decks' ramps)
-  for (let k = 0; k < 8; k++)
-    at(86, k * 45 + 44, () => {
-      g.fillStyle = Y;
-      for (let j = 0; j < 3; j++) chevron(j * 3.2 - 3.2, 2.1, 1.0);
-    });
-  // grid boxes at the spawns (r 70, where the kickers stand on the track): a bracket and the slot's number
-  arena.def.spawns.forEach((sp, i) => {
-    const a = Math.atan2(sp.p[0], sp.p[2]) / RAD;
-    at(Math.hypot(sp.p[0], sp.p[2]), a, () => {
-      g.strokeStyle = W;
-      g.lineWidth = 0.22;
-      g.beginPath();
-      g.moveTo(-1.9, 1.2);
-      g.lineTo(-1.9, -3.4);
-      g.lineTo(1.9, -3.4);
-      g.lineTo(1.9, 1.2);
-      g.stroke();
-      g.fillStyle = W;
-      g.font = `900 3.2px "Big Shoulders", "Arial Narrow", Impact, sans-serif`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(String(i + 1), 0, 4.2);
-    });
-  });
-  // hatched keep-clear boxes: a frame in the plain x / z axes, w across, d deep
-  const hatch = (x: number, z: number, w: number, d: number) => {
-    g.save();
-    g.translate(px(x), px(z));
-    g.scale(m, m);
-    g.beginPath();
-    g.rect(-w / 2, -d / 2, w, d);
-    g.clip();
-    g.strokeStyle = Y;
-    g.lineWidth = 0.45;
-    for (let k = -w - d; k < w + d; k += 1.7) {
-      g.beginPath();
-      g.moveTo(k, -d / 2);
-      g.lineTo(k + d, d / 2);
-      g.stroke();
-    }
-    g.lineWidth = 0.7;
-    g.strokeRect(-w / 2, -d / 2, w, d);
-    g.restore();
-  };
-  hatch(-41.9, 0, 6, 11);
-  hatch(41.9, 0, 6, 11);
-  hatch(0, 17.5, 9, 4);
-
-  const [out, og] = layer();
-  og.globalCompositeOperation = "lighter";
-  og.drawImage(dirt, 0, 0);
-  og.drawImage(paint, 0, 0);
   const asTex = (c: HTMLCanvasElement) => {
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.NoColorSpace;
@@ -181,7 +90,92 @@ function groundTexture(arena: Arena, S: number): [THREE.CanvasTexture, THREE.Can
     tex.anisotropy = 16;
     return tex;
   };
-  return [asTex(out), asTex(wearMap(S, px, m, foot, arena))];
+  return [asTex(dirt), asTex(wearMap(S, px, m, foot, arena))];
+}
+
+/** The track's lines, chalked on the clay: they go where it is churned and rutted (the wear map). */
+function chalk(arena: Arena, torn: THREE.Texture, fogDensity: number): THREE.Mesh {
+  const CELLS = 3,
+    S = 256;
+  const digits = [..."12345678"];
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S * CELLS;
+  const draw = (font: string) => {
+    const g = cv.getContext("2d")!;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `900 240px ${font}`;
+    digits.forEach((d, i) => g.fillText(d, ((i % CELLS) + 0.5) * S, (Math.floor(i / CELLS) + 0.5) * S + 12));
+  };
+  draw("sans-serif");
+  const atlas = new THREE.CanvasTexture(cv);
+  atlas.anisotropy = 8;
+  void dressing(
+    new FontFace("StadiumBS", `url(${bsUrl})`, { weight: "100 900" })
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        draw("StadiumBS");
+        atlas.needsUpdate = true;
+      })
+      .catch(() => undefined),
+  );
+  const paint = new Paint(digits, CELLS);
+  const W = [4.4, 4.3, 3.9],
+    Y = [5.2, 3.9, 0.6],
+    H = 0.02;
+  /** A ring round the middle, w wide, of n pieces; `fill` of each drawn. */
+  const ring = (r: number, w: number, n: number, fill = 1) => {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI * 2,
+        [s, c] = [Math.sin(a), Math.cos(a)],
+        half = r * Math.tan(Math.PI / n) * fill;
+      const glyph = fill < 1 ? "solid" : "open";
+      paint.add([s * r, H, c * r], [(s * w) / 2, 0, (c * w) / 2], [c * half, 0, -s * half], glyph, W);
+    }
+  };
+  // the outer track: edge lines, a dashed centre line
+  ring(66.5, 0.3, 160);
+  ring(91.6, 0.3, 200);
+  ring(79, 0.22, 36, 0.36);
+  /** A mark in a frame at polar (r, a deg), "up" along the track's direction (counter-clockwise): its middle (x to the
+   * right, y up), half its right and half its up side in that frame. */
+  const at = (r: number, a: number) => {
+    const [s, c] = [Math.sin(a * RAD), Math.cos(a * RAD)];
+    const v = (x: number, y: number) => [s * x + c * y, 0, c * x - s * y];
+    return (x: number, y: number, right: P2, up: P2, glyph: string, col: number[]) => {
+      const o = v(x, y);
+      paint.add([s * r + o[0], H, c * r + o[2]], v(...right), v(...up), glyph, col);
+    };
+  };
+  // direction chevrons on the track between the kickers (clear of the decks' ramps)
+  for (let k = 0; k < 8; k++) {
+    const put = at(86, k * 45 + 44);
+    for (const j of [-1, 0, 1])
+      for (const s of [-1, 1]) put(s * 1.05, j * 3.2 - 0.6, [1.05, -s * 1.05], [0, 0.5], "solid", Y);
+  }
+  // grid boxes at the spawns (r 70, where the kickers stand on the track): a bracket and the slot's number
+  arena.def.spawns.forEach((sp, i) => {
+    const put = at(Math.hypot(sp.p[0], sp.p[2]), Math.atan2(sp.p[0], sp.p[2]) / RAD);
+    for (const s of [-1, 1]) put(s * 1.9, 1.1, [0.11, 0], [0, 2.3], "solid", W);
+    put(0, 3.4, [1.79, 0], [0, 0.11], "solid", W);
+    put(0, -4.2, [1.7, 0], [0, 1.7], String((i % 8) + 1), W);
+  });
+  // hatched keep-clear boxes at the bunker's ramps, w across, d deep
+  for (const [x, z, w, d] of [
+    [-41.9, 0, 6, 11],
+    [41.9, 0, 6, 11],
+    [0, 17.5, 9, 4],
+  ]) {
+    paint.add([x, H, z], [w / 2, 0, 0], [0, 0, d / 2], "bump", Y);
+    for (const s of [-1, 1]) {
+      paint.add([x + (s * w) / 2, H, z], [0.18, 0, 0], [0, 0, d / 2 + 0.18], "solid", Y);
+      paint.add([x, H, z + (s * d) / 2], [w / 2 - 0.18, 0, 0], [0, 0, 0.18], "solid", Y);
+    }
+  }
+  return paintMesh(paint, atlas, fogDensity, { soft: 0.035, torn: { map: torn, size: 2 * R2 } });
 }
 
 type P2 = [number, number];
@@ -402,7 +396,7 @@ function wearMap(
   return out;
 }
 
-export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolean): THREE.Mesh {
+export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolean): THREE.Group {
   const geo = new THREE.CircleGeometry(arena.def.size / 2 - 4, 48).rotateX(-Math.PI / 2).translate(0, 0.012, 0);
   const maps = groundTexture(arena, lite ? 1024 : 2048);
   const mat = new THREE.ShaderMaterial({
@@ -420,11 +414,8 @@ export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolea
         vec4 n0 = texture2D(tNoise, vW.xz / 23.0), n1 = texture2D(tNoise, vW.xz / 5.3 + 0.41);
         // dirt: patchy, with a ragged edge
         float dirt = smoothstep(0.08, 0.75, t.r * (0.55 + 0.9 * n0.g) + (n1.b - 0.5) * 0.18 * step(0.02, t.r));
-        // paint: flaked off in patches (more in the open than at the edges), scuffed everywhere
-        float wear = 0.22 + 0.78 * smoothstep(0.3, 0.58, n1.g * 0.6 + n0.r * 0.4) * (0.55 + 0.45 * n1.b);
-        wear *= 1.0 - 0.5 * smoothstep(0.45, 0.8, n0.a);
         vec3 src = vec3(-0.5, -0.52, -0.56) * dirt;
-        // use: ruts, churned soil (dark, lumpy), packed clay and dust (pale); paint goes where the soil is turned
+        // use: ruts, churned soil (dark, lumpy), packed clay and dust (pale)
         vec3 u = texture2D(tWear, vW.xz / ${(2 * R2).toFixed(1)} + 0.5).rgb;
         float fine = texture2D(tNoise, vW.xz / 1.3 + 0.7).r;
         float churn = smoothstep(0.12, 0.6, u.b * (0.45 + 1.1 * n1.r) + (fine - 0.5) * 0.35 * step(0.03, u.b));
@@ -433,9 +424,7 @@ export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolea
         src += vec3(-0.34, -0.4, -0.44) * churn * (0.55 + 0.9 * fine);
         src += vec3(-0.5, -0.52, -0.54) * rut * (1.0 - 0.5 * churn);
         src += vec3(0.5, 0.42, 0.3) * dust * (1.0 - churn) * (1.0 - dirt);
-        wear *= 1.0 - 0.75 * churn;
         src = max(src, vec3(-0.8));
-        src += vec3(3.4, 3.3, 2.9) * t.g * wear + vec3(4.2, 2.9, -0.4) * t.b * wear;
         // (times one more, not added: the packed scene target takes nothing below 0)
         gl_FragColor = vec4(1.0 + src * exp(-fogDensity * vD * 1.5), 1.0); }`,
     transparent: true,
@@ -452,5 +441,7 @@ export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolea
   mesh.renderOrder = 1;
   mesh.matrixAutoUpdate = false;
   mesh.userData.match = true;
-  return mesh;
+  const root = new THREE.Group();
+  root.add(mesh, chalk(arena, maps[1], fogDensity));
+  return root;
 }

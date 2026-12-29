@@ -1,13 +1,16 @@
-// Floor wear that does not sit on the texture's grid: stains, tyre marks, scorches, damp and grit from one decal
-// atlas (public/textures/stains.webp, 4 x 4 cells; tools/antitile_tex.py), scattered once per arena by a seeded RNG
-// over the flat tops you drive on, skid marks gathered where cars brake and turn (ramp feet, boost pads, spawns).
-// One draw, multiplied into the lit floor (so it takes the baked light, headlights and fog); per-arena mix, count and
-// strength in data/textures.json `decals`.
+// What lies on the floors and does not sit on the texture's grid: tyre marks, oil, drips, damp, rust, scorches, cracks,
+// grit, and the covers of what runs under them (manholes, drains, valve boxes), from one atlas (public/textures/
+// stains.webp, 4 x 5 cells; the last row is tools/floor_tex.py's), scattered once per arena by a seeded RNG over the flat
+// tops you drive on: skids gathered where cars brake and turn (ramp feet, boost pads, spawns), covers square to the
+// arena, no two of a kind near each other. One draw, multiplied into the lit floor (so it takes the baked light,
+// headlights and fog). What is wet shines: it gives back more of the light toward the horizon, oil in colours. Per-arena
+// mix, count and strength in data/textures.json `decals`.
 import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { Mat, type Arena, type Tri } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
+import { noiseTexture } from "./noise.ts";
 import { onGrass } from "../sim/arenas/plazaGreen.ts";
 import cfg from "../../data/textures.json" with { type: "json" };
 
@@ -16,33 +19,44 @@ type Decals = {
   n: number;
   /** Strength 0..1. */
   k: number;
-  /** Atlas cells to use, with repeats as weights (0 skid, 1 curved skid, 2 doughnut, 3 braking, 4 oil, 5 drips,
-   * 6 damp, 7 rust, 8 scorch, 9 cracks, 10 mud, 11 splash, 12 spots, 13 tide rings, 14 grit, 15 tar lines). */
+  /** Atlas cells to use, with repeats as weights (KINDS below, by number). */
   kinds: number[];
+  /** Covers to set in the floor: how many manholes, drains, valve boxes. */
+  covers?: [number, number, number];
   /** Mats whose tops take them (default floor, deck). */
   mats?: string[];
   /** Size multiplier. */
   size?: number;
   seed?: number;
 };
-const SIZE: [number, number][] = [
-  [7, 11],
-  [8, 12],
-  [6, 9],
-  [5, 7],
-  [2.2, 3.8],
-  [2.5, 4],
-  [4, 8],
-  [2, 3.2],
-  [4, 6.5],
-  [3, 5],
-  [3, 4.5],
-  [1.8, 3],
-  [1.6, 2.6],
-  [3, 5.5],
-  [4, 7],
-  [3.5, 6],
+const ROWS = 5;
+/** Per cell: size (m, from .. to), its strength over the arena's, how wet it is, how much of an oil film; how far the next
+ * of its kind is at least (m). */
+const KINDS: [name: string, from: number, to: number, k: number, wet: number, film: number, apart: number][] = [
+  ["skid", 7, 11, 1, 0, 0, 5],
+  ["curved skid", 8, 12, 1, 0, 0, 7],
+  ["doughnut", 6, 9, 0.9, 0, 0, 30],
+  ["braking", 5, 7, 1, 0, 0, 12],
+  ["oil", 2, 3.6, 1.6, 1, 1, 22],
+  ["drips", 2.2, 3.6, 1.5, 0.6, 0.6, 18],
+  ["damp", 4, 8, 1.6, 0.9, 0, 20],
+  ["rust", 1.6, 2.8, 1.2, 0, 0, 18],
+  ["scorch", 3.4, 5.6, 1.15, 0, 0, 45],
+  ["cracks", 3, 5, 1.2, 0, 0, 14],
+  ["mud", 3, 4.5, 1, 0, 0, 16],
+  ["splash", 1.6, 2.6, 1.6, 1, 0.5, 26],
+  ["spots", 1.4, 2.4, 1.3, 0.4, 0.4, 14],
+  ["tide rings", 3, 5.5, 1.8, 0.2, 0, 18],
+  ["grit", 4, 7, 1, 0, 0, 12],
+  ["tar lines", 3.5, 6, 1.4, 0, 0, 12],
+  ["manhole", 1.5, 1.5, 0, 0, 0, 26],
+  ["drain", 1.3, 1.3, 0, 0, 0, 18],
+  ["valve box", 0.75, 0.75, 0, 0, 0, 18],
+  ["old oil", 2.2, 4.2, 1.6, 0.75, 0.8, 24],
 ];
+const MANHOLE = 16;
+/** Where an arena's manholes are (src/view/ambient.ts: steam). */
+export const LIDS = new Map<string, [number, number, number][]>();
 const MATS: Record<string, Mat> = {
   floor: Mat.Floor,
   deck: Mat.Deck,
@@ -118,13 +132,14 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
   };
   const pos: number[] = [],
     uv: number[] = [],
+    look: number[] = [],
     idx: number[] = [];
-  const want = Math.round(d.n * (lite ? 0.5 : 1));
-  let placed = 0;
-  for (let tries = 0; tries < want * 12 && placed < want; tries++) {
-    const kind = d.kinds[Math.floor(R() * d.kinds.length)];
-    const [s0, s1] = SIZE[kind];
-    const s = (s0 + (s1 - s0) * R()) * (d.size ?? 1);
+  const put: { x: number; y: number; z: number; kind: number; r: number }[] = [];
+  /** One more of a kind, somewhere it fits: on one floor, off the others. */
+  const place = (kind: number): boolean => {
+    const [, s0, s1, k, wet, film, apart] = KINDS[kind];
+    const cover = kind >= MANHOLE && kind < MANHOLE + 3;
+    const s = (s0 + (s1 - s0) * R()) * (cover ? 1 : (d.size ?? 1));
     let x: number, y: number, z: number;
     const h = hot[Math.floor(R() * hot.length)];
     if (kind < 4 && h && R() < 0.6) {
@@ -154,30 +169,51 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
       z = t.a.z + (t.b.z - t.a.z) * u + (t.c.z - t.a.z) * v;
     }
     // (drips, cracks and drains are the paving's)
-    if (name === "plaza" && kind > 3 && onGrass(x, y, z)) continue;
-    const a = R() * Math.PI * 2,
-      cs = (Math.cos(a) * s) / 2,
-      sn = (Math.sin(a) * s) / 2;
-    const cx = [-cs + sn, cs + sn, cs - sn, -cs - sn],
-      cz = [-sn - cs, sn - cs, sn + cs, -sn + cs];
-    if (![0, 1, 2, 3].every((i) => on(x + cx[i] * 0.8, y, z + cz[i] * 0.8)) || !on(x, y, z)) continue;
+    if (name === "plaza" && kind > 3 && onGrass(x, y, z)) return false;
+    for (const q of put) {
+      const l = Math.hypot(q.x - x, q.z - z);
+      if (Math.abs(q.y - y) < 1 && (l < (q.kind === kind ? apart : 0) || (kind > 3 && l < (q.r + s / 2) * 0.8)))
+        return false;
+    }
+    // (longer than wide, now and then: the same stain twice is not the same shape)
+    const sx = cover ? 1 : 0.8 + 0.4 * R(),
+      sz = cover ? 1 : 0.8 + 0.4 * R();
+    const a = cover ? (Math.floor(R() * 4) * Math.PI) / 2 : R() * Math.PI * 2,
+      c = Math.cos(a) * s * 0.5,
+      n = Math.sin(a) * s * 0.5;
+    const cx = [-c * sx + n * sz, c * sx + n * sz, c * sx - n * sz, -c * sx - n * sz],
+      cz = [-n * sx - c * sz, n * sx - c * sz, n * sx + c * sz, -n * sx + c * sz];
+    if (![0, 1, 2, 3].every((i) => on(x + cx[i] * 0.8, y, z + cz[i] * 0.8)) || !on(x, y, z)) return false;
     const b = pos.length / 3;
     const flip = R() < 0.5;
     const u0 = (kind % 4) / 4,
-      v0 = Math.floor(kind / 4) / 4;
+      v0 = Math.floor(kind / 4) / ROWS;
     for (let i = 0; i < 4; i++) {
       pos.push(x + cx[i], y + 0.025, z + cz[i]);
       const uu = i === 1 || i === 2 ? 1 : 0,
         vv = i >= 2 ? 1 : 0;
-      uv.push(u0 + (flip ? 1 - uu : uu) / 4, 1 - (v0 + vv / 4));
+      uv.push(u0 + (flip ? 1 - uu : uu) / 4, 1 - (v0 + vv / ROWS));
+      // (strength; how wet; the film; 1 = iron, drawn at twice its picture, so that it can be lighter than the floor)
+      look.push(cover ? 1 : Math.min(1, d.k * k), wet, film, cover ? 1 : 0);
     }
     idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
-    placed++;
-  }
-  if (!placed) return null;
+    put.push({ x, y, z, kind, r: s / 2 });
+    return true;
+  };
+  (d.covers ?? []).forEach((n, i) => {
+    for (let tries = 0, got = 0; tries < n * 20 && got < n; tries++) if (place(MANHOLE + i)) got++;
+  });
+  LIDS.set(
+    name,
+    put.filter((q) => q.kind === MANHOLE).map((q) => [q.x, q.y + 0.02, q.z]),
+  );
+  const want = put.length + Math.round(d.n * (lite ? 0.5 : 1));
+  for (let tries = 0; tries < want * 12 && put.length < want; tries++) place(d.kinds[Math.floor(R() * d.kinds.length)]);
+  if (!put.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("aLook", new THREE.Float32BufferAttribute(look, 4));
   geo.setIndex(idx);
   const map = { value: null as THREE.Texture | null };
   void loadImage("textures/stains.webp", { srgb: true, flipY: true, aniso: 8, arena: true })
@@ -186,12 +222,26 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
   const mesh = new THREE.Mesh(
     geo,
     new THREE.ShaderMaterial({
-      uniforms: { map, fogDensity: { value: fogDensity }, k: { value: d.k } },
-      vertexShader: `varying vec2 vUv; varying float vD; void main(){ vUv = uv;
+      uniforms: { map, tNoise: { value: noiseTexture() }, fogDensity: { value: fogDensity } },
+      vertexShader: `attribute vec4 aLook; varying vec2 vUv; varying float vD; varying vec3 vW; flat varying vec4 vL;
+        void main(){ vUv = uv; vL = aLook; vW = position;
         vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; uniform float k; varying vec2 vUv; varying float vD;
+      fragmentShader: `${RAW}uniform sampler2D map; uniform sampler2D tNoise; uniform float fogDensity;
+        varying vec2 vUv; varying float vD; varying vec3 vW; flat varying vec4 vL;
         void main(){ vec3 c = texture2D(map, vUv).rgb;
-          gl_FragColor = vec4(mix(vec3(1.0), c, k * exp(-fogDensity * max(vD - 8.0, 0.0))), 1.0); }`,
+          float n = texture2D(tNoise, vW.xz / 3.7).g;
+          // (how deep it lies here, without the grain of its picture: the film is as smooth as the pool)
+          float deep = 1.0 - dot(texture2D(map, vUv, 3.0).rgb, vec3(0.33));
+          c = mix(c, c * 2.0, vL.w);
+          c = mix(vec3(1.0), c, vL.x);
+          // wet: the sky off it at a low angle, broken by the ground's grain; a film of oil in its colours at any
+          float up = normalize(cameraPosition - vW).y;
+          float low = (1.0 - up) * (1.0 - up); low *= low;
+          vec3 hue = 0.5 + 0.5 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + deep * 1.5 + n * 0.4 + up * 0.8));
+          vec3 shine = vec3(0.92, 1.0, 1.1) * low * 3.0;
+          shine = mix(shine, hue * (0.7 + 3.2 * low), vL.z * 0.42);
+          c *= 1.0 + vL.y * smoothstep(0.1, 0.4, deep) * (0.6 + 0.8 * n) * shine;
+          gl_FragColor = vec4(mix(vec3(1.0), c, exp(-fogDensity * max(vD - 8.0, 0.0))), 1.0); }`,
       transparent: true,
       depthWrite: false,
       blending: THREE.CustomBlending,

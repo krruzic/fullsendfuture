@@ -1917,6 +1917,8 @@ export function hirise(): ArenaDef {
     ],
     // three things a deck, in different bays from deck to deck, none under a hole in the slab above; the atrium's
     // column holds only the cradle
+    // (the cradle: rolled into off the roof's edge, slowly)
+    powerReach: [4],
     powerSpots: [
       [(CRADLE.x0 + CRADLE.x1) / 2, CRADLE.y + 1.2, 0],
       [60, 1.2, 12],

@@ -537,7 +537,8 @@
   align-content: start;
   column-gap: 8px;
 }
-#fe.phone .pause[data-panel="main"] .pz-r:first-child {
+/* (all in pairs when that comes out even) */
+#fe.phone .pause[data-panel="main"] .pz-r:first-child:nth-last-child(odd) {
   grid-column: 1 / -1;
 }
 #fe.phone .pause[data-panel="main"] .pz-r.sel::before {

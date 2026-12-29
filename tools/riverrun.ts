@@ -11,7 +11,7 @@ type P2 = [number, number];
 /** Closed loops (x, z) with the height the car starts at. */
 const LINES: Record<string, { y: number; pts: P2[] }> = {
   // up one side of the ice, round the bowl, back down the other
-  river: { y: -2, pts: [[-60, -8], [0, -8], [80, -8], [93, -9], [99.5, 0], [93, 9], [80, 8], [0, 8], [-80, 8], [-93, 9], [-99.5, 0], [-93, -9], [-80, -8]] }, // prettier-ignore
+  river: { y: -1, pts: [[-60, -8], [0, -8], [78, -8], [91, -9], [97.5, 0], [91, 9], [78, 8], [0, 8], [-78, 8], [-91, 9], [-97.5, 0], [-91, -9], [-78, -8]] }, // prettier-ignore
   // through the tunnel, over the east bridge, under the gallery, back over the west bridge
   tunnel: { y: 1, pts: [[-26, -58], [0, -58], [20, -58], [38, -34], [58, -30], [60, -14], [60, 14], [50, 27], [30, 25], [0, 23.5], [-30, 24], [-52, 26], [-60, 14], [-60, -14], [-56, -34], [-44, -56]] }, // prettier-ignore
   // round the walls, by the tunnel in the south and behind the landing hill in the north

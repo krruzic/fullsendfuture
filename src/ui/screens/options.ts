@@ -19,9 +19,14 @@ import {
   announcerStep,
   BRIGHTNESS,
   brightnessName,
+  feelStep,
   FPS_MODES,
+  INTRO_MODES,
   passesOf,
   QUALITY,
+  RUMBLE_MODES,
+  SHAKE_MODES,
+  shakeLevel,
 } from "../setup.ts";
 import { LEVELS, type Level } from "../../view/gfx/settings.ts";
 import { HintBar, type Hint } from "../hints.ts";
@@ -87,7 +92,7 @@ export class OptionsScreen implements Screen {
       fe.persist();
     };
     const announcer = () => this.section !== "AUDIO";
-    const vol = (k: "master" | "sfx" | "music" | "voice", label: string): Item => ({
+    const vol = (k: "master" | "sfx" | "music" | "ambience" | "voice", label: string): Item => ({
       label,
       value: () => meter(S()[k]),
       change: (dx) => {
@@ -158,6 +163,27 @@ export class OptionsScreen implements Screen {
         hidden: only("VIDEO"),
       },
       {
+        label: "Camera shake",
+        value: () => SHAKE_MODES[shakeLevel(S())],
+        change: (dx) => {
+          if (!feelStep(S(), "shake", dx)) return false;
+          save();
+        },
+        hidden: only("VIDEO"),
+      },
+      {
+        label: "Match intro",
+        value: () => INTRO_MODES.find((m) => m.id === S().intro)!.name,
+        change: (dx) => {
+          const i = INTRO_MODES.findIndex((m) => m.id === S().intro);
+          const j = Math.max(0, Math.min(INTRO_MODES.length - 1, i + dx));
+          if (i === j) return false;
+          S().intro = INTRO_MODES[j].id;
+          save();
+        },
+        hidden: only("VIDEO"),
+      },
+      {
         label: "Fullscreen",
         value: () => (document.fullscreenElement ? "ON" : "OFF"),
         toggle: () => !!document.fullscreenElement,
@@ -171,6 +197,7 @@ export class OptionsScreen implements Screen {
       vol("master", "Master"),
       vol("sfx", "Effects"),
       vol("music", "Music"),
+      vol("ambience", "Ambience"),
       {
         label: "Announcer",
         value: () => announcerName(S().commentary),
@@ -211,6 +238,16 @@ export class OptionsScreen implements Screen {
           if (!d) return;
           fe.input.resetBindings(d.key);
           fe.toast(`${d.name.toUpperCase()}: DEFAULT CONTROLS`);
+        },
+        hidden: only("CONTROLS"),
+      },
+      {
+        label: "Rumble",
+        value: () => RUMBLE_MODES[S().rumble],
+        change: (dx) => {
+          if (!feelStep(S(), "rumble", dx)) return false;
+          save();
+          this.fe.game.controls.rumble.play(this.pad()?.handle ?? null, "kill");
         },
         hidden: only("CONTROLS"),
       },
@@ -282,6 +319,12 @@ export class OptionsScreen implements Screen {
   private device() {
     const list = this.fe.input.deviceList();
     return list[Math.min(this.devIndex, list.length - 1)];
+  }
+
+  /** The pad last used, for a sample of the rumble. */
+  private pad() {
+    const list = this.fe.input.deviceList().filter((d) => d.kind !== "keyboard");
+    return list.find((d) => d.handle === this.fe.input.lastDevice) ?? list[0];
   }
 
   private flip(dx: number): boolean {
@@ -374,6 +417,22 @@ export class OptionsScreen implements Screen {
           "Show FPS",
           "Frames a second at the bottom of the battle, and the size the picture is drawn at. FPS + TIME adds how long each frame takes.",
         ];
+      case "Camera shake":
+        return [
+          "Camera shake",
+          "How much hits, blasts and landings move your view, and the short freeze on a kill or a heavy hit. Off keeps the picture steady.",
+        ];
+      case "Rumble": {
+        const d = this.pad();
+        const has = d && this.fe.game.controls.rumble.has(d.handle);
+        const pad = !d ? "" : has ? ` ${d.name}: ${has}.` : ` ${d.name} has nothing here to rumble with.`;
+        return ["Rumble", `Every pad feels its own car: hits, landings, tyres, weapons.${pad}`];
+      }
+      case "Match intro":
+        return [
+          "Match intro",
+          "A flight over the arena before the battle. Any button skips it, and a rematch goes straight to the grid. Online, the host's choice counts.",
+        ];
       case "Fullscreen":
         return ["Fullscreen", "The whole screen for the game. F11 does it too."];
       case "Master":
@@ -382,6 +441,8 @@ export class OptionsScreen implements Screen {
         return ["Effects", "Engines, weapons, crashes and the menus."];
       case "Music":
         return ["Music", "In the menus and in battle."];
+      case "Ambience":
+        return ["Ambience", "The arena itself: the crowd, the wind, the city."];
       case "Announcer":
         return [
           "Announcer",
@@ -419,7 +480,7 @@ export class OptionsScreen implements Screen {
   }
 
   private describe(): void {
-    const sec = this.section;
+    const sec = (this.el.dataset.section = this.section);
     const [t, s] = this.help();
     this.noteT.textContent = t;
     this.noteS.textContent = s;

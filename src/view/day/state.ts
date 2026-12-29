@@ -38,9 +38,9 @@ export interface DayLook {
 
 export const LOOKS: Record<string, DayLook> = {
   stadium: { cover: 0.42, cirrus: 0.5, floor: 0.14 },
-  melee: { cover: 0.35, inside: 1.3, open: 0.22, fog: 0.5, floor: 0.18 },
+  melee: { cover: 0.35, inside: 1.3, open: 0.22, fog: 0.17, floor: 0.18 },
   tundra: { floor: 0.03, sun: 0.62, sky: 0.62, cover: 0.3, cirrus: 0.5, haze: 0.6 },
-  atomic: { cover: 0.45, haze: 1.6, city: 0.4, floor: 0.14 },
+  atomic: { cover: 0.45, haze: 1.6, city: 1.1, floor: 0.14 },
   downtown: {
     cover: 0.42,
     cirrus: 0.5,

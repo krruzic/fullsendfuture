@@ -15,10 +15,10 @@
 //   paint    parking bays in both lots and on the car park's decks, lane arrows at the ramps, the tunnel's centre
 //            line, hatching at the kicker, the helipad on the tower's roof; one canvas atlas, blended as
 //            dst x (1 + paint) so it sits in the baked light
-import { BAY, BAY_ROWS, PLAZA_TREES } from "../sim/arenas/plazaGreen.ts";
+import { BAY, BAY_ROWS, lawnAt, PLAZA_POST, PLAZA_TREES } from "../sim/arenas/plazaGreen.ts";
 import { LAMP } from "./edgeLamps.ts";
 import { glass, type Spot } from "./edgeMarks.ts";
-import { RAW } from "./caps.ts";
+import { Paint, paintMesh } from "./paint.ts";
 import { ground, wall } from "./env/facadeTex.ts";
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
@@ -40,7 +40,7 @@ import {
   type V3,
 } from "./env/kit.ts";
 
-const GLYPHS = ["solid", "arrow", "hatch", "H", "ring", "P", "1", "2", "dash"];
+const GLYPHS = ["arrow", "H", "P", "1", "2"];
 const CELLS = 3;
 
 function drawAtlas(cv: HTMLCanvasElement, font: string): void {
@@ -60,18 +60,8 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     g.rect(ox + 2, oy + 2, S - 4, S - 4);
     g.clip();
     g.translate(ox + S / 2, oy + S / 2);
-    if (name === "solid") g.fillRect(-124, -124, 248, 248);
-    else if (name === "dash") g.fillRect(-124, -70, 248, 140);
-    else if (name === "hatch") {
-      for (let q = -8; q <= 8; q++) {
-        g.beginPath();
-        g.moveTo(q * 68 - 256, 128);
-        g.lineTo(q * 68 + 34 - 256, 128);
-        g.lineTo(q * 68 + 34, -128);
-        g.lineTo(q * 68, -128);
-        g.fill();
-      }
-    } else if (name === "arrow") {
+    g.scale(S / 256, S / 256);
+    if (name === "arrow") {
       g.beginPath();
       g.moveTo(0, -112);
       g.lineTo(62, -22);
@@ -82,66 +72,12 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
       g.lineTo(-62, -22);
       g.closePath();
       g.fill();
-    } else if (name === "ring") {
-      g.lineWidth = 9;
-      g.beginPath();
-      g.arc(0, 0, 116, 0, Math.PI * 2);
-      g.stroke();
     } else {
       g.font = `900 236px ${font}`;
       g.fillText(name, 0, 12);
     }
     g.restore();
   });
-}
-
-class Quads {
-  pos: number[] = [];
-  uv: number[] = [];
-  col: number[] = [];
-  add(
-    c: number[],
-    r: number[],
-    u: number[],
-    glyph: string,
-    col: THREE.Color,
-    k: number,
-    rep: [number, number] = [1, 1],
-  ) {
-    const i = GLYPHS.indexOf(glyph);
-    const m = 0.012;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = Math.floor(i / CELLS) / CELLS + m,
-      d = 1 / CELLS - 2 * m;
-    const [nu, nv] = rep;
-    for (let a = 0; a < nu; a++)
-      for (let b = 0; b < nv; b++) {
-        const P = (s: number, t: number) => {
-          const fs = ((a + s) / nu) * 2 - 1,
-            ft = ((b + t) / nv) * 2 - 1;
-          return [c[0] + r[0] * fs + u[0] * ft, c[1] + r[1] * fs + u[1] * ft, c[2] + r[2] * fs + u[2] * ft];
-        };
-        for (const [s, t] of [
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 0],
-          [1, 1],
-          [0, 1],
-        ]) {
-          this.pos.push(...P(s, t));
-          this.uv.push(u0 + d * s, 1 - (v0 + d * (1 - t)));
-          this.col.push(col.r * k, col.g * k, col.b * k, 1);
-        }
-      }
-  }
-  geometry(): THREE.BufferGeometry {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 4));
-    return geo;
-  }
 }
 
 const col = (hex: string) => new THREE.Color(hex).convertSRGBToLinear();
@@ -199,13 +135,14 @@ const DECK_STRIPS: [number, number, number, number, number][] = [
     ].map(([a, b]) => [sx * 45, a, sx * 45, b, 5] as [number, number, number, number, number]),
   ),
 ];
-const FOUNTAIN: V3 = [-30, 5, 2.5];
-const ARMILLARY: V3 = [30, 10.6, 2.5];
+const FOUNTAIN: V3 = [-PLAZA_POST.x, 5, PLAZA_POST.z];
+const ARMILLARY: V3 = [PLAZA_POST.x, 10.6, PLAZA_POST.z];
 
 /** Caustics on the deck round the fountain: a net of thin bright lines drifting over the stone, fading with
  * distance from the bowl. One additive quad. */
 function caustics(a: Air, time: { value: number }, col: V3): THREE.Mesh {
-  const R = 12.5;
+  // (on the paved ring: light does not dance on grass)
+  const R = 8.4;
   const x0 = FOUNTAIN[0] - R,
     x1 = FOUNTAIN[0] + R,
     z0 = FOUNTAIN[2] - R,
@@ -473,7 +410,7 @@ export function makePlazaDress(
     });
     const white = col("#e6e6de"),
       yellow = col("#f2c21c");
-    const paint = new Quads();
+    const paint = new Paint(GLYPHS, CELLS, 0.012);
     const K = 1 / BASE;
     /** A flat mark: centre, size along its own x (w) and z (l), heading (rad: 0 = +z, toward +x). */
     const mark = (
@@ -489,13 +426,25 @@ export function makePlazaDress(
     ) => {
       const cs = Math.cos(yaw),
         sn = Math.sin(yaw);
-      paint.add([x, y + 0.03, z], [(-cs * w) / 2, 0, (sn * w) / 2], [(sn * l) / 2, 0, (cs * l) / 2], glyph, c, K, rep);
+      const r = [(-cs * w) / 2, 0, (sn * w) / 2],
+        u = [(sn * l) / 2, 0, (cs * l) / 2];
+      if (glyph !== "dash") return paint.add([x, y + 0.03, z], r, u, glyph, c, K);
+      // (a broken line: rep of them along its longer side, half of it paint)
+      const [q, n] = w > l ? [r, rep![0]] : [u, rep![1]];
+      for (let i = 0; i < n; i++) {
+        const o = (2 * i + 1) / n - 1,
+          at = [x + q[0] * o, y + 0.03, z + q[2] * o],
+          half = [q[0] / n / 2, 0, q[2] / n / 2];
+        paint.add(at, w > l ? half : r, w > l ? u : half, "solid", c, K);
+      }
     };
     // the two lots: bays 3 m wide either side of each row of cars, a line closing the row's head, aisle arrows
-    // (a row's head is the kerb of its median, or of the verge. FULL: the stencil's bar is under half its cell)
-    const FULL = 512 / 248;
+    // (a row's head is the kerb of its median, or of the verge)
     for (const { x0, x1, z } of BAY_ROWS)
-      for (let x = x0; x <= x1 + 0.01; x += BAY.w) mark(x, 0, z, 0.12 * FULL, 2 * BAY.half * FULL, 0, "solid", white);
+      for (let x = x0; x <= x1 + 0.01; x += BAY.w) {
+        // (where a lawn ends the row its kerb is the line)
+        if (lawnAt(x, z) < -0.35) mark(x, 0, z, 0.12, 2 * BAY.half, 0, "solid", white);
+      }
     for (const [x0, x1, za] of [
       [45.5, 78.5, 68],
       [-78.5, -54.5, -82],
@@ -521,7 +470,7 @@ export function makePlazaDress(
     mark(-70, 5, 50, 3, 4.4, Math.PI, "P", yellow);
     mark(-92.5, 10, 97, 3, 4.4, Math.PI / 2, "2", yellow);
     mark(-98.5, 10, 97, 3, 4.4, Math.PI / 2, "P", yellow);
-    mark(-95.5, 5, 55, 14, 1.2, 0, "hatch", yellow, [7, 1]);
+    mark(-95.5, 5, 55, 14, 1.2, 0, "hatch", yellow);
     mark(-95.5, 5, 51, 1.6, 4.6, 0, "arrow", white);
     // under the car park: bays against the west wall
     for (let z = 48; z <= 102.1; z += 3) mark(-100.6, 0, z, 5.6, 0.12, 0, "solid", white);
@@ -541,44 +490,24 @@ export function makePlazaDress(
     mark(0, 0, 0, 84, 0.16, 0, "dash", yellow, [14, 1]);
     for (const s of [-1, 1]) {
       mark(0, 0, s * 6.6, 89, 0.12, 0, "solid", white);
-      mark(s * 47.5, 0, 0, 1.6, 14, 0, "hatch", yellow, [1, 7]);
+      mark(s * 47.5, 0, 0, 1.6, 14, 0, "hatch", yellow);
     }
     // the helipad on the tower's roof
-    mark(85, 32, -85, 22, 22, 0, "ring", yellow);
+    for (let i = 0; i < 48; i++) {
+      const a = ((i + 0.5) / 48) * Math.PI * 2,
+        [s, c] = [Math.sin(a), Math.cos(a)],
+        half = 10 * Math.tan(Math.PI / 48);
+      paint.add(
+        [85 + s * 10, 32.03, -85 + c * 10],
+        [s * 0.35, 0, c * 0.35],
+        [c * half, 0, -s * half],
+        "open",
+        yellow,
+        K,
+      );
+    }
     mark(85, 32, -85, 15, 15, 0, "H", white);
-    const paintMesh = new THREE.Mesh(
-      paint.geometry(),
-      new THREE.ShaderMaterial({
-        uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
-        vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW; void main(){ vUv = uv; vC = color;
-        vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec3 vW;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        void main(){ float a = texture2D(map, vUv).a;
-          // worn in world space: scuffed patches where tyres run, flakes, the paving joints showing through
-          float patchy = smoothstep(0.25, 0.75, vn(vW.xz * 0.35) * 0.6 + vn(vW.xz * 1.7) * 0.4);
-          float flake = step(0.82, h(floor(vW.xz * 22.0)));
-          vec2 jt = abs(fract(vW.xz / 1.0) - 0.5);
-          float joint = step(0.485, max(jt.x, jt.y));
-          a *= (0.62 + 0.38 * patchy) * (1.0 - 0.5 * flake) * (1.0 - 0.6 * joint) * exp(-fogDensity * vD);
-          gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }`,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.DstColorFactor,
-        blendDst: THREE.ZeroFactor,
-        blendEquation: THREE.AddEquation,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
-      }),
-    );
-    paintMesh.renderOrder = 2;
-    paintMesh.matrixAutoUpdate = false;
-    root.add(paintMesh);
+    root.add(paintMesh(paint, atlas, fogDensity));
   }
 
   const mat = envMaterial(air, time);

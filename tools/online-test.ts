@@ -9,6 +9,7 @@
 // a guest, and offline for comparison. Screenshots in runs/online/.
 // The test runs its own Vite server (no HMR, no file watching: other agents' edits can't reload its pages) with its
 // own relay, unless --base points at one.
+// --scenes: with the broadcast's scenes on (src/ui/scenes.ts), which a driven page doesn't get by itself.
 // Usage: node --experimental-transform-types tools/online-test.ts [--guests=1|2] [--base=http://localhost:5230]
 //        [--arena=N] (steps down the stage list) [--kills=2] [--delay=N] [--max=240] (seconds of battle before giving up) [--drop] (in the rematch the last
 //        guest's tab closes: WAITING on the host, a CPU after 10 s, the battle goes on)
@@ -34,6 +35,7 @@ const KILLS = Number(arg("kills", "2"));
 const DELAY = arg("delay", "");
 const MAX = Number(arg("max", "240"));
 const DROP = process.argv.includes("--drop");
+const SCENES = process.argv.includes("--scenes");
 const OUT = "runs/online";
 mkdirSync(OUT, { recursive: true });
 
@@ -91,7 +93,7 @@ async function open(browser: Browser, name: string, halves: ("L" | "R")[]): Prom
     if (m.type() === "error" && !/favicon|AudioContext|autoplay/i.test(t)) errors.push(`console: ${t}`);
     if (/\[net\]/.test(t)) log(`${name}:`, t);
   });
-  await page.goto(`${BASE}/?menu=online${DELAY ? `&delay=${DELAY}` : ""}`);
+  await page.goto(`${BASE}/?menu=online${DELAY ? `&delay=${DELAY}` : ""}${SCENES ? "&scenes" : ""}`);
   await page.waitForFunction(() => (window as any).fe?.current === "online" && !document.getElementById("boot"), null, {
     timeout: 90000,
   });

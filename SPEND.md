@@ -1724,3 +1724,75 @@
 | 2026-12-28T21:30 | google/nano-banana-3 | 4K | $0.1387 | plazagreen: four leaf sprays |
 | 2026-12-28T21:30 | google/nano-banana-3 | 4K | $0.1396 | plazagreen: lawn, flower bed, worn grass, bark |
 | 2026-12-28T21:30 | google/nano-banana-3 | 2K | $0.0639 | plazagreen: border plants |
+| 2026-12-29T05:05 | google/nano-banana-3 | 4K | $0.1375 | blend: Tundra's river ice, the whole sheet |
+| 2026-12-29T05:05 | google/nano-banana-3 | 4K | $0.1386 | blend: ice close up, frosted ice, dusted ice |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: tundra_wind 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: stadium_cheer 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: melee_hangar 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: stadium_murmur 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: atomic_plant 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: downtown_night 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: downtown_day 0 |
+| 2026-12-29T05:57 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: plaza_day 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: hirise_garage 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: plaza_night 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: roadkill_highway 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | arenasound: dungeon_hall 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 10s | $0.0200 | arenasound: torch 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | arenasound: fountain 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | arenasound: generator 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | arenasound: steam 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 10s | $0.0200 | arenasound: ooze 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 6s | $0.0120 | arenasound: lift 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | arenasound: fan 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | arenasound: lap 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: cheer 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 7s | $0.0140 | arenasound: roar 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 7s | $0.0140 | arenasound: roar 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: cheer 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 3.5s | $0.0070 | arenasound: groan 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 3.5s | $0.0070 | arenasound: groan 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | arenasound: horn 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | arenasound: horn 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 5s | $0.0100 | arenasound: pa 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 5s | $0.0100 | arenasound: ice 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 7s | $0.0140 | arenasound: gust 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 5s | $0.0100 | arenasound: ice 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | arenasound: jet 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: tick 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 6s | $0.0120 | arenasound: alarm 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: tick 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 10s | $0.0200 | arenasound: siren 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | arenasound: train 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | arenasound: carhorn 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | arenasound: trainhorn 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: drip 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: clank 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: clank 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: drip 1 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | arenasound: bird 0 |
+| 2026-12-29T05:58 | elevenlabs/sound-effects/v3 | 9s | $0.0180 | arenasound: breath 0 |
+| 2026-12-29T06:02 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0754 | arenasound: judge loops.wav |
+| 2026-12-29T06:02 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0847 | arenasound: judge shots.wav |
+| 2026-12-29T06:03 | elevenlabs/sound-effects/v3 | 6s | $0.0120 | arenasound: lift 1 |
+| 2026-12-29T06:03 | elevenlabs/sound-effects/v3 | 5s | $0.0100 | arenasound: ice 2 |
+| 2026-12-29T06:03 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | arenasound: lap 1 |
+| 2026-12-29T06:03 | elevenlabs/sound-effects/v3 | 5s | $0.0100 | arenasound: ice 3 |
+| 2026-12-29T06:04 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0435 | arenasound: judge ab.wav |
+| 2026-12-29T06:59 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0223 | arenasound: judge mix.webm |
+| 2026-12-29T07:00 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0224 | arenasound: judge mix.webm |
+| 2026-12-29T08:27 | google/nano-banana-3 | 4K | $0.1395 | atomiccore: vessel enamel, bridge paint, shield concrete, plate steel (jointless) |
+| 2026-12-29T08:26 | google/nano-banana-3 | 4K | $0.1429 | tundra2: snow, timber, grating, steel, concrete |
+| 2026-12-29T08:26 | google/nano-banana-3 | 4K | $0.1404 | tundra2: doors, shutters, vents, cabinets |
+| 2026-12-29T08:27 | google/nano-banana-3/edit | 2K | $0.0655 | tundra2: old orange cladding |
+| 2026-12-29T08:27 | google/nano-banana-3/edit | 2K | $0.0657 | tundra2: old windbreak steel |
+| 2026-12-29T08:26 | google/nano-banana-3 | 4K | $0.1430 | roadkill2: posters and damage sheet |
+| 2026-12-29T08:26 | google/nano-banana-3 | 4K | $0.1424 | roadkill2: graffiti sheet |
+| 2026-12-29T08:26 | google/nano-banana-3 | 4K | $0.1391 | roadkill2: four concrete surfaces |
+| 2026-12-29T09:48 | google/nano-banana-3 | 4K | $0.1394 | tundra2: hall roofs and ice arch: roofing |
+| 2026-12-29T09:49 | google/nano-banana-3 | 4K | $0.1389 | tundra2: hall roofs and ice arch: snow |
+| 2026-12-29T09:49 | google/nano-banana-3 | 4K | $0.1390 | tundra2: hall roofs and ice arch: ice |
+| 2026-12-29T09:50 | google/nano-banana-3 | 4K | $0.1397 | tundra2: hall roofs and ice arch: wood |
+| 2026-12-29T09:50 | google/nano-banana-3/edit | 4K | $0.1404 | tundra2: height of roofing |
+| 2026-12-29T09:51 | google/nano-banana-3/edit | 4K | $0.1405 | tundra2: height of snow |
+| 2026-12-29T09:51 | google/nano-banana-3/edit | 4K | $0.1405 | tundra2: height of ice |

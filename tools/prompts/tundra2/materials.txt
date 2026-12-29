@@ -1,0 +1,12 @@
+A square texture sheet split into exactly nine equal square cells (3 columns x 3 rows) by thin straight pure black gutters of equal width. Each cell is ONE surface material photographed perfectly flat and straight on (orthographic, no perspective), filling its cell edge to edge, for use as a seamlessly tiling game texture. Photorealistic albedo scan with crisp, rich surface detail that still reads from ten metres away: flat even shadowless light, no vignette, no glossy highlights, even brightness from edge to edge. Wear is spread evenly and irregularly over the whole cell: no single large feature that would be noticed when repeated. Absolutely no text, letters, numbers, logos, symbols, arrows, people, footprints or tyre tracks, no labels.
+Mood: an old polar drilling station: cold, wind-blasted, frosted, thirty winters old.
+
+Top left cell: wind-packed polar snow seen straight from above, hard crust, fine irregular wind ripples and small sastrugi ridges all running left to right, grainy crystals, clean cold white, no large dunes, no dirt (4 m across).
+Top centre cell: heavy timber ramp decking, wide dark weathered planks laid left to right, packed snow and clear ice squeezed into every gap and lying in thin worn patches, steel bolts (3 m across).
+Top right cell: upright tongue-and-groove timber boarding of an old expedition hut, tar-dark brown bleached grey by the wind, nail rows, frost in the joints (3 m across).
+Middle left cell: open steel bar grating walkway from above, dark galvanised bars, compacted snow and ice filling about a third of the openings in irregular patches (2 m across).
+Centre cell: structural steel plate, dull grey-green primer paint, evenly scattered small rust blooms, thin rust runs straight down, hoar frost in specks (2 m across).
+Middle right cell: shipping container side, upright trapezoidal corrugation, faded dusty teal paint, scratches, rust along the ridges, frost creeping up from below (3 m across).
+Bottom left cell: rough board-marked cast concrete tunnel wall, grey, horizontal plank imprints, uneven pour lines, dark damp stains and white frost and icicle runs straight down (4 m across).
+Bottom centre cell: large irregular hand-cut blocks of compacted snow and ice laid as a masonry wall, uneven block sizes, joints packed with loose snow, pale blue-white (4 m across).
+Bottom right cell: roofing sheet, dark green standing-seam metal, seams upright, paint chalked, snow dust and streaks running straight down (3 m across).

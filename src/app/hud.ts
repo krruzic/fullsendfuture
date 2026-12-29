@@ -101,6 +101,7 @@ const FORCED: Record<string, string> = {
   meteor: "METEOR",
   bomb: "BOMB",
   chain: "CHAIN",
+  ooze: "INTO THE OOZE",
 };
 
 export class Hud {
@@ -244,7 +245,8 @@ export class Hud {
       }
       if (e.type === "hit" && e.by >= 0 && e.by < 4 && e.by !== e.car) this.hitMark[e.by] = t;
       if (e.type === "shift" && e.up && e.car < 4) this.shiftAt[e.car] = { t, clean: e.clean };
-      if (e.type === "hit" && e.car < 4) {
+      // (the ooze's ticks are the view's own green pulse: src/view/ooze.ts)
+      if (e.type === "hit" && e.car < 4 && e.weapon !== "ooze") {
         this.hurt[e.car] = Math.min(1, this.hurt[e.car] + e.dmg / 60);
         const src = e.by >= 0 && e.by !== e.car ? world.cars[e.by].body.pos : e.pos;
         const h = this.hurtFrom[e.car];

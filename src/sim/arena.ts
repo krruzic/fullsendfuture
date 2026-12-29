@@ -7,6 +7,7 @@
 import * as dm from "./dmath.ts";
 import { CollisionWorld, Surface } from "./collide.ts";
 import { add, norm, qAxisAngle, qMul, qYaw, rot, type Quat, type V3 } from "./math.ts";
+import type { OozePool } from "./arenas/ooze.ts";
 import type { PowerKind, WeaponKind } from "./tuning.ts";
 
 /** Render material per face (the arena shader's looks; docs/style.md, data/textures.json). */
@@ -78,8 +79,10 @@ type Flags = {
 export type Prim = Look &
   Flags &
   /** Box: centre p, size s (w, h, d), yaw in degrees; tilt [about x, about z] degrees before the yaw. */
+  /** `pic`: what of its layer's picture each upright side shows, in the layer's metres (left, top, right, bottom; view only).
+   * `flush` (deco): it stands with its back (local -z) in something: that side is left out. */
   (
-    | { t: "box"; p: P3; s: P3; yaw?: number; tilt?: P2 }
+    | { t: "box"; p: P3; s: P3; yaw?: number; tilt?: P2; pic?: [number, number, number, number]; flush?: boolean }
     /**
      * Ramp: base centre p (its low edge at local z = -d/2, rising toward +z), width w, length d, height h;
      * shape linear (wedge), kicker (steepening curve: launches), qpipe (quarter circle to near vertical),
@@ -143,9 +146,10 @@ export type Prim = Look &
     | { t: "hull"; p: P3; faces: P3[][]; yaw?: number }
     /**
      * Patch: a smooth surface through a grid of local points (rows of equal length), facing up: graded ground (Tundra's
-     * river banks). Only the surface: nothing under it.
+     * river banks). Only the surface: nothing under it. `round`: each row goes round a body and closes on its first point; the
+     * surface looks out of it.
      */
-    | { t: "patch"; p: P3; rows: P3[][]; yaw?: number }
+    | { t: "patch"; p: P3; rows: P3[][]; yaw?: number; round?: boolean }
   );
 
 /**
@@ -173,6 +177,10 @@ export interface MeshModel {
 }
 
 export interface ArenaDef {
+  /** Its ice is a road: the engine's pull holds on it (tuning ice.drive), steering and brakes slide as on any ice. */
+  rink?: boolean;
+  /** Pools that slide like ice, stick and burn (src/sim/arenas/ooze.ts, tuning `ooze`): this arena's ice is all theirs. */
+  ooze?: OozePool[];
   name: string;
   prims: Prim[];
   spawns: { p: [number, number, number]; yaw: number }[];
@@ -180,8 +188,8 @@ export interface ArenaDef {
   respawns?: { p: [number, number, number]; yaw: number }[];
   weapons: { p: [number, number, number]; kind: WeaponKind }[];
   powerSpots: [number, number, number][];
-  /** How far (m) a power-up on that spot reaches, by spot; none: tuning rules.pickupRadius (the Stadium's hoop: its whole
-   * opening). */
+  /** How far (m) a power-up on that spot reaches, by spot; none: tuning rules.pickupRadius (items hung in a
+   * jump; the Stadium's hoop: its whole opening). */
   powerReach?: (number | undefined)[];
   powers: PowerKind[];
   /** Theme name (src/view/themes.ts). */
@@ -261,7 +269,7 @@ export interface Tri {
   road?: boolean;
   /** Lightmap chart key and corner coordinates in metres (curved pieces unroll into one chart). */
   lm?: { k: number; uv: [number, number, number, number, number, number] };
-  /** Texture coordinates (m) along a curved piece at a, b, c (a lathe's `wrap`). */
+  /** Texture coordinates (m) along a curved piece at a, b, c (a lathe's `wrap`), or a box's `pic`. */
   wrap?: [number, number, number, number, number, number];
   /** A model's triangle: its texture name and corner uvs (MeshModel). */
   tex?: { name: string; uv: [number, number, number, number, number, number]; mark?: number };
@@ -636,9 +644,20 @@ function addPrim(out: Tri[], p: Prim): void {
     quad(out, v(-1, 1, -1), v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1), s, col); // top (+y)
     quad(out, v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1), s, col); // bottom
     quad(out, v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1), s, col); // +z
-    quad(out, v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1), s, col); // -z
+    if (!p.flush) quad(out, v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1), s, col); // -z
     quad(out, v(1, -1, 1), v(1, -1, -1), v(1, 1, -1), v(1, 1, 1), s, col); // +x
     quad(out, v(-1, -1, -1), v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1), s, col); // -x
+    if (p.pic) {
+      // (the ends take the picture's edge strip, as wide as they are)
+      const [u0, v0, u1, v1] = p.pic;
+      const n = p.flush ? 3 : 4;
+      for (let f = 0; f < n; f++) {
+        const e = f < n - 2 ? u1 : u0 + (u1 - u0) * Math.min(1, d / w),
+          at = out.length - n * 2 + f * 2;
+        out[at].wrap = [u0, -v1, e, -v1, e, -v0];
+        out[at + 1].wrap = [u0, -v1, e, -v0, u0, -v0];
+      }
+    }
     return;
   }
   if (p.t === "cyl") {
@@ -875,7 +894,21 @@ function patch(
   const P = p.rows.map((r) => r.map((q) => T(q[0], q[1], q[2])));
   const m = P.length,
     n = P[0].length;
-  const up = (v: V3): V3 => (v.y < 0 ? { x: -v.x, y: -v.y, z: -v.z } : v);
+  // (a body's faces all wind one way: which, the whole of it says)
+  let turn = 0;
+  if (p.round)
+    for (let j = 0; j < m - 1; j++) {
+      const row = P[j].concat(P[j + 1]);
+      let cx = 0,
+        cy = 0,
+        cz = 0;
+      for (const q of row) ((cx += q.x / row.length), (cy += q.y / row.length), (cz += q.z / row.length));
+      for (let i = 0; i < n - 1; i++) {
+        const f = faceN(P[j][i], P[j][i + 1], P[j + 1][i + 1]);
+        turn += f.x * (P[j][i].x - cx) + f.y * (P[j][i].y - cy) + f.z * (P[j][i].z - cz);
+      }
+    }
+  const up = (v: V3): V3 => ((p.round ? turn < 0 : v.y < 0) ? { x: -v.x, y: -v.y, z: -v.z } : v);
   const N = P.map((r) => r.map((): V3 => ({ x: 0, y: 0, z: 0 })));
   for (let j = 0; j < m - 1; j++)
     for (let i = 0; i < n - 1; i++) {
@@ -890,6 +923,12 @@ function patch(
           ((q.x += f.x), (q.y += f.y), (q.z += f.z));
         }
     }
+  if (p.round)
+    for (const r of N) {
+      const a = r[0],
+        b = r[n - 1];
+      r[0] = r[n - 1] = { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+    }
   const ns = N.map((r) => r.map((v) => (v.x || v.y || v.z ? norm(v) : { x: 0, y: 1, z: 0 })));
   const len = (a: V3, b: V3) => dm.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   // unrolled: u along the rows (the longer of the two edge rows, so no strip is squeezed), v across at each column
@@ -901,7 +940,10 @@ function patch(
     return v;
   };
   for (let i = 0; i < n - 1; i++) {
-    const du = Math.max(len(P[0][i], P[0][i + 1]), len(P[m - 1][i], P[m - 1][i + 1]));
+    // (a body's ends may close to a point: there the widest of all rows)
+    const du = p.round
+      ? Math.max(...P.map((r) => len(r[i], r[i + 1])))
+      : Math.max(len(P[0][i], P[0][i + 1]), len(P[m - 1][i], P[m - 1][i + 1]));
     if (u > 0 && u + du > CHART_MAX) ((k = CHART++), (u = 0));
     const va = V(i),
       vb = V(i + 1);
@@ -1079,7 +1121,7 @@ export function buildArena(def: ArenaDef): Arena {
       return all;
     },
     nCol: col.length,
-    world: new CollisionWorld(col, 4, dynFrom),
+    world: new CollisionWorld(col, 4, dynFrom, def.rink, !!def.ooze),
     movers,
   };
 }

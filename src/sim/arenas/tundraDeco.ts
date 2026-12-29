@@ -5,7 +5,7 @@
 // icicles under copings, bridge and arch edges, and the station's fittings.
 import * as dm from "../dmath.ts";
 import { Mat, type Prim } from "../arena.ts";
-import { named, xf, type P2 } from "./kit.ts";
+import { named, rect, xf, type P2 } from "./kit.ts";
 import { rng } from "./props.ts";
 
 const steel = "#5a6470";
@@ -62,6 +62,36 @@ export function snowPine(h: number, seed = 1): Prim[] {
   return named("pine", out);
 }
 
+/** Pines where no car stands: on the steep-topped snow beds that cut the open corners, three to a bed, clear of the lane
+ * in front (drawn only: nothing gets up there but a flyer sliding off). [corner x, z, the way the bed's legs turn] */
+export function cornerPines(corners: [number, number, number, number][]): Prim[] {
+  const out: Prim[] = [];
+  corners.forEach(([x, z, sx, sz], i) => {
+    for (const [a, b, h] of [
+      [1.5, 1.5, 9.5],
+      [4.4, 1.2, 6.4],
+      [1.2, 4.3, 5.2 + (i % 2)],
+    ])
+      out.push(...xf(snowPine(h + (i % 3) * 0.6, i * 9 + Math.round(h)).filter((p) => p.deco), x + sx * a, 1.35, z + sz * b)); // prettier-ignore
+  });
+  return named("pine", out);
+}
+
+/** Snow lying on the station's huts and its two fuel tanks' tops (tundra(), tundraYard()). */
+export function tundraRoofSnow(): Prim[] {
+  const lump = (x: number, y: number, z: number, w: number, d: number, h: number): Prim => ({
+    t: "poly",
+    p: [x, y, z],
+    pts: rect(w, d),
+    h,
+    inset: h * 0.9,
+    mat: Mat.Trim,
+    skin: "drift",
+    deco: true,
+  });
+  return named("station", [lump(-101.4, 5.2, 52, 3.1, 2.2, 0.34), lump(-98.4, 5.2, 52, 2.8, 2.3, 0.24)]);
+}
+
 /** A flood on a wall: housing and lens, on the wall face at (x, y, z) whose outward normal is (nx, nz). */
 function flood(x: number, y: number, z: number, nx: number, nz: number, w = 1.0): Prim[] {
   const yaw = nx !== 0 ? 90 : 0;
@@ -111,8 +141,6 @@ export function tundraFittings(): Prim[] {
   const out: Prim[] = [];
   const L = TUNDRA_LAMPS;
   for (const sx of [-1, 1]) for (const z of L.yard[sx < 0 ? 0 : 1]) out.push(...flood(sx * 120, 5.2, z, -sx, 0, 1.4));
-  // under the ice arch
-  for (const z of [-7, 7]) out.push(...soffit(ARCH_X, 5.8, z, "x", COLD));
   // the station mast's floods (on the truss arm, 20 m up)
   const [mx, my, mz] = L.mast;
   for (const dx of [-1.6, 1.6])
@@ -134,12 +162,13 @@ function icicle(x: number, y: number, z: number, len: number, r: number): Prim {
     ] as P2[],
     seg: 3,
     mat: Mat.Ice,
+    skin: "icicle",
     deco: true,
   };
 }
 
 /** Icicles in ragged clusters along an edge from a to b (xz), hanging from y. */
-function icicleRun(
+export function icicleRun(
   ax: number,
   az: number,
   bx: number,
@@ -169,12 +198,11 @@ function icicleRun(
   return out;
 }
 
-/** Icicles under the ice arch's edges and the gallery's roof. */
+/** Icicles under the gallery's roof (the ice arch has its own: tundraArch.ts). */
 export function tundraIcicles(): Prim[] {
   const R = rng(77);
   const out: Prim[] = [];
   for (const s of [-1, 1]) {
-    out.push(...icicleRun(ARCH_X + s * 4.4, -12, ARCH_X + s * 4.4, 12, 5.8, R, { len: 1.5, gap: 0.4, fill: 0.7 }));
     out.push(...icicleRun(s * 7.9, 0, s * 7.9, 17.5, 5.1, R, { len: 1.0, fill: 0.5 }));
   }
   out.push(...icicleRun(-7.5, -0.88, 7.5, -0.88, 5.1, R, { len: 1.1, fill: 0.6 }));

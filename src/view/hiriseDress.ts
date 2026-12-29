@@ -9,6 +9,7 @@
 //              ramps and the corkscrew, the level's number
 import { RAW } from "./caps.ts";
 import * as THREE from "three";
+import { Paint, paintMesh } from "./paint.ts";
 import { dressing } from "./assets.ts";
 import { HASH_GLSL } from "./env/kit.ts";
 import { envMat } from "./env/envTex.ts";
@@ -207,7 +208,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
   const white = lin("#e6e6de"),
     yellow = lin("#f2c21c"),
     green = lin("#2fae62");
-  const paint = new Quads();
+  const paint = new Paint(GLYPHS, CELLS);
   const K = 1 / BASE;
   /** Is there floor of level y at (x, z)? */
   const floorAt = (x: number, y: number, z: number) => {
@@ -224,7 +225,6 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
     yaw: number,
     glyph: string,
     col: THREE.Color,
-    rep?: [number, number],
     force = false,
   ) => {
     const c = Math.cos(yaw),
@@ -240,7 +240,12 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       [0, 0],
     ])
       if (!force && !floorAt(x + r[0] * a + u[0] * b, y, z + r[2] * a + u[2] * b)) return false;
-    paint.add([x, y + 0.025, z], r, u, glyph, col, K, rep, 1);
+    // (a walkway: a length of it after another)
+    const n = glyph === "zebra" ? Math.max(1, Math.round(l / (w * 1.4))) : 1;
+    for (let i = 0; i < n; i++) {
+      const o = (2 * i + 1) / n - 1;
+      paint.add([x + u[0] * o, y + 0.025, z + u[2] * o], r, [u[0] / n, 0, u[2] / n], glyph, col, K);
+    }
     return true;
   };
   /** A number painted on the floor, read from the side its digits' feet point at. */
@@ -253,9 +258,9 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       mark(x - c * o, y, z + s * o, w, h, yaw, ch, col);
     });
   };
-  const wallGeo = new Quads();
+  const wallGeo = new Paint(GLYPHS, CELLS);
   const wall = (c: number[], r: number[], glyph: string, w: number, h: number, col: THREE.Color) =>
-    wallGeo.add(c, [(r[0] * w) / 2, 0, (r[2] * w) / 2], [0, h / 2, 0], glyph, col, 1, undefined, 0.12);
+    wallGeo.add(c, [(r[0] * w) / 2, 0, (r[2] * w) / 2], [0, h / 2, 0], glyph, col, 1, 0.12);
   for (let lv = 0; lv < 4; lv++) {
     const y = LEVELS[lv];
     const tint = lin(LEVEL_TINT[lv]);
@@ -287,8 +292,8 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       const len = I.pitch * I.n;
       for (let i = 0; i <= I.n; i++) {
         const t = I.t0 + I.pitch * i;
-        if (I.along === "x") mark(t, y, I.c, 0.13, 10.4, 0, "solid", white, undefined, true);
-        else mark(I.c, y, t, 10.4, 0.13, 0, "solid", white, undefined, true);
+        if (I.along === "x") mark(t, y, I.c, 0.13, 10.4, 0, "solid", white, true);
+        else mark(I.c, y, t, 10.4, 0.13, 0, "solid", white, true);
       }
       for (const side of [-1, 1])
         if (I.along === "x") mark(I.t0 + len / 2, y, I.c + side * 5.2, len, 0.13, 0, "solid", white);
@@ -320,20 +325,19 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       mark(x, y, -27, 2.6, 0.14, 0, "solid", white);
     }
     // hatching: the lift's two thresholds, the open edges of the atrium and the broken bays
-    for (const sz of [-1, 1])
-      mark((LIFT.x0 + LIFT.x1) / 2, y, sz * (LIFT.z1 + 1.6), 10, 2.4, 0, "hatch", yellow, [4, 1]);
+    for (const sz of [-1, 1]) mark((LIFT.x0 + LIFT.x1) / 2, y, sz * (LIFT.z1 + 1.6), 10, 2.4, 0, "hatch", yellow);
     if (lv > 0) {
-      mark(ATRIUM.x1 + 1.3, y, 0, 1.8, 18, 0, "hatch", yellow, [1, 8]);
+      mark(ATRIUM.x1 + 1.3, y, 0, 1.8, 18, 0, "hatch", yellow);
       for (const sz of [-1, 1])
-        mark((ATRIUM.x0 + ATRIUM.x1) / 2, y, sz * (ATRIUM.z1 + 1.3), 22, 1.8, 0, "hatch", yellow, [9, 1]);
+        mark((ATRIUM.x0 + ATRIUM.x1) / 2, y, sz * (ATRIUM.z1 + 1.3), 22, 1.8, 0, "hatch", yellow);
       // ... and along the well of the ramp that comes up here
       for (const rp of RAMPS) {
         if (rp.lv !== lv - 1) continue;
         const [x0, x1, z0, z1] = rp.r;
         const L = rp.up === "n" ? z1 - z0 : x1 - x0;
         // (its open part: over the last ten metres the ramp and the deck are one floor)
-        if (rp.up === "n") mark(x0 - 1.1, y, z0 + L * 0.38, 1.6, L * 0.76, 0, "hatch", yellow, [1, 9]);
-        else mark(x1 - L * 0.38, y, z0 - 1.1, L * 0.76, 1.6, 0, "hatch", yellow, [9, 1]);
+        if (rp.up === "n") mark(x0 - 1.1, y, z0 + L * 0.38, 1.6, L * 0.76, 0, "hatch", yellow);
+        else mark(x1 - L * 0.38, y, z0 - 1.1, L * 0.76, 1.6, 0, "hatch", yellow);
       }
     }
     for (const [b, x0, x1, z0, z1] of BAYS) {
@@ -342,10 +346,10 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
         xb = Math.min(x1, HX),
         za = Math.max(z0, -HZ),
         zb = Math.min(z1, HZ);
-      if (x0 > -HX) mark(x0 - 1.1, y, (za + zb) / 2, 1.6, zb - za, 0, "hatch", yellow, [1, 5]);
-      if (x1 < HX) mark(x1 + 1.1, y, (za + zb) / 2, 1.6, zb - za, 0, "hatch", yellow, [1, 5]);
-      if (z0 > -HZ) mark((xa + xb) / 2, y, z0 - 1.1, xb - xa, 1.6, 0, "hatch", yellow, [5, 1]);
-      if (z1 < HZ) mark((xa + xb) / 2, y, z1 + 1.1, xb - xa, 1.6, 0, "hatch", yellow, [5, 1]);
+      if (x0 > -HX) mark(x0 - 1.1, y, (za + zb) / 2, 1.6, zb - za, 0, "hatch", yellow);
+      if (x1 < HX) mark(x1 + 1.1, y, (za + zb) / 2, 1.6, zb - za, 0, "hatch", yellow);
+      if (z0 > -HZ) mark((xa + xb) / 2, y, z0 - 1.1, xb - xa, 1.6, 0, "hatch", yellow);
+      if (z1 < HZ) mark((xa + xb) / 2, y, z1 + 1.1, xb - xa, 1.6, 0, "hatch", yellow);
     }
     // speed-bump stripes (paint only) and UP / DOWN before the ramps' feet and tops
     for (const rp of RAMPS) {
@@ -354,12 +358,12 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       if (at < 0) continue;
       if (rp.up === "n") {
         const z = at ? z1 + 3 : z0 - 3;
-        mark((x0 + x1) / 2, y, z, x1 - x0 - 1.5, 0.7, 0, "bump", yellow, [8, 1]);
+        mark((x0 + x1) / 2, y, z, x1 - x0 - 1.5, 0.7, 0, "bump", yellow);
         mark((x0 + x1) / 2 + 2.5, y, z + (at ? 5 : -5), 2.2, 5, at ? Math.PI : 0, "arrow", white);
         mark((x0 + x1) / 2 - 2.5, y, z + (at ? 5 : -5), 4.2, 4.2, at ? Math.PI : 0, at ? "DOWN" : "UP", white);
       } else {
         const x = at ? x0 - 3 : x1 + 3;
-        mark(x, y, (z0 + z1) / 2, 0.7, z1 - z0 - 1.5, 0, "bump", yellow, [1, 8]);
+        mark(x, y, (z0 + z1) / 2, 0.7, z1 - z0 - 1.5, 0, "bump", yellow);
         mark(x + (at ? -5 : 5), y, (z0 + z1) / 2 + 2.5, 2.2, 5, at ? Math.PI / 2 : -Math.PI / 2, "arrow", white);
         mark(
           x + (at ? -5 : 5),
@@ -399,7 +403,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       wall(at(-3.6, 2.6), rr, digit, 1.7, 2.5, tint);
       wall(at(3.9, 2.9), rr, "STAIRS", 2.6, 1.0, lin("#30343c"));
       const yawN = Math.atan2(n[0], n[2]);
-      mark(mx + n[0] * 6.2, y, mz + n[2] * 6.2, 2.6, 11, yawN, "zebra", green, [1, 3]);
+      mark(mx + n[0] * 6.2, y, mz + n[2] * 6.2, 2.6, 11, yawN, "zebra", green);
       mark(mx + n[0] * 2.4, y, mz + n[2] * 2.4, 1.3, 1.3, yawN + Math.PI, "man", green);
     }
   }
@@ -420,7 +424,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
       const u = [(-Math.sin(rad) * dir * l) / 2 / n, (k * dir * l) / 2 / n, (Math.cos(rad) * dir * l) / 2 / n];
       // right of a reader standing on the mark facing along u: (-u.z, 0, u.x)
       const right = [(-u[2] / (l / 2)) * (w / 2) * n, 0, (u[0] / (l / 2)) * (w / 2) * n];
-      paint.add([x, helixY(a) + 0.03, z], right, u, glyph, col, K, undefined, 1);
+      paint.add([x, helixY(a) + 0.03, z], right, u, glyph, col, K);
     };
     for (let a = H.land + 7.5; a < 3 * 360 + H.land; a += 15) on(a, H.r, 0.14, 2.2, "solid", white);
     for (let a = H.land + 45; a < 3 * 360 + H.land; a += 90) {
@@ -476,38 +480,7 @@ export function makeHiriseDress(arena: Arena, fogDensity: number): { root: THREE
     stop.matrixAutoUpdate = false;
     root.add(stop);
   }
-  const paintMat = (wallSide: boolean) =>
-    new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas }, fogDensity: { value: fogDensity } },
-      vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; void main(){ vUv = uv; vC = color;
-      vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main(){ float a = texture2D(map, vUv).a;
-        // worn: flakes and scuffs eat the paint
-        vec2 q = floor(vUv * 900.0); float wear = 1.0 - vC.a * (0.22 + 0.5 * step(0.8, h(q)) + 0.25 * h(floor(vUv * 60.0)));
-        a *= wear * exp(-fogDensity * vD);
-        gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }`,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.DstColorFactor,
-      blendDst: THREE.ZeroFactor,
-      blendEquation: THREE.AddEquation,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    });
-  for (const [q, w] of [
-    [paint, false],
-    [wallGeo, true],
-  ] as [Quads, boolean][]) {
-    const m = new THREE.Mesh(q.geometry(), paintMat(w));
-    m.renderOrder = 2;
-    m.matrixAutoUpdate = false;
-    root.add(m);
-  }
+  root.add(paintMesh(paint, atlas, fogDensity), paintMesh(wallGeo, atlas, fogDensity));
 
   // ── hung signs: a dark box with a lit face each side ──
   const signs = new Quads();

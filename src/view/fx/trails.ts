@@ -41,6 +41,7 @@ attribute vec4 b4;
 attribute vec4 b5;
 varying vec4 vCol;
 varying vec2 vQ;
+varying vec2 vAt;
 void main() {
   float life = b2.z;
   float kA = (uTime - b0.w) / life, kB = (uTime - b1.w) / life;
@@ -67,6 +68,7 @@ void main() {
   vec3 c = mix(min(b3.rgb, vec3(2.5)) * mix(uAmbient, vec3(1.0), add), fogColor * (1.0 - add), fogF);
   vCol = vec4(c * a, a * (1.0 - add));
   vQ = vec2(e, position.y * 2.0);
+  vAt = p.xz;
 }`;
 
 const FRAG = /* glsl */ `
@@ -88,6 +90,22 @@ void main() {
   gl_FragColor = vCol * m;
 }`;
 
+/** What wet tyres leave (Atomic's ooze): blots and gaps, thicker at the edges of the tread, no two metres alike. */
+const FRAG_WET = /* glsl */ `
+varying vec4 vCol;
+varying vec2 vQ;
+varying vec2 vAt;
+void main() {
+  float x = abs(vQ.y);
+  vec2 p = vAt * 2.1;
+  float n = 0.5 + 0.25 * sin(p.x + 1.7 * sin(p.y * 1.3)) + 0.25 * sin(p.y * 2.3 + 1.9 * sin(p.x * 1.9));
+  float f = 0.5 + 0.25 * sin(p.x * 7.1 + 2.0 * sin(p.y * 5.3)) + 0.25 * sin(p.y * 8.7 + 2.0 * sin(p.x * 6.1));
+  float edge = 0.78 + 0.22 * n - 0.2 * f;
+  float m = (1.0 - smoothstep(edge - 0.3, edge, x)) * (0.55 + 0.45 * smoothstep(0.1, 0.7, x));
+  m *= smoothstep(0.12, 0.5, n * 0.6 + f * 0.4);
+  gl_FragColor = vCol * m;
+}`;
+
 const c = new THREE.Color();
 
 export class Trails {
@@ -105,7 +123,8 @@ export class Trails {
   constructor(
     readonly cap: number,
     order: number,
-    skid = false,
+    /** Flat on the floor: rubber, or something wet. */
+    skid: boolean | "wet" = false,
   ) {
     this.data = new Float32Array(cap * STRIDE);
     for (let i = 0; i < cap; i++) {
@@ -130,7 +149,7 @@ export class Trails {
         fogDensity: { value: 0 },
       },
       vertexShader: VERT,
-      fragmentShader: skid ? FRAG_SKID : FRAG,
+      fragmentShader: skid === "wet" ? FRAG_WET : skid ? FRAG_SKID : FRAG,
       transparent: true,
       depthWrite: false,
       fog: true,
@@ -142,7 +161,7 @@ export class Trails {
       blendSrcAlpha: THREE.ZeroFactor,
       blendDstAlpha: THREE.OneFactor,
       premultipliedAlpha: true,
-      polygonOffset: skid,
+      polygonOffset: !!skid,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -2,
     });

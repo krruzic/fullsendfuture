@@ -10,7 +10,7 @@
 //            rest is the CPUs' own fight. Several seeds / start times are simulated first (no frames) and the window
 //            with the most going on (rockets, mines going off, rams, kills) is the one filmed. -> hero.mp4,
 //            hero.webp (poster)
-//   wings    one view, chase camera: Downtown's roof boost ramp over Union Square, then the hoop run by daylight, cut
+//   wings    one view, chase camera: the boost ramp over Tundra's river between its halls, then the hoop run by daylight, cut
 //            together -> wings.mp4, wings.webp (the beats alike)
 //   weapons  ROCKET ARENA, one view behind a CPU: the window of a few arenas / seeds where it fires and hits most and
 //            wrecks someone mid-window (the fireball) -> weapons.mp4
@@ -66,10 +66,11 @@ const ramp = (x: number, y: number, z: number, yaw: number): Ride => {
 const RIDES: Record<string, Ride> = {
   // the Stadium's hoop, from the bunker's south ramp (hoop() below)
   hoop: { pos: [0, 3.4, -32], yaw: 0, v: 28, drive: "hoop" },
-  // boost ramps (src/sim/arenas): over Melee's gantry, Tundra's river, Union Square from the west roof,
+  // boost ramps (src/sim/arenas): over Melee's gantry, Tundra's river, Atomic's core, Union Square from the west roof,
   // off Plaza's south side, over Road Kill's viaduct, the Dungeon's chasm, HIRISE's atrium from the roof
   gantry: ramp(-17, 0, 24, 90),
   river: ramp(-36, 0, -44, 0),
+  core: ramp(36.96, 0, 15.31, 247.5),
   square: ramp(-48.6, 16, -12, 90),
   plaza: ramp(40, 0, -58, 90),
   viaduct: ramp(-76, 0, 34, 180),
@@ -82,28 +83,28 @@ const RIDES: Record<string, Ride> = {
 /**
  * The arena cards: the hour, P1's car, the ride it is on `t` seconds after it starts, and the camera beside it: `ring`
  * is [degrees round the car, metres out, metres over it], looking at a point just under it, so a card follows its ride
- * when an arena changes. Each shows the thing its arena is known for; chosen from `--only=arenas --probe` sheets.
+ * when an arena changes; `up`: a dark place brighter by so many stops. Each shows the thing its arena is known for; chosen from `--only=arenas --probe` sheets.
  */
-type Card = { hour: number; car: [string, string]; ride: string; t: number; ring: number[]; fov?: number };
+type Card = { hour: number; car: [string, string]; ride: string; t: number; ring: number[]; fov?: number; up?: number };
 const CARDS: Record<string, Card> = {
-  // just through the hoop, under the floodlights
-  stadium: { hour: 20, car: ["vortex", "special"], ride: "hoop", t: 2.65, ring: [326, 11, -1.5] },
+  // just through the hoop, the crowd and the screens behind
+  stadium: { hour: 19.2, car: ["vortex", "special"], ride: "hoop", t: 2.65, ring: [11, 11, -1.5], up: 0.75 },
   // over the gantry gap and the lit pool, first light in the hangar's roof
   melee: { hour: 6.8, car: ["brawler", "special3"], ride: "gantry", t: 2.3, ring: [56, 9, 2.5] },
-  // over the river: the ski jump, the bridges, the ice arch
-  tundra: { hour: 13.5, car: ["sandstorm", "special3"], ride: "river", t: 2.3, ring: [281, 9, 2.5] },
-  // riding the bowl, the cooling towers behind
-  atomic: { hour: 18.2, car: ["inferno", "special"], ride: "bowl", t: 1.9, ring: [191, 9, 2.5] },
+  // over the river, the north hall and its lettering behind
+  tundra: { hour: 16.3, car: ["sandstorm", "special3"], ride: "river", t: 2.3, ring: [326, 9, 2.5] },
+  // riding the bowl, a cooling tower over the rim
+  atomic: { hour: 18.4, car: ["inferno", "special"], ride: "bowl", t: 1.9, ring: [191, 11, -1.5], up: 0.3 },
   // a taxi over Union Square
-  downtown: { hour: 17.3, car: ["cabbie", "special"], ride: "square", t: 2.4, ring: [236, 11, -1.5] },
-  // off the south side's ramp, the deck behind
-  plaza: { hour: 10, car: ["glider", "special3"], ride: "plaza", t: 2, ring: [146, 9, 2.5] },
+  downtown: { hour: 17.3, car: ["cabbie", "special"], ride: "square", t: 2.4, ring: [281, 11, -1.5] },
+  // off the south side's ramp, the lawns and trees behind
+  plaza: { hour: 7.6, car: ["glider", "special3"], ride: "plaza", t: 2, ring: [101, 9, 2.5] },
   // over the viaduct at sunrise
-  roadkill: { hour: 6.9, car: ["hauler", "special"], ride: "viaduct", t: 2.3, ring: [281, 11, -1.5] },
+  roadkill: { hour: 6.6, car: ["hauler", "special"], ride: "viaduct", t: 2.3, ring: [281, 11, -1.5], up: 0.3 },
   // over the chasm, the bridge behind (no sky, no hour)
-  dungeon: { hour: 0, car: ["hauler", "special2"], ride: "chasm", t: 2.1, ring: [101, 9, 2.5] },
+  dungeon: { hour: 0, car: ["hauler", "special2"], ride: "chasm", t: 2.1, ring: [101, 9, 2.5], up: 0.7 },
   // off the roof's ramp at nightfall, the city round it
-  hirise: { hour: 18.5, car: ["freighter", "special"], ride: "roof", t: 2.2, ring: [326, 9, 2.5] },
+  hirise: { hour: 18.6, car: ["freighter", "special"], ride: "roof", t: 2.2, ring: [11, 11, -1.5], up: 0.4 },
 };
 
 const browser: Browser = await launchBrowser({
@@ -127,7 +128,7 @@ const DIRECTOR = `(() => {
   window.__dir = {
     run: null,
     thru: false,
-    // P1 without shield bubble or cloak
+    // nobody whose view is on screen has a shield bubble or cloak
     bare: false,
     // per tick, per car: [cars in front within 45 m, m/s, up, alive] (what its view has to show)
     log: [],
@@ -194,7 +195,7 @@ const DIRECTOR = `(() => {
           this.run = null;
         }
       }
-      if (this.bare) rb.world.cars[0].shieldUntil = rb.world.cars[0].invisUntil = 0;
+      if (this.bare) for (const c of rb.world.cars.slice(0, rb.players)) c.shieldUntil = c.invisUntil = 0;
       rb.advance(dt);
       if (r) {
         const c = rb.world.cars[r.i];
@@ -414,11 +415,13 @@ async function hoopClip(
   secs: number,
   leadIn: number,
   arm: string[] = [],
+  // brighter by so many stops (a night picture shown small)
+  up = 0,
 ): Promise<string> {
   const hoop = `window.__dir.hoop(0, ${JSON.stringify(arm)})`;
   const tries: { seed: number; at: number; score: number; what: string }[] = [];
-  for (const seed of [3, 7, 11, 19, 23, 29, 31, 37])
-    for (const at of [12, 17, 22, 27]) {
+  for (const seed of [3, 7, 11, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61])
+    for (const at of [10, 13, 16, 19, 22, 25, 28]) {
       const page = await open(`${q}&seed=${seed}`, 320, 180);
       await page.evaluate("window.__dir.bare = true");
       await skip(page, at);
@@ -435,7 +438,8 @@ async function hoopClip(
         "(({ thru, upAt, upEnd, flop }) => ({ thru, upAt, upEnd, flop }))(window.__dir)",
       )) as { thru: boolean; upAt: number; upEnd: number; flop: number };
       const alive = (await page.evaluate("window.rb.world.cars[0].alive")) as boolean;
-      // (every view of a split screen counts)
+      // (every view of a split screen counts, and so does a fight: a quiet stretch with four tidy views is no hero)
+      if (/players=4/.test(q)) s.score *= 2.5;
       const log = await logOf(page);
       const views = Number(/players=(\d)/.exec(q)?.[1] ?? 1);
       // (and P1 has to drive on after it, not into a wall)
@@ -455,7 +459,7 @@ async function hoopClip(
   const best = tries.sort((a, b) => b.score - a.score)[0];
   console.log(`  ${name}: seed ${best.seed} at ${best.at} (${best.what})`);
   const page = await open(`${q}&seed=${best.seed}`, w, h, 2);
-  await page.evaluate("window.__dir.bare = true");
+  await page.evaluate(`(window.__dir.bare = true, window.rb.renderer.setBrightness(${up}))`);
   await lead(page, best.at - leadIn);
   // lead seconds before the run starts, then the run; same steps as the search, so the same match
   const dir = `${TMP}/${name}`;
@@ -498,13 +502,14 @@ if (ONLY.includes("hero")) {
   // the search skips straight to the run (lead 0); the film starts at the same tick
   const dir = await hoopClip(
     "hero",
-    `arena=stadium&hour=18.1&players=4&watch&kills=10&spawnWeapon=random&ammo=double&powerups=frenzy&${CARS}`,
+    `arena=stadium&hour=19&players=4&watch&kills=10&spawnWeapon=random&ammo=double&${CARS}`,
     1280,
     720,
     // (then the north wall: it stops there)
-    4,
+    3.6,
     0,
     ["", "rocket", "mine", "ram"],
+    0.6,
   );
   encode(dir, "hero");
 }
@@ -522,12 +527,12 @@ function join(name: string, parts: string[]): string {
 
 if (ONLY.includes("wings")) {
   console.log("wings");
-  // the boost ramp on Downtown's west roof: over Union Square at dusk, wings out; the first seed whose P1 stays whole
-  const q = `arena=downtown&hour=17.1&players=1&field=4&watch&kills=10&spawnWeapon=random&${seats(["vortex", "special2"], ["cabbie", "special"], ["freighter", "special2"], ["pip", "special3"])}`;
-  const fly = `window.__dir.ride(0, ${JSON.stringify(RIDES.square)}, 4)`;
+  // the boost ramp over Tundra's river, between the station's two halls, wings out; the first seed whose P1 stays whole
+  const q = `arena=tundra&hour=16.3&players=1&field=4&watch&kills=10&spawnWeapon=random&${seats(["vortex", "special2"], ["sandstorm", "special3"], ["freighter", "special2"], ["pip", "special3"])}`;
+  const fly = `window.__dir.ride(0, ${JSON.stringify(RIDES.river)}, 4)`;
   const secs = 2.8;
   let flight = "";
-  for (const seed of [4, 9, 13, 21]) {
+  for (const seed of [4, 9, 13, 21, 27, 33]) {
     const probe = await open(`${q}&seed=${seed}`, 320, 180);
     await skip(probe, 12);
     await probe.evaluate(fly);
@@ -536,16 +541,16 @@ if (ONLY.includes("wings")) {
       "(({ hp, T, body }) => [hp / T.car.hp, body.pos.y])(window.rb.world.cars[0])",
     )) as number[];
     await probe.close();
-    console.log(`  square: seed ${seed}, ${(hp * 100).toFixed(0)}% whole, ${y.toFixed(0)} m up`);
-    if (hp < 0.99 || y < 35) continue;
+    console.log(`  river: seed ${seed}, ${(hp * 100).toFixed(0)}% whole, ${y.toFixed(0)} m up`);
+    if (hp < 0.99 || y < 15) continue;
     const page = await open(`${q}&seed=${seed}`, 960, 540, 2);
     await lead(page, 12);
     await page.evaluate(fly);
-    flight = await film(page, "wings-square", secs);
+    flight = await film(page, "wings-river", secs);
     await page.close();
     break;
   }
-  if (!flight) throw new Error("wings: no clean flight over Union Square (did the ramp move?)");
+  if (!flight) throw new Error("wings: no clean flight over the river (did the ramp move?)");
   const hoop = await hoopClip(
     "wings-hoop",
     `arena=stadium&hour=10.5&players=1&field=4&watch&kills=10&spawnWeapon=random&${seats(["vortex", "stripes"], ["stomper", "special"], ["monarch", "special2"], ["apex", "special3"])}`,
@@ -561,12 +566,12 @@ if (ONLY.includes("weapons")) {
   console.log("weapons");
   // ROCKET ARENA, one view behind a CPU: a few arenas and seeds, the 4.5 s in which P1 fires and hits most, more for
   // a wreck by its rocket in the middle of the window (the fireball in view)
-  const hour: Record<string, number> = { roadkill: 17.4, tundra: 10, downtown: 12 };
+  const hour: Record<string, number> = { roadkill: 6.6, downtown: 17.2, atomic: 18.4, plaza: 7.6 };
   const q = (arena: string) =>
     `arena=${arena}&hour=${hour[arena] ?? "own"}&players=1&field=4&watch&kills=10&rules=rockets&` +
     seats(["interceptor", "special"], ["stomper", "special3"], ["freighter", "special2"], ["cabbie", "special"]);
   let best = { arena: "", seed: 0, at: 0, score: -1, what: "" };
-  for (const arena of arg("weapons", "roadkill,tundra,downtown").split(","))
+  for (const arena of arg("weapons", "roadkill,downtown,atomic,plaza").split(","))
     for (const seed of [2, 5, 9]) {
       const page = await open(`${q(arena)}&seed=${seed}`, 320, 180);
       await skip(page, 40);
@@ -600,36 +605,58 @@ if (ONLY.includes("weapons")) {
 
 if (ONLY.includes("rules")) {
   console.log("rules");
-  // [preset, arena, skip]: each a short cut while its rules are on the HUD (the line under the scorebug shows from
+  // [preset, arena, skip]: each a short cut, the moon while its rules are on the HUD (the line under the scorebug shows from
   // about 3.5 to 6 s; before that the picture is still coming out of the start's red flash). The lava cut is later:
   // the tide comes up at 29 s (THE FLOOR IS LAVA in the scorebug) and P1 takes off over it
-  const cuts: { rules: string; arena: string; hour: number; at: number; car: [string, string] }[] = [
-    { rules: "kaiju", arena: "downtown", hour: 16.9, at: 4.2, car: ["stomper", "special"] },
-    { rules: "moon", arena: "atomic", hour: 6.7, at: 4.2, car: ["glider", "special"] },
-    { rules: "lava", arena: "tundra", hour: 17.6, at: 30.6, car: ["inferno", "special"] },
-    { rules: "micro", arena: "melee", hour: 13, at: 4.2, car: ["pip", "special"] },
+  const cuts: {
+    rules: string;
+    arena: string;
+    hour: number;
+    at: number;
+    car: [string, string];
+    ride?: string;
+    free?: boolean;
+  }[] = [
+    { rules: "kaiju", arena: "downtown", hour: 16.9, at: 4.2, car: ["stomper", "special"], free: true },
+    { rules: "moon", arena: "atomic", hour: 18.4, at: 4.2, car: ["glider", "special"], ride: "core" },
+    { rules: "lava", arena: "tundra", hour: 16.8, at: 30.6, car: ["inferno", "special"] },
+    { rules: "micro", arena: "melee", hour: 13, at: 4.2, car: ["pip", "special"], free: true },
   ];
   const parts: string[] = [];
-  for (const { rules, arena, hour, at, car } of cuts) {
+  for (const { rules, arena, hour, at, car, ride, free } of cuts) {
+    // (a second and a half before the cut starts: it is in the air by then)
+    const early = ride ? 1.5 : 0;
+    const go = `window.__dir.ride(0, ${JSON.stringify(RIDES[ride ?? "hoop"])}, 9)`;
     const q = (seed: number) =>
       `arena=${arena}&hour=${hour}&players=1&field=4&watch&kills=10&rules=${rules}&seed=${seed}&` +
       seats(car, ["brawler", "special3"], ["freighter", "special2"], ["vortex", "special"]);
-    // the seed with the most in front of P1 while the cut runs
-    let best = { seed: 0, score: -1e9 };
+    // the seed with the most in front of P1 while the cut runs; without a fixed second (`free`), the best one too
+    let best = { seed: 0, at, score: -1e9 };
     for (const seed of [2, 4, 5, 8, 11, 14, 17, 20, 23, 26]) {
       const page = await open(q(seed), 320, 180);
-      await skip(page, at + 1.6);
+      await skip(page, at - early);
+      if (ride) await page.evaluate(go);
+      await skip(page, early + 1.6 + (free ? 20 : 0));
       const log = await logOf(page);
-      const s =
-        (wrecked(log, at, at + 1.6) ? -1000 : 0) +
-        view(log, at, at + 1.6) +
-        Math.min(10, score(await events(page, at)).score);
+      const ev = await events(page, at);
       await page.close();
-      if (s > best.score) best = { seed, score: s };
+      for (let t = at; t <= at + (free ? 20 : 0); t += 0.4) {
+        const win = ev.filter((e) => e.t >= t && e.t < t + 1.6);
+        const total =
+          (wrecked(log, t, t + 1.6) ? -1000 : 0) +
+          view(log, t, t + 1.6) +
+          Math.min(10, score(win).score) +
+          (win.some((e) => e.type === "kill" && e.killer === 0) ? 8 : 0);
+        if (total > best.score) best = { seed, at: t, score: total };
+      }
     }
-    console.log(`  ${rules}: seed ${best.seed} (${best.score.toFixed(1)})`);
+    console.log(`  ${rules}: seed ${best.seed} at ${best.at.toFixed(1)} (${best.score.toFixed(1)})`);
     const page = await open(q(best.seed), 960, 540, 2);
-    await lead(page, at);
+    await lead(page, best.at - early);
+    if (ride) {
+      await page.evaluate(go);
+      await lead(page, early);
+    }
     parts.push(await film(page, `rules-${rules}`, 1.6));
     await page.close();
   }
@@ -642,7 +669,7 @@ if (ONLY.includes("couch")) {
   // two team-mates stacked, against two CPU cars (the light under every car is its team's); a few arenas and seeds are looked at every half second first, and the 4 s window that is
   // brightest (median of the frame, both views) with something going on in it is filmed
   const q = (arena: string, seed: number) =>
-    `arena=${arena}&hour=${{ plaza: 17.8, hirise: 18.5 }[arena] ?? "own"}&players=2&field=4&watch&teams=1&team=0,0,1,1` +
+    `arena=${arena}&hour=${{ plaza: 18.9, hirise: 18.6 }[arena] ?? "own"}&players=2&field=4&watch&teams=1&team=0,0,1,1` +
     `&kills=10&spawnWeapon=random&ammo=double&seed=${seed}&cars=hauler,apex,monarch,sandstorm&livery=special2,flames,special2,chevrons`;
   let best = { arena: "", seed: 0, at: 0, score: -1, what: "" };
   for (const arena of arg("couch", "plaza,hirise").split(","))
@@ -722,6 +749,7 @@ if (ONLY.includes("arenas")) {
     await page.evaluate(`(() => {
       const rb = window.rb;
       rb.hud.canvas.style.display = "none";
+      rb.renderer.setBrightness(${card.up ?? 0});
       const cam = rb.cams[0].cam.clone();
       cam.near = 1; cam.far = 2400;
       window.__card = { pos: [0, 40, 80], look: [0, 0, 0] };

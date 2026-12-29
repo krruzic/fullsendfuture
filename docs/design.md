@@ -29,8 +29,8 @@ high decks and line up landings. Let go and they fold: you drop. They fold on la
 - Negative points option: a car that destroys itself (rolls over, wrecks, falls out) loses a point (never below 0).
 - Respawn at a random spot with the pea shooter after a short delay (2.6 s), briefly safe. The spot is drawn at the wreck and
   the camera flies there during the countdown, so you arrive knowing where you are.
-- One weapon at a time. A weapon pickup is gone from its spot while someone holds it, and returns a few seconds
-  after its holder runs out, drops it (drop button), swaps it or dies. Driving over another weapon swaps yours for it
+- One weapon at a time. A weapon pickup is gone from its spot while someone holds it, and returns the
+  moment its holder runs out, drops it (drop button), swaps it or dies (rockets and plasma 3 s later). A dark ghost keeps its place. Driving over another weapon swaps yours for it
   (full ammo; yours goes home); the same weapon from another spot reloads to full (PICKUP SWAP off: drop first).
 - Each pickup glows with a coloured beam of light visible from anywhere in the arena (Rush's colours).
 - Car-to-car hits damage by closing speed; the car being hit takes most of it.
@@ -65,11 +65,12 @@ Town, Minefield, Ice Capades, Floor Is Lava. CPU drivers play every one of them.
 | Plasma cannon | orange | 20 | fast straight shots (the FAQ: "extremely quick"; the brief said slowish: tunable), 2 hits kill |
 | Rocket launcher | blue | 20 | unguided, a little faster than the missile, 2 s refire, splash, 2 hits kill |
 
-Power-ups (they move to another random spot when taken and come back after a while):
+Power-ups (one of each in the match; taken, one is gone for everybody, then up on another random spot: the repair after 5-15 s,
+the shield and the invisibility after 90-150 s, as in Rush):
 
 | power-up | effect |
 | --- | --- |
-| Repair (red wrench) | full health; placed somewhere hard to reach |
+| Repair (red wrench) | full health; starts in the arena's signature jump |
 | Shield (blue) | 30 s, damage x0.25 |
 | Invisibility (white eye) | 30 s, unseen by the others (no lock-on, no player arrow); firing shows you for a moment |
 

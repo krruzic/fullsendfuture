@@ -9,7 +9,7 @@
 // it. Wrecked: a slow orbit pulled back and up round the wreck, then a flight to where the car comes back that ends in
 // its chase position as it appears (src/view/respawnCam.ts); look-back is a clean cut. Per car, the
 // boom scales with the car's size; per view, the field of view narrows so a very wide view (2 players stacked)
-// doesn't fisheye. Shake from hits / crashes / explosions on top.
+// doesn't fisheye. Shake, a kick along the force and a punch of the fov on top (src/app/feel.ts says when; MOTION how much).
 import * as THREE from "three";
 import type { CollisionWorld } from "../sim/collide.ts";
 import type { Car } from "../sim/world.ts";
@@ -55,6 +55,17 @@ class Spring {
     this.v = 0;
   }
 }
+
+/** The CAMERA SHAKE option: a share of all that shakes, kicks or punches a view (0: none). */
+export const MOTION = { scale: 1 };
+/** The kick's spring (rad/s, damping): out in 35 ms, still after a quarter of a second. How far it may go (m). */
+const KICK_W = 26;
+const KICK_Z = 0.6;
+const KICK_MAX = 0.6;
+/** After a held picture: how much of the way the view went on without it is made up for, and how fast (per s). */
+const CATCH = 0.35;
+const CATCH_RATE = 18;
+const CATCH_MAX = 1.1;
 
 const UP = { x: 0, y: 1, z: 0 };
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -106,6 +117,12 @@ export class ChaseCam {
   private wasLook = false;
   private last = new THREE.Vector3();
   private rawPose: Pose = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3() };
+  private kickX = new THREE.Vector3();
+  private kickV = new THREE.Vector3();
+  private lag = new THREE.Vector3();
+  private heldAt: THREE.Vector3 | null = null;
+  private punchTo = 0;
+  private punchX = 0;
   private v1 = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private v3 = new THREE.Vector3();
@@ -116,6 +133,7 @@ export class ChaseCam {
 
   reset(): void {
     this.init = false;
+    this.still();
     this.trip = null;
     this.fade = this.flying = 0;
   }
@@ -196,7 +214,7 @@ export class ChaseCam {
     const s = t.path(u);
     this.was.copy(this.cam.position);
     const pos = this.cam.position.set(s.pos.x, s.pos.y, s.pos.z);
-    this.shake *= Math.exp(-C.shakeDecay * dt);
+    this.still();
     const c = Math.cos(s.pitch);
     this.cam.up.set(0, 1, 0);
     this.cam.lookAt(pos.x + Math.sin(s.yaw) * c, pos.y + Math.sin(s.pitch), pos.z + Math.cos(s.yaw) * c);
@@ -418,6 +436,8 @@ export class ChaseCam {
       pivot.y + (alive ? C.lookUp * (1 - k) : 0) - k * 0.5,
       p.pos.z + Math.cos(this.yaw.x) * ahead,
     );
+    if (cut) this.still();
+    if (this.nudge(dt, pos, world, r)) look.addScaledVector(this.v2, 0.4);
     if (this.shake > 0.001) {
       const s = this.shake;
       const t = time * 40 + this.seed;
@@ -431,7 +451,9 @@ export class ChaseCam {
     // field of view: per view shape (a wide view keeps the horizontal angle under maxHFov), a small speed kick
     const kick = C.fovKick * smooth(0.3, 1, speed / c.topSpeed / 0.68) + (b.boostT > 0 ? C.fovBoost : 0);
     if (cut) this.fov.set(fovBase + kick);
-    const f = this.fov.to(fovBase + kick, C.fovLag, dt);
+    this.punchTo *= Math.exp(-6 * dt);
+    this.punchX += (this.punchTo - this.punchX) * (1 - Math.exp(-28 * dt));
+    const f = this.fov.to(fovBase + kick, C.fovLag, dt) + (this.punchX > 0.01 ? this.punchX : 0);
     if (Math.abs(this.cam.fov - f) > 0.01 || this.cam.near !== C.near) {
       this.cam.fov = f;
       this.cam.near = C.near;
@@ -441,7 +463,68 @@ export class ChaseCam {
   }
 
   addShake(s: number): void {
-    this.shake = Math.min(1.2, this.shake + s);
+    if (!this.flying) this.shake = Math.min(1.2, this.shake + s * MOTION.scale);
+  }
+
+  /** A push of about `m` metres along (x, y, z), and back. */
+  kick(x: number, y: number, z: number, m: number): void {
+    const l = Math.hypot(x, y, z);
+    if (this.flying || l < 1e-3) return;
+    const v = (m * MOTION.scale * KICK_W) / 0.55 / l;
+    this.kickV.x += x * v;
+    this.kickV.y += y * v;
+    this.kickV.z += z * v;
+    this.kickV.clampLength(0, (KICK_MAX * KICK_W) / 0.55);
+  }
+
+  /** The view opens by `deg` for a moment. */
+  punch(deg: number): void {
+    if (!this.flying) this.punchTo = Math.min(7, Math.max(this.punchTo, deg * MOTION.scale));
+  }
+
+  /** The view's picture stands still from here (Renderer: `hold`); the camera itself goes on. */
+  hold(): void {
+    this.heldAt ??= this.cam.position.clone();
+  }
+
+  /** The picture moves again: the next frame eases on from where it stood. */
+  rejoin(): void {
+    if (this.heldAt) this.lag.copy(this.heldAt);
+    this.back = !!this.heldAt;
+    this.heldAt = null;
+  }
+  private back = false;
+
+  /** Nothing pushes the view any more. */
+  still(): void {
+    this.shake = this.punchTo = this.punchX = 0;
+    this.kickX.set(0, 0, 0);
+    this.kickV.set(0, 0, 0);
+    this.lag.set(0, 0, 0);
+    this.heldAt = null;
+    this.back = false;
+  }
+
+  /** The kick and the catching up, onto `pos` (kept out of walls); false when there is none. Leaves it in v2. */
+  private nudge(dt: number, pos: THREE.Vector3, world: CollisionWorld, r: number): boolean {
+    if (this.back) {
+      this.back = false;
+      this.lag.sub(pos);
+      if (this.lag.lengthSq() > 100) this.lag.set(0, 0, 0);
+      this.lag.multiplyScalar(CATCH).clampLength(0, CATCH_MAX);
+    } else this.lag.multiplyScalar(Math.exp(-CATCH_RATE * dt));
+    const n = Math.ceil(dt * 240);
+    for (let i = 0, h = dt / n; i < n; i++) {
+      this.kickV.addScaledVector(this.kickX, -KICK_W * KICK_W * h).multiplyScalar(Math.exp(-2 * KICK_Z * KICK_W * h));
+      this.kickX.addScaledVector(this.kickV, h);
+    }
+    const o = this.v2.copy(this.kickX).add(this.lag);
+    const l = o.length();
+    if (l < 0.002) return false;
+    const hit = world.raycast(pos, this.v3.copy(o).divideScalar(l), l + r, true);
+    if (hit) o.multiplyScalar(Math.max(0, hit.t - r) / l);
+    pos.add(o);
+    return true;
   }
 
   /** Radius of a sphere round the camera that holds its near plane's rectangle, plus a margin. */

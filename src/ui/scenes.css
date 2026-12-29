@@ -1,0 +1,239 @@
+/* The broadcast over the battle (src/ui/scenes.ts): the opening's slate, REPLAY, the lower-third. --u is a design pixel
+   (phone.css sets its own), --w the arena's or the winner's colour. */
+#fe .bc {
+  --u: 1px;
+  --w: var(--acc);
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+  text-transform: uppercase;
+}
+#fe .bc.on {
+  display: block;
+}
+#fe .bc > :not(.bcwipe) {
+  display: none;
+}
+#fe .bcair,
+#fe .bctag {
+  position: absolute;
+  top: calc(var(--u) * 52);
+  height: calc(var(--u) * 58);
+}
+#fe .bcair {
+  left: calc(var(--u) * 72);
+}
+#fe .bctag {
+  right: calc(var(--u) * 72);
+}
+#fe .bc.intro .bcair,
+#fe .bc.replay .bcair,
+#fe .bc.hero .bcair,
+#fe .bc.replay .bctag {
+  display: flex;
+}
+#fe .bcair b,
+#fe .bcair i,
+#fe .bctag b,
+#fe .bctag i {
+  display: flex;
+  align-items: center;
+  padding: 0 calc(var(--u) * 16);
+  font-style: normal;
+}
+#fe .bcair b {
+  padding: 0 calc(var(--u) * 11) 0 calc(var(--u) * 9);
+  background: var(--sig);
+  color: var(--ink);
+  font: 900 calc(var(--u) * 40) "Big Shoulders";
+}
+#fe .bcair i {
+  background: var(--paper);
+  color: var(--ink);
+  font: 900 calc(var(--u) * 34) "Big Shoulders";
+}
+#fe .bctag b {
+  gap: calc(var(--u) * 12);
+  background: var(--sig);
+  color: var(--ink);
+  font: 900 calc(var(--u) * 40) "Big Shoulders";
+}
+#fe .bctag b::before {
+  content: "";
+  border: calc(var(--u) * 11) solid transparent;
+  border-right: calc(var(--u) * 18) solid var(--ink);
+  border-left: 0;
+}
+#fe .bctag i {
+  width: calc(var(--u) * 170);
+  background: rgba(10, 11, 15, 0.86);
+  font: 700 calc(var(--u) * 18) "JetBrains Mono";
+  letter-spacing: 0.1em;
+}
+#fe .bcslate,
+#fe .bclow {
+  position: absolute;
+  left: calc(var(--u) * 72);
+  bottom: calc(var(--u) * 84);
+  max-width: calc(100% - var(--u) * 144);
+}
+#fe .bc.intro .bcslate {
+  display: flex;
+  animation: bc-in 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) 0.3s both;
+}
+#fe .bc.named .bclow {
+  display: block;
+  padding: calc(var(--u) * 18) calc(var(--u) * 40) calc(var(--u) * 20) calc(var(--u) * 32);
+  border-left: calc(var(--u) * 16) solid var(--w);
+  background: rgba(10, 11, 15, 0.88);
+  animation: bc-in 0.3s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+#fe .bcslate .no {
+  display: flex;
+  align-items: center;
+  padding: 0 calc(var(--u) * 26);
+  background: var(--w);
+  color: var(--ink);
+  font: 900 calc(var(--u) * 250) / 0.8 "Big Shoulders";
+  letter-spacing: -0.02em;
+}
+#fe .bcslate .tx {
+  min-width: 0;
+  padding: calc(var(--u) * 22) calc(var(--u) * 44) calc(var(--u) * 22) calc(var(--u) * 34);
+  background: rgba(10, 11, 15, 0.88);
+}
+#fe .bc .kk {
+  color: var(--w);
+  font: 700 calc(var(--u) * 20) "JetBrains Mono";
+  letter-spacing: 0.22em;
+}
+#fe .bclow .kk {
+  color: var(--paper);
+}
+#fe .bc .nm {
+  overflow: hidden;
+  white-space: nowrap;
+  font: 900 calc(var(--u) * 190) / 0.94 "Big Shoulders";
+}
+#fe .bclow .nm {
+  min-width: calc(var(--u) * 420);
+  font-size: calc(var(--u) * 128);
+}
+#fe .bc .ln {
+  display: flex;
+  gap: calc(var(--u) * 26);
+  white-space: nowrap;
+  font: 700 calc(var(--u) * 26) "Archivo";
+  font-stretch: 110%;
+  letter-spacing: 0.06em;
+}
+#fe .bcslate .ln b {
+  color: var(--w);
+}
+#fe .bclow .ln span + span {
+  padding-left: calc(var(--u) * 26);
+  border-left: calc(var(--u) * 3) solid var(--w);
+}
+#fe .bcskip {
+  position: absolute;
+  right: calc(var(--u) * 72);
+  bottom: calc(var(--u) * 84);
+  align-items: center;
+  gap: 10px;
+  font: 700 calc(var(--u) * 18) "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 6px #000;
+}
+#fe .bcskip i {
+  font-style: normal;
+}
+#fe .bc.on .bcskip:not(:empty) {
+  display: flex;
+}
+/* the hit, held: one frame of light */
+#fe .bc.hit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  animation: bc-flash 0.18s linear both;
+}
+#fe .bcwipe {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+#fe .bcwipe.go {
+  visibility: visible;
+}
+#fe .bcwipe i,
+#fe .bcwipe b {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -15%;
+  width: 130%;
+  transform: translateX(-120%) skewX(-12deg);
+}
+#fe .bcwipe i:first-child {
+  background: var(--w);
+}
+#fe .bcwipe b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--paper);
+  font: 900 calc(var(--u) * 380) "Big Shoulders";
+}
+#fe .bcwipe i:last-child {
+  background: var(--sig);
+}
+#fe .bcwipe.go i:first-child {
+  animation: bc-sweep 0.8s cubic-bezier(0.3, 0.9, 0.7, 0.1) both;
+}
+#fe .bcwipe.go b {
+  animation: bc-sweep 0.72s cubic-bezier(0.25, 0.95, 0.75, 0.05) 0.05s both;
+}
+#fe .bcwipe.go i:last-child {
+  animation: bc-edge 0.5s cubic-bezier(0.6, 0, 0.9, 0.4) 0.36s both;
+}
+@keyframes bc-sweep {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  50% {
+    transform: translateX(0) skewX(-12deg);
+  }
+  to {
+    transform: translateX(120%) skewX(-12deg);
+  }
+}
+@keyframes bc-edge {
+  from {
+    transform: translateX(-104%) skewX(-12deg) scaleX(0.02);
+  }
+  to {
+    transform: translateX(104%) skewX(-12deg) scaleX(0.02);
+  }
+}
+@keyframes bc-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+    translate: calc(var(--u) * -40) 0;
+  }
+  to {
+    clip-path: inset(0 -10px 0 -20px);
+  }
+}
+@keyframes bc-flash {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+  }
+}

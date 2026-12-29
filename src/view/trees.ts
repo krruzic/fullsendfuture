@@ -7,7 +7,7 @@
 // What throws the shade is a mesh of its own (`casters`): a leaf cluster is one small opaque quad there, so the still
 // shadow map (gfx/shadows.ts) gets a dappled shade without an alpha test, and is as cheap to draw again as walls are.
 import * as THREE from "three";
-import { bedAt, lawnAt, PLAZA_TREES, type PlazaTree } from "../sim/arenas/plazaGreen.ts";
+import { bedAt, lawnAt, PLAZA_POST, PLAZA_TREES, type PlazaTree } from "../sim/arenas/plazaGreen.ts";
 import { onGrass } from "../sim/arenas/plazaGreen.ts";
 import type { Arena } from "../sim/arena.ts";
 import { DAY_U } from "./day/relight.ts";
@@ -428,6 +428,12 @@ const plant = (k: keyof typeof PLANT): [number, number, number, number] => [
   0.242,
 ];
 
+/** The deck's height at z, near enough for a plant: level, then the top of its slope (battle.ts plazaDeck). */
+const deckAt = (z: number): number => {
+  const u = Math.min(1, (20 - z) / 12);
+  return 3 + 2 * u * (0.6 * u + 0.4);
+};
+
 /** Plants in the beds, grass grown long at the lawns' edges against the walls, climbers over the pergola. */
 function tufts(): Tuft[] {
   const R = rng(77),
@@ -447,15 +453,20 @@ function tufts(): Tuft[] {
         if (back) put(x, 0, z, "box", 0.75 + R() * 0.25);
         else put(x, 0, z, run ? "lavender" : "flowers", 0.5 + R() * 0.18);
       }
-  // round the landmarks
-  for (const [px, pz, r, n] of [
-    [-30, 2.5, 6.3, 30],
-    [30, 2.5, 4.1, 20],
-  ])
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + (R() - 0.5) * 0.1;
-      put(px + Math.cos(a) * r, 5, pz + Math.sin(a) * r, i % 3 ? "lavender" : "flowers", 0.42 + R() * 0.12);
-    }
+  // round the landmarks: along the lawn's side of each paved ring, and the armillary's own bed
+  for (const s of [-1, 1]) {
+    const rows: [number, number][] = [[PLAZA_POST.outer + 0.95, 46]];
+    if (s > 0) rows.push([4.7, 26], [3.7, 18]);
+    for (const [r, n] of rows)
+      for (let i = 0; i < n; i++) {
+        // (the two sides mirror each other)
+        const a = ((i + 0.5) / n) * Math.PI * 2,
+          x = s * (PLAZA_POST.x + Math.cos(a) * r),
+          z = PLAZA_POST.z + Math.sin(a) * r;
+        if (bedAt(x, z) < 0.22) continue;
+        put(x, deckAt(z), z, i % 3 ? "lavender" : "flowers", 0.4 + R() * 0.1);
+      }
+  }
   // at the foot of the garden trees
   for (const t of PLAZA_TREES) {
     if (t.y || bedAt(t.x, t.z) < 0.5 || Math.max(Math.abs(t.x), Math.abs(t.z)) > 95) continue;
@@ -470,7 +481,7 @@ function tufts(): Tuft[] {
     const x = wall ? (R() < 0.5 ? 1 : -1) * (101 + R() * 1.5) : -62 + R() * 124,
       z = wall ? -103 + R() * 206 : (R() < 0.5 ? -1 : 1) * (40.8 + R() * 1.4);
     const [px, pz] = wall && R() < 0.5 ? [z, x] : [x, z];
-    if (lawnAt(px, pz) < 0.12 || bedAt(px, pz) > 0 || !onGrass(px, 0, pz)) continue;
+    if (lawnAt(px, pz) < 0.4 || bedAt(px, pz) > 0 || !onGrass(px, 0, pz)) continue;
     put(px, 0, pz, "grass", 0.2 + R() * 0.16);
   }
   // climbers on the pergola's slats (battle.ts plazaDeck: z -35.5, the slats' tops at 10.86)

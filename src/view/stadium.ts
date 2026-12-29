@@ -8,7 +8,8 @@
 // drawing seated / standing people per seat procedurally (seat gaps, shirts, arms; far away each seat averages to
 // a mottled band, no shimmer) and one instanced draw of low-poly figures in the two front rows that swap with the
 // cards by distance. They cheer per section: a kill stands up the stands near it, the hoop jump the whole north
-// end, and an idle Mexican wave goes round now and then (Crowd.handle / update from the game loop).
+// end, waves run round from both, and an idle Mexican wave goes round now and then (Crowd.handle / update from the
+// game loop); three sections in eight wear a player's colour and go up for his kills; phones and cameras flash.
 import { DAY_GLSL, DAY_U } from "./day/relight.ts";
 import * as THREE from "three";
 import { HOOP } from "../sim/arenas/battle.ts";
@@ -19,6 +20,7 @@ import { noiseTexture } from "./noise.ts";
 import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
 import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
 import { HoopLights } from "./stadiumHoop.ts";
+import { Screens, TEAM_COLS } from "./stadiumScreen.ts";
 import { THEMES, showColor } from "./themes.ts";
 
 const NS = 32;
@@ -413,7 +415,18 @@ const SHIRTS = [
   "#1a1c22",
   "#4a4a52",
   "#d8d4cc",
+  // (the last four: the players' colours, on the sections that came for one of them)
+  "#2a58bc",
+  "#b82a20",
+  "#cc9c1e",
+  "#2c8a48",
 ].map(lin);
+const NSHIRT = SHIRTS.length - 4;
+/** Whose section it is: three in eight, a player each round the bowl, the upper tier half a turn of that on; -1 = anybody's. */
+const fansOf = (section: number, tier: number): number => {
+  const g = (section + tier * 4) % 32;
+  return g % 8 < 3 ? g >> 3 : -1;
+};
 const SKINS = ["#f0c8a0", "#d8a078", "#a86c48", "#6c4028", "#e8b890"].map(lin);
 const HAIR = ["#1c140e", "#3a2414", "#6a4a24", "#c8a058", "#101010", "#8a8a8a"].map(lin);
 const PANTS = ["#1c2030", "#2c2c30", "#30405a", "#4a3a2a"].map(lin);
@@ -457,6 +470,12 @@ vec3 showAt(vec3 p){
 /** The floodlights' colour on what they light in the bowl (cool white against the warm concourse). */
 const KEY_TINT = "vec3(0.7, 0.76, 0.86)";
 
+/** The light on a seat's people: what the bowl's bake says of it by day, and the floodlights' spill turned up onto the
+ * stands by night (a crowd nobody can see is no crowd). Needs DAY_GLSL. */
+const SEAT_LIGHT = /* glsl */ `
+vec3 seatLight(float l) { return ${KEY_TINT} * (l * dyLit + (l + 0.07) * 3.1 * dyLamp.x * vec3(1.0, 0.97, 0.92)); }
+`;
+
 const cardVert = /* glsl */ `
 attribute vec4 aInfo; attribute vec3 aSeat;
 varying vec2 vUv; varying float vD; varying float vLight; varying float vCheer; varying vec4 vInfo; varying vec3 vSeat;
@@ -474,7 +493,9 @@ void main(){
 const cardFrag = /* glsl */ `
 uniform vec3 uShirt[${SHIRTS.length}]; uniform vec3 uSkin[${SKINS.length}]; uniform vec3 uHair[${HAIR.length}];
 uniform vec3 uPants[${PANTS.length}];
-uniform float uTime; uniform vec3 fogCol; uniform float fogDensity;
+uniform float uTime; uniform vec3 fogCol; uniform float fogDensity; uniform vec2 uPop; uniform float uFlashAt;
+${DAY_GLSL}
+${SEAT_LIGHT}
 varying vec2 vUv; varying float vD; varying float vLight; varying float vCheer; varying vec4 vInfo; varying vec3 vSeat;
 varying vec3 vShow;
 ${HASH_GLSL}
@@ -488,7 +509,9 @@ void main(){
   bool occ = sr(s, 0u) < vInfo.y;
   // front rows: the figure draws this seat up close
   if (vInfo.z > 0.5 && occ && vD < ${NEAR.toFixed(1)} + 30.0 * sr(s, 7u)) discard;
-  vec3 shirt = uShirt[int(sr(s, 1u) * ${SHIRTS.length}.0)];
+  int seatRow = int(vInfo.x + 0.5), block = (seatRow / 64 + (seatRow / 32 % 2) * 4) % 32;
+  int own = block % 8 < 3 && sr(s, 14u) < 0.55 ? ${NSHIRT} + block / 8 : int(sr(s, 1u) * ${NSHIRT}.0);
+  vec3 shirt = uShirt[own];
   vec3 skin = uSkin[int(sr(s, 2u) * ${SKINS.length}.0)];
   vec3 hair = uHair[int(sr(s, 3u) * ${HAIR.length}.0)];
   vec3 pants = uPants[int(sr(s, 8u) * ${PANTS.length}.0)];
@@ -498,7 +521,12 @@ void main(){
   float stand = occ ? smoothstep(0.3 + 0.5 * bias, 0.45 + 0.5 * bias, ch) : 0.0;
   float ph = sr(s, 6u) * 6.283;
   float arms = occ ? smoothstep(0.15 + 0.6 * sr(s, 5u), 0.3 + 0.6 * sr(s, 5u), ch) : 0.0;
-  float jit = (sr(s, 9u) - 0.5) * 0.08 + stand * sin(uTime * 7.0 + ph) * 0.02;
+  // somebody is always up to something: an arm waved, a turn on their feet, the row swaying
+  float slot = uTime * 0.45 + sr(s, 11u) * 97.0, gf = fract(slot);
+  float mood = occ ? sr(s ^ (uint(slot) * 7919u), 12u) : 1.0, turn = smoothstep(0.0, 0.12, gf) * smoothstep(1.0, 0.75, gf);
+  arms = max(arms, step(mood, 0.05 + 0.2 * ch) * turn);
+  stand = max(stand, step(mood, 0.018) * turn);
+  float jit = (sr(s, 9u) - 0.5) * 0.08 + sin(uTime * 1.1 + cell * 0.35 + vInfo.x * 0.9) * 0.02 + stand * sin(uTime * 7.0 + ph) * 0.02;
   float hip = 0.45 + 0.42 * stand + abs(sin(uTime * 9.0 + ph)) * 0.05 * stand;
   // pixel footprint (m / px): near draws shapes, far averages the seat
   float fw = max(fwidth(vUv.x) * ${SEAT.toFixed(2)}, fwidth(y));
@@ -561,9 +589,13 @@ void main(){
   af = mix(af, y < (occ ? 1.12 + 0.42 * stand : 0.75) ? 1.0 : 0.0, lod2);
   c = mix(c, avg, lod); a = mix(a, af, lod);
   }
-  if (a < 0.5) discard;
-  c *= vLight * ${KEY_TINT} + vShow;
-  gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0);
+  // a phone or a camera going off
+  float pop = occ && sr(s ^ (uint(uTime * 9.0) * 15485863u), 13u) < uPop.x + uPop.y * ch && abs(x - jit) < 0.2 + 0.8 * fw && abs(y - hip - 0.75) < 0.2 + 0.9 * fw ? 1.0 : 0.0;
+  if (max(a, pop) < 0.5) discard;
+  c *= 1.0 + 0.09 * sin(cell * 0.21 - uTime * 1.6 + vInfo.x * 0.5);
+  c *= seatLight(vLight) + vShow * dyLit;
+  c = mix(c, vec3(0.92, 0.96, 1.0) * uFlashAt, pop);
+  gl_FragColor = vec4(mix(c, fogCol, (1.0 - exp(-fogDensity * vD * (1.0 - 0.5 * dyLamp.x))) * (1.0 - 0.7 * pop)), 1.0);
 }`;
 
 /** The bowl, its crowd and the screens (a group with userData.crowd: the Crowd controller). */
@@ -877,15 +909,11 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   b.arcFloor(0, Math.PI * 2, FASCIA.r, FASCIA.r + 0.4, FASCIA.y1, C.steel);
   b.arcFloor(0, Math.PI * 2, FASCIA.r, SUITE.r, FASCIA.y0, C.dark, { down: true });
   b.arcRail(0, Math.PI * 2, FASCIA.r + 0.2, FASCIA.y1, 0.5);
-  // the rim: back wall above the top row, cap, the outside face down to the ground
+  // the rim: back wall above the top row, cap, the lip outside
   b.arcWall(0, Math.PI * 2, RIM.r, lastU.y, RIM.y, C.wall);
   b.arcFloor(0, Math.PI * 2, RIM.r, RIM.r + 0.6, RIM.y, C.steel);
-  b.arcWall(0, Math.PI * 2, RIM.r + 0.6, -25, RIM.y, C.concrete, { out: true });
-  // buttress ribs up it
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    b.box(P(a, RIM.r + 1.3, (RIM.y - 26) / 2), [0.7, (RIM.y + 24) / 2, 0.75], a, C.concrete, { faces: "xXz" });
-  }
+  // (the rest of the outside: src/view/env/stadiumOut.ts)
+  b.arcWall(0, Math.PI * 2, RIM.r + 0.6, RIM.y - 3, RIM.y, C.mastHi, { out: true, emit: true });
 
   // floodlight towers: tapering lattice masts behind the rim (legs, ring girts and cross bracing every bay, a
   // service platform under the head, a red beacon on top), the head a framed bank of lamps in dark housings
@@ -893,14 +921,14 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   for (let i = 0; i < TOWER.n; i++) {
     const a = ((TOWER.off + (i * 360) / TOWER.n) * Math.PI) / 180;
     const R = TOWER.mast,
-      y0 = 14,
+      y0 = 2.6,
       top = TOWER.y + 6;
     const mix3 = (t: number): V3 => [
       C.mastLo[0] + (C.mastHi[0] - C.mastLo[0]) * t,
       C.mastLo[1] + (C.mastHi[1] - C.mastLo[1]) * t,
       C.mastLo[2] + (C.mastHi[2] - C.mastLo[2]) * t,
     ];
-    const half = (y: number) => 3.1 - 1.7 * ((y - y0) / (top - y0));
+    const half = (y: number) => 3.4 - 2.0 * ((y - y0) / (top - y0));
     const corner = (k: number, y: number): V3 => {
       const h = half(y);
       const sx = k === 0 || k === 3 ? -1 : 1,
@@ -1009,6 +1037,48 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
     b.arcFloor(0, Math.PI * 2, r - 0.2, r + 0.2, BAND.y + BAND.h + 0.3, C.steel);
   }
 
+  // supporters' banners over the suites' balcony rail, and over the lower tier's front between the sponsors' lamps
+  {
+    const say = [
+      "SEND IT",
+      "GO BLUE",
+      "HOOP DREAMS",
+      "GO RED",
+      "FULL SEND",
+      "TURN 4 CREW",
+      "GO YELLOW",
+      "WRECK EM",
+      "GO GREEN",
+      "FLY HIGH",
+      "NO BRAKES",
+    ];
+    const cloth: Record<string, number> = { "GO BLUE": 6, "GO RED": 7, "GO YELLOW": 8, "GO GREEN": 9 };
+    for (let i = 0; i < NS; i++) {
+      const t = say[(i * 5) % say.length];
+      const a = (i + 0.24 * (seatRand(31, i, 0) - 0.5)) * DA;
+      if (i % 2)
+        signs.push({
+          a,
+          r: CONC.r1 - 1.27,
+          y: SUITE.y0 - 0.45,
+          w: 9,
+          h: 1.5,
+          cell: signCell(t, cloth[t] ?? (i % 4 === 1 ? 3 : 5), 6),
+          lit: 1.1,
+        });
+      if (i % 3 === 1)
+        signs.push({
+          a: a + DA * 0.2,
+          r: LOWER.r0 - 0.46,
+          y: LOWER.y0 - 0.2,
+          w: 6,
+          h: 0.95,
+          cell: signCell(t, cloth[t] ?? 3, 6),
+          lit: 1.1,
+        });
+    }
+  }
+
   // the video screens on the rim, north and south: a deep cabinet in a lit steel frame on two lattice legs braced
   // back to the rim, a catwalk under it, a header sign over it and line-array speakers either side
   const screens: { a: number }[] = [{ a: 0 }, { a: Math.PI }];
@@ -1076,15 +1146,23 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   }
 
   // pennants round the rim, one over every aisle (not behind the screens): poles on the rim's cap
-  const flags: { a: number; y: number; col: V3; col2: V3; ph: number }[] = [];
+  const flags: Flag[] = [];
   for (let i = 0; i < NS; i++) {
     const a = (i + 0.5) * DA;
     const deg = (a * 180) / Math.PI;
     if (Math.min(deg, 360 - deg) < 12 || Math.abs(deg - 180) < 12) continue;
     const pr = RIM.r + 0.3;
-    b.bar(P(a, pr, RIM.y), P(a, pr, RIM.y + 11), 0.07, C.mastHi, { emit: true });
+    // a base bolted to the cap, a mast in two steps, a truck with its ball, the halyard and its cleat
+    b.box(P(a, pr, RIM.y + 0.12), [0.34, 0.12, 0.28], a, C.mastHi, { emit: true });
+    b.box(P(a, pr, RIM.y + 0.6), [0.17, 0.4, 0.17], a, C.mastHi, { emit: true });
+    b.bar(P(a, pr, RIM.y), P(a, pr, RIM.y + 6), 0.12, C.mastHi, { emit: true });
+    b.bar(P(a, pr, RIM.y + 6), P(a, pr, RIM.y + 11.6), 0.08, C.mastHi, { emit: true });
+    b.box(P(a, pr, RIM.y + 11.75), [0.17, 0.17, 0.17], a, [0.5, 0.33, 0.08], { emit: true, faces: "xXyYzZ" });
+    b.bar(P(a - 0.16 / pr, pr, RIM.y + 1.3), P(a - 0.13 / pr, pr, RIM.y + 11.5), 0.018, [0.4, 0.4, 0.38], {
+      emit: true,
+    });
     const pal = FLAG_COLS[i % FLAG_COLS.length];
-    flags.push({ a, y: RIM.y + 8.2, col: pal[0], col2: pal[1], ph: seatRand(555, i, 0) * 6.283 });
+    flags.push({ a, y: RIM.y + 8.2, col: pal[0], col2: pal[1], ph: seatRand(555, i, 0) * 6.283, kind: i % 5 });
   }
 
   const structMat = new THREE.ShaderMaterial({
@@ -1147,21 +1225,9 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
           // (by day the sky and the sun on what the floodlights' own light says it is: their mean is a third)
           vec3 sn = dot(n, vW - cameraPosition) > 0.0 ? -n : n;
           vec3 daylight = (dySky * (0.55 + 0.45 * sn.y) + dyKey.rgb * max(dot(sn, dyDir), 0.0) * 0.8) * 2.4 * (1.0 - dyKey.w);
-          c *= k * (${KEY_TINT} * 1.25 * dyLamp.x + vShow * 2.0 + daylight);
+          c *= k * (${KEY_TINT} * 1.9 * dyLamp.x + vShow * 1.3 + daylight);
         } else c *= max(c.r, c.g) > 1.0 ? vec3(0.12 + 0.88 * dyLamp.x) : mix(dyLit * 0.35, vec3(1.0), dyLamp.x);
-        // outside the bowl (the bake has no light there: a black drum in the orbit): uplights along its foot, a warm
-        // wash between the ribs, the night sky on the rest
-        float ro = length(vW.xz);
-        if (vC.a > 0.5 && ro > ${(RIM.r + 0.4).toFixed(2)} && vW.y < ${(RIM.y - 0.1).toFixed(2)}) {
-          float an = atan(vW.x, vW.z) * 10.1859;
-          float du = (fract(an) - 0.5) * 2.0 * ro * 0.0982 * 0.5;
-          float up = max(vW.y, 0.0);
-          float cone = exp(-du * du / (2.0 + up * 0.55)) * exp(-up / 15.0);
-          float rib = ro > ${(RIM.r + 1).toFixed(2)} ? 1.25 : 1.0;
-          vec3 g = envTexG(${envL("concrete")}.0, vec2(an * 6.0, vW.y), vec2(dFdx(vW.x + vW.z), dFdx(vW.y)), vec2(dFdy(vW.x + vW.z), dFdy(vW.y)));
-          c = vec3(0.3, 0.29, 0.27) * g * rib * (mix(dySky + dyKey.rgb * 0.4, vec3(0.16, 0.2, 0.32), dyKey.w) + vec3(2.4, 1.35, 0.6) * cone * dyLamp.x) * (0.35 + 0.65 * smoothstep(-6.0, 3.0, vW.y));
-        }
-        gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
+        gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD * (1.0 - 0.4 * dyLamp.x))), 1.0); }`,
   });
   root.add(new THREE.Mesh(b.geometry(), structMat));
 
@@ -1182,9 +1248,10 @@ export function makeStadium(fog: THREE.Color, fogDensity: number, lite = false):
   );
   crowd.shadows = new FloodShadows();
   root.add(crowd.shadows.root);
-  root.add(flagMesh(flags, crowd.time, fog, fogDensity));
+  root.add(flagMesh(flags, crowd.time, fog, fogDensity, lite));
   const scr = new Screens(
     screens.map((s) => s.a),
+    SCREEN,
     fog,
     fogDensity,
   );
@@ -1327,7 +1394,9 @@ function signMesh(
               ? ["#14120e", "#f2efe8", "#ffcc33"]
               : c.style === 5
                 ? ["#f2efe8", "#0a0b0f", "#ff5b14"]
-                : ["#0c0d10", "#ffcc33", "#ffcc33"];
+                : c.style > 5
+                  ? [TEAM_COLS[c.style - 6], c.style < 8 ? "#f2efe8" : "#0a0b0f", "#f2efe8"]
+                  : ["#0c0d10", "#ffcc33", "#ffcc33"];
     g.fillStyle = bg;
     g.fillRect(x, y, CW, CH);
     g.fillStyle = fg;
@@ -1360,7 +1429,7 @@ function signMesh(
           g.fillRect(cx - colW / 2 - 1, -46, 2, 92);
         }
       });
-    } else if (c.style === 5 || c.style === 3) {
+    } else if (c.style >= 5 || c.style === 3) {
       g.fillStyle = bar;
       g.fillRect(-W / 2, CH / 2 - 12, W, 12);
       g.fillStyle = fg;
@@ -1597,212 +1666,117 @@ function glassMesh(panes: Pane[], fog: THREE.Color, fogDensity: number): THREE.M
   return new THREE.Mesh(geo, mat);
 }
 
-/** The rim's pennants: a strip of cloth per pole, streaming and rippling in the shader (one draw). */
+interface Flag {
+  a: number;
+  y: number;
+  col: V3;
+  col2: V3;
+  ph: number;
+  /** What is on it: a band, checks, a slash, chevrons, halves. */
+  kind: number;
+}
+
+/** The rim's flags, one draw: cloth hung by one edge, its folds running out to the free end and deepening on the way, the
+ * free corner dropping and lifting as the wind does. The shader has the cloth's shape, so its normals too; the hour's
+ * light and the floodlights go through it as well as on it. */
 function flagMesh(
-  flags: { a: number; y: number; col: V3; col2: V3; ph: number }[],
+  flags: Flag[],
   time: THREE.IUniform,
   fog: THREE.Color,
   fogDensity: number,
+  lite: boolean,
 ): THREE.Mesh {
+  const NX = lite ? 9 : 18,
+    NY = lite ? 2 : 5;
   const pos: number[] = [],
-    info: number[] = [];
-  const SEG = 8,
-    LEN = 5.2,
-    H = 2.6;
+    at: number[] = [],
+    c1: number[] = [],
+    c2: number[] = [];
   for (const f of flags) {
     const pr = RIM.r + 0.3;
-    // the cloth streams along the rim (the same way round the whole bowl: one wind)
-    const at = (t: number, v: number): V3 => P(f.a + (t * LEN) / pr, pr, f.y + v * H);
-    for (let k = 0; k < SEG; k++) {
-      const t0 = k / SEG,
-        t1 = (k + 1) / SEG;
-      const quad: [number, number][] = [
-        [t0, 0],
-        [t1, 0],
-        [t1, 1],
-        [t0, 0],
-        [t1, 1],
-        [t0, 1],
-      ];
-      for (const [t, v] of quad) {
-        pos.push(...at(t, v));
-        info.push(t, v, f.ph, 0);
-      }
-    }
+    const foot = P(f.a, pr, f.y);
+    for (let i = 0; i < NX; i++)
+      for (let j = 0; j < NY; j++)
+        for (const [u, v] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          pos.push(...foot);
+          at.push((i + u) / NX, (j + v) / NY, f.ph, f.kind);
+          c1.push(...f.col);
+          c2.push(...f.col2);
+        }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("aInfo", new THREE.Float32BufferAttribute(info, 4));
-  const c1: number[] = [],
-    c2: number[] = [];
-  for (const f of flags)
-    for (let k = 0; k < SEG * 6; k++) {
-      c1.push(...f.col);
-      c2.push(...f.col2);
-    }
+  geo.setAttribute("aInfo", new THREE.Float32BufferAttribute(at, 4));
   geo.setAttribute("aC1", new THREE.Float32BufferAttribute(c1, 3));
   geo.setAttribute("aC2", new THREE.Float32BufferAttribute(c2, 3));
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uTime: time, fogCol: { value: fog.clone().convertSRGBToLinear() }, fogDensity: { value: fogDensity } },
-    vertexShader: `attribute vec4 aInfo; attribute vec3 aC1; attribute vec3 aC2; uniform float uTime;
-      varying vec3 vC1; varying vec3 vC2; varying vec2 vT; varying float vD; varying float vSh;
+    uniforms: {
+      uTime: time,
+      fogCol: { value: fog.clone().convertSRGBToLinear() },
+      fogDensity: { value: fogDensity },
+      ...DAY_U,
+    },
+    vertexShader: /* glsl */ `attribute vec4 aInfo; attribute vec3 aC1; attribute vec3 aC2; uniform float uTime;
+      varying vec3 vC1; varying vec3 vC2; varying vec3 vT; varying float vD; varying vec3 vN; varying vec3 vP;
+      const float LEN = 5.4, H = 2.9;
+      // a point of the cloth (along the rim, up, across the wind)
+      vec3 cloth(float t, float v) {
+        float k = aInfo.z, gust = 0.75 + 0.25 * sin(uTime * 0.37 + k) + 0.15 * sin(uTime * 0.91 + k * 2.0);
+        float ph = t * 7.4 - uTime * (4.6 + gust) + k + v * 0.9;
+        float free = t * (1.25 - 0.25 * t);
+        float x = t * LEN * (0.95 - 0.05 * free * (1.0 - gust));
+        float side = (sin(ph) * 0.6 + sin(ph * 1.9 + 1.3 + v * 1.7) * 0.22) * free + 0.12 * sin(t * 19.0 - uTime * 11.0 + v * 3.0 + k) * t * t;
+        float drop = t * t * (1.5 - 1.0 * gust) + 0.16 * t * sin(ph * 0.8 - 0.6);
+        // (the hoist's two corners are tied: it sags a little between them)
+        return vec3(x - 0.16 * sin(v * 3.1416) * (1.0 - t), v * H * (1.0 - 0.07 * free) - drop, side);
+      }
       void main(){
-        vT = aInfo.xy; vC1 = aC1; vC2 = aC2;
-        vec3 p = position;
-        vec3 inw = -normalize(vec3(p.x, 0.0, p.z));
-        float t = aInfo.x;
-        float w = sin(uTime * 4.2 - t * 7.0 + aInfo.z) + 0.5 * sin(uTime * 6.7 - t * 13.0 + aInfo.z * 2.0);
-        p += inw * w * 0.42 * t;
-        p.y -= t * t * 1.1 + 0.12 * t * sin(uTime * 3.1 - t * 5.0 + aInfo.z);
-        vSh = 0.78 + 0.22 * cos(uTime * 4.2 - t * 7.0 + aInfo.z);
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 fogCol; uniform float fogDensity;
-      varying vec3 vC1; varying vec3 vC2; varying vec2 vT; varying float vD; varying float vSh;
+        float t = aInfo.x, v = aInfo.y;
+        vC1 = aC1; vC2 = aC2; vT = vec3(t, v, aInfo.w);
+        vec3 r = normalize(vec3(position.x, 0.0, position.z)), along = vec3(r.z, 0.0, -r.x);
+        vec3 p = cloth(t, v), n = normalize(cross(cloth(t + 0.02, v) - p, cloth(t, v + 0.04) - p));
+        vN = along * n.x + vec3(0.0, n.y, 0.0) + r * n.z;
+        vec3 at = position + along * (p.x + 0.1) + vec3(0.0, p.y, 0.0) + r * p.z;
+        vP = at;
+        vec4 mv = modelViewMatrix * vec4(at, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform vec3 fogCol; uniform float fogDensity;
+      ${DAY_GLSL}
+      varying vec3 vC1; varying vec3 vC2; varying vec3 vT; varying float vD; varying vec3 vN; varying vec3 vP;
       void main(){
-        vec3 c = mix(vC1, vC2, step(abs(vT.y - 0.5), 0.17));
-        c *= 0.42 * vSh;
-        gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
+        vec2 q = vT.xy;
+        int k = int(vT.z + 0.5);
+        float aa = fwidth(q.x) + fwidth(q.y), m;
+        if (k == 0) m = 1.0 - smoothstep(0.17, 0.17 + aa, abs(q.y - 0.5));
+        else if (k == 1) { vec2 c = q * vec2(8.0, 4.0), e = sin(c * 3.14159); m = smoothstep(-0.5, 0.5, e.x * e.y / (length(fwidth(c)) * 3.0 + 0.02)); }
+        else if (k == 2) m = 1.0 - smoothstep(0.16, 0.16 + aa, abs(q.x - 0.25 - q.y * 0.45));
+        else if (k == 3) m = smoothstep(0.5 - aa, 0.5 + aa, abs(fract(q.x * 2.2 + abs(q.y - 0.5) * 1.1) - 0.5) * 2.0);
+        else m = smoothstep(0.5 - aa, 0.5 + aa, q.y);
+        vec3 c = mix(vC1, vC2, m);
+        // the hems, doubled; the rope's sleeve
+        float hem = max(max(step(q.y, 0.03), step(0.97, q.y)), step(0.985, q.x));
+        c = mix(c, vec3(0.5), step(q.x, 0.025)) * (1.0 - 0.18 * hem);
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+        if (dot(n, v) < 0.0) n = -n;
+        // on this side, and through the cloth from the other (warmer, the weave's own colour deeper)
+        float s = dot(n, dyDir), up = 0.5 + 0.5 * n.y;
+        vec3 day = dySky * (0.5 + 0.5 * up) + dyKey.rgb * (max(s, 0.0) + 0.45 * max(-s, 0.0));
+        vec3 in_ = -normalize(vec3(vP.x, 0.0, vP.z));
+        float f = dot(n, normalize(in_ + vec3(0.0, 0.25, 0.0)));
+        vec3 flood = vec3(0.7, 0.76, 0.86) * (0.2 + 1.0 * max(f, 0.0) + 0.5 * max(-f, 0.0));
+        c *= day * (1.0 - dyKey.w) * 1.1 + flood * 1.15 * dyLamp.x;
+        gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD * 0.7)), 1.0); }`,
   });
   const m = new THREE.Mesh(geo, mat);
   m.frustumCulled = false;
   return m;
-}
-
-/** The video screens: a canvas (standings, the last big moment) redrawn only when something happens. */
-class Screens {
-  mesh: THREE.Mesh;
-  private cv = document.createElement("canvas");
-  private tex: THREE.CanvasTexture;
-  private flashText = "";
-  private flashUntil = -1;
-  private key = "";
-  private u: { uFlash: { value: number } };
-  constructor(angles: number[], fog: THREE.Color, fogDensity: number) {
-    this.cv.width = 1024;
-    this.cv.height = 452;
-    this.tex = new THREE.CanvasTexture(this.cv);
-    this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.tex.anisotropy = 4;
-    const pos: number[] = [],
-      uv: number[] = [];
-    for (const a of angles) {
-      const m = 8;
-      for (let j = 0; j < m; j++) {
-        const t0 = j / m,
-          t1 = (j + 1) / m;
-        const da = SCREEN.w / SCREEN.r;
-        const A = P(a + da * (0.5 - t0), SCREEN.r, SCREEN.y),
-          B = P(a + da * (0.5 - t1), SCREEN.r, SCREEN.y),
-          Cc = P(a + da * (0.5 - t1), SCREEN.r, SCREEN.y + SCREEN.h),
-          D = P(a + da * (0.5 - t0), SCREEN.r, SCREEN.y + SCREEN.h);
-        pos.push(...A, ...B, ...Cc, ...A, ...Cc, ...D);
-        uv.push(t0, 0, t1, 0, t1, 1, t0, 0, t1, 1, t0, 1);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    this.u = { uFlash: { value: 0 } };
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        map: { value: this.tex },
-        fogCol: { value: fog.clone().convertSRGBToLinear() },
-        fogDensity: { value: fogDensity },
-        ...this.u,
-      },
-      vertexShader: `varying vec2 vUv; varying float vD;
-        void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; uniform vec3 fogCol; uniform float fogDensity; uniform float uFlash;
-        varying vec2 vUv; varying float vD;
-        void main(){ vec3 c = texture2D(map, vUv).rgb * (1.5 + uFlash);
-          // LED pitch: faint pixel grid
-          vec2 g = fract(vUv * vec2(340.0, 150.0)); c *= 0.75 + 0.25 * step(0.2, g.x) * step(0.2, g.y);
-          gl_FragColor = vec4(mix(c, fogCol, 1.0 - exp(-fogDensity * vD) * 0.6), 1.0); }`,
-    });
-    this.mesh = new THREE.Mesh(geo, mat);
-  }
-  flash(text: string, now: number): void {
-    this.flashText = text;
-    this.flashUntil = now + 3;
-  }
-  update(w: World, now: number): void {
-    const fl = now < this.flashUntil;
-    this.u.uFlash.value = fl ? 0.6 * Math.max(0, Math.sin((this.flashUntil - now) * 9)) : 0;
-    const key = `${fl ? this.flashText : ""}|${w.cars.map((c) => w.mods.shown(c)).join(",")}`;
-    if (key === this.key) return;
-    this.key = key;
-    const g = this.cv.getContext("2d")!;
-    const W = this.cv.width,
-      H = this.cv.height;
-    g.fillStyle = "#06070a";
-    g.fillRect(0, 0, W, H);
-    g.textBaseline = "middle";
-    g.textAlign = "center";
-    const BS = `"Big Shoulders", "Arial Narrow", Impact, sans-serif`;
-    if (fl) {
-      g.fillStyle = "#ff5b14";
-      g.fillRect(0, 0, W, H);
-      // a skewed white slab behind the call, as the broadcast's wipes
-      g.fillStyle = "#f2efe8";
-      g.beginPath();
-      g.moveTo(60, 96);
-      g.lineTo(W - 20, 96);
-      g.lineTo(W - 60, H - 96);
-      g.lineTo(20, H - 96);
-      g.closePath();
-      g.fill();
-      g.fillStyle = "#0a0b0f";
-      g.font = `900 ${this.flashText.length > 10 ? 124 : 200}px ${BS}`;
-      g.fillText(this.flashText, W / 2, H / 2 + 6, W - 160);
-    } else {
-      // hairline grid on the studio black, the header (venue, the LIVE bug), standings, the sponsors' strap
-      g.strokeStyle = "#12141a";
-      g.lineWidth = 2;
-      for (let x = -H; x < W; x += 46) {
-        g.beginPath();
-        g.moveTo(x, H);
-        g.lineTo(x + H, 0);
-        g.stroke();
-      }
-      g.fillStyle = "#ff5b14";
-      g.fillRect(0, 0, W, 80);
-      g.fillStyle = "#0a0b0f";
-      g.font = `900 60px ${BS}`;
-      g.textAlign = "left";
-      g.fillText("FULL SEND FUTURE  ·  STADIUM", 28, 43);
-      g.fillStyle = "#e01a1a";
-      g.fillRect(W - 176, 14, 152, 52);
-      g.fillStyle = "#f2efe8";
-      g.font = `900 44px ${BS}`;
-      g.textAlign = "center";
-      g.fillText("● LIVE", W - 100, 42);
-      const cols = ["#3a7aff", "#ff3a30", "#ffcc22", "#38c050"];
-      const n = w.cars.length;
-      const best = Math.max(...w.cars.map((c) => c.score));
-      const cw = Math.min(W / n, 300),
-        x0 = (W - cw * n) / 2;
-      w.cars.forEach((c, i) => {
-        const x = x0 + (i + 0.5) * cw;
-        const lead = n > 1 && c.score === best && best > 0;
-        g.fillStyle = lead ? "#f2efe8" : "#14161c";
-        g.fillRect(x - cw / 2 + 10, 98, cw - 20, 266);
-        g.fillStyle = cols[c.team % 4] ?? "#f2efe8";
-        g.fillRect(x - cw / 2 + 10, 98, cw - 20, 18);
-        g.fillStyle = lead ? "#0a0b0f" : "#f2efe8";
-        g.font = `800 50px ${BS}`;
-        g.fillText(`P${i + 1}`, x, 150);
-        g.font = `900 190px ${BS}`;
-        g.fillText(String(w.mods.shown(c)), x, 272, cw - 40);
-      });
-      g.fillStyle = "#f2efe8";
-      g.fillRect(0, H - 62, W, 62);
-      g.fillStyle = "#0a0b0f";
-      g.font = `800 38px ${BS}`;
-      g.fillText("NOVA COLA  ·  HYPERGRIP  ·  PITSTOP 49  ·  ZAPRA  ·  WHIRLBOOST  ·  VULCORE", W / 2, H - 29, W - 40);
-    }
-    this.tex.needsUpdate = true;
-  }
 }
 
 /** The crowd: cards for every seat row, figures in the front rows, cheering per section. */
@@ -1816,6 +1790,13 @@ export class Crowd {
   private cheer = new Float32Array(NS);
   private boost = new Float32Array(NS);
   private uniforms: Record<string, THREE.IUniform>;
+  /** Flashes in the stands, a seat's chance a ninth of a second: anywhere, and where they are on their feet. */
+  private pop = new THREE.Vector2();
+  private thrill = 0;
+  /** Waves on their way round both sides of the bowl from where something happened: section, when, how high. */
+  private waves: { at: number; t0: number; k: number }[] = [];
+  /** What the Stadium stands in (env/stadiumOut.ts), on the same clock. */
+  outside?: { update(w: World): void };
   private last = 0;
   private prevZ: number[] = [];
 
@@ -1829,6 +1810,9 @@ export class Crowd {
       uShowC: show,
       uCheer: { value: this.cheer },
       uTime: { value: 0 },
+      uPop: { value: this.pop },
+      uFlashAt: { value: (GLOW.crowdFlash * 2 ** (THEMES.stadium.dim ?? 0)) / THEMES.stadium.exposure },
+      ...DAY_U,
       uShirt: { value: SHIRTS.map((c) => new THREE.Vector3(...c)) },
       uSkin: { value: SKINS.map((c) => new THREE.Vector3(...c)) },
       uHair: { value: HAIR.map((c) => new THREE.Vector3(...c)) },
@@ -1909,9 +1893,26 @@ export class Crowd {
       if (e.type !== "kill") continue;
       const p = w.cars[e.victim]?.body.pos;
       if (!p) continue;
-      this.bump(Math.atan2(p.x, p.z), 1.1, 5);
-      this.screens?.flash(e.killer >= 0 && e.killer !== e.victim ? `P${e.killer + 1} KILL` : "WRECKED", w.time);
+      const a = Math.atan2(p.x, p.z);
+      this.bump(a, 1.1, 5);
+      this.surge(a, w.time, 0.85, 0.45);
+      const k = w.cars[e.killer];
+      if (k && k.id !== e.victim) this.fans(k.team % 4, 1);
+      this.screens?.kill(w, e.killer, e.victim);
     }
+  }
+
+  /** A wave both ways round from bearing a, and cameras out. */
+  private surge(a: number, now: number, k: number, thrill: number): void {
+    this.waves = this.waves.filter((v) => now - v.t0 < 6).slice(-3);
+    this.waves.push({ at: a / DA, t0: now, k });
+    this.thrill = Math.max(this.thrill, thrill);
+  }
+
+  /** The sections that came for one player, up. */
+  private fans(team: number, v: number): void {
+    for (let i = 0; i < NS; i++)
+      if (fansOf(i, 0) === team || fansOf(i, 1) === team) this.boost[i] = Math.max(this.boost[i], v);
   }
 
   /** The hoop's lights (none in the tests). */
@@ -1946,10 +1947,20 @@ export class Crowd {
       if ((z0 - z) * (p.z - z) <= 0 && Math.hypot(p.x - x, p.y - y) < ri && Math.abs(p.z - z0) < 3) {
         this.bump(0, 1.3, 9);
         this.bump(Math.PI, 0.7, 6);
-        this.screens?.flash("THROUGH THE HOOP!", now);
+        this.surge(0, now, 1.15, 1);
+        this.screens?.hoop(w, i);
       }
     });
+    // the last kill: everybody, for as long as the picture stays on the winner
+    if (w.over) {
+      this.thrill = 1;
+      for (let i = 0; i < NS; i++) this.boost[i] = Math.max(this.boost[i], 1 + 0.25 * Math.sin(now * 2.1 + i * 0.8));
+    }
+    if (dt === 0 && now < this.last - 0.5) this.waves = [];
     const k = Math.exp(-dt / 3.5);
+    this.thrill *= Math.exp(-dt / 2.2);
+    const lamp = DAY_U.dyLamp.value.x;
+    this.pop.set(0.00008 * lamp + 0.0008 * this.thrill, (0.0003 * lamp + 0.006 * this.thrill) * (0.5 + 0.5 * lamp));
     // the Mexican wave: once a minute when nothing else is happening, round the bowl in ~14 s
     const cyc = (now + 25) % 60;
     const wave = cyc < 16 ? ((cyc / 14) * NS) % NS : -100;
@@ -1959,9 +1970,18 @@ export class Crowd {
       d = Math.min(d, NS - d);
       const wv = wave < 0 ? 0 : 0.95 * Math.exp(-((d / 1.2) ** 2));
       const idle = 0.12 + 0.06 * Math.sin(now * 0.7 + i * 1.7);
-      this.cheer[i] = Math.max(idle, this.boost[i], wv);
+      let up = Math.max(idle, this.boost[i], wv);
+      for (const v of this.waves) {
+        let e = Math.abs(v.at - i) % NS;
+        e = Math.min(e, NS - e);
+        const t = now - v.t0;
+        // (round to the far side in 3.2 s, a little lower there)
+        if (t >= 0) up = Math.max(up, v.k * (1 - e / 40) * Math.exp(-(((e - t * 5) / 1.5) ** 2)));
+      }
+      this.cheer[i] = up;
     }
     this.uniforms.uTime.value = now;
+    this.outside?.update(w);
     SKY_TIME.value = now;
     this.screens?.update(w, now);
     this.hoop?.update(now);
@@ -2027,10 +2047,11 @@ function makeFigures(
   figs.forEach((f, i) => {
     seat.set([f.p[0], f.p[1], f.p[2], f.a], i * 4);
     const r = (k: number) => seatRand(f.row, f.seat, k);
+    const fan = fansOf(f.row >> 6, (f.row >> 5) & 1);
     look.set([r(4), r(5), r(6), r(7)], i * 4);
     cols.set(
       [
-        Math.floor(r(1) * SHIRTS.length),
+        fan >= 0 && r(14) < 0.55 ? NSHIRT + fan : Math.floor(r(1) * NSHIRT),
         Math.floor(r(2) * SKINS.length),
         Math.floor(r(3) * HAIR.length),
         Math.floor(r(8) * PANTS.length) + Math.min(0.99, f.light / 2),
@@ -2049,6 +2070,8 @@ attribute vec4 aSeat; attribute vec4 aLook; attribute vec4 aCol; attribute vec2 
 uniform float uTime; uniform vec3 uShirt[${SHIRTS.length}]; uniform vec3 uSkin[${SKINS.length}];
 uniform vec3 uHair[${HAIR.length}]; uniform vec3 uPants[${PANTS.length}];
 varying vec3 vC; varying float vD;
+${DAY_GLSL}
+${SEAT_LIGHT}
 ${CHEER_GLSL}
 ${SHOW_GLSL}
 mat3 rx(float t){ float c = cos(t), s = sin(t); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
@@ -2060,6 +2083,9 @@ void main(){
   float ch = cheerAt(seat);
   float stand = smoothstep(0.3 + 0.5 * aLook.x, 0.45 + 0.5 * aLook.x, ch);
   float arms = smoothstep(0.15 + 0.6 * aLook.y, 0.3 + 0.6 * aLook.y, ch);
+  float slot = uTime * 0.45 + aLook.w * 97.0, gf = fract(slot);
+  float turn = step(fract(sin(floor(slot) * 12.9898 + aLook.x * 78.233) * 437.585), 0.06 + 0.2 * ch) * smoothstep(0.0, 0.12, gf) * smoothstep(1.0, 0.75, gf);
+  arms = max(arms, turn);
   float hip = 0.45 + 0.42 * stand + abs(sin(uTime * 9.0 + ph)) * 0.05 * stand;
   vec3 p = position; vec3 n = normal;
   int part = int(aPart.x + 0.5);
@@ -2077,15 +2103,15 @@ void main(){
   int ck = int(aPart.y + 0.5);
   vec3 col = ck == 0 ? uShirt[int(aCol.x)] : ck == 1 ? uSkin[int(aCol.y)] : ck == 2 ? uPants[int(aCol.w)] * 0.7 : uHair[int(aCol.z)];
   float light = fract(aCol.w) * 2.0;
-  vC = col * (light * (0.7 + 0.3 * max(0.0, dot(wn, normalize(inw + vec3(0.0, 0.8, 0.0))))) * ${KEY_TINT} + showAt(seat));
+  vC = col * (seatLight(light) * (0.7 + 0.3 * max(0.0, dot(wn, normalize(inw + vec3(0.0, 0.8, 0.0))))) + showAt(seat) * dyLit);
   vec4 mv = modelViewMatrix * vec4(w, 1.0);
   vD = -mv.z;
   gl_Position = projectionMatrix * mv;
   // past the swap distance the seat's card draws this one
   if (vD > ${NEAR.toFixed(1)} + 30.0 * aLook.w) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`,
-    fragmentShader: `uniform vec3 fogCol; uniform float fogDensity; varying vec3 vC; varying float vD;
-      void main(){ gl_FragColor = vec4(mix(vC, fogCol, 1.0 - exp(-fogDensity * vD)), 1.0); }`,
+    fragmentShader: `${DAY_GLSL} uniform vec3 fogCol; uniform float fogDensity; varying vec3 vC; varying float vD;
+      void main(){ gl_FragColor = vec4(mix(vC, fogCol, 1.0 - exp(-fogDensity * vD * (1.0 - 0.5 * dyLamp.x))), 1.0); }`,
   });
   const m = new THREE.Mesh(geo, mat);
   m.frustumCulled = false;

@@ -89,9 +89,10 @@ uniform vec4 edge[4]; // a hazard's colour licking in from the view's edges
 uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
 uniform float camFar[4];
 uniform vec4 airH;
+uniform vec4 pulse; // a blow just taken, a view each
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
-flat varying vec3 vMore; // exposure, far, the air's thickness at the eye
+flat varying vec4 vMore; // exposure, far, the air's thickness at the eye, the pulse
 void main() {
   int i = int(aView);
   vRect = views[i];
@@ -104,7 +105,7 @@ void main() {
   vFlash = flash[i];
   vEdge = edge[i];
   vEye = camP[i];
-  vMore = vec3(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y));
+  vMore = vec4(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y), pulse[i]);
   gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -121,12 +122,12 @@ ${LEVEL}
 uniform vec3 lift;
 uniform vec3 gain;
 uniform vec4 accentA; uniform vec4 accentB; // the arena's own hues: direction in (blue, red) off grey, how much of the rest stays
-uniform vec4 hotAt; // the same over one hot thing: where it is, how strong
+uniform vec4 hotAt; uniform float hotR; // the same over one hot thing: where it is, how strong, how wide
 uniform vec3 heat; // shimmer over lava: its height, strength, the clock
 uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // colour + the most it hides; y0, 1 / h, density; sun dir + g; its colour
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
-flat varying vec3 vMore;
+flat varying vec4 vMore;
 // AgX (Troy Sobotka's display transform, Benjamin Wrensch's fit): bright colours run to white the way film does
 // instead of clipping to neon, the toe keeps detail in the shade
 vec3 agx(vec3 c) {
@@ -160,7 +161,7 @@ void main() {
   if (hotAt.w > 0.0) {
     vec3 ray = vRay, to = hotAt.xyz - vEye.xyz;
     float t = dot(to, ray) / dot(ray, ray);
-    vec3 q = ray * t - to;
+    vec3 q = (ray * t - to) / hotR;
     float k = t > 0.5 ? hotAt.w * exp(-dot(q.xz, q.xz) * 5.0) * smoothstep(-0.3, 0.25, q.y) * smoothstep(1.7, 0.4, q.y) / t : 0.0;
     if (k > 0.002) {
       vec2 o = vec2(sin(q.y * 26.0 - heat.z * 13.0 + 3.0 * sin(q.x * 9.0 + q.z * 9.0)), 0.5 * sin(q.x * 21.0 + q.z * 17.0 - heat.z * 11.0));
@@ -168,6 +169,13 @@ void main() {
     }
   }
   vec4 src = texture2D(tScene, at);
+  if (vMore.w > 0.0) {
+    // a blow: the colours part toward the view's edges
+    vec2 o = (p - 0.5) * dot(p - 0.5, p - 0.5) * vMore.w * 0.025 * vRect.zw;
+    vec2 lo = vRect.xy + 1e-3, hi = vRect.xy + vRect.zw - 1e-3;
+    src.r = texture2D(tScene, clamp(at + o, lo, hi)).r;
+    src.b = texture2D(tScene, clamp(at - o, lo, hi)).b;
+  }
   // (a pixel that is not a number takes a neighbour's)
   for (int i = 0; i < 4 && bad(src.rgb); i++)
     src = texelFetch(tScene, ivec2(gl_FragCoord.xy) + ivec2(i < 2 ? 1 - 2 * i : 0, i < 2 ? 0 : 5 - 2 * i), 0);
@@ -196,7 +204,7 @@ void main() {
   // per-arena grade in linear: highlight tint (gain), a tint in the shade (lift)
   hdr = hdr * gain + lift * (1.0 - clamp(hdr * 3.0, 0.0, 1.0)) * 0.12;
   vec2 dv = p - 0.5;
-  hdr *= 1.0 - dot(dv, dv) * vignette;
+  hdr *= 1.0 - dot(dv, dv) * (vignette + 0.9 * vMore.w);
   // the look, on AgX's log-ish values: contrast about middle grey, saturation
   vec3 c = agx(hdr);
   // (an S about the middle: shade goes down and lights go up; a plain power only pulls everything down, flat)
@@ -355,7 +363,9 @@ export class Post {
       views: { value: four(() => new THREE.Vector4(0, 0, 1, 1)) },
       nViews: { value: 1 },
       edge: { value: four(() => new THREE.Vector4()) },
+      pulse: { value: new THREE.Vector4() },
       hotAt: { value: new THREE.Vector4() },
+      hotR: { value: 1 },
       heat: { value: new THREE.Vector3() },
       flash: { value: four(() => new THREE.Vector4(0.8, 0.05, 0.02, 0)) },
     };
@@ -494,7 +504,11 @@ export class Post {
     return m === this.grade ? this.quads : m === this.edge || m === this.out ? this.tri : this.whole;
   }
 
-  private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
+  /** Where the finished picture goes instead of the canvas (photo mode). */
+  private to: THREE.WebGLRenderTarget | null = null;
+
+  private pass(m: THREE.ShaderMaterial, into: THREE.WebGLRenderTarget | null): void {
+    const to = into ?? this.to;
     this.quad.material = m;
     this.quad.geometry = this.shape(m);
     this.gl.setRenderTarget(to);
@@ -513,8 +527,9 @@ export class Post {
     return { all: sheet([this.bright, this.down, this.up, this.grade, this.edge]), last: sheet(last) };
   }
 
-  /** From the scene's target to the canvas. */
-  run(target: THREE.WebGLRenderTarget): void {
+  /** From the scene's target to the canvas, or `to` a target of the canvas's size. */
+  run(target: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget | null = null): void {
+    this.to = to;
     const s = this.size;
     const U = this.u;
     U.tScene.value = target.texture;

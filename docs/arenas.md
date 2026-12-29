@@ -63,10 +63,9 @@ type's faces against its surface.
 ## Pickups you can get
 
 Every pickup and power-up spot has a way there (owner: "check that all power-ups are reasonably obtainable"):
-on wheels (a path on the drive graph), a jump you can make over a wide speed range, or by wing for the spots meant
-for flyers (the repair spots on high: Stadium's hoop crown, Tundra's ski-jump tower, Downtown's
-elevator tower, Plaza's canopy, Dungeon's beam; Atomic's missile / sonic / repair pads also by their kickers; Tundra's
-arch and Plaza's canopy also by their boost ramps: CPU drivers take both, 3 of 3 in ~19 s).
+on wheels (a path on the drive graph) or by a jump you can make over a wide speed range. **No spot needs wings** (2026-12-28,
+docs/handoff/rush-pickups.md): Dungeon's and Road Kill's repairs hang in their gaps, Atomic's pads are on their kickers' lines,
+HIRISE's cradle is a slow roll off the roof's east edge.
 `node --experimental-transform-types tools/pickups.ts [arena|all]` lists per spot the route (ground / jump / none on
 the drive graph) and how many of three CPU drivers from the farthest spawns got it inside 60 s; `pnpm soak wings`
 flies the wing-only ones. Fixed in this pass: Melee's wing (invis) had no way up, its ram stack's lean was too
@@ -84,8 +83,11 @@ at it." The rules every arena follows (docs/handoff/pickups.md has the moves and
   HIRISE, 28-30 m in the others, 35 m in Road Kill.
 - **Nothing on a spawn**: the nearest item is 24 m or more by road from every spawn (it was 3-19 m in seven arenas),
   and every spawn has a weapon within ~75 m.
-- **Power weapons and power-ups on the exposed / committed spots** (decks, roofs, bridges, the pit rim, a basin);
-  common weapons on the main lines. The deliberate special spots stay: the wing-only repair spots, Atomic's sonic pad,
+- **The one-shot weapons (rocket, plasma) where taking them carries you off or costs a climb** (a deck, a stack, a pad, a
+  jump), so nobody circles the spot: on open floor any spot can be had again every 6 s (`tools/pickuploop.ts`; aim for
+  12 s and more). Where only flat floor is to be had (HIRISE; Road Kill's viaduct) they take 12 s to come back
+  (`arenaPickups`). How Rush does it: docs/handoff/rush-pickups.md.
+- **Power-ups on the exposed spots, some in the middle of things**; common weapons on the main lines. The deliberate special spots stay: the wing-only repair spots, Atomic's sonic pad,
   Melee's wing, Stadium's hoop. (Melee's repair is no longer wing-only: map changes 3.)
 - Counts: 8 weapons + 5 power-up spots everywhere, except Road Kill (10 + 5: half again the floor of the others, so a
   second gatling and a second mine) and Dungeon (8 + 4: half the floor of the others).
@@ -178,7 +180,7 @@ Why there, and why not elsewhere:
 - **Tundra.** The arch was wing-only and had spires across its north end. The river ramp is a crossing between the
   bridges that needs no bank ramp.
 - **Road Kill.** The lots are its open floor; the roofs are 6-13 m with walls or the scaffold in every run-out, the
-  catwalk's repair is 4 m above the flyover and 10 m off its side.
+  catwalk is 4 m above the flyover and 10 m off its side.
 - **Dungeon.** Two flights over the chasm, one each way: southward onto the open south bank, northward onto the
   gallery (at racing speed; slower, under it onto the north floor). The ram's
   stone keeps its kicker; the beam's repair is 12 m up.
@@ -241,9 +243,9 @@ Outer kickers: the small ones aimed 12 degrees in from the tangent, the big ones
 flight, down on the track in front of the next deck). Two boost ramps, (-16, 34) south and (16, -34) north, fly over
 the bunker's side ramps and across the infield (52-110 m).
 
-Weapons: M / r on the north / south decks, S in the bunker, P in the east infield at the foot of the bunker's ramp,
+Weapons: M / r / P on the north / south / west decks, S in the bunker,
 G / g on the track between kickers, m at the north-east diagonal, B (ram) in the south infield beside the south ramp.
-Power-up spots: the hoop, the east and west decks, the west infield, the south-west track.
+Power-up spots: the hoop, the east deck, the east and west infield, the south-west track.
 
 ## 2. Melee (Battle 2): the gantry gap
 
@@ -292,9 +294,9 @@ deep edge girder, one pier per gantry half); corner plates where the wall ramps 
 crate piles off the open floor; boost ramps over the gantry instead of the pool.
 
 Signature: the gap jump over the pool, through the repair. Weapons: M on the south mezzanine (west of
-the gantry), r on the north one (east of it), each away from the spawn on its deck; P on the gantry, S at the bottom
+the gantry), r on the north one (east of it), each away from the spawn on its deck; B on the gantry, S at the bottom
 of the pool (slippery, everyone sees you), m on the east apron south of the tanks, g on the south-west service
-ramp, G in the north garage bays, B on the container tops. Power-up spots: the gantry gap, the jet's wing, the south
+ramp, G in the north garage bays, P on the container tops. Power-up spots: the gantry gap, the jet's wing, the south
 bays (east), the north-east service ramp, between the pool and the jet. Boost: two boost ramps
 over the gantry, one each way down the hall.
 
@@ -302,10 +304,13 @@ over the gantry, one each way down the hall.
 
 A winter-games hall open to the sky (light banks over the long walls; outside a moonlit valley, src/view/env/
 tundra.ts), 240 x 176 m since map changes 3. **The river** (src/sim/arenas/tundraRiver.ts) runs east-west: a trough
-36 m wide and 3 m deep, 21 m of flat bed (12 m of ice, snow either side to steer on), banks you drive up or down
-anywhere (27 degrees), a banked bowl at each end to come round in without lifting much, a 16 m lane past the bowls. At
-the two hump bridges (1.6 m crown, no railings, 4 m clear) the banks steepen into abutments by drawing back from the
-bed, so nothing sticks out into it. Lamps set flush along the rim draw its line. **The ski jump**: a ramp up the south
+48 m wide and 2 m deep, 14 m of flat bed (12 m of ice) and banks you drive up or down anywhere: one long curve in and out
+of the climb, 13 degrees at the steepest (a 43 m radius at the foot, 29 m at the crest), so crossing the lip costs next to
+nothing (`tools/lipcheck.ts`: every car, speed and angle against flat road); a bowl at each end to come round in, a 12 m
+lane past the bowls. The ice is `rink` ice (ArenaDef.rink, tuning `ice.drive`): the engine's pull holds on it, steering and
+brakes slide. At the two hump bridges (2 m crown, no railings, 3.4 m clear) the river is 36 m wide and the banks steepen
+into abutments by drawing back from the bed, so nothing sticks out into it; under the gallery the north rim draws in too.
+Lamps set flush along the rim draw its line. **The ski jump**: a ramp up the south
 wall to a 12 m tower, the in-run (16 m wide, a boost strip down its west lane, the east lane is the way up), a take-off
 that bends up to 5.6 m, 23 m of air over the river, a landing hill that is itself a launch back. **The tunnel** (13 m
 wide, 6.2 m high) goes east-west through the in-run; **the gallery** (5.1 m clear, two columns) carries the landing
@@ -326,25 +331,31 @@ drill rig to drive under.
   ###############################################
 ```
 
-The long walls (src/sim/arenas/tundraWalls.ts): one orange station module to every 15 m bay between the posts (hatch and
-lamp, one lit window band, one vent, a stencilled number, snow on the roof), the same way round every time, against a
-corrugated steel windbreak; the end walls are the bare windbreak.
+The walls (src/sim/arenas/tundraWalls.ts): a drilling station's yard wall. One windbreak of corrugated steel on a concrete
+plinth with a post every 15 m, and in its bays, each written out by hand and none like another: orange modules 01 to 17, the
+first expedition's timber hut, stores in containers, two power houses, garages, walls of cut snow, bays left bare with their
+bracing, shoring and patches; the end walls' tops rise and fall with what stands on them. Over
+the long walls the station's two halls (data/tundraroof.json, view/env/tundraBanks.ts): an open gallery between steel columns,
+riveted trusses, steep roofs under sliding snow, the names STATION 78 and TUNDRA on the ridges. The ice arch is carved ice
+(tundraArch.ts) round the old deck and legs, which are what collides. What the big pieces are built of: tundraDress.ts. The snow has a map of its own
+(tools/tundra_tracks.ts, tools/tundra_ground.py): ruts and packed snow where the CPU drivers drive, wind ridges elsewhere.
+After moving a ramp, the river or a pickup: run both, or the ruts go where nobody drives.
 
 `tools/riverrun.ts` races lines (the river, the tunnel loop, round the walls) with a line-following driver and lists every
 hit: run it after moving anything here.
 
 Signature: the ski jump over the river (and the landing hill's jump back). Weapons: M on the tower, r on the landing
 hill's head, g in the river west of the jump, G / m on the bridges, B on the south-east lake, S between the domes, P on
-the north bank behind the landing hill. Power-up spots: the ice arch, both river bowls, the tunnel, the quarter-pipe's
+the ice arch. Power-up spots: the north bank behind the landing hill, both river bowls, the tunnel, the quarter-pipe's
 foot, the south-west field.
 
 ## 4. Atomic (Battle 4): over the core
 
 A reactor plant at night, and a bowl to ride. The middle is the open reactor shaft: no railing (owner), a lit red kerb
-line, hazard plate and red studs mark the edge; drive in and you're gone. Four bridge ramps climb to **the apex**, a platform on the glowing
-core column (rocket and the shield, like Rush's power-ups in the centre). From the apex you glide out over the
+line, hazard plate and red studs mark the edge; drive in and you're gone. Four bridge ramps climb to **the apex**, a platform on the
+reactor vessel (src/sim/arenas/atomicCore.ts; rocket and the shield, like Rush's power-ups in the centre). From the apex you glide out over the
 core to four pads on pylons (repair, missile, ram, invis); kickers on the outer ring are aimed at them. Two
-cooling towers, two tank farms with coolant spills (slippery, glowing; sonic on one) and overhead pipes
+cooling towers, two tank farms that leak ooze (slippery, glowing; it sticks to the tyres and burns; sonic by one) and overhead pipes
 break up the outer ring's diagonals. Its four open quarters (a bare ring road before quality pass 2) each hold a set
 piece: north and south a **pump house** on the bridge ramp's line (two plant rooms under one roof, a 6.4 m
 drive-through between them with chamfered mouths, a power-up inside it), east and west a
@@ -376,10 +387,9 @@ gantries' eight posts are gone; the cooling towers stand 4 m further in (r 93), 
 
 Layout fix: the bridges' legs stand on the rim (they pinched the passage round the rim under each bridge to 3 m).
 
-Signature: launching off the apex and gliding over the core to a pad. Weapons: r alone on the apex, P / G half way
-up the north / south bridge ramps (the apex had four things within 20 m), M / S / repair on pads (air or a kicker: 24-40 m/s off it carries you through the pickup), B on the
-south-west pad, which also has a ramp up from the ring along its tangent (owner: bots never took the ram; they do
-now), m / g on the sump caps east / west. Power-up spots: the repair pad, on the bank behind the two tank farms (2.6 m up), the
+Signature: launching off the apex and gliding over the core to a pad. Weapons: G alone on the apex, P / B half way
+up the north / south bridge ramps (the apex had four things within 20 m), M / S / repair on pads (air or a kicker: 24-40 m/s off it carries you through the pickup), r on the
+south-west pad, which also has a ramp up from the ring along its tangent, m / g on the sump caps east / west. Power-up spots: the repair pad, on the bank behind the two tank farms (2.6 m up), the
 pump houses' drive-throughs north and south (at the wall behind them the CPU drivers from the east spawns drove against
 the kicker's boost pad to reach it).
 
@@ -410,27 +420,27 @@ landing deck. **The skyline loop**: west middle roof -> over the square -> east 
 top streets. The boundary is a street wall of 30 buildings (src/sim/arenas/downtownWall.ts).
 
 Signature: the rooftop run (and the garage-roof jump up the middle street). Weapons: M / r on the rooftops, S in the
-square, P at the top of the middle street between the bastion kickers, g by the billboard, B on the top terrace's
-west wing, G / m on the bottom streets west / east. Power-up spots: the elevator tower (the garage's only item: it had
-three), both bottom roofs, the south street (-14, -122), the top terrace's east wing.
+square, P on the garage's lift tower, g by the billboard, B on the top terrace's
+west wing, G / m on the bottom streets west / east. Power-up spots: the top of the middle street between the bastion
+kickers, both bottom roofs, the south street (-14, -122), the top terrace's east wing.
 
 ## 6. Plaza (Battle 6): the dive
 
 A corporate plaza at dusk. A raised civic deck (5 m) with the lit tunnel running under it (sonic in the tunnel). A
-three-level car park in the north-west (missile on the roof, nothing else in it) whose roof kicker is **the dive**
-over the tunnel's west mouth. An office tower in the south-east with a glowing canopy over its drive (repair on top,
-by the boost ramp or by wing). Parking lots of wrecks, a loading dock of containers (grenade).
-Also: plasma in the north-east lot's far corner, gatling in the south-west lot, mine on the west plaza (-80, -44), ram
-south of the deck; power-up spots on the north, west, south-east and east plazas.
+three-level car park in the north-west (plasma on the roof, nothing else in it) whose roof kicker is **the dive**
+over the tunnel's west mouth. An office tower in the south-east with a glowing canopy over its drive (**rocket** at
+its far end, by the boost ramp or by wing). Parking lots of wrecks, a loading dock of containers (grenade).
+Also: missile in the north-east lot's far corner, gatling in the south-west lot, mine on the west plaza (-80, -44), ram
+south of the deck; power-up spots on the deck and the north, west, south-east and east plazas.
 
 **The civic deck** (map changes 3; owner: "too crowded and saps all speed and is hard to navigate"; `plazaDeck()`), built
 round ten lines every car holds flat out, straight across it (`tools/plazalines.ts`):
 
 - **Upper terrace** (5 m, z -40..8): the south lane (z -22, 22 m wide) between its two ramps, the south ramp, and the two
-  landmarks you turn round: the **fountain** (-30, 2.5) and the **armillary** (30, 2.5).
+  landmarks you turn round: the **fountain** (-31, 4.25) and the **armillary** (31, 4.25).
 - **The slope** (z 8..20, the deck's whole width): northbound you drop off it, southbound it launches you to the south
   ramp. In-ground markers run along its top and its foot.
-- **Sunken court** (3 m, z 20..40): the north lane (z 30, 20 m wide) with the **rocket**. Its three ramps climb 3 m, not 5,
+- **Sunken court** (3 m, z 20..40): the north lane (z 30, 20 m wide) with a power-up spot (the repair starts there). Its three ramps climb 3 m, not 5,
   so nothing on it goes down and up again. A planted seat wall round a lamp in each north corner.
 - **Lines**: north-south, both lanes, and two diagonals (south-west ramp to north-east, north-west to south-east) that pass
   between the landmarks. Six ramps, 20-22 m wide and straight, on the lines; every edge is open.
@@ -441,14 +451,14 @@ round ten lines every car holds flat out, straight across it (`tools/plazalines.
 
 ```
   ####################################################
-  # [car park  M]          ramp            lot P     #
+  # [car park  P]          ramp            lot M     #
   # [          ]K\    [pl]-----------[pl]            #
-  #              ===   sunken court  r  ===          #
+  #              ===   sunken court  +  ===          #
   #                    ~~~~ slope ~~~~          dock g
   #  tunnel  -->       (~)     S     (O)        [cont]#
   #              ===    upper terrace   ===          #
   #   B                o  o  o   o  o  o    r         #
-  #   lot G                 ramp      B/r=>[canopy R] #
+  #   lot G                 ramp      B/r=>[canopy r] #
   #                                    [office tower]#
   ####################################################
 ```
@@ -469,12 +479,12 @@ Still the biggest arena, but cut down (owner: "a good design, just too big"): wa
 61.5k m^2, was 102k), the blocks and lots moved in, the overpasses and the gap kept their sizes, a container stack
 in each open lot. A highway interchange at twilight: a ground grid of roads between four blocks (gas station with
 sonic under the canopy, warehouses with an alley, a truck depot of containers, a warehouse with a roof ramp) and
-a warehouse strip along the walls. Over it an east-west viaduct (8 m; missile) and, crossing above it, the
-north-south flyover (14 m; only the catwalk's repair: owner, "the upper overpass has 3"). Rocket up the warehouse's
-roof ramp, plasma in the lane behind the viaduct's east ramps, ram in the north-east lot, the gatling in
+a warehouse strip along the walls. Over it an east-west viaduct (8 m; plasma) and, crossing above it, the
+north-south flyover (14 m; only the repair, in its gap: owner, "the upper overpass has 3"). Rocket up the warehouse's
+roof ramp, missile in the lane behind the viaduct's east ramps, ram in the north-east lot, the gatling in
 the south street, the mine under the flyover (one of each weapon, as everywhere: test/gungame.ts), a power-up spot in the
 west street. **The overpass gap**: the flyover's unfinished section, a kicker over the
-construction site, a billboard catwalk beside it (repair) for the flyers. Wrecks and barriers are the traffic.
+construction site, the repair hangs in it (every jump across takes it), a billboard catwalk beside it for the flyers. Wrecks and barriers are the traffic.
 
 ```
             [warehouses]   ramp=====flyover end
@@ -521,7 +531,7 @@ median p10 25, median 60; the H160 layout had 224 of 1243 under).
 ## 8. Dungeon (Battle 8): the broken bridge
 
 A mossy stone vault, 160 x 120 m, under a low roof. A bottomless chasm (104 x 16 m) splits it east-west; **the broken
-bridge** crosses it in the middle, its span fallen in (jump the 9 m break, or fall: plasma on the south half).
+bridge** crosses it in the middle, its span fallen in (jump the 9 m break, or fall: the repair hangs in the break, every jump across takes it).
 
 The lines (docs/handoff/map3-dungeon.md; `tools/dunlap.ts` drives them with every car):
 
@@ -547,10 +557,10 @@ The lines (docs/handoff/map3-dungeon.md; `tools/dunlap.ts` drives them with ever
   ####################################################
 ```
 
-Weapons: missile on the north gallery 0, 52; rocket in the gallery's north-east corner 71, 51; sonic under the west wing
--70, 10; mine under the east wing 70, 28; plasma on the bridge's south half; gatling under the south-west arch -34, -17;
-grenade under the north-east arch 34, 17; ram on the chasm's stone 30, 0. Power-ups: the high beam (by wing), the
-gallery's north-west corner, the south bank 22, -34 (where the boost ramp comes down), the north bank -35, 34.
+Weapons: missile on the north gallery 0, 52; rocket in the gallery's north-east corner 71, 51, plasma in its north-west -71, 51; sonic under the west wing
+-70, 10; mine under the east wing 70, 28; gatling under the south-west arch -34, -17;
+grenade under the north-east arch 34, 17; ram on the chasm's stone 30, 0. Power-ups: the bridge's break, the
+east gallery's south end, the south bank 22, -34 (where the boost ramp comes down), the north bank -35, 34.
 
 Kerbs stand at the chasm's edge beside each bridge ramp and round both of its ends (the inside of the loop's bends);
 between them the lip is open. A long shallow guide under each wing leads a car running wide along the ramp's side.

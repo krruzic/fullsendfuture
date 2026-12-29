@@ -245,6 +245,18 @@
     "rearWheelScale": 1.0,
     "rearWheelScale_": "rear tyre radius / front (hot rods and formula cars run bigger rears); per car in data/cars.json"
   },
+  "ice": {
+    "drive": 0.7,
+    "drive_": "share of a car's road grip its engine can pull with on the ice of an arena made to be raced on it (ArenaDef.rink: Tundra), whatever its tyres and driven wheels: carries speed; steering and braking keep the ice's 0.28. 0 = as on any other ice"
+  },
+  "ooze": {
+    "damage": 2,
+    "damage_": "hp each tick (a stock car has 100): Atomic's pools. A crossing at 15 to 25 m/s with its after-burn is 6 or 7 ticks, 12 to 14 hp; a shield takes its share (powerups.shield.damageScale)",
+    "every": 0.4,
+    "every_": "s between ticks, the first that long after the first wheel touches",
+    "linger": 2,
+    "linger_": "s it sticks to the tyres and burns after the last wheel has left; back to full while in it"
+  },
   "wings": {
     "deployTime": 0.22,
     "deployTime_": "s for the wings to open fully (their effect scales with how open they are)",
@@ -393,10 +405,15 @@
     "spawnHidden_": "m a respawn spot counts as further away when no enemy can see it (ranks the spots for respawnSafer)",
     "negativePoints": false,
     "teams": false,
-    "pickupReturn": 3,
-    "pickupReturn_": "s after a held weapon runs out before it reappears on its spot",
-    "powerupRespawn": 12,
-    "powerupRespawn_": "s before a used power-up reappears at a random power-up spot",
+    "pickupReturn": 0,
+    "pickupReturn_": "s before a weapon is back on its spot once nobody holds it (used up, dropped, swapped, its holder wrecked). Rush 2049: at once (was 3); the one-shots wait longer, see arenaPickups",
+    "pickupLeave": 6,
+    "pickupLeave_": "m a car has to get away from a spot before it can take the weapon it just let go of there (no dropping an empty one for a full one on the spot)",
+    "powerup_": "powerups.*: one of each in the match. Taken, it is gone for everybody for backMin..backMax s (drawn each time, from the moment it is taken), then up on another random free spot; firstMin..firstMax s before it first shows. Rush 2049's own times (docs/handoff/rush-pickups.md)",
+    "powerupLate": 45,
+    "powerupLate_": "s more before the first shield or the first invisibility: one of the two, by the toss of a coin",
+    "powerupNotice": 5,
+    "powerupNotice_": "s before one appears that its ring closes in on the floor where it will (view only; Rush shows nothing)",
     "pickupRadius": 2.8,
     "carDamage": 1.6,
     "carDamage_": "hp per m/s of closing speed above carDamageMin in car-car hits",
@@ -628,13 +645,38 @@
     "blockTime_": "s held up by a car below before it goes back up to the stop it left"
   },
   "arenaPickups": {
-    "_": "per arena, per weapon pickup: `first` s before it first appears, `return` s before it comes back after its holder runs out / drops it / dies (at least the rules' PICKUP RETURN)",
+    "_": "per arena (`any`: all of them), per weapon pickup: `first` s before it first appears, `return` s before it comes back once nobody holds it (at least the rules' PICKUP RETURN; the longest counts)",
+    "any": {
+      "rocket": {
+        "return": 3
+      },
+      "plasma": {
+        "return": 3
+      },
+      "plasma_": "each shot is a kill: back at once, a car could sit on the spot and never run dry"
+    },
     "atomic": {
       "sonic": {
         "first": 20,
         "return": 25
       },
       "sonic_": "owner: the sonic on Atomic was too easy to get and too strong in its open ring; it now sits on a pylon pad (glide off the apex or a kicker) and comes back slowly"
+    },
+    "roadkill": {
+      "plasma": {
+        "return": 12
+      },
+      "plasma_": "it is on the viaduct, but a car can turn round up there: at 3 s it could be had again every 5 s"
+    },
+    "hirise": {
+      "rocket": {
+        "return": 12
+      },
+      "rocket_": "every deck is flat floor with room to turn: no spot that cars can drive to keeps anyone from circling it",
+      "plasma": {
+        "return": 12
+      },
+      "plasma_": "as the rocket"
     }
   },
   "blast": {
@@ -649,14 +691,26 @@
   },
   "powerups": {
     "repair": {
+      "firstMin": 5,
+      "firstMax": 15,
+      "backMin": 5,
+      "backMax": 15,
       "color": "#ff4040"
     },
     "shield": {
+      "firstMin": 15,
+      "firstMax": 60,
+      "backMin": 90,
+      "backMax": 150,
       "time": 30,
       "damageScale": 0.25,
       "color": "#4aa0ff"
     },
     "invis": {
+      "firstMin": 15,
+      "firstMax": 60,
+      "backMin": 90,
+      "backMax": 150,
       "time": 30,
       "reveal": 1.2,
       "reveal_": "s visible after firing",

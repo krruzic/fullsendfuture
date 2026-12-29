@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { LAWN_SIZE, lawnPixels } from "../src/view/lawn.ts";
+import { LAWN_ROWS, LAWN_SIZE, lawnPixels } from "../src/view/lawn.ts";
 
 const px = lawnPixels();
 const out = "public/textures/lawn_plaza.webp";
@@ -13,7 +13,7 @@ execFileSync(
   [
     "-c",
     `import sys; from PIL import Image
-Image.frombytes("RGB", (${LAWN_SIZE}, ${LAWN_SIZE}), sys.stdin.buffer.read()).save("${out}", lossless=True, quality=100, method=6)`,
+Image.frombytes("RGB", (${LAWN_SIZE}, ${LAWN_ROWS}), sys.stdin.buffer.read()).save("${out}", lossless=True, quality=100, method=6)`,
   ],
   { input: px },
 );

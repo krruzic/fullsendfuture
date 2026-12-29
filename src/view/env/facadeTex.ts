@@ -23,10 +23,10 @@ export const bayW = (n: Wall): number => cfg.layers[n].m[0];
 
 /** The array, once loaded (arenaTextures.ts loads it for the arenas below). */
 export const FAC = { tex: { value: null as THREE.Texture | null }, on: { value: 0 } };
-export const facUniforms = () => ({ sFac: FAC.tex, facOn: FAC.on });
+export const facUniforms = () => ({ sFac: FAC.tex, facOn: FAC.on, facVary: { value: 0 } });
 /** The arenas with buildings round them. */
 export const hasFacades = (arena: string): boolean =>
-  ["downtown", "plaza", "roadkill", "hirise", "atomic", "melee"].includes(arena);
+  ["downtown", "plaza", "roadkill", "hirise", "atomic", "melee", "stadium"].includes(arena);
 
 type Col = [number, number, number];
 const h1 = (s: number) => Math.abs(Math.sin(s * 12.9898 + 4.1) * 43758.5453) % 1;
@@ -96,7 +96,7 @@ const W = Object.values(cfg.layers);
 /** `vec3 facade(k, c, q, seed, g, W, sky)`: c = the light on the face times its tint; g = the derivatives of q (x, y)
  * and W's (Wx, Wy), taken outside any branch. Needs HASH_GLSL, DAY_GLSL, hazeCol, glSky, hiGain, hiTint, time. */
 export const FACADE_GLSL = /* glsl */ `
-uniform sampler2DArray sFac; uniform float facOn;
+uniform sampler2DArray sFac; uniform float facOn; uniform float facVary;
 const vec4 FACM[${W.length}] = ${vec4s(W.map((l) => [...l.m, ...l.n]))};
 const vec4 FACP[${W.length}] = ${vec4s(W.map((l) => [l.gloss, l.lit, ROOM[l.room as keyof typeof ROOM], 0]))};
 vec3 facade(int k, vec3 c, vec2 q, float sd, vec2 gx, vec2 gy, vec3 Wx, vec3 Wy, vec3 W, vec3 sky) {
@@ -139,6 +139,13 @@ vec3 facade(int k, vec3 c, vec2 q, float sd, vec2 gx, vec2 gy, vec3 Wx, vec3 Wy,
     alb *= 1.0 - clamp((hB - h0) * 1.6, -0.25, 0.85) * (kl / (kl + sl * 0.7 + 1e-3)) * (1.0 - smoothstep(160.0, 320.0, dist));
   }
   #endif
+  if (facVary > 0.0 && !band) {
+    // close neighbours: no two storeys or stacks of bays weathered alike (rain down the stacks, soot and washed patches,
+    // a repointed storey), so the sheet's repeat does not show
+    float wash = n2(vec2(q.x * 0.31, q.y * 0.07) + seed) * 0.6 + n2(q * 0.21 + seed * 0.3) * 0.4;
+    float stack = h11(id.x * 1.7 + seed), row = h11(id.y * 2.3 + seed * 1.9);
+    alb *= 1.0 + facVary * ((wash - 0.5) * 0.7 + (stack - 0.5) * 0.12 - 0.16 * step(0.86, row));
+  }
   vec3 wallC = c * alb;
   // what the glass gives back: each pane hangs a hair out of true, so the skyline opposite breaks from pane to pane
   vec2 pid = floor(q * vec2(2.0, 1.0));
@@ -168,6 +175,12 @@ vec3 facade(int k, vec3 c, vec2 q, float sd, vec2 gx, vec2 gy, vec3 Wx, vec3 Wy,
   float lit = step(h21(room + seed * 1.37 + 7.0), litP);
   vec3 tone = (rh < 0.5 ? vec3(1.0, 0.83, 0.6) : rh < 0.82 ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.68, 0.38)) * hiTint;
   if (P.z == 2.0) tone = vec3(1.0, 0.72, 0.4) * hiTint;
+  // (a stair or a lift lobby lit all the way up; storeys of cold light, storeys of warm)
+  if (facVary > 0.0 && !band) {
+    float well = step(0.93, h11(id.x * 3.1 + seed * 2.7));
+    lit = max(lit, well * dyLamp.y * step(0.12, h21(id + seed)));
+    tone = mix(tone, vec3(0.8, 0.93, 1.0), max(well * 0.8, step(0.7, h11(id.y * 5.3 + seed)) * 0.6));
+  }
   float bright = (0.75 + 0.75 * rb) * (flat_ ? 0.85 : 1.0) * hiGain;
   // the room: lit from its ceiling, darker down the pane, furniture against the light
   vec3 in1 = tone * bright * (0.55 + 0.65 * f.y) * (0.8 + 0.35 * h21(pid + seed));

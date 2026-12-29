@@ -561,7 +561,7 @@
         ]
       },
       "decals": {
-        "n": 140,
+        "n": 120,
         "k": 0.5,
         "kinds": [
           0,
@@ -569,12 +569,18 @@
           1,
           1,
           2,
-          2,
           3,
           3,
           14,
           14,
+          10,
+          6,
           12
+        ],
+        "covers": [
+          0,
+          0,
+          0
         ]
       },
       "skins": {
@@ -614,6 +620,32 @@
         "truss": "k_coping",
         "deflector": "k_cheek",
         "jersey": "k_cove"
+      },
+      "snow": {
+        "layer": "floor",
+        "drift": 0.5,
+        "ice": 0,
+        "rime": 0
+      },
+      "patchSoft": 0.13,
+      "seams": {
+        "under": [
+          "tread",
+          "k_cove",
+          "k_leg",
+          "steel",
+          "shared/steel"
+        ],
+        "over": [
+          "floor"
+        ],
+        "o": [
+          0,
+          2.4,
+          1.4,
+          0.45
+        ],
+        "built": 0.9
       }
     },
     "melee": {
@@ -1040,12 +1072,19 @@
           1,
           3,
           4,
+          19,
           5,
           5,
           6,
           7,
           12,
-          11
+          11,
+          9
+        ],
+        "covers": [
+          0,
+          8,
+          4
         ]
       },
       "skins": {
@@ -1089,52 +1128,28 @@
     "tundra": {
       "sheets": {
         "tundra_a": [
-          "floor",
-          "ice",
+          "-",
+          "-ice",
           "grate",
-          "ramp"
+          "-"
         ],
         "tundra_b": [
-          "wall",
+          "-",
           "-",
           "barrier",
-          "snow"
+          "-snow"
         ],
         "tundra_c": [
           "boughs",
-          "glacier",
+          "-",
           "domeskin",
           "cladding"
-        ],
-        "anti_snow": [
-          "floor",
-          "snow",
-          "-",
-          "-"
         ]
       },
       "layers": {
-        "floor": {
-          "m": 6,
-          "bump": 0.8,
-          "rough": 0.45,
-          "bomb": "hex",
-          "vary": 0.45,
-          "tint": "#b0bccc",
-          "blend": [
-            [
-              "snow",
-              0.6
-            ]
-          ],
-          "pbr": [
-            0.6,
-            0
-          ]
-        },
         "ice": {
-          "m": 6,
-          "bump": 0.5,
+          "m": 5,
+          "bump": 0.35,
           "rough": 0.05,
           "vary": 0.3,
           "pbr": [
@@ -1158,39 +1173,30 @@
             0.6
           ]
         },
-        "ramp": {
-          "m": 3,
-          "bump": 1,
-          "rough": 0.5,
-          "bomb": "hex",
-          "vary": 0.35
-        },
-        "wall": {
-          "m": 4,
-          "bump": 1.2,
-          "rough": 0.6,
-          "vary": 0.35,
-          "tint": "#8090a8",
-          "pbr": [
-            0.5,
-            0.3
-          ]
-        },
         "barrier": {
           "m": 3,
           "bump": 1,
           "rough": 0.6,
-          "vary": 0.25
+          "vary": 0.25,
+          "blend": [
+            [
+              "plate",
+              0.62
+            ],
+            [
+              "snow",
+              0.5
+            ]
+          ]
         },
         "snow": {
-          "m": 5,
-          "bump": 0.8,
+          "m": 4,
           "rough": 0.7,
-          "bomb": "hex",
-          "vary": 0.4,
-          "tint": "#c0cad8",
+          "vary": 0.22,
+          "tint": "#d2dbe8",
+          "gain": 1.08,
           "pbr": [
-            0.75,
+            0.88,
             0
           ]
         },
@@ -1199,16 +1205,6 @@
           "bump": 1.4,
           "rough": 0.8,
           "vary": 0.2
-        },
-        "glacier": {
-          "m": 4,
-          "bump": 0.9,
-          "rough": 0.25,
-          "vary": 0.25,
-          "pbr": [
-            0.18,
-            0
-          ]
         },
         "domeskin": {
           "m": 4,
@@ -1224,6 +1220,12 @@
           "pbr": [
             0.45,
             0.3
+          ],
+          "blend": [
+            [
+              "cladb",
+              -0.85
+            ]
           ]
         },
         "lamp": {
@@ -1245,18 +1247,14 @@
             0.5,
             0.3
           ],
-          "tint": "#dcf9ff",
-          "gain": 0.397
-        },
-        "k_basin": {
-          "m": 4,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.65,
-            0
-          ],
-          "gain": 0.42
+          "tint": "#f1f3f4",
+          "gain": 0.41,
+          "blend": [
+            [
+              "k_wallc",
+              -0.62
+            ]
+          ]
         },
         "k_soffit": {
           "m": 2,
@@ -1267,15 +1265,6 @@
             0.6
           ],
           "gain": 1.4
-        },
-        "k_rail": {
-          "m": 1,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.45,
-            0.6
-          ]
         },
         "k_rig": {
           "m": 1.2,
@@ -1307,48 +1296,188 @@
             0
           ]
         },
-        "k_steel": {
-          "m": 2,
+        "timber": {
+          "m": 2.7,
+          "rough": 0.6,
+          "vary": 0.55,
+          "pbr": [
+            0.78,
+            0
+          ],
+          "gain": 1.05,
+          "blend": [
+            [
+              "snow",
+              0.62
+            ]
+          ],
+          "pave": [
+            5.4,
+            -0.27,
+            -1,
+            0.014
+          ]
+        },
+        "hut": {
+          "m": 2.6,
+          "rough": 0.6,
+          "vary": 0.4,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.95
+        },
+        "plate": {
+          "m": 2.4,
           "rough": 0.6,
           "vary": 0.35,
           "pbr": [
-            0.5,
-            0.65
+            0.55,
+            0.25
           ],
-          "gain": 1.7
+          "gain": 0.6,
+          "tint": "#dce6f2"
         },
-        "k_cheek": {
+        "box": {
+          "m": 2.6,
+          "rough": 0.6,
+          "vary": 0.3,
+          "pbr": [
+            0.5,
+            0.2
+          ],
+          "gain": 0.75
+        },
+        "conc": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.4,
+          "pbr": [
+            0.75,
+            0
+          ],
+          "gain": 0.55,
+          "tint": "#e4ecf6"
+        },
+        "bricks": {
+          "m": 3.4,
+          "rough": 0.6,
+          "vary": 0.25,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "tint": "#ecf0f6",
+          "gain": 0.56
+        },
+        "cladb": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.2,
+          "pbr": [
+            0.6,
+            0.15
+          ],
+          "gain": 0.8
+        },
+        "k_wallc": {
           "m": 4,
           "rough": 0.6,
           "vary": 0.35,
           "pbr": [
-            0.7,
+            0.55,
+            0.3
+          ],
+          "gain": 0.46,
+          "tint": "#f2f6fa"
+        },
+        "fit": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.1,
+          "pbr": [
+            0.55,
+            0.15
+          ],
+          "gain": 0.75
+        },
+        "signs": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0.1,
+          "pbr": [
+            0.6,
             0
           ],
-          "gain": 0.42
+          "gain": 0.7
+        },
+        "icewall": {
+          "m": 3.2,
+          "rough": 0.2,
+          "vary": 0.12,
+          "pbr": [
+            0.14,
+            0
+          ],
+          "gain": 0.8
+        },
+        "icedeep": {
+          "m": 4,
+          "rough": 0.2,
+          "vary": 0,
+          "pbr": [
+            0.1,
+            0
+          ]
+        },
+        "ochre": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.55,
+            0.2
+          ],
+          "gain": 0.62
+        },
+        "icicle": {
+          "m": 0.9,
+          "rough": 0.2,
+          "vary": 0,
+          "pbr": [
+            0.16,
+            0
+          ],
+          "gain": 1.35
+        },
+        "icesheet": {
+          "m": 88,
+          "bump": 0,
+          "rough": 0.1
         }
       },
       "mats": {
         "floor": {
-          "top": "floor"
+          "top": "snow"
         },
         "wall": {
           "side": "k_wallb",
           "top": "snow",
-          "base": "barrier",
+          "base": "conc",
           "baseH": 1.5
         },
         "ramp": {
-          "top": "ramp",
-          "side": "wall"
+          "top": "timber",
+          "side": "conc"
         },
         "deck": {
           "top": "grate",
-          "side": "wall"
+          "side": "plate"
         },
         "metal": {
           "top": "snow",
-          "side": "k_steel"
+          "side": "plate"
         },
         "brick": {
           "top": "boughs",
@@ -1356,7 +1485,7 @@
         },
         "ice": {
           "top": "ice",
-          "side": "glacier"
+          "side": "icewall"
         },
         "glow": {
           "top": "lamp",
@@ -1367,12 +1496,12 @@
         },
         "trim": {
           "top": "snow",
-          "side": "k_basin",
-          "under": "k_basin"
+          "side": "conc",
+          "under": "conc"
         },
         "struct": {
           "top": "snow",
-          "side": "k_cheek"
+          "side": "conc"
         },
         "prop": {
           "top": "snow",
@@ -1383,8 +1512,8 @@
           "side": "cladding"
         },
         "rail": {
-          "top": "k_steel",
-          "side": "k_steel"
+          "top": "plate",
+          "side": "plate"
         },
         "canvas": {
           "top": "domeskin",
@@ -1396,7 +1525,7 @@
         0
       ],
       "cap": {
-        "layer": "shared/steel",
+        "layer": "plate",
         "h": 0.5,
         "mats": [
           "wall",
@@ -1413,18 +1542,8 @@
       "snow": {
         "layer": "snow",
         "drift": 0.55,
-        "ice": 5,
+        "ice": 0,
         "rime": 0.7
-      },
-      "decals": {
-        "n": 50,
-        "k": 0.3,
-        "kinds": [
-          0,
-          1,
-          2,
-          3
-        ]
       },
       "skins": {
         "lamp/rail": "shared/k_housing",
@@ -1439,93 +1558,205 @@
         },
         "plinth/trim": "shared/k_pedestal",
         "cove": {
-          "side": "k_basin",
-          "under": "k_basin"
+          "side": "conc",
+          "under": "conc"
         },
         "coping": {
-          "side": "k_steel",
-          "under": "k_steel"
+          "side": "plate",
+          "under": "plate"
         },
-        "rib": "k_steel",
-        "railing": "k_rail",
+        "railing": "plate",
         "ramp": {
-          "side": "k_cheek",
+          "side": "conc",
           "under": "k_soffit"
         },
         "edge": {
-          "side": "k_steel",
-          "under": "k_steel"
+          "side": "plate",
+          "under": "plate"
         },
         "lip": {
-          "side": "k_steel",
-          "under": "k_steel"
+          "side": "plate",
+          "under": "plate"
         },
-        "pier": "k_cheek",
+        "pier": "conc",
         "slab": {
-          "side": "k_steel",
+          "top": "timber",
+          "side": "plate",
           "under": "k_soffit"
         },
         "block": {
-          "side": "k_wallb"
+          "side": "hut"
         },
-        "leg": "k_steel",
+        "leg": "plate",
         "foot": {
-          "side": "k_basin"
+          "side": "conc"
         },
-        "beam": "k_steel",
+        "beam": "plate",
         "fascia": {
-          "side": "k_steel",
-          "under": "k_steel"
+          "side": "plate",
+          "under": "plate"
         },
         "drill rig/rail": "k_rig",
         "drill rig/deck": {
-          "side": "k_steel",
+          "side": "plate",
           "under": "k_soffit"
         },
         "pipeline/rail": "k_lagging",
-        "weather mast/rail": "k_steel",
+        "weather mast/rail": "plate",
         "weather mast/deck": {
-          "side": "k_steel",
+          "side": "plate",
           "under": "k_soffit"
         },
         "fitting/rail": "shared/k_housing",
-        "station/rail": "k_steel",
+        "station/rail": "plate",
         "pine/rail": "k_bark",
-        "truss": "k_rail",
+        "truss": "plate",
         "drift": "snow",
         "deflector": {
-          "side": "k_cheek"
+          "side": "conc"
         },
         "module": {
           "tint": true,
           "side": "cladding",
           "top": "snow",
-          "under": "k_steel"
+          "under": "plate"
         },
-        "modframe": "k_steel",
+        "modframe": "plate",
         "modroof": {
           "top": "snow",
-          "side": "k_steel",
-          "under": "k_steel"
+          "side": "plate",
+          "under": "plate"
         },
         "modvent": "shared/k_housing",
         "stencil": "shared/k_paint",
         "portal": {
-          "side": "k_basin",
-          "under": "k_basin"
-        }
-      }
+          "side": "conc",
+          "under": "conc"
+        },
+        "hut": {
+          "side": "hut",
+          "top": "snow",
+          "under": "plate"
+        },
+        "iron": {
+          "tint": true,
+          "side": "plate",
+          "top": "plate",
+          "under": "plate"
+        },
+        "girder": {
+          "side": "k_rig",
+          "top": "k_rig",
+          "under": "k_rig"
+        },
+        "box": {
+          "tint": true,
+          "side": "box",
+          "top": "snow",
+          "under": "plate"
+        },
+        "bricks": {
+          "side": "bricks",
+          "top": "snow"
+        },
+        "conc": {
+          "side": "conc",
+          "top": "snow",
+          "under": "conc"
+        },
+        "fit": {
+          "side": "fit",
+          "top": "snow",
+          "under": "plate"
+        },
+        "signs": {
+          "side": "signs",
+          "top": "plate",
+          "under": "plate"
+        },
+        "crash": {
+          "side": "barrier",
+          "top": "snow",
+          "under": "plate"
+        },
+        "sheet": {
+          "side": "k_wallb",
+          "top": "snow",
+          "under": "plate"
+        },
+        "arch": {
+          "top": "icewall",
+          "side": "icewall",
+          "under": "icewall"
+        },
+        "ochre": {
+          "side": "ochre",
+          "top": "snow",
+          "under": "plate"
+        },
+        "icicle": "icicle"
+      },
+      "sheet": {
+        "layer": "icesheet",
+        "m": [
+          88,
+          37.7
+        ],
+        "at": 0.34
+      },
+      "patchSoft": 0.17,
+      "seams": {
+        "under": [
+          "ice",
+          "timber",
+          "grate",
+          "shared/concrete"
+        ],
+        "natural": "ice",
+        "over": [
+          "snow"
+        ],
+        "o": [
+          0.35,
+          3.2,
+          0.8,
+          0.7,
+          2.8
+        ],
+        "built": 1.2,
+        "baked": true
+      },
+      "groundMap": {
+        "layer": "snow",
+        "map": "tundra_ground.ktx2",
+        "rect": [
+          -128,
+          -96,
+          256,
+          192
+        ],
+        "relief": 2.1,
+        "packed": [
+          0.47,
+          0.53,
+          0.61
+        ]
+      },
+      "mass": [
+        "icewall",
+        "icedeep"
+      ]
     },
     "atomic": {
       "sheets": {
         "atomic_a": [
           "floor",
           "coolant",
-          "grate",
-          "yellow"
+          "-",
+          "-"
         ],
         "atomic_b": [
-          "wall",
+          "-",
           "plate",
           "louvre",
           "machine"
@@ -1547,6 +1778,12 @@
           "-",
           "-",
           "floor"
+        ],
+        "atomic_core": [
+          "vessel",
+          "coat",
+          "cast",
+          "mill"
         ]
       },
       "layers": {
@@ -1587,43 +1824,34 @@
           "m": 2,
           "bump": 1.6,
           "rough": 0.5,
-          "emit": {
-            "hue": [
-              80,
-              150
-            ],
-            "sat": 0.4,
-            "val": 0.25
-          },
-          "glow": 0.5,
           "pave": [
             3,
             -1,
-            0,
+            0.5,
             0.03
           ],
           "pbr": [
             0.42,
             0.7
-          ]
+          ],
+          "vary": 0.12
         },
         "yellow": {
           "m": 3,
           "bump": 1.2,
           "rough": 0.5,
-          "vary": 0.35,
-          "tint": "#c8b880",
+          "vary": 0.25,
+          "tint": "#b0b0b0",
           "pbr": [
-            0.45,
-            0.2
+            0.5,
+            0.15
+          ],
+          "pave": [
+            3,
+            -3,
+            0,
+            0.014
           ]
-        },
-        "wall": {
-          "m": 5,
-          "bump": 1,
-          "rough": 0.75,
-          "vary": 0.4,
-          "tint": "#909890"
         },
         "plate": {
           "m": 3,
@@ -1690,7 +1918,9 @@
           "bump": 1.2,
           "rough": 0.9,
           "bomb": "hex",
-          "vary": 0.4
+          "vary": 0.4,
+          "tint": "#a89c88",
+          "gain": 0.6
         },
         "tank": {
           "m": 4,
@@ -1731,17 +1961,6 @@
           "rough": 0.95,
           "bomb": "hex",
           "vary": 0.4
-        },
-        "k_wallc": {
-          "m": 5,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.75,
-            0
-          ],
-          "tint": "#f2fff0",
-          "gain": 0.32
         },
         "k_wallb": {
           "m": 5,
@@ -1838,6 +2057,78 @@
             -0.5
           ],
           "gain": 0.5
+        },
+        "vessel": {
+          "m": 5.2,
+          "bump": 1.1,
+          "rough": 0.55,
+          "vary": 0.5,
+          "tint": "#eef0ec",
+          "gain": 0.72,
+          "pave": [
+            3.14159,
+            -3.4,
+            0,
+            0.012
+          ],
+          "pbr": [
+            0.46,
+            0
+          ]
+        },
+        "coat": {
+          "m": 5,
+          "bump": 1.2,
+          "rough": 0.6,
+          "vary": 0.6,
+          "tint": "#f2dcd6",
+          "gain": 0.66,
+          "pave": [
+            3.7,
+            -2.6,
+            -1,
+            0.014
+          ],
+          "pbr": [
+            0.55,
+            0
+          ]
+        },
+        "cast": {
+          "m": 6.5,
+          "bump": 1,
+          "rough": 0.8,
+          "vary": 0.6,
+          "tint": "#e8e2d8",
+          "gain": 0.4,
+          "pave": [
+            3.92699,
+            -3.1,
+            0,
+            0.02
+          ],
+          "pbr": [
+            0.8,
+            0
+          ]
+        },
+        "mill": {
+          "m": 4.5,
+          "bump": 1,
+          "rough": 0.5,
+          "vary": 0.5,
+          "tint": "#fff4e8",
+          "gain": 1.5,
+          "pave": [
+            4.3,
+            -2.7,
+            -1,
+            0.014
+          ],
+          "pbr": [
+            0.42,
+            0.5
+          ]
         }
       },
       "mats": {
@@ -1927,21 +2218,29 @@
         ]
       },
       "decals": {
-        "n": 130,
+        "n": 150,
         "k": 0.5,
         "kinds": [
           0,
           1,
+          1,
           3,
           4,
+          19,
           5,
-          6,
+          5,
           6,
           7,
           7,
           13,
           9,
+          9,
           8
+        ],
+        "covers": [
+          7,
+          10,
+          6
         ]
       },
       "shared": {
@@ -1971,7 +2270,7 @@
         "railing": "k_rail",
         "ramp": {
           "side": "k_cheek",
-          "under": "k_soffit"
+          "under": "coat"
         },
         "edge": "k_rim",
         "lip": "k_rim",
@@ -1992,8 +2291,70 @@
         },
         "column/struct": "k_wallb",
         "column/trim": "k_rim",
-        "truss": "k_rim",
-        "deflector": "k_cheek"
+        "truss": "coat",
+        "deflector": "k_cheek",
+        "core plate": "vessel",
+        "core shield": "cast",
+        "core steel": "mill",
+        "core bracket": "coat",
+        "core stud": "mill",
+        "core hatch": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint",
+          "tint": true
+        },
+        "core valve": "shared/k_craney",
+        "core ladder": "k_rail",
+        "core grating": "grate",
+        "core cable": {
+          "top": "k_lagging",
+          "side": "k_lagging",
+          "tint": true
+        },
+        "bridge": {
+          "side": "coat",
+          "under": "coat"
+        },
+        "strut": "coat",
+        "gusset": "k_rim",
+        "apex": {
+          "top": "mill",
+          "side": "coat",
+          "under": "coat"
+        },
+        "shaft liner": "cast",
+        "shaft beam": "coat",
+        "shaft rim": {
+          "side": "mill"
+        },
+        "core pipe": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint",
+          "tint": true
+        }
+      },
+      "seams": {
+        "under": [
+          "yellow",
+          "panel",
+          "plate",
+          "liner"
+        ],
+        "over": [
+          "floor"
+        ],
+        "crisp": true,
+        "top": "gravel",
+        "litter": 2,
+        "t": [
+          0.35,
+          2.6,
+          1.6,
+          0.3
+        ],
+        "feet": true
       }
     },
     "downtown": {
@@ -2035,7 +2396,7 @@
           "blend": [
             [
               "shared/patch",
-              0.4
+              0.3
             ]
           ],
           "pbr": [
@@ -2054,7 +2415,7 @@
           "blend": [
             [
               "shared/patch",
-              0.35
+              0.25
             ]
           ]
         },
@@ -2734,20 +3095,28 @@
         ]
       },
       "decals": {
-        "n": 90,
+        "n": 130,
         "k": 0.38,
         "kinds": [
           0,
           1,
+          1,
           3,
+          4,
+          19,
           5,
-          6,
+          5,
           6,
           12,
           13,
           15,
           15,
           9
+        ],
+        "covers": [
+          10,
+          8,
+          8
         ]
       },
       "shared": {
@@ -2813,7 +3182,23 @@
           "tint": true,
           "kind": 3
         }
-      }
+      },
+      "seams": {
+        "under": [
+          "k_rampface",
+          "concrete",
+          "stone"
+        ],
+        "over": [
+          "felt",
+          "street"
+        ],
+        "edge": {
+          "joint": 0.05,
+          "dirt": 0.6
+        }
+      },
+      "patchSoft": -1
     },
     "plaza": {
       "sheets": {
@@ -3259,12 +3644,30 @@
           ]
         },
         {
+          "layer": "band",
+          "rect": [
+            37.5,
+            45.5,
+            109,
+            92.5
+          ]
+        },
+        {
           "layer": "asphalt",
           "rect": [
             38,
             46,
             109,
             92
+          ]
+        },
+        {
+          "layer": "band",
+          "rect": [
+            -109,
+            -105.5,
+            -37.5,
+            -59.5
           ]
         },
         {
@@ -3429,25 +3832,27 @@
         }
       ],
       "decals": {
-        "n": 150,
+        "n": 140,
         "k": 0.5,
         "kinds": [
           0,
           1,
           1,
+          2,
           3,
           4,
           5,
           5,
           6,
           6,
-          6,
-          12,
           12,
           13,
-          13,
-          14,
-          2
+          14
+        ],
+        "covers": [
+          5,
+          8,
+          4
         ]
       },
       "skins": {
@@ -3541,7 +3946,7 @@
           "blend": [
             [
               "shared/patch",
-              0.5
+              0.34
             ]
           ],
           "pbr": [
@@ -3572,8 +3977,8 @@
           "bump": 1,
           "rough": 0.75,
           "vary": 0.6,
-          "tint": "#9a94a0",
-          "gain": 1.35,
+          "tint": "#c8c0b8",
+          "gain": 0.85,
           "pave": [
             4,
             -3.5,
@@ -3582,14 +3987,11 @@
           ],
           "blend": [
             [
-              "panelb",
-              0.5
-            ],
-            [
               "k_wallc",
-              -0.4
+              -0.55
             ]
-          ]
+          ],
+          "age": 1
         },
         "panelb": {
           "m": 4,
@@ -3607,7 +4009,8 @@
           "gain": 1.4,
           "glow": 0.3,
           "var": 5,
-          "tint": "#a89ca0"
+          "tint": "#a89ca0",
+          "age": 3
         },
         "warehouse_1": {
           "m": 4,
@@ -3675,7 +4078,8 @@
           "gain": 1.4,
           "glow": 0.3,
           "var": 4,
-          "tint": "#a89ca0"
+          "tint": "#a89ca0",
+          "age": 3
         },
         "dock_1": {
           "m": 4,
@@ -3707,24 +4111,36 @@
         "k_wallc": {
           "m": 4,
           "rough": 0.6,
-          "vary": 0.35,
+          "vary": 0.45,
           "pbr": [
-            0.75,
+            0.85,
             0
           ],
-          "tint": "#eaecff",
-          "gain": 0.731
+          "gain": 0.5,
+          "age": 2
         },
         "k_girder": {
           "m": 4,
           "rough": 0.6,
-          "vary": 0.35,
+          "vary": 0.5,
           "pbr": [
             0.8,
             0
           ],
-          "tint": "#f2f9ff",
-          "gain": 0.514
+          "gain": 0.385,
+          "age": 1,
+          "pave": [
+            6,
+            -2.7,
+            0,
+            0.025
+          ],
+          "blend": [
+            [
+              "k_wallc",
+              -0.5
+            ]
+          ]
         },
         "k_soffit": {
           "m": 5,
@@ -3735,18 +4151,31 @@
             0
           ],
           "tint": "#f2faff",
-          "gain": 0.631
+          "gain": 0.631,
+          "age": 2,
+          "pave": [
+            5,
+            -2.5,
+            0.5,
+            0.02
+          ]
         },
         "k_pier": {
-          "m": 3,
+          "m": 4,
           "rough": 0.6,
-          "vary": 0.35,
+          "vary": 0.4,
           "pbr": [
-            0.8,
+            0.78,
             0
           ],
-          "tint": "#fffefa",
-          "gain": 0.54
+          "gain": 0.31,
+          "age": 2,
+          "pave": [
+            47,
+            -2.6,
+            0,
+            0.02
+          ]
         },
         "k_galv": {
           "m": 1.5,
@@ -3801,15 +4230,23 @@
           ],
           "gain": 0.42
         },
-        "k_kerb": {
-          "m": 2,
+        "k_precast": {
+          "m": 4,
           "rough": 0.6,
           "vary": 0.35,
           "pbr": [
-            0.8,
+            0.72,
             0
           ],
-          "gain": 0.5
+          "gain": 0.38,
+          "age": 2,
+          "tint": "#fff4e4",
+          "pave": [
+            12,
+            -20,
+            0,
+            0.02
+          ]
         }
       },
       "mats": {
@@ -3901,15 +4338,19 @@
       ],
       "modelGain": 0.5,
       "decals": {
-        "n": 140,
+        "n": 170,
         "k": 0.5,
         "kinds": [
           0,
           1,
+          1,
           2,
           3,
+          3,
           4,
-          4,
+          19,
+          19,
+          5,
           5,
           7,
           8,
@@ -3917,6 +4358,12 @@
           15,
           9,
           14,
+          6,
+          12
+        ],
+        "covers": [
+          0,
+          8,
           6
         ]
       },
@@ -3956,28 +4403,28 @@
           "tint": true
         },
         "plinth/trim": "shared/k_pedestal",
-        "cove": "k_kerb",
+        "cove": "k_wallc",
         "coping": "k_flash",
-        "rib": "k_girder",
+        "rib": "k_pier",
         "railing": "k_galv",
         "ramp": {
           "side": "k_girder",
           "under": "k_soffit"
         },
-        "edge": "k_kerb",
+        "edge": "k_precast",
         "lip": "k_galv",
         "pier": "k_pier",
         "slab": {
-          "side": "k_girder",
+          "side": "k_precast",
           "under": "k_soffit"
         },
         "block": {
           "side": "k_girder"
         },
         "leg": "k_pier",
-        "foot": "k_kerb",
-        "beam": "k_girder",
-        "fascia": "k_girder",
+        "foot": "k_pier",
+        "beam": "k_precast",
+        "fascia": "k_precast",
         "cornice": "k_corbel",
         "parapet": "k_flash",
         "pilaster": "k_corbel",
@@ -4002,7 +4449,64 @@
         "crane/rail": "shared/k_craney",
         "roof tank/rail": "k_galv",
         "truss": "k_galv",
-        "deflector": "k_kerb"
+        "deflector": "k_girder"
+      },
+      "patchSoft": -1,
+      "age": {
+        "decks": [
+          [
+            -107,
+            -9,
+            107,
+            9,
+            6.8
+          ],
+          [
+            -8,
+            -124,
+            8,
+            124,
+            12.8
+          ]
+        ],
+        "lanes": [
+          [
+            -85,
+            0,
+            9
+          ],
+          [
+            85,
+            0,
+            9
+          ],
+          [
+            -18,
+            0,
+            7
+          ],
+          [
+            0,
+            85,
+            8
+          ],
+          [
+            0,
+            -85,
+            8
+          ],
+          [
+            0,
+            18,
+            7
+          ]
+        ],
+        "joints": [
+          -71,
+          -26,
+          26,
+          71
+        ]
       }
     },
     "dungeon": {
@@ -4367,15 +4871,20 @@
         "streak": 0.3
       },
       "decals": {
-        "n": 60,
+        "n": 46,
         "k": 0.5,
         "kinds": [
           6,
           6,
           13,
-          8,
+          13,
           14,
-          11
+          19
+        ],
+        "covers": [
+          0,
+          5,
+          0
         ]
       },
       "skins": {
@@ -4424,6 +4933,28 @@
           "side": "k_slime"
         },
         "deflector": "k_rubble"
+      },
+      "seams": {
+        "under": [
+          "ramp",
+          "k_rubble",
+          "k_dressed",
+          "k_carved",
+          "iron"
+        ],
+        "over": [
+          "floor"
+        ],
+        "crisp": true,
+        "top": "moss",
+        "litter": 1,
+        "t": [
+          0.1,
+          3.0,
+          1.6,
+          0.45
+        ],
+        "feet": true
       }
     },
     "hirise": {
@@ -4498,7 +5029,7 @@
           "blend": [
             [
               "shared/patch",
-              0.4
+              0.22
             ]
           ],
           "pbr": [
@@ -4761,7 +5292,7 @@
       "modelGain": 0.95,
       "glowTint": true,
       "decals": {
-        "n": 110,
+        "n": 170,
         "k": 0.4,
         "kinds": [
           0,
@@ -4769,15 +5300,24 @@
           1,
           2,
           3,
+          3,
+          4,
           5,
           5,
+          19,
           6,
           12,
-          13
+          13,
+          9
         ],
         "mats": [
           "floor",
           "deck"
+        ],
+        "covers": [
+          0,
+          16,
+          0
         ]
       },
       "shared": {
@@ -4847,7 +5387,24 @@
         "lamp post": "k_rail",
         "hose": "k_sprinkler",
         "tray": "shared/k_fibre"
-      }
+      },
+      "seams": {
+        "under": [
+          "ramp",
+          "concrete",
+          "k_slip"
+        ],
+        "over": [
+          "roof"
+        ],
+        "edge": {
+          "joint": 0.03,
+          "dirt": 0.5,
+          "strip": "galv",
+          "w": 0.25
+        }
+      },
+      "patchSoft": -1
     }
   }
 }

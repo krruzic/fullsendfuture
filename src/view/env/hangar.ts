@@ -9,9 +9,12 @@
 // (tool chests, parts racks, benches, people); the west wall: the flight-ops control room overlooking the floor;
 // the east wall: sliding hangar door leaves pulled apart onto the apron. Signage and livery are lettered from our
 // fonts (kit.ts labels). Light is baked into the vertices at build (the fixtures as downlights, the floor's bounce).
+import { as } from "./envTex.ts";
 import { ground, wall } from "./facadeTex.ts";
+import { Surf } from "./surfaces.ts";
 import type { Bake, Builder, Label, Lamp, V3 } from "./kit.ts";
 import { FONTS, lin, mul, rng, Steel } from "./kit.ts";
+import { hangarOutside, type Outside, wallLamps } from "./hangarOut.ts";
 
 /** The hangar's inner shell: wall planes (x = +-X, z = +-Z), the wall top, eave and ridge heights. */
 export const HG = { X: 104, Z: 74, top: 12, eave: 36, ridge: 44, chord: 28, sill: 20.5, head: 27.5 };
@@ -80,16 +83,12 @@ export function hangarBake(): Bake {
   };
 }
 
-export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOut {
+export function buildHangar(b: Builder, lite: boolean, out: Outside): HangarOut {
   const R = rng(9);
-  /** What is seen from the apron and the arena-select orbit (outer cladding, annexes) takes the airfield's light: under
-   * the hall's own bake it came out black. */
-  const ext = (f: () => void) => {
-    const k = b.bake;
-    if (outside) b.bake = outside;
-    f();
-    b.bake = k;
-  };
+  /** What is seen from the airfield only (outer cladding, annexes) goes with the airfield (airfield.ts `low`): its light,
+   * and drawn when it is. */
+  const ext = (f: (b: Builder) => void) => f(out.b);
+  wallLamps(out);
   /** Inside the lit rooms behind glass (workshop bays, flight ops): their own even tungsten light (under the hall's
    * bake they were black boxes with a strip of lamps). */
   const room = (col: V3, f: () => void) => {
@@ -102,7 +101,8 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
   const steel = lin("#c4ced0"),
     dark = lin("#505a5c"),
     clad = lin("#a2b6b8"),
-    cladOut = lin("#b4c0c2"),
+    // (one coat on all of the outside: surfaces.ts Sheet)
+    cladOut = as("none", [0.2, 0.265, 0.28]),
     deck = lin("#b0bec0"),
     door = lin("#9aa0a0"),
     yellow = lin("#d8a420"),
@@ -127,7 +127,7 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
       inward: V3 = [0, 0, -s];
     const span = (x0: number, x1: number, y0: number, y1: number, alb = clad) => {
       b.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], alb, inward, { fac: [Steel.Clad, 3 + s], sub: 10 });
-      ext(() =>
+      ext((b) =>
         b.quad(
           [x0, y0 === HG.top - 0.2 ? 0 : y0, z + s * 0.4],
           [x1, y0 === HG.top - 0.2 ? 0 : y0, z + s * 0.4],
@@ -136,7 +136,7 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
           cladOut,
           [0, 0, s],
           {
-            fac: [Steel.Clad, 7 + s],
+            fac: [Surf.Sheet, HG.eave * 16 + (s > 0 ? 1 : 5)],
             sub: 20,
           },
         ),
@@ -178,10 +178,10 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
     for (const bx of BAYS) {
       const zb = z + s * 6;
       // (from outside: a clad lean-to against the hall, a strip of lit window, a door with a lamp over it)
-      ext(() => {
+      ext((b) => {
         b.box(bx, 0, z + s * 3.4, 16.8, 20.2, 6.4, 0, cladOut, {
           faces: s > 0 ? "xXZY" : "xXzY",
-          fac: [Steel.Clad, 11 + s],
+          fac: [Surf.Sheet, 20 * 16 + (s > 0 ? 2 : 6)],
           top: mul(cladOut, 0.6),
           sub: 8,
         });
@@ -266,9 +266,9 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
     const span = (z0: number, z1: number, y0: number, y1: number) => {
       b.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], clad, inward, { fac: [Steel.Clad, 21], sub: 10 });
       const yo = y0 === HG.top - 0.2 ? 0 : y0;
-      ext(() =>
+      ext((b) =>
         b.quad([x - 0.4, yo, z0], [x - 0.4, yo, z1], [x - 0.4, y1, z1], [x - 0.4, y1, z0], cladOut, [-1, 0, 0], {
-          fac: [Steel.Clad, 23],
+          fac: [Surf.Sheet, HG.eave * 16 + 4],
           sub: 20,
         }),
       );
@@ -279,10 +279,10 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
     span(OPS.z0, OPS.z1, OPS.y1, HG.eave);
     gable(b, x, -1, clad, cladOut, ext);
     // (from outside: the ops block, clad, with a band of lit window at the back)
-    ext(() => {
+    ext((b) => {
       b.box(x - OPS.deep / 2 - 0.5, 0, 0, OPS.deep + 0.6, 20.4, OPS.z1 - OPS.z0 + 1.2, 0, cladOut, {
         faces: "xzZY",
-        fac: [Steel.Clad, 25],
+        fac: [Surf.Sheet, 20 * 16 + 4],
         top: mul(cladOut, 0.6),
         sub: 8,
       });
@@ -497,9 +497,9 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
       sub: 10,
     });
     // (the same from the apron: the band over the door track, the jambs down to the ground)
-    ext(() => {
+    ext((b) => {
       b.quad([x + 3.6, 34, -Z], [x + 3.6, 34, Z], [x + 3.6, HG.eave, Z], [x + 3.6, HG.eave, -Z], cladOut, [1, 0, 0], {
-        fac: [Steel.Clad, 32],
+        fac: [Surf.Sheet, 44 * 16 + 3],
         sub: 20,
       });
       for (const s of sideZ)
@@ -511,7 +511,7 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
           cladOut,
           [1, 0, 0],
           {
-            fac: [Steel.Clad, 34 + s],
+            fac: [Surf.Sheet, 44 * 16 + 3],
             sub: 20,
           },
         );
@@ -541,21 +541,21 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
           [xd, -1],
           [xd + 0.5, 1],
         ] as const) {
-          const face = () =>
-            b.quad(
+          const face = (q: Builder) =>
+            q.quad(
               [xf, n > 0 ? 0 : HG.top - 0.2, zc - leaf / 2],
               [xf, n > 0 ? 0 : HG.top - 0.2, zc + leaf / 2],
               [xf, 33.6, zc + leaf / 2],
               [xf, 33.6, zc - leaf / 2],
-              door,
+              n > 0 ? as("none", [0.3, 0.35, 0.36]) : door,
               [n, 0, 0],
               {
-                fac: [Steel.Door, 40 + k + s],
+                fac: n > 0 ? [Surf.Sheet, 34 * 16 + 3] : [Steel.Door, 40 + k + s],
                 sub: 10,
               },
             );
           if (n > 0) ext(face);
-          else face();
+          else face(b);
         }
         b.quad(
           [xd, HG.top - 0.2, zc - (s * leaf) / 2],
@@ -819,11 +819,12 @@ export function buildHangar(b: Builder, lite: boolean, outside?: Bake): HangarOu
       g.fillText("H2", W * 0.5, H * 0.9);
     },
   });
+  hangarOutside(out, lite);
   return { lamps: hangarLamps(), labels, cones, glass };
 }
 
 /** A gable end wall from the eave up to the roof arch at x, facing in (dir -s). */
-function gable(b: Builder, x: number, s: number, clad: V3, out: V3, ext: (f: () => void) => void): void {
+function gable(b: Builder, x: number, s: number, clad: V3, out: V3, ext: (f: (b: Builder) => void) => void): void {
   for (let k = 0; k < PANELS; k++) {
     const z0 = zk(k),
       z1 = zk(k + 1);
@@ -831,7 +832,7 @@ function gable(b: Builder, x: number, s: number, clad: V3, out: V3, ext: (f: () 
       fac: [Steel.Clad, 70 + s],
       sub: 10,
     });
-    ext(() =>
+    ext((b) =>
       b.quad(
         [x + s * 0.4, HG.eave, z0],
         [x + s * 0.4, HG.eave, z1],
@@ -840,7 +841,7 @@ function gable(b: Builder, x: number, s: number, clad: V3, out: V3, ext: (f: () 
         out,
         [s, 0, 0],
         {
-          fac: [Steel.Clad, 72 + s],
+          fac: [Surf.Sheet, 44 * 16 + (s > 0 ? 3 : 4)],
           sub: 20,
         },
       ),

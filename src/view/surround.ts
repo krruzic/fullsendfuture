@@ -1,7 +1,7 @@
 // The world beyond the walls of the outdoor arenas (docs/decisions.md "Surroundings"): Tundra's mountains, lake and
 // ski lift, Atomic's power plant, Downtown's hillside blocks and El, Plaza's civic centre, Road Kill's interchange
 // and refinery, the airfield outside Melee's hangar. Deco only (outside the collision and the air fence), built from
-// src/view/env/kit.ts; the Stadium's bowl is src/view/stadium.ts; the Dungeon has no outside, its
+// src/view/env/kit.ts; the Stadium's bowl is src/view/stadium.ts, what it stands in src/view/env/stadiumOut.ts; the Dungeon has no outside, its
 // entry is the bottom of the chasm (src/view/env/dungeon.ts).
 import * as THREE from "three";
 import type { ArenaDef } from "../sim/arena.ts";
@@ -19,6 +19,7 @@ import { roadkill } from "./env/roadkill.ts";
 import { melee } from "./env/melee.ts";
 import { dungeon } from "./env/dungeon.ts";
 import { hirise, hiriseBoards } from "./env/hirise.ts";
+import { stadiumOut, stadiumOutBoards } from "./env/stadiumOut.ts";
 
 export interface EnvCtx {
   def: ArenaDef;
@@ -42,6 +43,7 @@ const BUILD: Record<string, (c: EnvCtx) => Surround> = {
   melee,
   hirise,
   dungeon,
+  stadium: stadiumOut,
 };
 
 /** Heights above which surroundings may hang over the play space (Melee's hangar roof: wing flights top out ~18 m;
@@ -93,6 +95,7 @@ export function surroundBoards(name: string): Board[] {
     plaza: [{ p: [-60, 34, 160], yaw: 180, w: 20, h: 8, kind: "wide", lit: 0.9, frame: 0.5, legs: 2 }],
     // rooftop frames on the neighbours, facing the decks
     hirise: hiriseBoards(),
+    stadium: stadiumOutBoards(),
     // (the gate, and three on the bowl's cap between the lamp masts)
     atomic: [
       { p: [30, 3, -196], yaw: 0, w: 14, h: 5, kind: "wide", lit: 0.5, frame: 0.4, legs: 3 },

@@ -1,0 +1,470 @@
+/* PHOTO MODE (src/ui/screens/photo.ts), over the picture and out of its way: the bug at the top left, a narrow panel of
+   settings at the right, the buttons along the foot. The desktop in the 1920 x 1080 design stage; by touch (.touching)
+   big buttons instead of the hints and the panel behind one of them; phones (#fe.phone) in CSS px at the end.
+   Unlayered, as pause.css. */
+
+#fe .photo {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  color: #f2efe8;
+  font-family: "Archivo", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#fe .pause.shooting {
+  background: none;
+}
+#fe .pause.shooting > * {
+  display: none;
+}
+#fe .photo .ph-catch {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+#fe .photo .ph-catch:active {
+  cursor: grabbing;
+}
+#fe .photo .ph-over {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#fe .photo .ph-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#fe .photo.in .ph-ui {
+  animation: ph-in 0.25s ease-out both;
+}
+@keyframes ph-in {
+  from {
+    opacity: 0;
+  }
+}
+#fe .photo.bare .ph-ui,
+#fe .photo.bare .ph-dot {
+  display: none;
+}
+#fe .photo.busy .ph-ui {
+  opacity: 0.35;
+}
+
+#fe .photo .ph-bug {
+  position: absolute;
+  left: 48px;
+  top: 40px;
+  display: flex;
+  height: 50px;
+}
+#fe .photo .ph-bug b,
+#fe .photo .ph-bug span,
+#fe .photo .ph-bug em {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+#fe .photo .ph-bug b {
+  background: #ff5b14;
+  color: #0a0b0f;
+  font: 900 32px "Big Shoulders";
+}
+#fe .photo .ph-bug span {
+  background: #f2efe8;
+  color: #0a0b0f;
+  font: 900 28px "Big Shoulders";
+}
+#fe .photo .ph-bug em {
+  background: rgba(10, 11, 15, 0.9);
+  box-shadow: inset 6px 0 0 #e3122d;
+  padding-left: 22px;
+  font: 700 14px "JetBrains Mono";
+  letter-spacing: 0.1em;
+}
+
+#fe .photo .ph-panel {
+  position: absolute;
+  right: 48px;
+  top: 40px;
+  width: 400px;
+  max-height: calc(100% - 170px);
+  display: flex;
+  background: rgba(10, 11, 15, 0.86);
+  border-top: 5px solid var(--acc);
+  pointer-events: auto;
+}
+#fe .photo .ph-rows {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 4px 0 10px;
+}
+#fe .photo .ph-h {
+  padding: 12px 18px 4px;
+  color: var(--acc);
+  font: 700 12px "JetBrains Mono";
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+#fe .photo .ph-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 37px;
+  padding: 0 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#fe .photo .ph-l {
+  font: 700 15px "Archivo";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+#fe .photo .ph-v {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 23px "Big Shoulders";
+}
+#fe .photo .ph-r.sel {
+  background: #f2efe8;
+  color: #0a0b0f;
+  box-shadow: inset 7px 0 0 var(--acc);
+}
+#fe .photo .ph-r.sel .ph-l {
+  opacity: 1;
+}
+#fe .photo .ph-r.sel .ph-v::before {
+  content: "◀";
+  font-size: 11px;
+}
+#fe .photo .ph-r.sel .ph-v::after {
+  content: "▶";
+  font-size: 11px;
+}
+
+#fe .photo .ph-hints {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  width: fit-content;
+  padding: 12px 18px;
+  background: rgba(10, 11, 15, 0.8);
+}
+#fe .photo .ph-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#fe .photo .ph-hints span.pad {
+  display: inline-flex;
+  gap: 0;
+  height: 28px;
+  min-width: 28px;
+}
+#fe .photo .ph-hints i {
+  font: 700 13px "JetBrains Mono";
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+#fe .photo .ph-dot {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  border: 3px solid #f2efe8;
+  box-shadow:
+    0 0 0 1px rgba(10, 11, 15, 0.6),
+    inset 0 0 0 1px rgba(10, 11, 15, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+#fe .photo .ph-dot.on {
+  animation: ph-dot 0.9s ease-out both;
+}
+@keyframes ph-dot {
+  0% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+}
+#fe .photo .ph-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+#fe .photo .ph-flash.on {
+  animation: ph-flash 0.28s ease-out both;
+}
+#fe .photo .ph-flash.on.calm {
+  background: #0a0b0f;
+  animation: ph-calm 0.5s ease-out both;
+}
+@keyframes ph-flash {
+  0% {
+    opacity: 0.7;
+  }
+}
+@keyframes ph-calm {
+  0% {
+    opacity: 0.3;
+  }
+}
+#fe .photo .ph-status {
+  position: absolute;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  background: rgba(10, 11, 15, 0.9);
+  box-shadow: inset 0 -4px 0 var(--acc);
+  font: 700 16px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#fe .photo .ph-status:empty {
+  display: none;
+}
+
+/* the last picture */
+#fe .photo .ph-card {
+  position: absolute;
+  left: 48px;
+  top: 116px;
+  display: none;
+  width: 320px;
+  padding: 8px;
+  background: rgba(10, 11, 15, 0.92);
+}
+#fe .photo .ph-card.on {
+  display: block;
+}
+#fe .photo .ph-card.on:not(.stay) {
+  animation: ph-card 4.5s linear both;
+  pointer-events: none;
+}
+@keyframes ph-card {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+#fe .photo .ph-card img {
+  display: block;
+  width: 100%;
+}
+#fe .photo .ph-card span {
+  display: block;
+  padding: 9px 4px 3px;
+  font: 700 13px "JetBrains Mono";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ── by touch ── */
+
+#fe .photo .ph-b {
+  position: absolute;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 120px;
+  height: 64px;
+  padding: 0 20px;
+  background: rgba(10, 11, 15, 0.82);
+  border: 1px solid rgba(242, 239, 232, 0.4);
+  pointer-events: auto;
+  cursor: pointer;
+}
+#fe .photo .ph-b b {
+  font: 900 24px "Big Shoulders";
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .photo.touching .ph-b {
+  display: flex;
+}
+#fe .photo.touching .ph-hints {
+  display: none;
+}
+#fe .photo.touching .ph-bug {
+  left: 200px;
+}
+#fe .photo .ph-b.back {
+  left: 48px;
+  top: 34px;
+}
+#fe .photo .ph-b.shut {
+  right: 48px;
+  bottom: 48px;
+  width: 120px;
+  height: 120px;
+  min-width: 0;
+  padding: 0;
+  border: 6px solid #f2efe8;
+  border-radius: 50%;
+  background: var(--acc);
+}
+#fe .photo .ph-b.set {
+  right: 200px;
+  bottom: 48px;
+}
+#fe .photo .ph-b.car {
+  left: 48px;
+  bottom: 48px;
+}
+#fe .photo .ph-b.hide {
+  left: 210px;
+  bottom: 48px;
+}
+#fe .photo.touching .ph-panel {
+  display: none;
+}
+#fe .photo.touching.panel .ph-panel {
+  display: flex;
+  max-height: calc(100% - 240px);
+}
+#fe .photo.touching .ph-r {
+  height: 56px;
+}
+#fe .photo .ph-card .ph-b {
+  position: static;
+  margin-top: 8px;
+}
+
+#fe.phone .photo .ph-bug {
+  left: 96px;
+  top: 8px;
+  height: 44px;
+}
+#fe.phone .photo .ph-bug b {
+  display: none;
+}
+#fe.phone .photo .ph-bug span {
+  padding: 0 10px;
+  font-size: 18px;
+}
+#fe.phone .photo .ph-bug em {
+  max-width: 170px;
+  font-size: 9px;
+  white-space: normal;
+}
+#fe.phone .photo .ph-b {
+  min-width: 78px;
+  height: 44px;
+  padding: 0 12px;
+}
+#fe.phone .photo .ph-b b {
+  font-size: 17px;
+}
+#fe.phone .photo .ph-b.back {
+  left: 8px;
+  top: 8px;
+}
+#fe.phone .photo .ph-b.shut {
+  right: 12px;
+  bottom: 12px;
+  width: 68px;
+  height: 68px;
+  min-width: 0;
+  padding: 0;
+  border-width: 4px;
+}
+#fe.phone .photo .ph-b.set {
+  right: 92px;
+  bottom: 12px;
+}
+#fe.phone .photo .ph-b.car {
+  left: 8px;
+  bottom: 12px;
+}
+#fe.phone .photo .ph-b.hide {
+  left: 100px;
+  bottom: 12px;
+}
+#fe.phone .photo .ph-panel {
+  right: 8px;
+  top: 8px;
+  width: min(300px, 46%);
+  max-height: calc(100% - 100px);
+  border-top-width: 3px;
+}
+#fe.phone .photo.touching.panel .ph-panel {
+  max-height: calc(100% - 100px);
+}
+#fe.phone .photo .ph-rows {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#fe.phone .photo .ph-r {
+  height: 44px;
+  padding: 0 12px;
+}
+#fe.phone .photo .ph-h {
+  padding: 8px 12px 2px;
+  font-size: 9px;
+}
+#fe.phone .photo .ph-l {
+  font-size: 11px;
+}
+#fe.phone .photo .ph-v {
+  font-size: 17px;
+}
+#fe.phone .photo .ph-hints {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  gap: 4px 10px;
+  padding: 6px 8px;
+}
+#fe.phone .photo .ph-hints i {
+  font-size: 9px;
+}
+#fe.phone .photo .ph-status {
+  bottom: 92px;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+#fe.phone .photo .ph-card {
+  left: 8px;
+  top: 60px;
+  width: 170px;
+  max-height: calc(100% - 70px);
+  z-index: 1;
+}
+#fe.phone .photo .ph-card span {
+  font-size: 9px;
+}
+#fe.phone .photo .ph-card .ph-b {
+  margin-top: 4px;
+}

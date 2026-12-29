@@ -2,7 +2,17 @@
 // is a flat colour slab: roofs seen from above, precast walls, lit roof glazing, louvres, and the open decks of a
 // car park seen from outside (interior mapping: floor, soffit with tube lights, columns, parked cars).
 // Facade coordinates as everywhere: q.x along the face (m), q.y up from its foot (walls) or across it (flat faces).
-export const Surf = { Roof: 20, Skylight: 21, ParkDeck: 22, Louvre: 23, Precast: 24, Timber: 25, Brick: 26 } as const;
+export const Surf = {
+  Roof: 20,
+  Skylight: 21,
+  ParkDeck: 22,
+  Louvre: 23,
+  Precast: 24,
+  Timber: 25,
+  Brick: 26,
+  Sheet: 27,
+  SheetRoof: 28,
+} as const;
 
 /** Needs HASH_GLSL, hazeCol, cameraPosition; call as `c = surf(k, c, vFac, vW, time);`. */
 export const SURF_GLSL = /* glsl */ `
@@ -11,6 +21,57 @@ vec3 surf(int k, vec3 c, vec4 fac, vec3 W, float time) {
   vec2 q = fac.xy;
   float sd = fac.w;
   float aa = max(fwidth(q.x), fwidth(q.y)) + 1e-4;
+  #ifdef SHEET
+  if (k == 27) {
+    // profiled sheets hung upright, a whole wall in one coat (fac.w = 16 x the gutter's height + the wall's number, 4 and
+    // up: the weather side): troughs, a lap every metre, one across every third purlin, screws; what the rain brings down
+    // from the gutter, rust under some of the screws and along the foot, a few sheets that were put up later
+    float top = floor(sd / 16.0), wn = floor(mod(sd, 16.0)), bad = wn > 3.5 ? 1.0 : 0.55;
+    float px = q.x + wn * 37.0, h = W.y, down = max(top - h, 0.0);
+    vec2 sh = vec2(floor(px), floor(h / 9.0));
+    float fw = fwidth(px), fh = fwidth(h) + 1e-4;
+    float newer = step(0.978, h21(sh + 5.0));
+    c *= 1.0 + 0.13 * newer;
+    // the coat: chalked by the sun toward the top, a slow drift along the wall
+    c *= 0.93 + 0.1 * smoothstep(0.0, top, h) + 0.1 * (n2(vec2(px * 0.035, h * 0.05) + wn) - 0.5);
+    float rib = 0.5 + 0.5 * cos(6.2832 * px / 0.25);
+    c *= mix(0.86 + 0.24 * rib, 0.98, smoothstep(0.3, 0.8, fw / 0.25));
+    float lx = abs(fract(px + 0.5) - 0.5);
+    c *= 1.0 - 0.42 * clamp((0.022 - lx) / fw + 0.5, 0.0, 1.0) * min(1.0, 0.07 / fw + 0.12);
+    float ly = abs(fract(h / 9.0 + 0.5) - 0.5) * 9.0;
+    c *= 1.0 - 0.3 * clamp((0.04 - ly) / fh + 0.5, 0.0, 1.0) * min(1.0, 0.1 / fh + 0.15);
+    // runs: narrow ones on wide ones, strongest under the gutter
+    float wide = smoothstep(0.42, 0.8, n2(vec2(px * 0.55, h * 0.022 + wn)));
+    float thin = smoothstep(0.5, 0.85, n2(vec2(px * 2.6, h * 0.035 + 9.0))) * (1.0 - smoothstep(0.25, 0.7, fw));
+    float run = (0.75 * wide + 0.5 * thin) * (0.35 + 0.65 * exp(-down / 8.0)) * bad * (1.0 - 0.8 * newer);
+    c = mix(c, c * vec3(0.5, 0.49, 0.46), clamp(run, 0.0, 0.85));
+    c *= 1.0 - 0.3 * exp(-down / 0.7);
+    // screws in rows on the purlins; a sheet here and there weeps from them
+    float row = floor(h / 3.0), sy = h - row * 3.0;
+    float weep = step(0.955, h21(vec2(floor(px * 2.0), row) + 31.0)) * (1.0 - newer);
+    float len = 0.6 + 2.2 * h21(vec2(floor(px * 2.0), row) + 47.0);
+    float bx = abs(fract(px * 2.0) - 0.5) * 0.5;
+    float drop = weep * smoothstep(0.07 + fw, 0.02, bx) * smoothstep(3.0 - len, 3.0, sy) * step(sy, 2.99);
+    c = mix(c, vec3(0.2, 0.075, 0.025), drop * 0.55 * min(1.0, 0.16 / fw + 0.1));
+    // splash and rust along the foot
+    float foot = smoothstep(2.6 + 2.4 * n2(vec2(px * 0.8, 3.0)), 0.0, h - 2.6);
+    c = mix(c, mix(c * 0.55, vec3(0.17, 0.085, 0.04), 0.4 * n2(vec2(px * 1.7, h * 0.6) + 4.0)), foot * 0.6 * bad);
+    return c;
+  }
+  if (k == 28) {
+    // a roof of long sheets, q.x along the gutter, q.y down the fall: standing seams, laps, runs down to the gutter
+    float px = q.x + sd * 13.0, fw = fwidth(px) + 1e-4;
+    float newer = step(0.985, h21(vec2(floor(px), floor(sd)) + 5.0));
+    c *= (1.0 + 0.14 * newer) * (0.94 + 0.12 * n2(vec2(px * 0.03, W.z * 0.05)));
+    float lx = abs(fract(px + 0.5) - 0.5);
+    c *= 1.0 - 0.4 * clamp((0.03 - lx) / fw + 0.5, 0.0, 1.0) * min(1.0, 0.09 / fw + 0.12);
+    float wide = smoothstep(0.4, 0.8, n2(vec2(px * 0.45, q.y * 0.05 + sd)));
+    float thin = smoothstep(0.5, 0.85, n2(vec2(px * 2.1, q.y * 0.08 + 3.0))) * (1.0 - smoothstep(0.25, 0.7, fw));
+    c = mix(c, c * vec3(0.56, 0.52, 0.46), (0.6 * wide + 0.45 * thin) * (1.0 - 0.8 * newer));
+    float rust = smoothstep(0.7, 0.92, n2(vec2(px * 0.9, q.y * 0.11 + 17.0)));
+    return mix(c, vec3(0.2, 0.1, 0.05), rust * 0.32 * (1.0 - newer));
+  }
+  #endif
   if (k == 20) {
     // a flat roof: felt in 1.1 m rolls with lapped seams, gravel speckle, ponding stains, a paler walkway now and then
     vec2 s = q + sd * 17.0;

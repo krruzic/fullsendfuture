@@ -414,6 +414,11 @@ export class RoundViews {
     for (const k in this.batches) this.batches[k as Kind].ready();
   }
 
+  /** The battle jumps to another moment: no trail across it. */
+  cut(): void {
+    this.state.clear();
+  }
+
   update(dt: number, now: number): void {
     this.frame++;
     const w = this.world;

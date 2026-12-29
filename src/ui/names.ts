@@ -25,6 +25,7 @@ export const THING_NAMES: Record<string, string> = {
   meteor: "METEOR",
   bomb: "HOT POTATO",
   chain: "CHAIN REACTION",
+  ooze: "THE OOZE",
 };
 
 /** Teams, in team order. */

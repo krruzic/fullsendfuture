@@ -3,6 +3,8 @@
 export interface Run {
   item: [number, number, number];
   from: [number, number, number];
+  /** How far ahead on the line it aims (m; 24): less where the way is narrow and it has to line up sooner. */
+  ahead?: number;
 }
 
 export const RUNS: Record<string, Run[]> = {
@@ -11,5 +13,22 @@ export const RUNS: Record<string, Run[]> = {
   stadium: [
     { item: [0, 12.5, 40], from: [0, 0, -80] },
     { item: [0, 12.5, 40], from: [0, 0, 100] },
+  ],
+  // the break in the bridge, off either ramp
+  dungeon: [
+    { item: [0, 7, 0], from: [0, 0, -40], ahead: 10 },
+    { item: [0, 7, 0], from: [0, 0, 40], ahead: 10 },
+  ],
+  // the gap in the gantry, from either mezzanine
+  melee: [
+    { item: [0, 9.2, 0], from: [0, 6, -42] },
+    { item: [0, 9.2, 0], from: [0, 6, 42] },
+  ],
+  // the north-east pad, off the ring's kicker aimed at it
+  atomic: [{ item: [46.7, 9.2, 46.7], from: [17.2, 0, 103.2] }],
+  // the gap in the flyover, along either span
+  roadkill: [
+    { item: [0, 18.3, 39], from: [0, 14, 8] },
+    { item: [0, 18.3, 39], from: [0, 14, 74] },
   ],
 };

@@ -6,7 +6,8 @@
 // alpha smoke (add = 0) and anything between (fire). Modes: billboard, streak (stretched along the screen-space
 // velocity by a shutter time: sparks, tracers), plane (lies in the plane whose normal is the velocity slot: decals,
 // light pools, shock rings) and puff (a billboard nudged toward the camera so it cuts less into the ground).
-// Immediate systems are rewritten every frame (live projectiles).
+// Immediate systems are rewritten every frame (live projectiles). A `spray` system (wheels.ts) is the same program with
+// a few things more: lumps, no light of its own on top of the tint's, fading by distance and in front of a lens.
 import * as THREE from "three";
 import { ATLAS_GLSL, fxAtlas } from "./atlas.ts";
 import { rnd } from "../rand.ts";
@@ -16,6 +17,8 @@ export const enum Mode {
   Streak = 1,
   Plane = 2,
   Puff = 3,
+  /** `spray` systems only: a billboard that bounces once on its floor and lies there (`shutter`: height over width). */
+  Lump = 4,
 }
 
 export type R = number | readonly [number, number];
@@ -130,6 +133,10 @@ uniform float fogFar;
 uniform float fogDensity;
 uniform vec3 fogColor;
 uniform vec3 uAmbient;
+#ifdef SPRAY
+uniform float uFar;
+uniform vec4 uGlare;
+#endif
 attribute vec4 a0;
 attribute vec4 a1;
 attribute vec4 a2;
@@ -152,7 +159,20 @@ void main() {
   int mode = int(a6.z + 0.5);
   vec3 p = a0.xyz;
   vec3 v = a1.xyz;
-  float g = a2.z, d = a2.w;
+  float g = a2.z, d = a2.w, turned = age;
+  #ifdef SPRAY
+  if (mode == 4) {
+    float t1 = (v.y + sqrt(max(v.y * v.y + 2.0 * g * max(p.y - a6.x, 0.0), 0.0))) / g;
+    if (age < t1) { p += v * age; p.y -= 0.5 * g * age * age; }
+    else {
+      float vb = 0.3 * (g * t1 - v.y), t2 = 2.0 * vb / g, t = min(age - t1, t2);
+      p.xz += v.xz * (t1 + 0.4 * t);
+      p.y = a6.x + vb * t - 0.5 * g * t * t;
+      turned = min(age, t1 + t2);
+    }
+    p.y += a2.x * 0.2;
+  } else
+  #endif
   if (mode != 2) {
     if (d > 1e-4) {
       float e = exp(-d * age);
@@ -170,9 +190,12 @@ void main() {
   }
   float ease = 1.0 - (1.0 - k) * (1.0 - k);
   float size = mix(a2.x, a2.y, ease);
-  float rot = a5.z + a5.w * age;
+  float rot = a5.z + a5.w * turned;
   float c = cos(rot), s = sin(rot);
   vec2 q = position.xy;
+  #ifdef SPRAY
+  if (mode == 4) q.y *= a5.y;
+  #endif
   vec4 mv;
   float nearFade = 1.0;
   if (mode == 2) {
@@ -198,13 +221,31 @@ void main() {
     vGround = vec2(wy - a6.x, size * 0.35);
     if (mode == 3) mv.z += min(size * 0.2, max(0.0, -mv.z - 0.5));
     nearFade = smoothstep(0.4, 0.4 + size * 0.8, -mv.z);
+    #ifdef SPRAY
+    if (mode == 4) vGround = vec2(1e5, 1.0);
+    #endif
   }
+  #ifdef SPRAY
+  float off = -mv.z;
+  if (mode >= 3) nearFade = 1.0;
+  if (mode == 3)
+    nearFade = smoothstep(1.2, 4.0, off) * mix(0.42, 1.0, smoothstep(5.0, 13.0, off)) * (1.0 - 0.8 * smoothstep(0.4, 1.1, size / max(off, 0.1))) * (1.0 - smoothstep(uFar * 0.65, uFar, off));
+  else {
+    nearFade *= smoothstep(0.8, 2.2, off) * (1.0 - smoothstep(uFar * 0.4, uFar * 0.6, off)) * (1.0 - smoothstep(0.7, 1.0, k));
+    if (a6.w > 0.5) nearFade *= 0.25 + 1.5 * pow(0.5 + 0.5 * sin(a5.z * 40.0 + age * 23.0), 4.0);
+  }
+  if (nearFade < 0.01) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); vCol = vec4(0.0); return; }
+  #endif
   gl_Position = projectionMatrix * mv;
   vec3 colr = mix(a3.rgb, a4.rgb, k);
   float alpha = mix(a3.a, a4.a, k) * nearFade;
   if (a6.y > 0.0) alpha *= smoothstep(0.0, a6.y, k);
   float add = a6.w;
+  #ifdef SPRAY
+  if (mode == 3) colr *= 1.0 + uGlare.w * pow(max(dot(normalize(p - cameraPosition), uGlare.xyz), 0.0), 5.0);
+  #else
   colr *= mix(uAmbient, vec3(1.0), add);
+  #endif
   // no sprite may blow a view out: cap its emission, and additive glows fade out close to the camera (own-car
   // effects in a chase view, a shot passing the lens)
   colr = min(colr, vec3(2.5));
@@ -232,6 +273,9 @@ void main() {
 
 const shared = { uTime: { value: 0 }, uAmbient: { value: new THREE.Color(0.6, 0.6, 0.6) } };
 
+/** The fx clock as a uniform, for the other systems that run on it. */
+export const FX_TIME: { value: number } = shared.uTime;
+
 /** How much light the alpha-blended sprites (smoke, dust, debris) get in this arena (additive ones are emissive). */
 export function setFxAmbient(c: THREE.Color): void {
   shared.uAmbient.value.copy(c);
@@ -251,6 +295,8 @@ export interface SpriteOpts {
   immediate?: boolean;
   /** Decals: depth-offset toward the camera so they sit on the ground without z-fighting. */
   decal?: boolean;
+  /** What the wheels kick up (wheels.ts): its tints are lit already. */
+  spray?: boolean;
 }
 
 const dirV = new THREE.Vector3();
@@ -272,6 +318,8 @@ export class Sprites {
   /** When the last sprite written is gone (the fx clock): nothing is drawn after that. */
   private until = 0;
   private immediate: boolean;
+  private reach = { value: 105 };
+  private glareAt = new THREE.Vector4(0, 1, 0, 0);
 
   constructor(o: SpriteOpts) {
     this.cap = o.cap;
@@ -300,7 +348,9 @@ export class Sprites {
         fogNear: { value: 1 },
         fogFar: { value: 2000 },
         fogDensity: { value: 0 },
+        ...(o.spray ? { uFar: this.reach, uGlare: { value: this.glareAt } } : {}),
       },
+      ...(o.spray ? { defines: { SPRAY: 1 } } : {}),
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
@@ -323,6 +373,16 @@ export class Sprites {
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = o.order;
+  }
+
+  /** `spray`: how far off it is drawn (m). */
+  set far(m: number) {
+    this.reach.value = m;
+  }
+  /** `spray`: puffs between the eye and the light toward `dir` shine through by `k`. */
+  glare(dir: THREE.Vector3 | null, k: number): void {
+    if (dir) this.glareAt.set(dir.x, dir.y, dir.z, k);
+    else this.glareAt.w = 0;
   }
 
   /** Immediate systems: start this frame's list. */

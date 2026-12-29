@@ -46,6 +46,7 @@ for (const L of LINES) {
     for (const v of L.v)
       for (const [side, deg, steers] of OFF) {
         const w = new World({ arena: def, players: [{ team: 0, car }], seed: 1, tuning: defaultTuning() });
+        for (const p of w.powers) p.readyAt = 0;
         const b = w.cars[0].body;
         const yaw = L.yaw + deg;
         const s = Math.sin(yaw * RAD),

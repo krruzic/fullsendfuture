@@ -271,13 +271,13 @@
       "id": "pickupReturn",
       "group": "weapons",
       "type": "float",
-      "default": 3,
+      "default": 0,
       "min": 0,
       "max": 30,
       "step": 1,
       "unit": "s",
       "label": "PICKUP RETURN",
-      "desc": "Seconds before a used-up or dropped weapon is back on its spot. Atomic's sonic never takes less than 25.",
+      "desc": "Extra wait once nobody holds a weapon. Rockets and plasma take at least 3, or 12 on open decks; Atomic's sonic 25.",
       "tuning": "rules.pickupReturn",
       "needs": { "rule": "mode", "not": "gungame", "why": "Off in Gun Game" }
     },
@@ -298,10 +298,10 @@
       "options": [
         { "value": "normal", "label": "NORMAL" },
         { "value": "off", "label": "OFF" },
-        { "value": "frenzy", "label": "FRENZY", "desc": "Back after 2 s instead of 12." }
+        { "value": "frenzy", "label": "FRENZY", "desc": "Every one is back after 2 s." }
       ],
       "label": "POWER-UPS",
-      "desc": "The repair, the shield and invisibility. Each turns up on a new spot once it's used."
+      "desc": "One repair, one shield, one invisibility, always somewhere new. Repairs return in 5-15 s, the others in 90-150."
     },
     {
       "id": "damage",

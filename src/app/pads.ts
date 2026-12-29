@@ -325,6 +325,11 @@ export class SwitchPads extends ProCon2 {
     await super.open(d);
   }
 
+  /** The device behind `pads[i]`: its rumble (src/app/rumbleOut.ts). */
+  deviceAt(i: number): HIDDeviceLike | null {
+    return this.mine[i] ?? null;
+  }
+
   /** A Switch 2 pad was opened but sends nothing: it hasn't been woken over USB. */
   get asleep(): boolean {
     return this.mine.some((d, i) => d.opened && !this.pads[i].connected && !this.pads[i].s1);
@@ -369,6 +374,17 @@ export class GcPads extends GcAdapter {
     private clock: () => number,
   ) {
     super();
+  }
+
+  /** The adapter itself, for its rumble (Kindling keeps it to itself). */
+  get adapter(): HIDDeviceLike | null {
+    return (this as unknown as { device: HIDDeviceLike | null }).device;
+  }
+
+  /** Whether the pad in a port can rumble: a wired one, with the adapter's second plug in for the power. */
+  motorAt(port: number): boolean {
+    const s = this.decoder.lastStatus[port] ?? 0;
+    return !!(s & 0x04) && !(s & 0x20);
   }
 
   override read(gamepads: readonly (GamepadLike | null)[]): ExternalPad[] {

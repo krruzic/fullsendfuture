@@ -20,7 +20,11 @@ export interface Range {
   haze: number;
 }
 
-export function ranges(list: Range[], a: Air, look: { light: V3 }): THREE.Mesh {
+export function ranges(
+  list: Range[],
+  a: Air,
+  look: { light: V3; /** Crisper, with scrub finer than the strip has. */ sharp?: boolean },
+): THREE.Mesh {
   const geos = list.map((R) => {
     const seg = 48,
       // (whole pairs of mirrored strips round the ring: no seam)
@@ -52,6 +56,7 @@ export function ranges(list: Range[], a: Air, look: { light: V3 }): THREE.Mesh {
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
+      defines: look.sharp ? { SHARP: "" } : {},
       uniforms: {
         ...airUniforms(a),
         ...DAY_U,
@@ -76,6 +81,14 @@ export function ranges(list: Range[], a: Air, look: { light: V3 }): THREE.Mesh {
           vec4 t = texture2D(map, vUv3.xy);
           // (the ridgeline a pixel sharp whatever the mip)
           if (on < 0.5 || t.a < 0.5) discard;
+          #ifdef SHARP
+          t.rgb = max(t.rgb + (t.rgb - texture2D(map, vUv3.xy, 2.2).rgb) * 0.6, t.rgb * 0.35);
+          vec2 sc = vec2(atan(vW.z, vW.x) * 900.0, vW.y);
+          vec2 si = floor(sc / vec2(2.6, 1.7)), sf = fract(sc / vec2(2.6, 1.7)) - 0.5;
+          float sr = fract(sin(dot(si, vec2(12.9898, 78.233))) * 43758.5453);
+          // (bushes, more of them in the darker folds)
+          t.rgb *= 1.0 - 0.45 * step(0.62 + 0.9 * dot(t.rgb, vec3(0.333)), sr) * smoothstep(0.5, 0.2, length(sf + (sr - 0.8) * 0.8));
+          #endif
           vec2 q = normalize(vW.xz);
           float side = 0.5 - 0.5 * dot(q, normalize(dyDir.xz + vec2(1e-4)));
           // the forms' own light and dark, read off the strip, turned up where the sun rakes across them

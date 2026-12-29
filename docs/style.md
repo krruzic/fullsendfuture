@@ -27,8 +27,12 @@ green/yellow chevrons, metal structures with glowing panels), the LCD HUD and th
   variation (brightness, dirt blotches, roughness) from `src/view/noise.ts`; stochastic layers (asphalt, concrete,
   snow, stone: `bomb` in data/textures.json) blend a rotated second sample by noise; grime darkens wall feet and
   streaks down from wall tops; outer edges wear; trims break up big faces (`cap`: a band along wall tops; `edge`:
-  a strip along the outer edges of decks / tops; `base`: a band at wall feet); floor decals (oil, tyre marks,
-  cracks, drains, manholes, grime; `src/view/decals.ts`) are multiplied in, so they sit in the baked light.
+  a strip along the outer edges of decks / tops; `base`: a band at wall feet); floor decals (oil, tyre marks, damp,
+  scorches, manholes, drains; `src/view/floorDecals.ts`) are multiplied in, so they sit in the baked light.
+- **What lies on a floor says what it is**: no soft dark blob. Oil has a wet middle, a film of colours and the line it
+  dried back from; damp is darker with an edge; a scorch has rays; a cover is square to the place and made of iron.
+- **Painted lines are sharp where they are whole** (`src/view/paint.ts`: measured in metres, not drawn in a picture) and
+  worn by pattern: chips, thin patches where tyres run, cracks. Never noise by the pixel, never blur.
 - **Palette per arena from its ROM still**; neon and signage are accents: the Stadium keeps one sponsor band over its
   walls (dim, printed), the city arenas a few rooftop frames / highway boards, the rest a handful of wall panels.
 

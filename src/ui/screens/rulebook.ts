@@ -1,4 +1,4 @@
-// The rulebook (battle setup -> RULEBOOK, WEAPONS): every rule, grouped (PRESETS, MATCH, WEAPONS, CARS,
+// The rulebook (battle setup -> RULEBOOK): every rule, grouped (PRESETS, MATCH, WEAPONS, CARS,
 // PHYSICS, CHAOS) down the left, the group's rows as a big card in the middle, what the selected one does on the
 // right, readable from the sofa. LB / RB (or the group list) changes group, up / down picks a row, left / right
 // changes it, A toggles / puts a preset on air, B goes back to the venue. Rules that don't matter with the current
@@ -28,7 +28,7 @@ export function rulesSummary(book: Book): string {
   if (book.problems().length) return "! CLASH";
   if (p) return p.name;
   const on = book.summary();
-  return on.length === 1 && on[0].length <= 20 ? on[0] : `CUSTOM · ${on.length}`;
+  return on.length === 1 && on[0].length <= 24 ? on[0] : `CUSTOM · ${on.length}`;
 }
 
 export class Rulebook {
@@ -92,13 +92,13 @@ export class Rulebook {
     return ["PRESETS", ...GROUPS.filter((g) => this.book.entries.some((e) => e.group === g))];
   }
 
-  show(on: boolean, tab: Tab = "PRESETS"): void {
+  show(on: boolean): void {
     this.open = on;
     this.el.classList.toggle("on", on);
     this.query = this.find.value = "";
     if (!on) this.find.blur();
     if (on) {
-      this.tab = this.tabs().includes(tab) ? tab : "PRESETS";
+      this.tab = "PRESETS";
       this.build();
       this.fe.ticker.set("RULEBOOK", [
         "Greyed out: another rule has the last word",

@@ -7,6 +7,7 @@
 //             on the building fronts, the lenses of the street lamps
 import { RAW } from "./caps.ts";
 import * as THREE from "three";
+import { Paint, paintMesh } from "./paint.ts";
 import { dressing } from "./assets.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import { cones, HASH_GLSL } from "./env/kit.ts";
@@ -17,24 +18,7 @@ import { WALL_BUILDINGS, wallAt, wallLamps } from "../sim/arenas/downtownWall.ts
 import type { Arena } from "../sim/arena.ts";
 
 const CELLS = 4;
-const GLYPHS = [
-  "solid",
-  "zebra",
-  "arrow",
-  "hatch",
-  "STOP",
-  "SLOW",
-  "P",
-  "H",
-  "ring",
-  "ONLY",
-  "BUS",
-  "KEEP",
-  "CLEAR",
-  "X",
-  "kerb",
-];
-const cellOf = (g: string) => GLYPHS.indexOf(g);
+const GLYPHS = ["arrow", "STOP", "SLOW", "P", "H", "ONLY", "BUS", "KEEP", "CLEAR", "X"];
 
 function drawAtlas(cv: HTMLCanvasElement, font: string): void {
   const S = 256;
@@ -53,19 +37,7 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     g.rect(ox + 2, oy + 2, S - 4, S - 4);
     g.clip();
     g.translate(ox + S / 2, oy + S / 2);
-    if (name === "solid") g.fillRect(-124, -124, 248, 248);
-    else if (name === "zebra") {
-      for (let q = -3; q <= 3; q++) g.fillRect(q * 36 - 10, -124, 20, 248);
-    } else if (name === "hatch") {
-      for (let q = -8; q <= 8; q++) {
-        g.beginPath();
-        g.moveTo(q * 68 - 256, 128);
-        g.lineTo(q * 68 + 34 - 256, 128);
-        g.lineTo(q * 68 + 34, -128);
-        g.lineTo(q * 68, -128);
-        g.fill();
-      }
-    } else if (name === "arrow") {
+    if (name === "arrow") {
       g.beginPath();
       g.moveTo(0, -112);
       g.lineTo(62, -22);
@@ -76,19 +48,6 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
       g.lineTo(-62, -22);
       g.closePath();
       g.fill();
-    } else if (name === "kerb") {
-      // a band of long stones: the border where the square's setts meet the asphalt
-      g.lineWidth = 5;
-      g.setLineDash([22, 1.5]);
-      g.beginPath();
-      g.arc(0, 0, 120, 0, Math.PI * 2);
-      g.stroke();
-      g.setLineDash([]);
-    } else if (name === "ring") {
-      g.lineWidth = 9;
-      g.beginPath();
-      g.arc(0, 0, 118, 0, Math.PI * 2);
-      g.stroke();
     } else {
       // words fill the cell: tall road lettering, read from a low eye
       g.font = `900 100px ${font}`;
@@ -98,40 +57,6 @@ function drawAtlas(cv: HTMLCanvasElement, font: string): void {
     }
     g.restore();
   });
-}
-
-class Quads {
-  pos: number[] = [];
-  uv: number[] = [];
-  col: number[] = [];
-  add(c: number[], r: number[], u: number[], glyph: string, col: THREE.Color, k = 1, wear = 1): void {
-    const i = cellOf(glyph);
-    const m = 0.01;
-    const u0 = (i % CELLS) / CELLS + m,
-      v0 = Math.floor(i / CELLS) / CELLS + m,
-      d = 1 / CELLS - 2 * m;
-    for (const [s, t] of [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 0],
-      [1, 1],
-      [0, 1],
-    ]) {
-      const fs = s * 2 - 1,
-        ft = t * 2 - 1;
-      this.pos.push(c[0] + r[0] * fs + u[0] * ft, c[1] + r[1] * fs + u[1] * ft, c[2] + r[2] * fs + u[2] * ft);
-      this.uv.push(u0 + d * s, 1 - (v0 + d * (1 - t)));
-      this.col.push(col.r * k, col.g * k, col.b * k, wear);
-    }
-  }
-  geometry(): THREE.BufferGeometry {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 4));
-    return geo;
-  }
 }
 
 const lin = (hex: string) => new THREE.Color(hex).convertSRGBToLinear();
@@ -176,7 +101,7 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
 
   const white = lin("#f4f4ea"),
     yellow = lin("#f0cc58");
-  const paint = new Quads();
+  const paint = new Paint(GLYPHS, CELLS, 0.01);
   const K = 1 / BASE;
   const floorAt = (x: number, y: number, z: number) => {
     const h = world.raycast({ x, y: y + 1.2, z }, { x: 0, y: -1, z: 0 }, 1.6);
@@ -193,7 +118,6 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     yaw: number,
     glyph: string,
     col: THREE.Color,
-    hollow = false,
   ) => {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
@@ -206,10 +130,34 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
       [-1, 1],
       [0, 0],
     ])
-      if (hollow && !a && !b) continue;
-      else if (!floorAt(x + r[0] * a * 0.96 + u[0] * b * 0.96, y, z + r[2] * a * 0.96 + u[2] * b * 0.96)) return false;
-    paint.add([x, y + 0.02, z], r, u, glyph, col, K);
+      if (!floorAt(x + r[0] * a * 0.96 + u[0] * b * 0.96, y, z + r[2] * a * 0.96 + u[2] * b * 0.96)) return false;
+    // (a crossing: seven bars to the piece)
+    if (glyph === "zebra")
+      for (let q = -3; q <= 3; q++) {
+        const o = (q * 36) / 124;
+        paint.add([x + r[0] * o, y + 0.02, z + r[2] * o], [r[0] * 0.081, 0, r[2] * 0.081], u, "solid", col, K);
+      }
+    else paint.add([x, y + 0.02, z], r, u, glyph, col, K);
     return true;
+  };
+  /** A ring of n straight pieces, w wide; `fill` under 1: stones with gaps between them. */
+  const ring = (x: number, y: number, z: number, R: number, w: number, n: number, col: THREE.Color, fill = 1) => {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI * 2,
+        s = Math.sin(a),
+        c = Math.cos(a),
+        half = R * Math.tan(Math.PI / n) * fill;
+      if (!floorAt(x + s * R, y, z + c * R)) continue;
+      const glyph = fill < 1 ? "solid" : "open";
+      paint.add(
+        [x + s * R, y + 0.02, z + c * R],
+        [(s * w) / 2, 0, (c * w) / 2],
+        [c * half, 0, -s * half],
+        glyph,
+        col,
+        K,
+      );
+    }
   };
   /** A line from a to b (w wide) cut into pieces of at most 4 m, each dropped where there is no floor. */
   const line = (x0: number, z0: number, x1: number, z1: number, y: number, w: number, col: THREE.Color) => {
@@ -218,7 +166,7 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     const yaw = Math.atan2(x1 - x0, z1 - z0);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
-      mark(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t, w, L / n, yaw, "solid", col);
+      mark(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t, w, L / n, yaw, n > 1 ? "open" : "solid", col);
     }
   };
   const dashes = (x0: number, z0: number, x1: number, z1: number, y: number, col: THREE.Color, len = 3, gap = 6) => {
@@ -281,7 +229,7 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
         [x, y0 + dy * (i + 0.5) + 0.03, z0 + dz * (i + 0.5)],
         [-w / 2, 0, 0],
         [0, dy / 2, dz / 2],
-        "solid",
+        "open",
         col,
         K,
       );
@@ -314,8 +262,8 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   mark(0, 8, -90, 1.8, 6, 0, "arrow", yellow);
   mark(0, 8, -83.2, 11.5, 1.6, 0, "hatch", yellow);
   // Union Square: a double ring round the statue, a keep-clear box where the middle street comes up
-  mark(0, 8, 6, 43.4, 43.4, 0, "kerb", lin("#c8c4bc"), true);
-  mark(0, 8, 6, 15, 15, 0, "kerb", lin("#c8c4bc"), true);
+  ring(0, 8, 6, 20.3, 0.85, 32, lin("#c8c4bc"), 0.94);
+  ring(0, 8, 6, 7.03, 0.3, 32, lin("#c8c4bc"), 0.94);
   mark(0, 8, -31.5, 4.4, 2.8, 0, "KEEP", white);
   mark(0, 8, -27.5, 4.4, 2.8, 0, "CLEAR", white);
   mark(0, 8, 29, 4.4, 2.8, Math.PI, "KEEP", white);
@@ -329,10 +277,10 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
     line(sx * 44.4, -128, sx * 44.4, -42, 8, 0.2, yellow);
     line(sx * 44.4, -32, sx * 44.4, 58, 16, 0.2, yellow);
   }
-  mark(57, 8, -96, 17, 17, 0, "ring", white, true);
-  mark(57, 8, -96, 15.6, 15.6, 0, "ring", white, true);
+  ring(57, 8, -96, 7.84, 0.3, 48, white);
+  ring(57, 8, -96, 7.2, 0.3, 48, white);
   mark(57, 8, -96, 5.5, 8, 0, "H", white);
-  mark(-57, 8, -96, 17, 17, 0, "ring", yellow);
+  ring(-57, 8, -96, 7.84, 0.45, 48, yellow);
   mark(-57, 8, -96, 9, 9, 0, "X", yellow);
 
   // the signs painted on the street wall's gables, in the same worn paint
@@ -373,62 +321,16 @@ export function makeDowntownDress(arena: Arena, fog: THREE.Color, fogDensity: nu
   drawSigns("sans-serif");
   const signAtlas = new THREE.CanvasTexture(scv);
   signAtlas.anisotropy = 8;
-  const signPaint = new Quads();
+  const signPaint = new Paint(["0", "1", "2", "3"], 2, 0);
   signs.forEach((q, i) => {
     const w = q.b - q.a - 4,
       h = w * 0.75;
     const [x, z] = wallAt(q.side, (q.a + q.b) / 2, 0.02);
     const s = q.side === "w" ? -1 : 1;
-    signPaint.add([x, q.n * 4 - 1 - h / 2, z], [0, 0, (s * w) / 2], [0, h / 2, 0], "solid", white, K * 0.8);
-    // (its own cell of the signs' sheet)
-    const uv = [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 0],
-      [1, 1],
-      [0, 1],
-    ];
-    uv.forEach(([a, b], k) => {
-      const at = signPaint.uv.length - 12 + k * 2;
-      signPaint.uv[at] = ((i % 2) + a) / 2;
-      signPaint.uv[at + 1] = 1 - (Math.floor(i / 2) + 1 - b) / 2;
-    });
+    signPaint.add([x, q.n * 4 - 1 - h / 2, z], [0, 0, (s * w) / 2], [0, h / 2, 0], String(i), white, K * 0.8, 0.8);
   });
 
-  const painted = (tex: THREE.Texture) =>
-    new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, fogDensity: { value: fogDensity } },
-      vertexShader: `attribute vec4 color; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW; void main(){ vUv = uv; vC = color;
-      vW = position.xz; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `${RAW}uniform sampler2D map; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vD; varying vec2 vW;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main(){ float a = texture2D(map, vUv).a;
-        // worn: tyres have scrubbed patches off, flakes and cracks eat the rest
-        float big = vn(vW * 0.35) * 0.6 + vn(vW * 1.3) * 0.4;
-        float wear = 1.0 - vC.a * (0.12 + 0.5 * smoothstep(0.5, 0.8, big) + 0.3 * step(0.72, h(floor(vW * 28.0))) * vn(vW * 5.0));
-        a *= clamp(wear, 0.0, 1.0) * exp(-fogDensity * vD);
-        gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }`,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.DstColorFactor,
-      blendDst: THREE.ZeroFactor,
-      blendEquation: THREE.AddEquation,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    });
-  const signMesh = new THREE.Mesh(signPaint.geometry(), painted(signAtlas));
-  signMesh.renderOrder = 2;
-  signMesh.matrixAutoUpdate = false;
-  root.add(signMesh);
-  const paintMesh = new THREE.Mesh(paint.geometry(), painted(atlas));
-  paintMesh.renderOrder = 2;
-  paintMesh.matrixAutoUpdate = false;
-  root.add(paintMesh);
+  root.add(paintMesh(signPaint, signAtlas, fogDensity), paintMesh(paint, atlas, fogDensity));
 
   // ── fittings: boxes in dark steel, lenses that glow (over 1: they bloom) ──
   const pos: number[] = [],

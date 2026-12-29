@@ -498,3 +498,78 @@ function gapDress(len: number, kind: Gap[2]): Prim[] {
   }
   return named("rail gap", out);
 }
+
+/** Where the overpasses' cover plates sit: over the parapets' joints, at a rhythm nobody kept to (x along the viaduct, z
+ * along the flyover; the stains under them: src/view/roadkillWalls.ts). */
+export const PLATES = {
+  viaductN: [-88, -61.5, -52, -24, -7.5, 14, 33.5, 64, 81],
+  viaductS: [-79, -57, -21, -2, 8.5, 38, 49.5, 84],
+  flyoverE: [-103, -76, -62, -28, -12, 12.5, 24, 53, 80],
+  flyoverW: [-99, -71, -33, -19, 9, 21.5, 77, 88, 101],
+};
+/** Drain pipes down the structure: foot (x, z), the way they face, from and to (a stub that ends high has lost the rest). */
+export const PIPES: { x: number; z: number; out: P2; y0: number; y1: number }[] = [
+  { x: -71, z: 1.3, out: [0, 1], y0: 0.5, y1: 4.5 },
+  { x: 26, z: -1.3, out: [0, -1], y0: 2.7, y1: 4.5 },
+  { x: 71, z: 1.3, out: [0, 1], y0: 0.5, y1: 4.5 },
+  { x: -9.5, z: -68.85, out: [0, 1], y0: 0.5, y1: 8.8 },
+  { x: 9.5, z: -27.15, out: [0, -1], y0: 3.4, y1: 8.8 },
+  { x: -92.5, z: 20.4, out: [1, 0], y0: 0.2, y1: 5.2 },
+  { x: 92.5, z: -26.6, out: [-1, 0], y0: 1.9, y1: 4.0 },
+  { x: 92.5, z: 17.6, out: [-1, 0], y0: 0.2, y1: 6.0 },
+  { x: 19.2, z: 109, out: [0, -1], y0: 0.2, y1: 11.2 },
+  { x: -27.6, z: 109, out: [0, -1], y0: 3.2, y1: 8.6 },
+  { x: -15.6, z: -109, out: [0, 1], y0: 0.2, y1: 12.2 },
+  { x: 31, z: -109, out: [0, 1], y0: 0.2, y1: 7.2 },
+];
+
+/** What is fixed to the overpasses (drawn only, 20 cm proud at most): bearing plates, drain pipes, conduit to the lamps,
+ * cover plates over the joints, bird spikes on one portal (the other has the birds). */
+export function structureDetail(): Prim[] {
+  const out: Prim[] = [];
+  const bit = (p: P3, s: P3, tilt?: P2): void => {
+    out.push({ t: "box", p, s, ...(tilt ? { tilt } : {}), mat: Mat.Rail, deco: true });
+  };
+  for (const z of [-70, -26])
+    for (const x of [-5, 5]) {
+      bit([x, 10.62, z], [1.7, 0.16, 2.1]);
+      bit([x, 10.78, z], [1.4, 0.16, 1.5]);
+    }
+  for (const q of PIPES) {
+    const [nx, nz] = q.out;
+    const at = (o: number, y: number): P3 => [q.x + nx * o, y, q.z + nz * o];
+    out.push({ t: "cyl", p: at(0.13, q.y0), r: 0.085, h: q.y1 - q.y0, seg: 8, mat: Mat.Rail, deco: true });
+    for (let y = q.y1 - 0.3; y > q.y0 + 0.1; y -= 1.9) bit(at(0.1, y), nx ? [0.2, 0.09, 0.3] : [0.3, 0.09, 0.2]);
+    bit(at(0.13, q.y1), [0.3, 0.24, 0.3]);
+  }
+  // the lamps on the viaduct's ramps: a box behind each bracket, conduit up from the ground, on along the wall from two
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x = sx * 92.44;
+      bit([sx * 92.25, 5.4, sz * 14], [0.5, 0.8, 0.36]);
+      bit([x, 2.65, sz * 14.1], [0.07, 5.1, 0.07]);
+      if (sx === sz) {
+        bit([x, 4.1, sz * 18.6], [0.06, 0.06, 9]);
+        bit([sx * 92.4, 4.1, sz * 23.1], [0.2, 0.46, 0.34]);
+      }
+    }
+  // and on the flyover's
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const z = sz * 108.94;
+      bit([sx * 13.1, 3.9, z], [0.07, 7.4, 0.07]);
+      const y = sx > 0 ? 5.3 : 6.4,
+        l = sx * sz > 0 ? 10 : 5;
+      bit([sx * (13.1 + l / 2), y, z], [l, 0.06, 0.06]);
+      bit([sx * (13.1 + l), y, sz * 108.9], [0.4, 0.5, 0.2]);
+    }
+  for (const x of PLATES.viaductN) bit([x, 7.72, 9.15], [0.55, 0.56, 0.05]);
+  for (const x of PLATES.viaductS) bit([x, 7.72, -9.15], [0.55, 0.56, 0.05]);
+  for (const z of PLATES.flyoverE) bit([8.15, 13.72, z], [0.05, 0.56, 0.55]);
+  for (const z of PLATES.flyoverW) bit([-8.15, 13.72, z], [0.05, 0.56, 0.55]);
+  for (const s of [-1, 1]) {
+    bit([0, 10.61, -26 + s * 0.8], [7.6, 0.03, 0.1]);
+    for (let k = 0; k <= 20; k++) bit([-3.7 + k * 0.37, 10.72, -26 + s * 0.8], [0.02, 0.24, 0.02], [s * 24, 0]);
+  }
+  return named("structure detail", out);
+}

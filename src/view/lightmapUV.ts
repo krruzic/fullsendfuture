@@ -164,19 +164,25 @@ interface Chart {
 }
 
 /** Charts and their packing for an arena of half-extent `half` (m), atlas `size` texels square. */
-/** Arenas whose thin pieces (lattices, scaffold tubes) get a whole texel: see `thin` below. */
-export const THIN_CHARTS = new Set(["roadkill"]);
+/** Arenas whose thin pieces (lattices, scaffold tubes, stencilled digits, icicles) get whole texels, and how many: see
+ * `thin` below. */
+export const THIN_CHARTS = new Map([
+  ["roadkill", 1],
+  ["tundra", 3],
+  ["atomic", 3],
+]);
 
 /**
- * `thin`: a chart narrower than a texel is stretched to span one whole texel on that axis, so a texel centre lies
+ * `thin` (0: none): a chart narrower than that many texels is stretched to span them on that axis, so a texel centre lies
  * inside it and the bake reaches it (a 0.1 m bar covered half a texel beside the centre, was never baked and drew
- * black). Opt-in per arena (THIN_CHARTS): the packing is the same, only those charts' uvs move.
+ * black). Three where the arena has a day: its sky and bounce are baked at half the size, and only three texels are sure
+ * to have the middle of one of those among them. Opt-in per arena (THIN_CHARTS): the packing is the same, only those charts' uvs move.
  */
 export function layoutLightmap(
   tris: LmTri[],
   half: number,
   size = 2048,
-  thin = false,
+  thin = 0,
   /** The density and packing order an earlier run on the same triangles found (data/lightmaps.json, written by the
    * bake): one packing instead of the search's eighty-odd, the same uvs. */
   known?: { density: number; mode: number },
@@ -381,8 +387,8 @@ export function layoutLightmap(
       }
       const eu = c.max[0] - c.min[0],
         ev = c.max[1] - c.min[1];
-      const du = thin && eu > 1e-4 && eu * d < 1 ? 1 / eu : d,
-        dv = thin && ev > 1e-4 && ev * d < 1 ? 1 / ev : d;
+      const du = thin && eu > 1e-4 && eu * d < thin ? thin / eu : d,
+        dv = thin && ev > 1e-4 && ev * d < thin ? thin / ev : d;
       [t.a, t.b, t.c].forEach((p, k) => {
         uv[i * 6 + k * 2] = (c.x + PAD + (dot(p, c.u) - c.min[0]) * du) / size;
         uv[i * 6 + k * 2 + 1] = (c.y + PAD + (dot(p, c.v) - c.min[1]) * dv) / size;

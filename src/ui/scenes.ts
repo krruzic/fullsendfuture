@@ -1,15 +1,15 @@
 // The broadcast round the battle, each scene one full-screen picture whatever the split: the opening (a flight over the
 // arena with its name, before the first tick), the instant replay of the deciding kill and the winner's moment. Any
 // button skips one.
-// Time. The replay and the winner live inside the seven seconds the battle always ran on after its win (AFTER_WIN):
-// the World is stepped on under them as ever, so the results come on the same tick, online too; offline a skip goes to
-// the results early. The opening holds an offline battle before its first tick; online it is src/app/introGate.ts. A
+// Time. The replay and the winner live in the time the battle runs on after its win: 9 s after a kill (AFTER_KILL; online
+// the host puts it in the battle's spec, so the results come on the same tick everywhere), else the old seven (AFTER_WIN).
+// The World is stepped on under them as ever; offline a skip goes to the results early. The opening holds an offline battle before its first tick; online it is src/app/introGate.ts. A
 // rematch has none, the arena just played a short one. Tools that drive the page (navigator.webdriver) get no scenes unless the address says
 // `?scenes`; `?scenes=0` turns them off.
 import * as THREE from "three";
 import type { FrontEnd } from "./frontend.ts";
 import type { Nav } from "./screen.ts";
-import { AFTER_WIN, type Scene } from "../app/game.ts";
+import { AFTER_KILL, AFTER_WIN, type Scene } from "../app/game.ts";
 import type { Action } from "../app/controls.ts";
 import type { Stage } from "../app/announcer/announcer.ts";
 import { carDef } from "../sim/cars.ts";
@@ -18,16 +18,18 @@ import { ChaseCam } from "../view/camera.ts";
 import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../view/day/plan.ts";
 import { Party } from "../view/fx/party.ts";
 import {
+  Aftermath,
   hero,
   heroReach,
   heroStart,
-  HOLD,
-  LEAD,
   opening,
   rateAt,
   replayCam,
+  spanOf,
+  TAILS,
   type Look,
   type ReplayCam,
+  type Span,
 } from "../view/sceneCams.ts";
 import { dress, Tape, type Final } from "../view/tape.ts";
 import { PCOL } from "./broadcast.ts";
@@ -36,17 +38,18 @@ import { THING_NAMES } from "./names.ts";
 import { ARENA_IDS, ARENA_INFO, goalText, INTRO_MODES, TEAMS } from "./setup.ts";
 import { uiSound } from "./sfx.ts";
 
-/** Seconds after the win: the replay's wipe, its first picture, the winner's; the winner's without a replay. */
+/** Seconds after the win: the replay's wipe, its first picture (the battle's own slow blast, src/app/hitfx.ts, is over by
+ * then); the winner's without a replay. */
 const WIPE = 0.55,
   REPLAY = 0.9,
-  HERO = 4.75,
   HERO_ALONE = 1.7;
-/** The winner's moment, where nobody waits for a tick (offline, with no replay before it). */
-const HERO_SECS = 2.8;
+/** The winner's moment, where nobody waits for a tick (offline): after a replay, and without one. */
+const HERO_SECS = 2.4,
+  HERO_LONG = 2.8;
 /** The transition slab covers the screen this long after it sets off. */
 const COVER = 0.21;
-/** How much later the winner is called when there is a replay: over its last picture. */
-const CALL = 2.3;
+/** He calls the winner this long after the win by himself (data/announcer-events.json `win`); with a replay, on its hit. */
+const CALL = 1.5;
 /** An opening this long (s) has the announcer's welcome in it. */
 const WELCOME = 3;
 
@@ -75,6 +78,7 @@ export class Scenes {
   private planned = false;
   private wiped = false;
   private shot: ReplayCam | null = null;
+  private span: Span | null = null;
 
   private el = h("div", "bc");
   private air = h("div", "bcair", h("b", "", "FSF"), h("i", "", "LIVE"));
@@ -93,6 +97,11 @@ export class Scenes {
   }
 
   // ── what is coming ──
+
+  /** The time a battle won by a kill wants after it, in ticks (0: the usual). */
+  get after(): number {
+    return this.wanted ? AFTER_KILL * 60 : 0;
+  }
 
   /** The opening for the next battle in this arena, in ticks (the host's or our own choice). */
   opening(arena: string): number {
@@ -126,7 +135,8 @@ export class Scenes {
     this.tapped = false;
     this.planned = this.wiped = false;
     this.heroAt = Infinity;
-    this.shot = null;
+    this.shot = this.span = null;
+    if (!this.fe.online.active) g.after = this.after;
     this.last = this.fe.playing;
     this.phase = "battle";
     g.scene = null;
@@ -161,22 +171,26 @@ export class Scenes {
     }
     const tape = g.tape;
     if (!tape) return false;
-    if (g.announcer) g.announcer.later ??= () => (tape.final && this.room() > HERO + 1.5 ? CALL : 0);
+    if (g.announcer)
+      g.announcer.later ??= () => {
+        const s = this.spanFor(tape);
+        return s ? Math.max(0, REPLAY + s.hit - CALL) : 0;
+      };
     if (tape.overAt === null) return false;
     const w = g.world;
-    const t = (w.time - tape.overAt) * (w.dt / w.simDt);
+    const t = g.won ? (w.tick - g.won.tick) * w.dt : 0;
     if (!this.planned) this.plan(tape);
     if (this.phase === "battle") {
       if (t > 0.6 && press(SKIP_EARLY, false) && this.heroAt < Infinity) this.toHero(t);
-      else if (this.shot || this.replaying) {
+      else if (this.span) {
         if (!this.wiped && t >= WIPE) this.sweepOver();
-        if (t >= REPLAY) this.replay(tape, tape.final!);
+        if (t >= REPLAY) this.replay(tape, tape.final!, this.span, t);
       } else this.heroDue(t);
     } else if (this.phase === "replay") {
       if (t > REPLAY + 0.4 && press(SKIP)) this.toHero(t);
       else this.heroDue(t);
     } else if (this.phase === "hero" && !g.net) {
-      if ((t > this.heroAt + 0.4 && press(SKIP)) || t > this.heroAt + HERO_SECS) {
+      if ((t > this.heroAt + 0.4 && press(SKIP)) || t > this.heroAt + (this.span ? HERO_SECS : HERO_LONG)) {
         this.phase = "done";
         g.finish();
       }
@@ -184,22 +198,34 @@ export class Scenes {
     return true;
   }
 
-  /** Real seconds from the win to the results (GAME SPEED runs that clock too). */
+  /** Real seconds from the win to the results (GAME SPEED runs the usual ones too). */
   private room(): number {
-    const w = this.fe.game.world;
-    return AFTER_WIN * (w.dt / w.simDt);
+    const g = this.fe.game,
+      w = g.world;
+    return g.won?.ticks ? g.won.ticks * w.dt : AFTER_WIN * (w.dt / w.simDt);
   }
 
-  private replaying = false;
+  /** What the replay of the deciding kill shows, if there is one and time for it. */
+  private spanFor(tape: Tape): Span | null {
+    const g = this.fe.game,
+      F = tape.final;
+    if (!F || F.time - tape.from <= 0.8) return null;
+    // (asked by the announcer in the very tick, before the battle has said how long it runs on)
+    const room = g.won ? this.room() : g.after ? g.after * g.world.dt : this.room();
+    for (const tail of TAILS) {
+      const s = spanOf(tape, F, g.world.simDt, tail);
+      if (REPLAY + s.secs + 1.6 <= room) return s;
+    }
+    return null;
+  }
+
   private plan(tape: Tape): void {
     this.planned = true;
-    const w = this.fe.game.world,
-      F = tape.final,
-      room = this.room();
-    this.replaying = !!F && F.time - tape.from > 0.8 && room > HERO + 1.5;
-    this.shot = this.replaying ? replayCam(tape, F!, w.arena.world) : null;
-    if (this.replaying) this.heroAt = HERO;
-    else if (room > HERO_ALONE + 1.5) this.heroAt = HERO_ALONE;
+    const s = (this.span = this.spanFor(tape));
+    if (s) {
+      this.shot = replayCam(tape, tape.final!, this.fe.game.world.arena.world, s.from);
+      this.heroAt = REPLAY + s.secs;
+    } else if (this.room() > HERO_ALONE + 1.5) this.heroAt = HERO_ALONE;
   }
 
   private heroDue(t: number): void {
@@ -312,16 +338,19 @@ export class Scenes {
 
   // ── the replay ──
 
-  private replay(tape: Tape, F: Final): void {
-    const g = this.fe.game;
+  private replay(tape: Tape, F: Final, span: Span, t: number): void {
+    const g = this.fe.game,
+      W = g.world.arena.world;
     this.phase = "replay";
-    let head = Math.max(tape.from, F.time - LEAD),
+    this.heroAt = t + span.secs;
+    let head = Math.max(tape.from, span.from),
       shown = head,
       hit = false;
-    const end = Math.min(F.time + HOLD, tape.to);
+    const end = span.to;
     const rate = this.tag.lastElementChild!;
     const chase = this.shot ? null : new ChaseCam(TUNING);
     const eye = F.killer >= 0 && F.killer !== F.victim ? F.killer : F.victim;
+    let after: Aftermath | null = null;
     let dt = 0;
     g.scene = {
       hold: false,
@@ -329,10 +358,10 @@ export class Scenes {
       recorded: true,
       step: (real) => {
         const k = rateAt(F.time - head);
-        const to = Math.min(end, head + real * k);
+        const to = Math.min(end, tape.to, head + real * k);
         dt = to - head;
         head = to;
-        const says = dt <= 0 ? "Hold" : k > 0.9 ? "Full speed" : "Slo-mo";
+        const says = k > 0.8 ? "Full speed" : "Slo-mo";
         if (rate.textContent !== says) rate.textContent = says;
         if (!hit && head >= F.time) {
           hit = true;
@@ -342,15 +371,30 @@ export class Scenes {
         return dt;
       },
       dress: (w) => {
-        const events = tape.events(shown, head).filter((e) => e.type !== "win" && e.type !== "rule");
+        const f = tape.sample(head),
+          v = f.cars[F.victim];
+        let events = tape.events(shown, head).filter((e) => e.type !== "win" && e.type !== "rule");
         shown = head;
-        return { events, undo: dress(w, tape.sample(head)) };
+        // (a short RESPAWN DELAY: the wreck is what this is about, it stays one)
+        if (hit && v.alive) {
+          v.alive = false;
+          events = events.filter((e) => !("car" in e && e.car === F.victim));
+        }
+        return { events, undo: dress(w, f) };
       },
       view: (poses) => {
+        if (hit && !after) {
+          // (from the picture on now, whichever camera it is)
+          const c = chase?.cam;
+          const d = c?.getWorldDirection(new THREE.Vector3()).multiplyScalar(12).add(c.position);
+          const last = this.shot?.look(F.time) ?? { pos: { ...c!.position }, at: { ...d! }, fov: c!.fov };
+          after = new Aftermath(W, last, g.carViews.views[F.victim].root.position, this.shot?.kind ?? null);
+        }
+        if (after) return this.point(after.look(g.carViews.views[F.victim].root.position, dt), eye);
         if (this.shot) return this.point(this.shot.look(head), eye);
         const w = g.world;
         chase!.cam.aspect = innerWidth / innerHeight;
-        if (dt > 0) chase!.update(w.cars[eye], dt, false, w.arena.world, w.time, poses[eye]);
+        if (dt > 0) chase!.update(w.cars[eye], dt, false, W, w.time, poses[eye]);
         return { cam: chase!.cam, car: eye };
       },
     };
@@ -520,6 +564,6 @@ export class Scenes {
     this.el.className = "bc";
     this.sweep.classList.remove("go");
     this.skip.replaceChildren();
-    this.heroWiped = this.replaying = false;
+    this.heroWiped = false;
   }
 }

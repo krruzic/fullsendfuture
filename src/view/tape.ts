@@ -10,8 +10,10 @@ import type { MatchState } from "../sim/mutators.ts";
 
 /** Ticks kept: 5 s. */
 const SIZE = 300;
-/** Ticks kept after the deciding one: the blast, before it freezes. */
-const AFTER = 40;
+/** Ticks kept after the deciding one: the wreck coming to rest. */
+export const AFTER = 126;
+/** Ticks before it that are still there then. */
+export const BEFORE = SIZE - AFTER;
 
 export interface Frame {
   time: number;

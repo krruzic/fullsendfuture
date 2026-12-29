@@ -1,4 +1,4 @@
-# feel (rumble, hit-stop, camera reaction)
+# feel (rumble, camera reaction)
 
 2026-12-28. View and input only: nothing in src/sim changed, and nothing here writes to the world.
 
@@ -7,22 +7,20 @@
 - `src/app/feel.ts`: what the world's events and each car's state do to the pads and views on this screen.
 - `src/app/rumble.ts`: `NOTES` (the vocabulary: strength, length, shape, priority, a phone's pattern) and the mixer. The most important note plays, the
   others drop to a third, the road and tyres (the bed) all but stop. `src/app/rumbleOut.ts`: the motors.
-- `src/view/camera.ts`: `kick`, `punch`, `addShake`, `hold` / `rejoin`; `MOTION.scale` is the CAMERA SHAKE option. `Renderer.render`: a view's `hold` and `pulse`.
+- `src/view/camera.ts`: `kick`, `punch`, `addShake`, `wide`; `MOTION.scale` is the CAMERA SHAKE option. `Renderer.render`: a view's `pulse`, `hit` and `time`.
 - Options (src/ui/setup.ts): `rumble` 0..2; `shake` -1..2 (-1: never touched: full, or off under the system's reduced motion).
 
-## The held picture
+## Big blows
 
-The view keeps the pixels it has in the scene target's plain textures; it is not cleared, drawn or resolved. The sim, the input, the sound, the HUD and the
-other views go on. It starts 30 ms after the blow, so the blow is in it. On release the camera makes up a third of the way over some 100 ms. A view flying to
-its respawn point, a paused game and clip mode never hold.
+The held picture of the first version is gone (it looked like dropped frames): docs/handoff/feel2.md.
 
 ## -> broadcast: the winning kill
 
-- `game.feel.onFinal = (kill) => ...` is called once a match: when the hold on the winning kill lets go, or on the next frame when there was none.
+- `game.feel.onFinal = (kill) => ...` is called once a match: when the slow motion of the winning kill is over, or on the next frame when there was none.
   `kill` is `{ killer, victim }`, or null when no kill decided it (the clock).
-- `game.feel.finalPending`: won, and the hold is still to come or on.
-- `game.feel.release()`: every view lets go and its camera is stilled. Call it when a replay takes the views earlier than `onFinal`.
-- After the win nothing new is felt or held. Views drawn through `game.camera` never hold.
+- `game.feel.finalPending`: won, and that is still on.
+- `game.feel.release()`: every view is back in the present and its camera is stilled. Call it when a replay takes the views earlier than `onFinal`.
+- After the win nothing new is felt. Views drawn through `game.camera` get none of it.
 
 ## Pads
 

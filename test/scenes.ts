@@ -8,7 +8,7 @@ import { defaultTuning } from "../src/sim/tuning.ts";
 import { IDLE, World, type Command } from "../src/sim/world.ts";
 import { Gate, skipOf } from "../src/app/introGate.ts";
 import { dress, Tape } from "../src/view/tape.ts";
-import { HOLD, LEAD, opening, OPENINGS, rateAt, replayCam } from "../src/view/sceneCams.ts";
+import { LEAD, opening, OPENINGS, replayCam, spanOf, TAILS } from "../src/view/sceneCams.ts";
 
 type Test = (name: string, f: () => void) => void;
 
@@ -53,9 +53,18 @@ export function sceneTests(test: Test, ok: (c: unknown, m: string) => void, eq: 
         tape.events(F.time - LEAD, F.time).some((e) => e.type === "kill" && e.victim === F.victim),
         "it is on the tape",
       );
+      for (const [tail, most] of [
+        [TAILS[0], 6.3],
+        [TAILS[1], 4.6],
+      ]) {
+        const s = spanOf(tape, F, a.simDt, tail);
+        ok(s.secs > 2.4 && s.secs < most && s.hit < s.secs, `the replay takes ${s.secs.toFixed(2)} s`);
+        ok(s.from >= tape.from && s.to <= tape.to, "all of it is on the tape, the aftermath too");
+        ok(s.to - F.time >= tail - 0.01, "the wreck has its time");
+      }
       const cam = replayCam(tape, F, a.arena.world);
       if (cam)
-        for (let t = F.time - LEAD; t < F.time + HOLD; t += 0.05) {
+        for (let t = F.time - LEAD; t < F.time + 0.1; t += 0.05) {
           const l = cam.look(t);
           ok(
             [l.pos.x, l.pos.y, l.pos.z, l.at.x, l.at.y, l.at.z, l.fov].every(Number.isFinite),
@@ -85,13 +94,6 @@ export function sceneTests(test: Test, ok: (c: unknown, m: string) => void, eq: 
       walk(mine, (x, at) => ok(!real.has(x), `${at} is the battle's own`), "tape");
       eq(JSON.stringify(f.cars.map((c) => c.body)), JSON.stringify(w.cars.map((c) => c.body)), "a true copy");
     }
-  });
-
-  test("the replay ends in time for the winner", () => {
-    let left = LEAD,
-      t = 0;
-    for (; left > -HOLD && t < 9; t += 1 / 60) left -= rateAt(left) / 60;
-    ok(t > 2.4 && t < 3.3, `${t.toFixed(2)} s`);
   });
 
   test("the opening online: every machine drops the same ticks, a skip ends it for all", () => {

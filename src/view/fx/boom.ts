@@ -453,6 +453,11 @@ export class BoomView {
     this.booms.push({ car, born: t, s, fizz, floor, colAcc: 0, trailAcc: 0 });
   }
 
+  /** The fireballs at another time, for one view. */
+  at(t: number): void {
+    this.balls.uTime.value = t;
+  }
+
   update(dt: number, now: number): void {
     this.now = now;
     this.balls.uTime.value = now;

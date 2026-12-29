@@ -420,7 +420,7 @@ export class OptionsScreen implements Screen {
       case "Camera shake":
         return [
           "Camera shake",
-          "How much hits, blasts and landings move your view, and the short freeze on a kill or a heavy hit. Off keeps the picture steady.",
+          "How much hits, blasts and landings move your view, and the moment of slow motion as a car blows up. Off keeps the picture steady.",
         ];
       case "Rumble": {
         const d = this.pad();

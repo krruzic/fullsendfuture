@@ -62,10 +62,10 @@ export const MOTION = { scale: 1 };
 const KICK_W = 26;
 const KICK_Z = 0.6;
 const KICK_MAX = 0.6;
-/** After a held picture: how much of the way the view went on without it is made up for, and how fast (per s). */
-const CATCH = 0.35;
-const CATCH_RATE = 18;
-const CATCH_MAX = 1.1;
+/** Out wide round a wreck: how much further and higher, how fast it swings round at first
+ * (rad/s), how much wider the lens (degrees), how fast (per s),
+ * and how much longer it stays (s). */
+const WIDE = { far: 0.1, high: 0.3, swing: 2.6, fov: 9, rate: 13, stay: 0.33 };
 
 const UP = { x: 0, y: 1, z: 0 };
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -117,10 +117,10 @@ export class ChaseCam {
   private wasLook = false;
   private last = new THREE.Vector3();
   private rawPose: Pose = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3() };
+  /** How far out it goes round the next wreck (0: the slow drift back, 1: at once and wide). */
+  wide = 0;
   private kickX = new THREE.Vector3();
   private kickV = new THREE.Vector3();
-  private lag = new THREE.Vector3();
-  private heldAt: THREE.Vector3 | null = null;
   private punchTo = 0;
   private punchX = 0;
   private v1 = new THREE.Vector3();
@@ -173,7 +173,9 @@ export class ChaseCam {
       return { end, route: over ? null : new Route(world, here.pos, end.pos, reach, this.ceil) };
     };
     if (!t) {
-      const goAt = time + Math.max(Math.min(C.flyHold, left * 0.25), left - C.flyMax);
+      // (longer round a wreck shown wide: it is still coming apart)
+      const stay = Math.min(C.flyHold + WIDE.stay * this.wide, left * (0.25 + 0.1 * this.wide));
+      const goAt = time + Math.max(stay, left - C.flyMax);
       t = this.trip = { dest, ...plan(), goAt, path: null, from: 0, fadeAt: null };
     } else if (t.dest !== dest) {
       // another place at the last moment: turn to it from where the camera is, or cut there
@@ -296,8 +298,8 @@ export class ChaseCam {
       wantElev = clamp(wantElev - vp * C.airPitch, C.airElevMin * D2R, C.airElevMax * D2R);
     }
     if (!alive) {
-      wantLen = C.deathDist * lenK;
-      wantElev = Math.atan2(C.deathHeight, wantLen);
+      wantLen = C.deathDist * lenK * (1 + WIDE.far * this.wide);
+      wantElev = Math.atan2(C.deathHeight * (1 + WIDE.high * this.wide), wantLen);
     }
     // under a roof: keep the boom low enough to stay under it (tunnels, under decks)
     const pivot = this.v2.set(p.pos.x, 0, p.pos.z);
@@ -346,11 +348,12 @@ export class ChaseCam {
       if (!alive) {
         // wrecked: ease into a slow orbit
         this.orbit = Math.min(1, this.orbit + dt);
-        this.yaw.v = C.deathOrbit * this.orbit;
+        // (shown wide it swings round to the side: the wreck flies on ahead, behind its own fire)
+        this.yaw.v = C.deathOrbit * this.orbit + WIDE.swing * this.wide * Math.exp(-3 * this.orbit);
         this.yaw.x += this.yaw.v * dt;
       } else this.yaw.to(this.yaw.x + angleDiff(this.yaw.x, want), air ? C.airYawLag : C.yawLag, dt);
-      this.elev.to(wantElev, !alive ? 1.5 : C.elevLag, dt);
-      this.len.to(wantLen, !alive ? 1.2 : C.lenLag, dt);
+      this.elev.to(wantElev, !alive ? 1.5 + (WIDE.rate - 1.5) * this.wide : C.elevLag, dt);
+      this.len.to(wantLen, !alive ? 1.2 + (WIDE.rate - 1.2) * this.wide : C.lenLag, dt);
     }
 
     // collision: how far along the boom is clear (hard, exact radius) and a wider soft cone (start pulling early)
@@ -362,7 +365,7 @@ export class ChaseCam {
     const soft = Math.min(hard, this.clearLen(world, pivot, dir, L, r + C.softPad));
     if (cut) this.boom.set(hard);
     else if (soft < this.boom.x) this.boom.to(soft, C.pullIn, dt);
-    else this.boom.to(soft, C.letOut, dt);
+    else this.boom.to(soft, alive ? C.letOut : Math.max(C.letOut, WIDE.rate * this.wide), dt);
     // the hard clamp only when the camera itself would touch geometry there (a pillar passing between the camera and
     // the car is pulled in on the spring: a few frames of occlusion beat a pop)
     if (this.boom.x > hard) {
@@ -437,6 +440,7 @@ export class ChaseCam {
       p.pos.z + Math.cos(this.yaw.x) * ahead,
     );
     if (cut) this.still();
+    if (alive) this.wide = 0;
     if (this.nudge(dt, pos, world, r)) look.addScaledVector(this.v2, 0.4);
     if (this.shake > 0.001) {
       const s = this.shake;
@@ -449,11 +453,15 @@ export class ChaseCam {
     this.cam.up.set(0, 1, 0);
     this.cam.lookAt(look);
     // field of view: per view shape (a wide view keeps the horizontal angle under maxHFov), a small speed kick
-    const kick = C.fovKick * smooth(0.3, 1, speed / c.topSpeed / 0.68) + (b.boostT > 0 ? C.fovBoost : 0);
+    const kick =
+      C.fovKick * smooth(0.3, 1, speed / c.topSpeed / 0.68) +
+      (b.boostT > 0 ? C.fovBoost : 0) +
+      (alive ? 0 : WIDE.fov * this.wide);
     if (cut) this.fov.set(fovBase + kick);
     this.punchTo *= Math.exp(-6 * dt);
     this.punchX += (this.punchTo - this.punchX) * (1 - Math.exp(-28 * dt));
-    const f = this.fov.to(fovBase + kick, C.fovLag, dt) + (this.punchX > 0.01 ? this.punchX : 0);
+    const f =
+      this.fov.to(fovBase + kick, C.fovLag + (alive ? 0 : 8 * this.wide), dt) + (this.punchX > 0.01 ? this.punchX : 0);
     if (Math.abs(this.cam.fov - f) > 0.01 || this.cam.near !== C.near) {
       this.cam.fov = f;
       this.cam.near = C.near;
@@ -482,43 +490,21 @@ export class ChaseCam {
     if (!this.flying) this.punchTo = Math.min(7, Math.max(this.punchTo, deg * MOTION.scale));
   }
 
-  /** The view's picture stands still from here (Renderer: `hold`); the camera itself goes on. */
-  hold(): void {
-    this.heldAt ??= this.cam.position.clone();
-  }
-
-  /** The picture moves again: the next frame eases on from where it stood. */
-  rejoin(): void {
-    if (this.heldAt) this.lag.copy(this.heldAt);
-    this.back = !!this.heldAt;
-    this.heldAt = null;
-  }
-  private back = false;
-
   /** Nothing pushes the view any more. */
   still(): void {
     this.shake = this.punchTo = this.punchX = 0;
     this.kickX.set(0, 0, 0);
     this.kickV.set(0, 0, 0);
-    this.lag.set(0, 0, 0);
-    this.heldAt = null;
-    this.back = false;
   }
 
-  /** The kick and the catching up, onto `pos` (kept out of walls); false when there is none. Leaves it in v2. */
+  /** The kick, onto `pos` (kept out of walls); false when there is none. Leaves it in v2. */
   private nudge(dt: number, pos: THREE.Vector3, world: CollisionWorld, r: number): boolean {
-    if (this.back) {
-      this.back = false;
-      this.lag.sub(pos);
-      if (this.lag.lengthSq() > 100) this.lag.set(0, 0, 0);
-      this.lag.multiplyScalar(CATCH).clampLength(0, CATCH_MAX);
-    } else this.lag.multiplyScalar(Math.exp(-CATCH_RATE * dt));
     const n = Math.ceil(dt * 240);
     for (let i = 0, h = dt / n; i < n; i++) {
       this.kickV.addScaledVector(this.kickX, -KICK_W * KICK_W * h).multiplyScalar(Math.exp(-2 * KICK_Z * KICK_W * h));
       this.kickX.addScaledVector(this.kickV, h);
     }
-    const o = this.v2.copy(this.kickX).add(this.lag);
+    const o = this.v2.copy(this.kickX);
     const l = o.length();
     if (l < 0.002) return false;
     const hit = world.raycast(pos, this.v3.copy(o).divideScalar(l), l + r, true);

@@ -92,6 +92,12 @@ export class SceneGfx {
     );
   }
 
+  /** The stand-ins where their originals are now: a view with a moment of its own comes or goes. */
+  again(): void {
+    const N = this.now;
+    if (N) this.casters.sync(N.world, N.cars, N.fx);
+  }
+
   /** Before view `i` is drawn, the culler set to it. */
   view(i: number, v: ScreenView, w: number, h: number): void {
     if (this.now) this.screen.view(i, v, w, h);

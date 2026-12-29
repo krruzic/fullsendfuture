@@ -546,6 +546,20 @@ export class Sound {
     }
   }
 
+  /** A big blow to someone with a view here: a thud under its own sound, and everything else held back behind it. */
+  blow(what: "hit" | "kill" | "wreck", car: number, at: { x: number; y: number; z: number }, h: Hearing): void {
+    const a = this.audio;
+    if (!a.ready) return;
+    const where = this.at(h, at, car, MINOR);
+    if (what === "kill") return this.one("clank", 0.9, where, 0.7, 3);
+    this.one("boom", what === "wreck" ? 1 : 0.8, where, 0.5, 3);
+    this.dull[car] = a.now + (what === "wreck" ? 0.6 : 0.35);
+    a.duck(["music"], 0.35, { attack: 0.01, hold: what === "wreck" ? 0.5 : 0.2, release: 0.5 });
+    a.duck(["engines"], 0.4, { attack: 0.01, hold: 0.15, release: 0.4 });
+  }
+  /** Till when each car's engine is heard through a blow. */
+  private dull = [0, 0, 0, 0];
+
   /** Silence the world (menus over an idle game). */
   quiet(): void {
     this.audio.frame();
@@ -591,7 +605,7 @@ export class Sound {
       this.send(i, b.pos);
       const g = where?.gain ?? 0;
       const pan = where?.pan ?? 0;
-      const muf = where?.muffle ?? false;
+      const muf = (where?.muffle ?? false) || a.now < this.dull[i];
       // engine
       const thr = this.cmds[i]?.throttle ?? 0;
       const p = st.profile;

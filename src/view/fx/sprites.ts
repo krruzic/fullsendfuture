@@ -271,6 +271,8 @@ void main() {
   gl_FragColor = o;
 }`;
 
+/** (what is written anew every frame is always of now) */
+const liveTime = { value: 0 };
 const shared = { uTime: { value: 0 }, uAmbient: { value: new THREE.Color(0.6, 0.6, 0.6) } };
 
 /** The fx clock as a uniform, for the other systems that run on it. */
@@ -283,6 +285,10 @@ export function setFxAmbient(c: THREE.Color): void {
 
 /** The fx clock shared by every sprite system (seconds; stops when the game is paused). */
 export function setFxTime(t: number): void {
+  shared.uTime.value = liveTime.value = t;
+}
+/** A view drawn some time behind (src/view/past.ts). */
+export function setViewTime(t: number): void {
   shared.uTime.value = t;
 }
 export function fxTime(): number {
@@ -341,7 +347,7 @@ export class Sprites {
     this.geo.instanceCount = 0;
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: shared.uTime,
+        uTime: o.immediate ? liveTime : shared.uTime,
         uAmbient: shared.uAmbient,
         uAtlas: { value: fxAtlas() },
         fogColor: { value: new THREE.Color() },

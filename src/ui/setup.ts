@@ -40,6 +40,7 @@ export const RESERVED = new Set([
   "weapons",
   // (the opening's length in ticks, online: src/ui/scenes.ts)
   "intro",
+  "after",
 ]);
 /** Team colours, in team order (red, blue, yellow, green: Rush's four). */
 export const TEAMS = [

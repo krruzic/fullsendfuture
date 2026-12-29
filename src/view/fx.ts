@@ -11,7 +11,7 @@ import { pickupModel } from "./weapons.ts";
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning, WeaponKind } from "../sim/tuning.ts";
 import { Surface } from "../sim/collide.ts";
-import { Sprites, hx, setFxAmbient, setFxTime } from "./fx/sprites.ts";
+import { Sprites, hx, setFxAmbient, setFxTime, setViewTime } from "./fx/sprites.ts";
 import { THEMES } from "./themes.ts";
 import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
 import { FX } from "./fx/presets.ts";
@@ -1017,6 +1017,12 @@ export class Fx {
     this.live.flush();
     this.skids.flush();
     this.trails.flush();
+  }
+
+  /** The effects `lag` s ago, for the view being drawn; 0: now. */
+  behind(lag: number): void {
+    setViewTime(this.now - lag);
+    this.boom.at(this.now - lag);
   }
 
   /** A cut to another moment of the battle: what is in the air is over, and nothing is joined up across it. `to`: back to

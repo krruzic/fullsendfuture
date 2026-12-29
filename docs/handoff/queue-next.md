@@ -138,3 +138,16 @@ name, the Bow and Elbow rivers, the foothills, the Rockies to the west); no real
 made-up brands stay. Layout agreed: Downtown / Plaza / HIRISE in the core, Stadium just south, Road Kill on a highway
 interchange, Melee at an airfield on the edge of town, Atomic out on the prairie (fiction: Alberta has no nuclear
 plant), Tundra in the mountains to the west, Dungeon under the old town. The announcer may say "live from Calgary".
+
+## 2026-12-29 evening: owner's order, pre-approved
+
+"The final kill cam: very cool. But it cuts off as soon as the car dies; it needs to continue for a sec or 2 after.
+Once this is fixed: deploy, reshoot trailer v1 and v2, and push to GitHub."
+1. Replay holds through the aftermath (agent `broadcast2`, running).
+2. Deploy master (carries hit-feedback variant E, chosen by the owner, and the replay fix) and push.
+3. Re-shoot BOTH trailer cuts in the current game: v1 (no voice: the owner called it "really good": same edit, new
+   footage) and v2 (the voiced title-fight cut; voice stem swappable for the owner's own recordings later). Both keep
+   their sub-50 MB renders. Then push (the trailer tooling / edit lists; the films themselves live in runs/).
+Still parked: boundary wall lips (gentler curve); announcer line recording by the owner; a tenth arena (skatepark or
+oil rig suggested); 3400G measurement; Tundra's download size; Stadium clay blotches; camera inside a wedged car; the
+weakcheck console errors.

@@ -3,7 +3,7 @@
 // point looked at and a lens. The replay's and the winner's are tested against the sim's collision world.
 import type { CollisionWorld } from "../sim/collide.ts";
 import { addScaled, clamp, dist, len, lerpV, norm, scale, sub, v3, type V3 } from "../sim/math.ts";
-import type { Final, Tape } from "./tape.ts";
+import { AFTER, BEFORE, type Final, type Tape } from "./tape.ts";
 
 export interface Look {
   pos: V3;
@@ -88,11 +88,49 @@ export function opening(arena: string, u: number, moves: 1 | 2): Look {
 export const SLOW = 0.28;
 export function rateAt(left: number): number {
   const t = clamp((left - 0.34) / 0.3, 0, 1);
-  return SLOW + (1 - SLOW) * t * t * (3 - 2 * t);
+  // (a shot from across the arena: over its first moments at twice the speed)
+  if (left > LEAD) return 2;
+  if (left > 0) return SLOW + (1 - SLOW) * t * t * (3 - 2 * t);
+  // out of the slow motion again as the pieces fly
+  const u = clamp((-left - 0.13) / 0.48, 0, 1);
+  return SLOW + (1 - SLOW) * u * u * (3 - 2 * u);
 }
-/** Seconds of battle before the hit, and after it, where it freezes. */
+/** Seconds of battle before the hit (up to so many to see the shot fired), and after it: the pieces land, the wreck comes to
+ * rest. TAILS: the second where there is no time for the first (a host without scenes). */
 export const LEAD = 1.5;
-export const HOLD = 0.13;
+const LEAD_MOST = 2.5;
+export const TAILS = [2, 0.6];
+
+/** The killer's shot that did it, if it was one that flies: when it was fired. */
+function firedAt(tape: Tape, F: Final): number | null {
+  if (F.killer < 0 || F.killer === F.victim) return null;
+  const all = tape.at(F.time - 0.02).shots.filter((s) => s.owner === F.killer && s.kind === F.weapon);
+  all.sort((a, b) => dist(a.pos, F.pos) - dist(b.pos, F.pos));
+  return all[0]?.born ?? null;
+}
+
+/** What the replay shows: battle time from, to, and the real seconds it takes to the hit and in all. `tick`: battle
+ * seconds a tick. */
+export interface Span {
+  from: number;
+  to: number;
+  hit: number;
+  secs: number;
+}
+export function spanOf(tape: Tape, F: Final, tick: number, tail: number): Span {
+  const born = firedAt(tape, F);
+  const want = born === null ? LEAD : clamp(F.time - born + 0.35, LEAD, LEAD_MOST);
+  const lead = Math.min(want, F.time - tape.from, (BEFORE - 3) * tick);
+  const after = Math.min(tail, (AFTER - 3) * tick);
+  let left = lead,
+    hit = 0,
+    secs = 0;
+  for (; left > -after; secs += 1 / 120) {
+    if (left > 0) hit = secs;
+    left -= rateAt(left) / 120;
+  }
+  return { from: F.time - lead, to: F.time + after, hit, secs };
+}
 
 const clear = (w: CollisionWorld, a: V3, b: V3): boolean => {
   const d = sub(b, a),
@@ -121,8 +159,8 @@ export interface ReplayCam {
 }
 
 /** The camera for the deciding kill; null: nothing there has a clear view of it. */
-export function replayCam(tape: Tape, F: Final, w: CollisionWorld): ReplayCam | null {
-  const t0 = Math.max(tape.from, F.time - LEAD);
+export function replayCam(tape: Tape, F: Final, w: CollisionWorld, from = F.time - LEAD): ReplayCam | null {
+  const t0 = Math.max(tape.from, from);
   const times: number[] = [];
   for (let t = t0; t < F.time; t += 0.1) times.push(t);
   const seen = new Map<string, V3>();
@@ -231,6 +269,81 @@ export function replayCam(tape: Tape, F: Final, w: CollisionWorld): ReplayCam | 
     if (c) return c;
   }
   return null;
+}
+
+/**
+ * After the hit: the camera goes on from where it was, with the wreck: beside it, further out as the pieces spread, or
+ * from its place at the trackside with a wider lens. Never into a wall. Behind the round it would look through the fireball's
+ * smoke: as that swells, one cut to the side. So too when the wreck goes out of sight.
+ */
+export class Aftermath {
+  private s: V3;
+  private pos: V3;
+  private off: V3;
+  private t = 0;
+  private lost = 0;
+  private cut = false;
+  private fixed: boolean;
+
+  constructor(
+    private w: CollisionWorld,
+    private from: Look,
+    wreck: V3,
+    private kind: Kind | null,
+  ) {
+    this.fixed = kind === "track";
+    this.s = { ...wreck };
+    this.pos = { ...from.pos };
+    this.off = sub(from.pos, wreck);
+  }
+
+  /** `dt`: battle seconds since the last. */
+  look(wreck: V3, dt: number): Look {
+    this.t += dt;
+    const k = (rate: number) => 1 - Math.exp(-rate * dt);
+    this.s.x += (wreck.x - this.s.x) * k(8);
+    this.s.y += (wreck.y - this.s.y) * k(5);
+    this.s.z += (wreck.z - this.s.z) * k(8);
+    const wide = clamp(this.t / 0.9, 0, 1);
+    if (!this.fixed) {
+      const l = Math.max(1, Math.hypot(this.off.x, this.off.z));
+      const r = (l + (Math.max(l, 10) + 3 - l) * wide) / l;
+      const to = v3(
+        this.s.x + this.off.x * r,
+        this.s.y + Math.max(1.6, this.off.y) + 1.2 * wide,
+        this.s.z + this.off.z * r,
+      );
+      const p = lerpV(this.pos, to, k(6));
+      if (free(this.w, p, 0.6)) this.pos = p;
+    }
+    this.lost = clear(this.w, this.pos, up(this.s, 0.8)) ? 0 : this.lost + dt;
+    const smoke = this.kind === "round" && this.t > 0.24;
+    if (!this.cut && dt > 0 && (smoke || this.lost > 0.12)) {
+      const p = this.vantage(smoke ? 1.35 : 0);
+      this.cut = true;
+      if (p) ((this.pos = p), (this.fixed = true));
+    }
+    const d = Math.max(4, dist(this.pos, this.s));
+    const lens = this.fixed ? clamp((2 * Math.atan((6 + 2 * wide) / d) * 180) / Math.PI, 20, 62) : this.from.fov;
+    // (from what it looked at to the wreck, while the blast hides the difference)
+    const at = lerpV(this.from.at, up(this.s, 0.5), clamp(this.t / 0.2, 0, 1));
+    return { pos: { ...this.pos }, at, fov: this.from.fov + (lens - this.from.fov) * clamp(this.t / 0.5, 0, 1) };
+  }
+
+  /** A place that sees the wreck, as near as can be to `turn` round it from here (either way). */
+  private vantage(turn: number): V3 | null {
+    const from = Math.atan2(this.off.x, this.off.z);
+    const turns = Array.from({ length: 12 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 6));
+    turns.sort((a, b) => Math.abs(Math.abs(a) - turn) - Math.abs(Math.abs(b) - turn));
+    for (const r of [14, 17, 10])
+      for (const y of [3, 6, 2])
+        for (const by of turns) {
+          const a = from + by;
+          const p = v3(this.s.x + Math.sin(a) * r, this.s.y + y, this.s.z + Math.cos(a) * r);
+          if (free(this.w, p, 0.9) && clear(this.w, p, up(this.s, 0.8))) return p;
+        }
+    return null;
+  }
 }
 
 // ── the winner ──

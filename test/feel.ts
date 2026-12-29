@@ -206,11 +206,12 @@ export function feelTests(test: Test, ok: Ok, eq: Eq): void {
     ok(on >= 29 && on <= 31, `a motor that is on or off runs ${on} of 100 at 0.3`);
   });
 
-  test("feel: a kill holds the killer's and the victim's picture, and each pad feels its own", () => {
+  test("feel: a kill slows the blast in the killer's and the victim's view, never the drive; each pad feels its own", () => {
     const pads = [pad(0, ["dual-rumble"]), pad(1, ["dual-rumble"])];
     const g = rig(pads);
     const { w, feel, step, host } = battle(g.rumble, ["pad-0", "pad-1"]);
     feel.motion = 2;
+    feel.variant = "e";
     let final: FinalKill | null | undefined;
     feel.onFinal = (k) => (final = k);
     for (let i = 0; i < 90; i++) step();
@@ -220,13 +221,21 @@ export function feelTests(test: Test, ok: Ok, eq: Eq): void {
     g.run(0.03);
     ok(pads[1].log[0].strongMagnitude > 0.9, "the wreck");
     ok(pads[0].log[0].weakMagnitude > 0.9 && pads[0].log[0].strongMagnitude < 0.75, "the kill's tap");
-    let held = [0, 0];
-    for (let i = 0; i < 60; i++) {
+    let most = [0, 0],
+      slowest = 1,
+      was = 0;
+    for (let i = 0; i < 480; i++) {
       feel.frame(1 / 240);
-      held = held.map((n, c) => n + (feel.held(c) ? 1 : 0));
+      const b = [feel.behind(0), feel.behind(1)];
+      ok(!b[0]?.view && !b[1]?.view, "the blast alone");
+      most = most.map((m, c) => Math.max(m, b[c]?.lag ?? 0));
+      const lag = b[1]?.lag ?? 0;
+      slowest = Math.min(slowest, 1 - (lag - was) * 240);
+      was = lag;
     }
-    ok(held[0] >= 16 && held[0] <= 18, `killer held ${(held[0] / 0.24).toFixed(0)} ms`);
-    ok(held[1] >= 20 && held[1] <= 23, `victim held ${(held[1] / 0.24).toFixed(0)} ms`);
+    ok(most[0] > 0.1 && most[0] < 0.4 && most[1] > most[0], `behind by ${most.map((x) => x.toFixed(2)).join(", ")} s`);
+    ok(slowest > 0.1, `it never stands still (${slowest.toFixed(2)} of its speed)`);
+    ok(!feel.slowing, "and it is all of now again");
     host.paused = true;
     feel.frame(1 / 60);
     const n = pads[1].log.length;
@@ -239,11 +248,14 @@ export function feelTests(test: Test, ok: Ok, eq: Eq): void {
     ok(!feel.finalPending, "not yet won");
     step();
     ok(w.over, "won");
-    ok(feel.finalPending && final === undefined, "the broadcast waits for the hold");
-    for (let i = 0; i < 12; i++) feel.frame(1 / 60);
+    ok(feel.finalPending && final === undefined, "the broadcast waits for the slow motion");
+    for (let i = 0; i < 60; i++) feel.frame(1 / 60);
     eq(final?.victim, w.over ? 2 : -1, "then it is told who");
     feel.motion = 0;
     eq(MOTION.scale, 0, "CAMERA SHAKE off");
+    feel.reset();
+    step(() => w.kill(w.cars[1], 0, "rocket"));
+    ok(!feel.slowing, "off: nothing is slowed");
     feel.motion = 2;
   });
 

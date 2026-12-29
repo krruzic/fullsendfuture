@@ -6,14 +6,16 @@
 | scene | when | how long |
 |---|---|---|
 | opening | after the loading card, before the first tick | 3.8 s, two camera moves; SHORT 2 s, one move. None on a rematch; short when the arena was just played |
-| replay | 0.9 s after the win, if a kill decided it | to 4.75 s: 1.5 s of battle, down to 0.28 speed, held 0.13 s after the hit |
-| winner | 4.75 s after the win (1.7 s without a replay) | to the results, 7 s after the win as ever (offline without a replay: 2.8 s, so the results come sooner) |
+| replay | 0.9 s after the win, if a kill decided it | 5.4 to 5.7 s: 1.5 s of battle before the hit (up to 2.5, to see the shot fired), 0.28 speed through it, 2 s after it back at full speed |
+| winner | after the replay (1.7 s after the win without one) | 2.4 s, then the results: 8.7 to 9 s after the win, online always 9 (without a kill: 7 online, 4.5 offline) |
 
 - **Automation** (`navigator.webdriver`) gets none of it, so marathon, smoke and the rest drive matches as before. `?scenes` turns it on there, `?scenes=0` off anywhere.
   A guest under automation still shows an opening the host's spec asks for.
 - The hit feedback (src/app/feel.ts) lets go of its held picture and its shake when a scene cuts in (`Game.cut`), and nothing is felt while one is on.
 - **MOBILE and LOW**: one move in the opening, a third of the paper and fireworks.
-- **GAME SPEED** runs the 7 s faster too: under 6.25 real seconds no replay, under 3.2 no winner's moment.
+- **After a win by a kill the battle runs on 9 s** (`AFTER_KILL`, in ticks, whatever GAME SPEED), not 7. Online it is the host's word in the spec (`after=540`), and whether a kill decided it is the World's: the same tick on
+  every machine. A driven page doesn't ask for it: 7 s as ever, and a guest with scenes in such a room gets a replay with a short aftermath.
+- Without a kill GAME SPEED still runs the 7 s: under 3.2 real seconds no winner's moment.
 
 ## The opening
 
@@ -35,7 +37,11 @@ a line in tape.ts**, and that test says so.
 Cameras (`replayCam`): behind the round (rocket, missile, plasma, grenade that flew 0.4 s or more), past the victim toward the killer (gatling, pea, ram, crash), else a long lens at the trackside; each tested for a clear view,
 the next one taken when it has none, and a chase camera when nothing has.
 
+After the hit (`Aftermath`): the camera goes on with the wreck itself (view-only physics, `carViews.views[i].root`) and further out; at the trackside it pans and widens. Behind a round it would look through the fireball's smoke, so
+0.24 s of battle later it cuts to the side, once; the same when a wall hides the wreck. The victim stays a wreck to the end even with a short RESPAWN DELAY. Marks and pieces are taken back at the cut and laid again as it
+plays (docs/handoff/battlemarks.md). The battle's own slow blast (feel2.md) is over by the cut at 0.9 s, and `Game.cut` lets go of what is left of it.
+
 ## The winner
 
 A low orbit from the side with the most room; `src/view/fx/party.ts` has each arena's paper, fireworks or fountain. If a stray shot wrecks the winner after the win, its last whole moment is taken from the tape.
-The announcer's `win` call waits 2.3 s when there is a replay (`Announcer.later`): it falls on the held picture. A skip brings it forward.
+The announcer's `win` call waits for the replay's hit (`Announcer.later`). A skip brings it forward.

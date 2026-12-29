@@ -90,9 +90,11 @@ uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 c
 uniform float camFar[4];
 uniform vec4 airH;
 uniform vec4 pulse; // a blow just taken, a view each
+uniform vec4 hit[4]; // where in the view, the blur out of it, the drawn frame (0: none)
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
 flat varying vec4 vMore; // exposure, far, the air's thickness at the eye, the pulse
+flat varying vec4 vHit;
 void main() {
   int i = int(aView);
   vRect = views[i];
@@ -105,6 +107,7 @@ void main() {
   vFlash = flash[i];
   vEdge = edge[i];
   vEye = camP[i];
+  vHit = hit[i];
   vMore = vec4(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y), pulse[i]);
   gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -128,6 +131,7 @@ uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // 
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
 flat varying vec4 vMore;
+flat varying vec4 vHit;
 // AgX (Troy Sobotka's display transform, Benjamin Wrensch's fit): bright colours run to white the way film does
 // instead of clipping to neon, the toe keeps detail in the shade
 vec3 agx(vec3 c) {
@@ -176,6 +180,16 @@ void main() {
     src.r = texture2D(tScene, clamp(at + o, lo, hi)).r;
     src.b = texture2D(tScene, clamp(at - o, lo, hi)).b;
   }
+  if (vHit.z > 0.0) {
+    // the view rushes out from the blow; its middle, and whatever is near it, stays sharp
+    vec2 from = vHit.xy - p;
+    float far = smoothstep(0.12, 0.6, length(from)) * vHit.z;
+    vec2 lo = vRect.xy + 1e-3, hi = vRect.xy + vRect.zw - 1e-3;
+    vec3 sum = src.rgb;
+    float jog = h12(gl_FragCoord.xy);
+    for (int i = 1; i < 7; i++) sum += min(texture2D(tScene, clamp(at + from * vRect.zw * (float(i) - jog) * 0.028 * far, lo, hi)).rgb, vec3(16.0));
+    src.rgb = sum / 7.0;
+  }
   // (a pixel that is not a number takes a neighbour's)
   for (int i = 0; i < 4 && bad(src.rgb); i++)
     src = texelFetch(tScene, ivec2(gl_FragCoord.xy) + ivec2(i < 2 ? 1 - 2 * i : 0, i < 2 ? 0 : 5 - 2 * i), 0);
@@ -219,6 +233,17 @@ void main() {
   float keep = mix(mix(accentA.w, 1.0, own), 1.0, car);
   c = mix(vec3(lum), c, saturation * keep * mix(mix(0.7, 1.0, car), 1.0, smoothstep(0.05, 0.4, lum)));
   c = agxOut(c);
+  if (vHit.w > 0.0) {
+    // the drawn frame: cars and fire white on black, streaks out of the blow; then its negative, on paper
+    vec2 d = (p - vHit.xy) * vec2(abs(dFdy(p.y) / dFdx(p.x)), 1.0);
+    float r = length(d), turn = atan(d.y, d.x) * 14.0;
+    float n = h12(vec2(floor(turn), vHit.w * 7.0)), in1 = abs(fract(turn) - 0.5);
+    float streak = step(0.55, n) * step(in1, 0.5 * smoothstep(0.1 + 0.25 * n, 0.9, r));
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float on = max(max(step(0.5, car), smoothstep(0.7, 0.8, l)), streak);
+    c = vHit.w < 1.5 ? mix(vec3(0.03, 0.03, 0.05) + 0.16 * l, vec3(0.95, 0.93, 0.88), on)
+      : mix(vec3(0.8, 0.78, 0.73) - 0.25 * (1.0 - l), vec3(0.04, 0.04, 0.06), on);
+  }
   // damage flash: a red rim
   c = mix(c, vFlash.rgb, vFlash.a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
   if (vEdge.a > 0.0) {
@@ -364,6 +389,7 @@ export class Post {
       nViews: { value: 1 },
       edge: { value: four(() => new THREE.Vector4()) },
       pulse: { value: new THREE.Vector4() },
+      hit: { value: four(() => new THREE.Vector4(0.5, 0.5, 0, 0)) },
       hotAt: { value: new THREE.Vector4() },
       hotR: { value: 1 },
       heat: { value: new THREE.Vector3() },

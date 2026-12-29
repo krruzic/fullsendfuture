@@ -44,6 +44,7 @@ import type { Screens } from "../view/stadiumScreen.ts";
 import { THEMES } from "../view/themes.ts";
 import { ChaseCam } from "../view/camera.ts";
 import { flyCeil } from "../view/respawnCam.ts";
+import { Past } from "../view/past.ts";
 import { Poses, type Pose } from "../view/poses.ts";
 import type { Tape } from "../view/tape.ts";
 import { dropArenaEnv } from "../view/carPaint.ts";
@@ -66,6 +67,7 @@ import { OozeView } from "../view/ooze.ts";
 import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
 import { Controls, CONTROLS_HELP } from "./controls.ts";
 import { Feel } from "./feel.ts";
+import { switcher, type Blow } from "./hitfx.ts";
 import { FpsLine } from "./fps.ts";
 import { Hud } from "./hud.ts";
 import { Sound } from "./sound.ts";
@@ -220,6 +222,7 @@ export class Game {
     // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
     this.tuner = new Tuner(T, defaultTuning());
+    switcher(this.feel);
     if (this.params.has("tune")) this.tuner.toggle(true);
     // a dev URL has no options screen: &quality=mobile|low|medium|high|ultra (the perf tools)
     const q = new URLSearchParams(location.search).get("quality");
@@ -487,7 +490,8 @@ export class Game {
         disposeTree(c);
       }
     this.overDone = false;
-    this.overAt = undefined;
+    this.won = null;
+    this.after = Math.max(0, Math.min(900, Number(this.params.get("after")) || 0));
     this.scene = this.tape = null;
     this.paused = false;
     const theme = THEMES[arena.theme ?? arena.name] ?? THEMES.test;
@@ -638,6 +642,7 @@ export class Game {
     this.cams = this.world.cars.map(() => new ChaseCam(T));
     for (const c of this.cams) c.ceil = flyCeil(arena.name);
     this.poses = new Poses();
+    this.past = new Past(this.carViews, this.fx);
     this.feel.reset();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
     this.announcer?.dress(this.world.cars.map((c) => this.specialOf(c.id) ?? ""));
@@ -767,6 +772,10 @@ export class Game {
       if (!this.announcer && this.wantAnnouncer.mode !== "off") this.callAnnouncer();
       this.announcer?.step(this.world, this.world.events, quiet);
     }
+    if (this.world.over && !this.won) {
+      const kill = this.world.events.some((e) => e.type === "kill");
+      this.won = { tick: this.world.tick, time: this.world.time, ticks: kill ? this.after : 0 };
+    }
     if (quiet) return;
     const ev = this.world.events;
     this.hud.handle(this.world, ev);
@@ -775,8 +784,9 @@ export class Game {
     this.onEvents?.(this.world, ev);
     // (nobody is driving what a scene shows)
     if (!this.scene) this.feel.step(ev);
-    if (this.world.over && !this.overDone && this.world.time - (this.overAt ??= this.world.time) > AFTER_WIN)
-      this.finish();
+    const won = this.won;
+    if (!won || this.overDone) return;
+    if (won.ticks ? this.world.tick - won.tick >= won.ticks : this.world.time - won.time > AFTER_WIN) this.finish();
   }
 
   /** What happened in a tick, or in a recorded one, seen and heard. */
@@ -788,7 +798,6 @@ export class Game {
   /** The battle is over and seen: on to the results. */
   finish(): void {
     if (this.overDone) return;
-    this.overAt = undefined;
     if (this.onOver) {
       this.overDone = true;
       this.onOver(this.world);
@@ -801,7 +810,11 @@ export class Game {
     this.fx.cut(to);
     this.ooze?.cut();
   }
-  private overAt: number | undefined;
+  /** When the match was won; `ticks`: how long the battle runs on after a win by a kill (0: AFTER_WIN). By the World and the
+   * match's own settings alone, so it is the same on every machine. */
+  won: { tick: number; time: number; ticks: number } | null = null;
+  /** The room asked for after such a win, ticks (online the host's word, in the battle's spec: `after`). */
+  after = 0;
 
   /** A tick's events to the scene. */
   private show(ev: GameEvent[]): void {
@@ -1036,23 +1049,39 @@ export class Game {
       const look = this.override[i] ? false : this.controls.pad(this.padOf(i)).held.look;
       // the view's shape first: the camera frames per aspect (2 players stacked are 32:9)
       this.cams[i].cam.aspect = rects[k].w / rects[k].h;
-      const hold = this.feel.held(i);
       if (dt > 0) this.cams[i].update(car, dt, look, w.arena.world, now, poses[i]);
       const at = this.cams[i].cam.position;
       at.y = Math.max(at.y, this.rulesView?.floor ?? at.y);
       return {
         cam: this.cams[i].cam,
         rect: rects[k],
-        flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]),
+        // (over a wreck shown wide the red would hide it)
+        flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]) * (1 - 0.75 * this.cams[i].wide),
         edge: this.rulesView?.edge(i) ?? this.ooze?.edge(i) ?? null,
         car: i,
         level: this.lighting?.level(i),
         fade: this.cams[i].fade,
         flying: this.cams[i].flying,
-        hold,
         pulse: this.feel.pulse(i),
+        hit: this.feel.hit(i, this.cams[i].cam),
+        time: this.behind(i),
       };
     });
+  }
+
+  private past: Past | null = null;
+  /** View i's own moment, while a blast in it is in slow motion. */
+  private behind(i: number): { enter(): void; leave(): void } | null {
+    const b = this.feel.behind(i),
+      past = this.past;
+    if (!b || !past || this.clip) return null;
+    return { enter: () => past.enter(this.feel.now, b.lag, b.view), leave: () => past.leave() };
+  }
+
+  /** A big blow in one of the views (src/app/feel.ts). */
+  blow(what: Blow, car: number, at: { x: number; y: number; z: number }, after: number): void {
+    this.sound.blow(what, car, at, this.hearing());
+    if (what === "wreck") this.hud.cardAfter[car] = after;
   }
 
   /** Clip mode: step the sim, cameras and effects by `secs` of game time. */
@@ -1115,6 +1144,14 @@ export class Game {
       warm = bomb ? null : this.props?.userData.crowd?.hot;
     this.renderer.setHeat(heat?.y ?? 0, heat?.k ?? 0, w.time, bomb ?? warm, warm ? 3 : 1);
     this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
+    const past = scene || this.camera ? null : this.past;
+    if (past && this.feel.slowing) {
+      if (!this.paused) past.record(this.feel.now, w, this.cams);
+      for (const v of views) {
+        const b = v.car === undefined ? null : this.feel.behind(v.car);
+        if (b?.view) past.camAt(this.feel.now - b.lag, v.car!, v.cam);
+      }
+    } else past?.forget();
     this.renderer.render(views, (i, picture) => {
       const car = views[i]?.car ?? i;
       if (picture) {
@@ -1207,6 +1244,7 @@ export class Game {
     this.hud.help = this.showHelp ? CONTROLS_HELP : [];
     // (clip mode: the damage rim fades on game time, in advance(), not on rendered frames)
     this.hud.draw(w, views, this.clip ? 0 : dt, this.mode === "match" && !this.camera ? this.rulesHud : null);
+    this.past?.camBack();
     this.onRendered?.();
     prof.mark("hud");
     if (this.stats) {
@@ -1225,6 +1263,8 @@ export class Game {
 
 /** Seconds of the battle from the deciding moment to the results (src/ui/scenes.ts plays its scenes inside them). */
 export const AFTER_WIN = 7;
+/** The same (real seconds) after a kill that is shown again. */
+export const AFTER_KILL = 9;
 
 const DEFAULTS = defaultTuning();
 

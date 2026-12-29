@@ -172,6 +172,7 @@ export class Online {
       const p = matchParams(players, rules, fe.save.cheats, Math.floor(Math.random() * 1e6));
       const intro = fe.scenes.opening(rules.arena);
       if (intro) p.set("intro", String(intro));
+      if (fe.scenes.after) p.set("after", String(fe.scenes.after));
       return p;
     });
     this.driverNames(spec);
@@ -480,7 +481,7 @@ export class Online {
     const w = fe.game.world;
     this.stall(null, "");
     if (fe.overlay) fe.closePause();
-    // full time on the host: to the results like the host (the guest may be a few ticks short of the 7 s)
+    // full time on the host: to the results like the host (the guest may be a few ticks short of it)
     if (w?.over && (fe.current === "match" || fe.current === "loading")) fe.game.onOver?.(w);
   }
 

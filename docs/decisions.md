@@ -2821,3 +2821,7 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - The loading card says "live from Calgary" in words: its inset would need the map's file on the way into every battle.
 - With the system's reduced motion on, the map cuts instead of sliding and RANDOM stands still. (The game did not start at all with it on:
   Feel stilled the cameras before Game had made their list. Fixed.)
+- 2026-12-29 A big blow no longer holds the picture (the owner: "just looks like lag and frame drops"; measured, it was four equal frames and a double jump). Now a kill's blast hangs in slow motion in the killer's view while his own car and camera
+  stay live, a wreck's camera swings out round it, a heavy hit shoves and blurs. Never the whole view: that shows the steering late. Five ways stay behind `?hitfx` (F8): docs/handoff/feel2.md.
+- 2026-12-29 The replay of the winning kill goes on for 2 s after the hit (the owner: "it cuts off as soon as the car dies"): slow through the blast, then back to full speed with the wreck. After a win by a kill the battle runs on
+  9 s, not 7, online by the match's settings; skipped, a rematch is as quick as before.

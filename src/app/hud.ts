@@ -104,6 +104,13 @@ const FORCED: Record<string, string> = {
   ooze: "INTO THE OOZE",
 };
 
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+];
+
 export class Hud {
   /** The HUD's element over the game (hide it by its style): the canvas is inside. */
   readonly canvas = document.createElement("div");
@@ -114,6 +121,10 @@ export class Hud {
   private kit = new SpriteCache();
   private feed: FeedItem[] = [];
   private hitMark = [-9, -9, -9, -9];
+  /** Each driver's last kill: when, and where it was. */
+  private killMark: { t: number; x: number; y: number; z: number }[] = [];
+  /** Seconds a view's WRECKED card waits: the car blowing up is what there is to see. */
+  cardAfter = [0, 0, 0, 0];
   /** Each car's last upshift: when, and whether it was clean (the gauge flashes green). */
   private shiftAt: { t: number; clean: boolean }[] = [0, 1, 2, 3].map(() => ({ t: -9, clean: false }));
   private calls: Call[][] = [[], [], [], []];
@@ -223,6 +234,7 @@ export class Hud {
       this.killedBy = [];
       this.scoreAt = [0, 1, 2, 3].map(() => ({ s: 0, t: -9 }));
       this.hitMark = [-9, -9, -9, -9];
+      this.killMark = [];
       this.shiftAt = [0, 1, 2, 3].map(() => ({ t: -9, clean: false }));
       this.overT = undefined;
       this.gunAt = [];
@@ -232,7 +244,8 @@ export class Hud {
       if (e.type === "kill") {
         this.feed.push({ t, killer: e.killer, victim: e.victim, weapon: e.weapon, forced: e.forced });
         this.killedBy[e.victim] = { by: e.killer, weapon: e.weapon, forced: e.forced };
-        if (e.killer >= 0 && e.killer !== e.victim)
+        if (e.killer >= 0 && e.killer !== e.victim) {
+          this.killMark[e.killer] = { t, ...world.cars[e.victim].body.pos };
           this.call(
             world,
             e.killer,
@@ -242,6 +255,7 @@ export class Hud {
               : `DESTROYED ${this.label(e.victim)}`,
             this.accent,
           );
+        }
       }
       if (e.type === "hit" && e.by >= 0 && e.by < 4 && e.by !== e.car) this.hitMark[e.by] = t;
       if (e.type === "shift" && e.up && e.car < 4) this.shiftAt[e.car] = { t, clean: e.clean };
@@ -589,21 +603,42 @@ export class Hud {
     if (rules) rules.drawWorld(g, this.kit, world, id, view.cam, r, k);
     this.rivals(world, view, r, k, rules);
     this.damage(world, view, r, k);
+    // a kill: four strokes that slam in on where it was, in the match's colour
+    const km = this.killMark[id];
+    const kt = km ? t - km.t : 9;
+    if (kt < 0.5 && car.alive) {
+      const p = this.v.set(km.x, km.y + 0.6, km.z).project(view.cam);
+      const on = p.z < 1 && Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.8;
+      const cx = r.x + r.w * (on ? 0.5 + p.x / 2 : 0.5),
+        cy = r.y + r.h * (on ? 0.5 - p.y / 2 : 0.45);
+      const slam = easeOut(kt / 0.09),
+        s = k * (17 - 8.5 * slam + kt * 5);
+      g.globalAlpha = Math.min(1, (0.5 - kt) / 0.2);
+      for (const [w, col] of [
+        [k * 2.1, INK],
+        [k * 1.2, kt < 0.07 ? PAPER : this.accent],
+      ] as const) {
+        g.strokeStyle = col;
+        g.lineWidth = Math.max(2, w);
+        g.beginPath();
+        for (const [dx, dy] of CORNERS) {
+          g.moveTo(cx + dx * s * 0.45, cy + dy * s * 0.45);
+          g.lineTo(cx + dx * s, cy + dy * s);
+        }
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
     // hit marker
     const hm = t - this.hitMark[id];
-    if (hm < 0.22) {
+    if (hm < 0.22 && kt > 0.5) {
       const cx = r.x + r.w / 2,
         cy = r.y + r.h * 0.45;
       g.strokeStyle = `rgba(242,239,232,${1 - hm / 0.22})`;
       g.lineWidth = Math.max(2, k * 0.5);
       const s = k * (2.4 + hm * 8);
       g.beginPath();
-      for (const [dx, dy] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-      ]) {
+      for (const [dx, dy] of CORNERS) {
         g.moveTo(cx + dx * s * 0.5, cy + dy * s * 0.5);
         g.lineTo(cx + dx * s, cy + dy * s);
       }
@@ -1222,7 +1257,9 @@ export class Hud {
     const out = world.rules.mode === "stock" && world.match.out[id];
     // on the way to the respawn point the view clears and the card moves up out of it
     const go = easeOut(flying / 0.3);
-    g.fillStyle = `rgba(10,11,15,${0.42 - 0.34 * go})`;
+    const a = easeOut((t - this.cardAfter[id] - (car.respawnAt - world.T.rules.respawnDelay)) / 0.25);
+    if (a <= 0) return;
+    g.fillStyle = `rgba(10,11,15,${(0.42 - 0.34 * go) * a})`;
     g.fillRect(r.x, r.y, r.w, r.h);
     const kb = this.killedBy[id];
     const kicker = out
@@ -1250,7 +1287,6 @@ export class Hud {
       put(c, "bs", hp, PAPER, head, bar + w / 2 - bar / 2, k * 1.8 + capH("jb", kp) + k * 1.4, "c", "t");
       if (!out) put(c, "jb", k * 2.4, DIM, "BACK IN", bar + w / 2 - bar / 2 - k * 1.2, h - k * 2.6, "r", "b");
     });
-    const a = easeOut((t - (car.respawnAt - world.T.rules.respawnDelay)) / 0.25);
     const x = r.x + r.w / 2 - w / 2;
     const y = r.y + r.h * (0.4 - 0.14 * go) - h / 2 + (1 - a) * k * 3;
     g.globalAlpha = Math.max(0.01, a);

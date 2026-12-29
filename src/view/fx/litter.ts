@@ -287,6 +287,11 @@ export class Litter {
     this.level = LEVELS[id] ?? LEVELS.high;
   }
 
+  /** Where each piece is. */
+  get placed(): THREE.InstancedBufferAttribute {
+    return this.mesh.instanceMatrix;
+  }
+
   get count(): number {
     return this.bits.reduce((n, b) => n + (b ? 1 : 0), 0);
   }

@@ -203,7 +203,6 @@ export class Renderer {
   setTheme(th: Theme, day: Day | null = null): void {
     this.day?.dispose();
     this.day = day;
-    this.drawn = "";
     this.inset = null;
     // (the last arena's reflections are not taken again from this one's half-built scene)
     this.probeCam?.set.dispose();
@@ -482,9 +481,8 @@ export class Renderer {
     return true;
   }
 
-  /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost; or view by
-   * view (`mask`, and `done` with the last) while another's picture is held. */
-  private resolve(part?: { x: number; y: number; w: number; h: number }, mask = !part, done = !part): void {
+  /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost. */
+  private resolve(part?: { x: number; y: number; w: number; h: number }): void {
     const t = this.target;
     t.samples = this.samples;
     const at = this.gl.properties.get(t) as {
@@ -499,7 +497,7 @@ export class Renderer {
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
     const { x, y, w, h } = part ?? { x: 0, y: 0, w: t.width, h: t.height };
     gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    if (mask && this.caps.packed) {
+    if (!part && this.caps.packed) {
       if (this.flatMask?.of !== flat) {
         if (this.flatMask) gl.deleteFramebuffer(this.flatMask.fb);
         const tex = (this.gl.properties.get(t.textures[1]) as { __webglTexture: WebGLTexture }).__webglTexture;
@@ -512,7 +510,7 @@ export class Renderer {
       gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.readBuffer(gl.COLOR_ATTACHMENT0);
     }
-    if (done)
+    if (!part)
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [
         gl.COLOR_ATTACHMENT0,
         ...(this.caps.packed ? [gl.COLOR_ATTACHMENT1] : []),
@@ -526,9 +524,9 @@ export class Renderer {
    * Draws each camera into its rect (device px, top-left origin) and grades. `before(i, picture)` runs before view i
    * (per-view visibility, the view's own HUD-only markers), first for its passes and then for its picture, and returns the view's own car when it is invisible, to be
    * drawn see-through (src/view/ghost.ts). `level`: the baked light where the
-   * view's car is; the exposure follows it a little, as an eye does (Theme.adapt). `hold`: the view keeps the picture it
-   * has (src/app/feel.ts), which is still in the target's plain textures: nothing of it is cleared, drawn or resolved.
-   * `pulse`: a blow just taken (0..1).
+   * view's car is; the exposure follows it a little, as an eye does (Theme.adapt). `time`: puts the view's own moment in
+   * the scene and takes it out again (src/view/past.ts). `pulse`: a blow just taken (0..1); `hit`: where it is in the view
+   * (0..1), the blur out of it, and which of the two drawn frames (0: neither).
    */
   render(
     views: {
@@ -537,18 +535,21 @@ export class Renderer {
       flash: number;
       level?: number;
       edge?: THREE.Vector4 | null;
-      hold?: boolean;
+      time?: { enter(): void; leave(): void } | null;
       pulse?: number;
+      hit?: THREE.Vector4;
     }[],
     before?: (i: number, picture: boolean) => Ghost | null | void,
   ): void {
     this.fit(views.length);
     const gl = this.gl;
-    // (a target made anew, or cut up another way, has no picture to keep)
-    const cut = `${this.sizeKey} ${views.length}`;
-    const held = views.map((v) => !!v.hold && this.drawn === cut);
-    const holding = held.includes(true);
-    this.drawn = this.rehearsing || this.paper ? "" : cut;
+    const own = (v: (typeof views)[number], on: boolean) => {
+      if (!v.time) return;
+      if (on) v.time.enter();
+      else v.time.leave();
+      this.flat.sync();
+      this.gfx.again();
+    };
     prof.gpuBegin(gl.getContext() as WebGL2RenderingContext);
     this.mend();
     this.flat.sync();
@@ -566,13 +567,15 @@ export class Renderer {
       v.cam.aspect = r.w / r.h;
       v.cam.updateProjectionMatrix();
       v.cam.updateMatrixWorld();
-      if (!passes || held[i]) return;
+      if (!passes) return;
+      own(v, true);
       before?.(i, false);
       this.view = i;
       this.cull.view(i, v.cam);
       prof.mark("cull");
       this.gfx.view(i, { cam: v.cam, x: r.x, y: this.height - r.y - r.h, w: r.w, h: r.h }, this.width, this.height);
       this.cull.end();
+      own(v, false);
       prof.mark("screen");
     });
     gl.setRenderTarget(this.target);
@@ -584,14 +587,17 @@ export class Renderer {
     // (all of it in one go, which a graphics card does without touching the pixels; to black, which it need not even
     // write out later: no pixel stays that way, the sky is a whole sphere)
     gl.setScissorTest(false);
-    if (!holding) this.wipe(BLACK);
+    this.wipe(BLACK);
     gl.setScissorTest(true);
     views.forEach((v, i) => {
       const r = v.rect;
       const y = this.height - r.y - r.h;
       (U.flash.value as THREE.Vector4[])[i].w = v.flash;
       (U.pulse.value as THREE.Vector4).setComponent(i, v.pulse ?? 0);
-      if (held[i]) return;
+      const hit = (U.hit.value as THREE.Vector4[])[i];
+      if (v.hit) hit.copy(v.hit);
+      else hit.set(0.5, 0.5, 0, 0);
+      own(v, true);
       this.sky.position.copy(v.cam.position);
       syncMatrices(this.sky);
       const ghost = before?.(i, true);
@@ -626,10 +632,11 @@ export class Renderer {
         this.target.samples = 0;
         G.quad.visible = true;
       }
-      start(used || holding ? BLACK : undefined);
+      start(used ? BLACK : undefined);
       gl.render(this.scene, v.cam);
       G.quad.visible = false;
       this.cull.end();
+      own(v, false);
       (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
       const edge = (U.edge.value as THREE.Vector4[])[i];
       if (v.edge) edge.copy(v.edge);
@@ -649,19 +656,12 @@ export class Renderer {
     });
     U.nViews.value = views.length;
     gl.setScissorTest(false);
-    if (!holding) this.resolve();
-    else {
-      const live = views.filter((_, i) => !held[i]).map((v) => v.rect);
-      this.target.samples = this.samples;
-      live.forEach((r, k) => this.resolve({ ...r, y: this.height - r.y - r.h }, true, k === live.length - 1));
-    }
+    this.resolve();
     if (!this.rehearsing) this.post.run(this.target, this.paper?.(this.out.w, this.out.h) ?? null);
     prof.gpuEnd();
     prof.mark("post");
   }
 
-  /** The size and the views of the picture in the target. */
-  private drawn = "";
   private probeCam: ProbeCam | null = null;
   private turn = 0;
   /** The arena's reflections, taken from the finished scene (src/view/probes.ts); `hide` stays out of them. */

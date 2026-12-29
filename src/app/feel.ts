@@ -1,14 +1,16 @@
 // What the drivers on this screen feel (docs/handoff/feel.md): the world's events and each car's state as rumble for the
-// pad that drives it (src/app/rumble.ts), and as kicks, shakes, fov punches, a pulse of the picture and a short held
-// picture for its view (src/view/camera.ts, Renderer `hold`). It only reads the world: a held view's battle goes on, its
-// input is read and played as ever, and the view catches up when it lets go.
+// pad that drives it (src/app/rumble.ts), and as kicks, shakes, fov punches and a pulse of the picture for its view
+// (src/view/camera.ts). A big blow gets more: src/app/hitfx.ts says what. It only reads the world: where a blast is shown
+// in slow motion (src/view/past.ts) the battle, the driver's own car and the other views go on.
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Car } from "../sim/world.ts";
 import { rotInv, type V3 } from "../sim/math.ts";
 import { MOTION, type ChaseCam } from "../view/camera.ts";
 import { Loose } from "../view/fx/ground.ts";
+import { askedVariant, lasts, rateOf, VARIANTS, type Blow, type Slow, type Treat, type Variant } from "./hitfx.ts";
 import { NO_BED, type NoteId, type Rumble } from "./rumble.ts";
 import { defaultShake } from "./reducedMotion.ts";
+import { Vector3, Vector4, type PerspectiveCamera } from "three";
 
 /** What it needs of the Game. */
 export interface FeelHost {
@@ -24,6 +26,8 @@ export interface FeelHost {
   readonly fx?: { spray: { on: boolean; under(car: number, wheel: number): Loose } };
   readonly controls: { readonly input: { seatMap(): readonly (string | null)[] } };
   padOf(car: number): number;
+  /** A big blow to a car with a view, for the ears and the HUD. `after`: s its WRECKED card waits. */
+  blow?(what: Blow, car: number, at: V3, after: number): void;
 }
 
 export interface FinalKill {
@@ -31,16 +35,20 @@ export interface FinalKill {
   victim: number;
 }
 
-/** The held picture (s): how long after the blow (so it shows in it), by what happened, and the least time between two. */
-const LEAD = 0.03;
-const HOLD = { kill: 0.07, wreck: 0.09, hit: [0.04, 0.07], crash: [0.04, 0.06] } as const;
-const HOLD_GAP = 0.4;
+/** The least time between two big blows (s): nothing flashes more than twice a second. */
+const APART = 0.5;
 /** hp of one hit, and closing speed of a crash (m/s), that are heavy. */
 const HEAVY = 35;
 const HEAVY_CRASH = 20;
-/** CAMERA SHAKE off / low / full: what moves, how long the picture holds. */
+/** The WRECKED card leaves the blast alone for this long (s); for as long as it is slow, where it is. */
+const CARD = 0.3;
+/** CAMERA SHAKE off / low / full: how much moves; the slow motion at LOW is this much shorter, and nothing is drawn or wide. */
 const MOVES = [0, 0.4, 1];
-const HOLDS = [0, 0.6, 1];
+const LOW = 0.6;
+/** What is behind catches up at this much over full speed. */
+const CATCH_UP = 0.6;
+/** This near to a blast it is no longer looked at but driven into (m). */
+const REACHED = 9;
 
 /** Reach of a blast's shake and of its rumble (m). */
 const BLAST = 40;
@@ -71,14 +79,23 @@ interface At {
   slid: number;
   beat: number;
   mine: number;
-  /** The held picture, on `clock`. */
-  from: number;
-  until: number;
+  /** The last big blow, on `clock`, and where. */
+  blowAt: number;
+  where: Vector3;
+  slow: Slow | null;
+  /** How far behind the view (or the blast in it) is (s). */
+  lag: number;
+  blur: number;
+  /** The drawn frame on now (0: none), and how long it has been. */
+  frame: number;
+  shown: number;
   pulse: number;
 }
 
 export class Feel {
-  /** After the hold on the kill that won the match (at once where there was none): the broadcast's cue. */
+  /** Which way big blows are shown. */
+  variant: Variant = askedVariant();
+  /** After the slow motion of the kill that won the match (at once where there was none): the broadcast's cue. */
   onFinal: ((k: FinalKill | null) => void) | null = null;
   private level: 0 | 1 | 2 = 2;
   private at: At[] = [];
@@ -102,7 +119,7 @@ export class Feel {
     if (!v) this.release();
   }
 
-  /** The match is won and the hold on its last kill is still to come or on. */
+  /** The match is won and the slow motion of its last kill is still on. */
   get finalPending(): boolean {
     return !!this.final;
   }
@@ -119,16 +136,27 @@ export class Feel {
       slid: 0,
       beat: 0,
       mine: 0,
-      from: 0,
-      until: 0,
+      blowAt: -9,
+      where: new Vector3(),
+      slow: null,
+      lag: 0,
+      blur: 0,
+      frame: 0,
+      shown: 0,
       pulse: 0,
     }));
   }
 
   /** Lets every view go and stills its camera (a replay is taking over). */
   release(): void {
-    for (const a of this.at) a.until = a.pulse = 0;
-    for (const c of this.g.cams) c.still();
+    for (const a of this.at) {
+      a.lag = a.blur = a.frame = a.pulse = 0;
+      a.slow = null;
+    }
+    for (const c of this.g.cams) {
+      c.still();
+      c.wide = 0;
+    }
   }
 
   /** Just before a world step. */
@@ -165,7 +193,7 @@ export class Feel {
     if (!this.over) for (const i of g.viewCars) this.car(g.world.cars[i], events);
     if (win && !this.over) {
       this.over = true;
-      const until = Math.max(0, ...g.viewCars.map((i) => this.at[i].until));
+      const until = Math.max(0, ...g.viewCars.map((i) => this.at[i].blowAt + lasts(this.at[i].slow ?? undefined)));
       const k = this.last && g.world.time - this.last.at < 0.5 ? this.last.kill : null;
       this.final = { kill: k, at: until };
     }
@@ -192,10 +220,10 @@ export class Feel {
             this.rumble.clear(pad);
             feel("wreck");
             a.pulse = 1;
-            this.hold(me, HOLD.wreck, true);
+            this.blow(me, "wreck", p);
           } else if (e.killer === me) {
             feel("kill");
-            if (car.alive) this.hold(me, HOLD.kill, true);
+            if (car.alive) this.blow(me, "kill", this.g.world.cars[e.victim].body.pos);
           }
           break;
         case "respawn":
@@ -230,7 +258,7 @@ export class Feel {
             cam.kick(d.x, d.y, d.z, Math.min(0.4, e.dmg / 140));
           }
           if (e.dmg >= 8 && !e.shielded) a.pulse = Math.max(a.pulse, clamp(e.dmg / 60, 0.2));
-          if (e.dmg >= HEAVY) this.hold(me, between(HOLD.hit, (e.dmg - HEAVY) / 40));
+          if (e.dmg >= HEAVY && !e.shielded) this.blow(me, "hit", e.pos, d);
           break;
         }
         case "crash": {
@@ -239,7 +267,7 @@ export class Feel {
           if (e.speed > 2) feel("crash", clamp(e.speed / 25, 0.15), side(d.x, d.y, d.z));
           cam.addShake(e.car === me ? Math.min(0.5, e.speed / 50) : Math.min(0.6, e.speed / 40));
           if (e.speed > 6) cam.kick(d.x, d.y * 0.3, d.z, Math.min(0.35, e.speed / 60));
-          if (e.speed > HEAVY_CRASH) this.hold(me, between(HOLD.crash, (e.speed - HEAVY_CRASH) / 20));
+          if (e.speed > HEAVY_CRASH) this.blow(me, "hit", e.pos, d);
           break;
         }
         case "land": {
@@ -298,29 +326,56 @@ export class Feel {
     }
   }
 
-  private hold(car: number, secs: number, big = false): void {
-    const a = this.at[car];
-    const s = secs * HOLDS[this.level];
-    if (!s || this.g.clip || this.g.camera || this.g.cams[car].flying) return;
-    if (this.clock < a.until || (!big && this.clock < a.until + HOLD_GAP)) {
-      // (the bigger blow decides how long; it never starts over)
-      if (big) a.until = Math.max(a.until, a.from + s);
-      return;
+  /** A big blow in a car's view; `push`: the way it threw the car. */
+  private blow(car: number, what: Blow, at: V3, push?: V3): void {
+    const a = this.at[car],
+      cam = this.g.cams[car],
+      T = VARIANTS[this.variant][what] as Treat,
+      L = this.level;
+    if (this.g.camera || cam.flying) return;
+    // (a wreck is never left out: it is the end of whatever was on)
+    if (what !== "wreck" && this.clock < a.blowAt + APART) return;
+    const soon = this.clock < a.blowAt + APART;
+    a.blowAt = this.clock;
+    a.where.set(at.x, at.y + 0.6, at.z);
+    a.slow = null;
+    if (L) {
+      if (T.slow) a.slow = L === 1 ? { ...T.slow, hold: T.slow.hold * LOW, out: T.slow.out * LOW } : T.slow;
+      a.blur = T.blur * MOVES[L];
+      if (T.frames && L === 2 && !soon) ((a.frame = 1), (a.shown = 0));
+      if (T.wide && L === 2) cam.wide = 1;
+      cam.punch(T.punch);
+      if (push) cam.kick(push.x, push.y, push.z, T.shove);
+      else cam.kick(0, 1, 0, T.shove * 0.5);
     }
-    a.from = this.clock + LEAD;
-    a.until = a.from + s;
+    this.g.blow?.(what, car, at, what !== "wreck" ? 0 : a.slow ? a.slow.lead + a.slow.in + a.slow.hold : CARD);
   }
 
-  /** Whether a car's view keeps its last picture this frame (asked once a frame, before its camera moves). */
-  held(car: number): boolean {
-    const a = this.at[car],
-      cam = this.g.cams[car];
-    if (a && this.clock >= a.from && this.clock < a.until && !this.g.clip && !this.g.paused && !cam.flying) {
-      cam.hold();
-      return true;
-    }
-    cam.rejoin();
-    return false;
+  /** What a view shows of the past: how far back, and whether all of it (null: it is all of now). */
+  behind(car: number): { lag: number; view: boolean } | null {
+    const a = this.at[car];
+    if (!a?.slow || a.lag < 1e-3 || this.g.cams[car].flying > 0.5) return null;
+    return { lag: a.lag, view: a.slow.what === "view" };
+  }
+  get now(): number {
+    return this.clock;
+  }
+  /** Something is, or is about to be, behind. */
+  get slowing(): boolean {
+    return this.at.some((a) => a.slow);
+  }
+
+  private hitIn = new Vector4();
+  private v = new Vector3();
+  /** For the grade: where the blow is in a view (0..1), the blur out of it, the drawn frame. */
+  hit(car: number, cam: PerspectiveCamera): Vector4 | undefined {
+    const a = this.at[car];
+    if (!a || (a.blur < 0.02 && !a.frame)) return undefined;
+    const p = this.v.copy(a.where).project(cam);
+    const seen = p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6;
+    return this.hitIn
+      .set(seen ? 0.5 + p.x / 2 : 0.5, seen ? 0.5 + p.y / 2 : 0.45, a.blur < 0.02 ? 0 : a.blur, a.frame)
+      .clone();
   }
 
   /** The blow a view still shows (0..1). */
@@ -334,7 +389,24 @@ export class Feel {
     const g = this.g;
     if (!g.paused) {
       this.clock += dt;
-      for (const a of this.at) a.pulse *= Math.exp(-7 * dt);
+      for (const [i, a] of this.at.entries()) {
+        a.pulse *= Math.exp(-7 * dt);
+        a.blur *= Math.exp(-9 * dt);
+        // (two frames of a 60 Hz screen, on a faster one too)
+        if (a.frame && (a.shown += dt) > 0.014) ((a.frame = a.frame === 1 ? 2 : 0), (a.shown = 0));
+        if (!a.slow) continue;
+        const t = this.clock - a.blowAt,
+          up = a.slow.lead + a.slow.in;
+        // (nobody drives into a fireball that hangs there: it lets go as the car comes to it)
+        const car = g.world.cars[i];
+        if (car.alive && a.slow.what === "blast" && t > up && t < up + a.slow.hold) {
+          const p = car.body.pos;
+          if (Math.hypot(p.x - a.where.x, p.y - a.where.y, p.z - a.where.z) < REACHED)
+            a.slow = { ...a.slow, hold: t - up };
+        }
+        if (t < lasts(a.slow)) a.lag += dt * (1 - rateOf(a.slow, t));
+        else if ((a.lag -= dt * Math.min(CATCH_UP, 0.1 + a.lag * 9)) <= 0) ((a.lag = 0), (a.slow = null));
+      }
     }
     if (this.final && (this.clock >= this.final.at || g.mode !== "match")) {
       const k = this.final.kill;
@@ -396,5 +468,3 @@ export class Feel {
     };
   }
 }
-
-const between = ([a, b]: readonly [number, number], k: number): number => a + (b - a) * clamp(k);

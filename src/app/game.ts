@@ -8,12 +8,15 @@
 // the views) &team=0,1,0,1 (team per car, with &teams=1) &parts=v8.autopro.slicks.light,... (data/parts.json)
 // &weapons=gatling,missile,... (pickups left in the arena) &wheels=0 (no wheel loss) &gravity=0.5 (x gravity), and
 // drives the loop through the hooks below (mode, onFrame, onPause, onOver, onEvents, autopilot, camera).
-// &bots=N (CPU cars in the empty seats, up to 4 cars) &botskill=0..1 &watch (the players' cars drive themselves too).
+// &bots=N (CPU cars in the empty seats, up to 4 cars) &botskill=0..1 &watch (the players' cars drive themselves too;
+// without &players=: the front end's WATCH 4 CPU CARS, on the saved settings and any rule given: src/ui/frontend.ts).
 // Online (src/app/net.ts): &local=0,2 (the cars this machine shows, one view each; default 0..players-1) &pads=1,0
 // (the input seat driving each of them); `net` then steps the world in lockstep instead of the FixedLoop.
 // Rules and mutators (src/sim/rules.ts, data/rules.json): &rules=<preset> (chaos, moon, derby, instagib...) and any
 // rule id (&ammo=inf &only=rocket &gravity=0.2 &mode=tag &time=3 &meteors=heavy ...); kills, teams, neg, wheels,
 // gravity, tyres and weapons are rule ids too.
+// Announcer (src/app/announcer): the menus' option; &announcer=full|key|off sets it, &announcer=log is full with the
+// commentary log over the battle. A dev URL that skips the menus has no announcer without it.
 // Touch (src/app/touch.ts, mobile.ts): &touch puts the on-screen controls up for a mouse, &safe=l,t,r,b pretends
 // safe-area insets.
 import * as THREE from "three";
@@ -31,6 +34,7 @@ import { arenaGeo, prepareArena } from "../view/arenaPrep.ts";
 import { ArenaLighting } from "../view/arenaLights.ts";
 import { makeDecals } from "../view/decals.ts";
 import { EdgeMarks } from "../view/edgeMarks.ts";
+import { Trees } from "../view/trees.ts";
 import { makeBackdrop } from "../view/backdrop.ts";
 import { makeBillboards } from "../view/billboards.ts";
 import { makeProps } from "../view/props.ts";
@@ -60,6 +64,8 @@ import { FpsLine } from "./fps.ts";
 import { Hud } from "./hud.ts";
 import { Sound } from "./sound.ts";
 import { Tuner } from "./tuner.ts";
+import type { Announcer, Stage } from "./announcer/announcer.ts";
+import type { Mode as AnnouncerMode } from "./announcer/director.ts";
 import { isManual } from "../sim/gearbox.ts";
 import { Mobile, handheld, touchCapable } from "./mobile.ts";
 import { touchDiscs } from "./touchMap.ts";
@@ -72,6 +78,7 @@ import { loadRounds } from "../view/fx/rounds.ts";
 import { settled } from "../view/limit.ts";
 import type { AA } from "../view/post.ts";
 import { litTree, relit } from "../view/gfx/lit.ts";
+import { splitSides } from "../view/submit.ts";
 import { GFX, setGfx, type Gfx } from "../view/gfx/settings.ts";
 import { fitPasses } from "../view/caps.ts";
 import { playLight } from "./recover.ts";
@@ -136,11 +143,15 @@ export class Game {
   /** Scripted commands per car (window.rb.override), for tests and clips. */
   override: (Command | null)[] = [null, null, null, null];
   paused = false;
+  /** Game time a frame, in seconds, whatever the clock says (tools/perf3400.ts: the same frames every run). */
+  every: number | null = null;
   /** Clip mode (tools/shots.ts): the page only steps through advance(). */
   clip = false;
   arenaFx: ArenaMesh | null = null;
   /** The marker lamps on open edges. */
   marks: EdgeMarks | null = null;
+  /** The Plaza's trees. */
+  private trees: Trees | null = null;
   /** Dressing outside the play space; the Stadium's has `userData.crowd` (src/view/stadium.ts Crowd). */
   props: THREE.Group | null = null;
   lighting: ArenaLighting | null = null;
@@ -171,15 +182,13 @@ export class Game {
     this.hud = new Hud(T, this.colors);
     // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
-    // (iOS Safari only counts the end of a touch as the gesture that may start audio)
-    if (this.mobile)
-      for (const k of ["touchend", "click"]) window.addEventListener(k, () => this.sound.audio.unlock(), true);
     this.tuner = new Tuner(T, defaultTuning());
     if (this.params.has("tune")) this.tuner.toggle(true);
     // a dev URL has no options screen: &quality=mobile|low|medium|high|ultra (the perf tools)
     const q = new URLSearchParams(location.search).get("quality");
     if (q) this.setQuality(q);
     else this.setPasses(QUALITY.find((x) => x.id === "high")!);
+    this.setAnnouncer(this.announcerAsked ?? "off", false);
     if (this.params.has("perf")) {
       this.stats = new RenderStats(this.renderer.gl);
       prof.on = true;
@@ -240,7 +249,14 @@ export class Game {
   /** The passes' own view of the arena that is in the scene. */
   private passesOn(): void {
     const am = this.arenaFx!;
-    this.renderer.gfx.setArena(this.world.arena, am.mesh, this.renderer.cull, !!am.lightmap?.base, !!this.day);
+    this.renderer.gfx.setArena(
+      this.world.arena,
+      am.mesh,
+      this.renderer.cull,
+      !!am.lightmap?.base,
+      !!this.day,
+      this.trees?.casters,
+    );
     this.day?.rekey(this.renderer.gfx.shadows);
     const flood = this.props?.userData.crowd?.shadows as { root: THREE.Object3D } | undefined;
     if (flood) flood.root.visible = !GFX.shadows;
@@ -322,6 +338,15 @@ export class Game {
   async warm(): Promise<void> {
     await uploadAll(this.renderer.scene);
     await this.renderer.compile();
+  }
+
+  /** What the battle shows sooner or later, drawn once before it starts. */
+  private rehearse(): void {
+    const roots = [this.carViews.root, this.fx.root, this.rulesView?.root, this.marks?.root, this.trees?.root];
+    this.renderer.rehearse(
+      this.carViews,
+      roots.filter((r) => !!r),
+    );
   }
 
   /** Loads what the first battle needs (its cars' bodies, the weapons) and starts the frame loop; `build` false
@@ -432,6 +457,11 @@ export class Game {
     const marks = (this.marks = new EdgeMarks(this.world.arena, theme, MARK_REACH[this.quality]));
     marks.root.userData.match = true;
     scene.add(marks.root);
+    this.trees = arena.name === "plaza" ? new Trees(this.world.arena, theme, MARK_REACH[this.quality]) : null;
+    if (this.trees) {
+      this.trees.root.userData.match = true;
+      scene.add(this.trees.root);
+    }
     const back = makeBackdrop(arena, theme);
     yield;
     const boards = makeBillboards(
@@ -453,6 +483,7 @@ export class Game {
       if (decals) relight(decals);
       relight(marks.root);
     }
+    splitSides(back);
     back.userData.match = true;
     scene.add(back);
     yield;
@@ -492,12 +523,15 @@ export class Game {
       // (the reflections show the finished arena, whatever order its files came in)
       await settled(dressed(), 10000, "the arena's dressing");
       if (!mine()) return;
+      this.fx.ready();
+      this.carViews.ready();
       litTree(this.fx.root);
       this.rulesView?.dress(this.carViews);
       this.passesOn();
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
       await settled(this.warm(), 10000, "the warm-up");
       if (!mine()) return;
+      this.rehearse();
       const hide = [this.carViews.root, this.fx.root, this.rulesView!.root];
       // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
       am.lights([], [], []);
@@ -525,6 +559,7 @@ export class Game {
     for (const c of this.cams) c.ceil = flyCeil(arena.name);
     this.poses = new Poses();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
+    this.announcer?.dress(this.world.cars.map((c) => this.specialOf(c.id) ?? ""));
     this.hear = null;
     this.loop = new FixedLoop({ dt: this.world.dt, step: () => this.tick() });
     (window as unknown as { rb: unknown }).rb = this;
@@ -538,8 +573,10 @@ export class Game {
 
   /** The special skins the cars come in. */
   private specialsIn(n: number, p = this.params): string[] {
-    const liv = (p.get("livery") ?? "").split(",");
-    return Array.from({ length: n }, (_, i) => i).flatMap((i) => skinOf(this.carFor(i, p), liv[i]) ?? []);
+    return Array.from({ length: n }, (_, i) => i).flatMap((i) => this.specialOf(i, p) ?? []);
+  }
+  private specialOf(i: number, p = this.params): string | null {
+    return skinOf(this.carFor(i, p), (p.get("livery") ?? "").split(",")[i]);
   }
 
   /** Player i's paint: zone 1 in the team colour unless ?paint= says otherwise; a livery and rims per player. */
@@ -564,6 +601,11 @@ export class Game {
     };
   }
 
+  /** How many of the cars are driven by people (`&watch`: none, the CPU has the players' cars too). */
+  get humans(): number {
+    return this.params.has("watch") ? 0 : this.players;
+  }
+
   /** The cars with a view on this screen. */
   get viewCars(): number[] {
     return this.local ?? Array.from({ length: Math.min(this.players, this.world.cars.length) }, (_, i) => i);
@@ -573,6 +615,55 @@ export class Game {
   padOf(car: number): number {
     const k = this.local?.indexOf(car) ?? -1;
     return k >= 0 ? (this.pads?.[k] ?? car) : car;
+  }
+
+  /** The URL's word on the announcer (null: none). */
+  private readonly announcerFlag = new URLSearchParams(location.search).get("announcer");
+  /** The announcer, from the first screen or battle he has something to say over: his code, his lines and his
+   * recordings load then, never with the title. */
+  announcer: Announcer | null = null;
+  private wantAnnouncer: { mode: AnnouncerMode; subtitles: boolean } = { mode: "off", subtitles: false };
+  private announcerComing = false;
+  /** The screen that asked while he was loading, and when. */
+  private asked: { screen: "setup" | "open"; s?: Stage; at: number } | null = null;
+
+  /** What the URL asks the option to be (null: whatever it was). */
+  get announcerAsked(): AnnouncerMode | null {
+    const f = this.announcerFlag;
+    return f === "log" || f === "full" ? "full" : f === "key" || f === "off" ? f : null;
+  }
+
+  /** The announcer's options (the front end's; a dev URL has him only with &announcer=). */
+  setAnnouncer(mode: AnnouncerMode, subtitles: boolean): void {
+    this.wantAnnouncer = { mode, subtitles };
+    if (!this.announcer) return;
+    this.announcer.mode = mode;
+    this.announcer.subtitles = subtitles;
+  }
+
+  /** A screen the announcer talks over (src/ui). */
+  announce(screen: "setup" | "open", s?: Stage): void {
+    this.asked = { screen, s, at: performance.now() };
+    this.callAnnouncer();
+  }
+
+  private callAnnouncer(): void {
+    if (this.wantAnnouncer.mode === "off" || this.announcerComing) return;
+    const go = () => {
+      const q = this.asked;
+      this.asked = null;
+      if (q) this.announcer!.screen(q.screen, q.s, performance.now() - q.at < 4000);
+    };
+    if (this.announcer) return go();
+    this.announcerComing = true;
+    import("./announcer/announcer.ts")
+      .then((m) => {
+        this.announcer = new m.Announcer(this.sound, this.announcerFlag === "log");
+        this.setAnnouncer(this.wantAnnouncer.mode, this.wantAnnouncer.subtitles);
+        go();
+      })
+      .catch((e: unknown) => console.error("no announcer:", e))
+      .finally(() => (this.announcerComing = false));
   }
 
   private tick(): void {
@@ -588,6 +679,10 @@ export class Game {
     this.poses.before(this.world);
     this.world.step(cmds);
     this.onStep?.(this.world, this.world.events);
+    if (this.mode === "match") {
+      if (!this.announcer && this.wantAnnouncer.mode !== "off") this.callAnnouncer();
+      this.announcer?.step(this.world, this.world.events, quiet);
+    }
     if (quiet) return;
     const ev = this.world.events;
     this.hud.handle(this.world, ev);
@@ -809,7 +904,7 @@ export class Game {
   private frame(): void {
     const now = performance.now();
     if (this.skipFrame(now)) return;
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = this.every ?? Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     prof.begin();
     this.controls.poll(now / 1000, this.mode === "match" && !this.paused && !this.menuUp?.());
@@ -819,6 +914,13 @@ export class Game {
         else if (this.mode === "match" && !this.paused && !this.world.over) this.onPause(i);
       }
     this.onFrame?.(dt);
+    this.announcer?.frame(
+      dt,
+      this.mode === "match",
+      this.world ? this.viewCars.length : 1,
+      !!this.hud.touch,
+      this.paused || !!this.menuUp?.(),
+    );
     this.touchFrame(dt);
     this.pace(dt);
     if (this.paused) this.controls.clearLatches();
@@ -850,6 +952,7 @@ export class Game {
     this.arenaFx?.update(w.time);
     this.props?.userData.crowd?.update(w);
     this.marks?.update(w.time, this.arenaFx?.lightmap ?? null, this.day?.S ?? null);
+    this.trees?.update(w.time, this.arenaFx?.lightmap ?? null, this.day?.S ?? null);
     this.lighting?.frame(
       w,
       this.carViews,
@@ -861,10 +964,13 @@ export class Game {
     const heat = this.rulesView?.heat;
     this.renderer.setHeat(heat?.y ?? 0, heat?.k ?? 0, w.time, this.rulesView?.hotAt);
     this.renderer.gfx.stage(w, this.carViews, this.fx.root, this.clip ? 1 : this.paused ? 0 : dt);
-    this.renderer.render(views, (i) => {
+    this.renderer.render(views, (i, picture) => {
       const car = views[i]?.car ?? i;
-      this.fx.setViewer(car);
-      this.marks?.beforeView(views[i].cam, i, views[i].rect.h);
+      if (picture) {
+        this.fx.setViewer(car);
+        this.marks?.beforeView(views[i].cam, i, views[i].rect.h);
+        this.trees?.beforeView(views[i].cam, i, views[i].rect.h);
+      }
       return this.carViews.setViewer(w, car);
     });
     if (this.mode === "match")

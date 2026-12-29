@@ -3,7 +3,7 @@
 // its name, kind / frame / weight, the tale of the tape (speed, acceleration, handling, strength; the cells the last
 // change added or took show), and a window of rows (CAR, the four parts, BODY / ACCENT / TRIM colours, LIVERY, RIMS,
 // TEAM with teams on, LOCK IN). A on any row locks in (Rush: A = done): a LOCKED IN banner crosses the stage; B
-// takes it back, B on the top row leaves. A pad that isn't seated joins by pressing A. Everyone locked in: ON AIR IN
+// takes it back, B on the top row leaves; B held (src/ui/holdBack.ts) goes back to the rules, for everyone. A pad that isn't seated joins by pressing A. Everyone locked in: ON AIR IN
 // 3, 2, 1, then the battle. Each seat drives as a tag (src/ui/tags.ts) or a guest: once any tags exist, a seat that
 // joins without one is asked "who's driving?" (the saved tags, NEW TAG with the on-screen keyboard, GUEST); Y (look)
 // or a click on the name chip asks any time. By touch (the touchscreen's own column): tap a row to select it, then
@@ -25,6 +25,7 @@ import { SPECIALS, skinOf } from "../../view/specials.ts";
 import { PCOL, liveryEl, rimEl, segBar, setSegBar, sponsorItems } from "../broadcast.ts";
 import { fitText, glyphEl, h, swatch, ui } from "../dom.ts";
 import { showValue } from "../list.ts";
+import { HoldBack, HoldHint, TAP_S } from "../holdBack.ts";
 import type { Nav, Screen } from "../screen.ts";
 import { ARENA_INFO, COLOURS, TEAMS, goalText, teamPaint, type PlayerSetup, LIVERY_OPTIONS } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
@@ -69,6 +70,10 @@ interface Col {
   key: string;
 }
 
+/** Who holds B, past the four seats: a keyboard half nobody plays on, the BACK slab. */
+const KEYS = 4;
+const SLAB = 5;
+
 /** A livery's name; a special goes by its own. */
 const liveryName = (car: string, l: string | null) => SPECIALS[skinOf(car, l) ?? ""]?.name ?? l ?? "none";
 
@@ -84,13 +89,24 @@ export class CarsScreen implements Screen {
   /** Seats that chose to play as a guest (not asked again until they leave). */
   private guest = [false, false, false, false];
 
+  private hold = new HoldBack();
+  private holdHint = new HoldHint("cback");
+  private holdCols = [0, 1, 2, 3].map(() => new HoldHint("chold"));
+  private keyHeld = "";
+  private keyPressed = false;
+
   constructor(private fe: FrontEnd) {
-    for (let i = 0; i < 4; i++) this.cols.push(this.makeCol(i));
+    for (let i = 0; i < 4; i++) {
+      this.cols.push(this.makeCol(i));
+      this.cols[i].el.append(this.holdCols[i].el);
+    }
+    this.holdHint.el.addEventListener("click", () => this.backOut());
     this.el.append(
       h("div", "head", h("b", "", "Driver introductions")),
       this.status,
       h("div", "cols", ...this.cols.map((c) => c.el)),
       this.count,
+      this.holdHint.el,
     );
     if (ui.phone) this.buildPhone();
   }
@@ -695,11 +711,79 @@ export class CarsScreen implements Screen {
     this.cols.forEach((c, i) => this.buildRows(c, i));
     this.lastCount = -1;
     this.pkey = "";
+    this.hold.clear();
+    this.keyHeld = "";
+    this.keyPressed = false;
+    window.addEventListener("keydown", this.onKey, true);
+    window.addEventListener("keyup", this.onKeyUp, true);
+    window.addEventListener("blur", this.onKeyUp);
     this.render();
+    this.drawHold();
+    fe.game.announce("setup");
   }
 
   leave(): void {
+    window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("keyup", this.onKeyUp, true);
+    window.removeEventListener("blur", this.onKeyUp);
+    this.hold.clear();
+    this.fe.holdBar(0);
     this.saveSetups();
+  }
+
+  // ── back out: B held by anyone playing here, or just pressed when nobody is ──
+
+  /** Esc / Backspace of a keyboard half nobody plays on: back, never a way to join (Esc is also its Start). */
+  private onKey = (e: KeyboardEvent): void => {
+    const half = e.code === "Escape" ? "keyboard-1" : e.code === "Backspace" ? "keyboard-2" : "";
+    if (!half || this.fe.input.seatOf(half) >= 0 || this.fe.game.controls.pairing.waiting) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.repeat) return;
+    this.keyHeld = e.code;
+    this.keyPressed = true;
+  };
+  private onKeyUp = (e: Event): void => {
+    if (e.type === "blur" || (e as KeyboardEvent).code === this.keyHeld) this.keyHeld = "";
+  };
+
+  /** The seats played on this machine. */
+  private local(): number[] {
+    return this.state.joined().filter((i) => !this.fe.online.remoteSeat(i));
+  }
+
+  /** To the match card, everyone's cars and tags kept; a guest leaves the room (asked twice, as on every screen). */
+  private backOut(): void {
+    const fe = this.fe;
+    const here = this.local();
+    if (here.length) fe.tags.book.setSeats(this.tags.map((t, i) => (here.includes(i) ? t : null)));
+    uiSound("count");
+    if (fe.online.isGuest) fe.go("main");
+    else fe.go("setup", "rules");
+  }
+
+  private holding(who: number): boolean {
+    if (who === KEYS) return !!this.keyHeld;
+    if (who === SLAB) return this.fe.backDown;
+    const p = this.fe.input.players[who];
+    return p.connected && p.held.back;
+  }
+
+  private drawHold(): void {
+    const fe = this.fe;
+    const what = fe.online.isGuest ? "Leave the room" : "Back";
+    this.holdHint.draw(fe, this.hold.progress(), what, undefined, !this.local().length);
+    this.holdCols.forEach((c, i) => c.draw(fe, this.hold.progress(i), what, i));
+    fe.holdBar(this.hold.progress());
+  }
+
+  private leaveSeat(i: number): void {
+    const fe = this.fe;
+    this.state.leave(i);
+    this.seatLeft(i);
+    uiSound("leave");
+    fe.input.release(i);
+    if (!this.state.joined().length) fe.go("setup", "rules");
   }
 
   private saveSetups(): void {
@@ -726,22 +810,35 @@ export class CarsScreen implements Screen {
         this.seatLeft(i);
       }
     }
+    const pressed = this.keyPressed;
+    this.keyPressed = false;
+    if (!this.local().length && (n.back || pressed)) {
+      this.backOut();
+      // (a guest is asked again, and stays)
+      if (fe.current !== "cars") return;
+    } else if (pressed) this.hold.press(KEYS);
+    if (fe.backDown && !this.hold.has(SLAB) && !fe.backHeldLong) this.hold.press(SLAB);
     for (const [i, e] of n.each.entries()) {
       const seat = st.seats[i];
-      if (!seat?.joined) continue;
+      if (!seat?.joined || fe.online.remoteSeat(i)) continue;
+      if (this.hold.has(i)) continue;
+      const entry = this.cols[i].entry?.entry;
+      // (on the tag keyboard B deletes, and is held for that)
+      if (entry && e.back && this.holding(i) && entry.mode === "list") this.hold.press(i);
       if (this.tagInput(i, e)) continue;
       if (e.pressed.look && !seat.ready) {
         this.openTags(i);
         continue;
       }
       if (e.back) {
-        const r = st.back(i);
-        if (r === "leave") {
-          this.seatLeft(i);
-          uiSound("leave");
-          fe.input.release(i);
-          if (!st.joined().length) return fe.go("setup", "rules");
-        } else uiSound(r === "unready" ? "unready" : "back");
+        // (leaving the seat waits for the button to come up: it may be a hold)
+        const leaves = !seat.ready && seat.row === 0;
+        if (this.holding(i)) this.hold.press(i, leaves);
+        else if (leaves) {
+          this.leaveSeat(i);
+          if (fe.current !== "cars") return;
+        }
+        if (!leaves) uiSound(st.back(i) === "unready" ? "unready" : "back");
         continue;
       }
       if (seat.ready) continue;
@@ -754,13 +851,20 @@ export class CarsScreen implements Screen {
       if (e.confirm || e.pressed.pause) this.ready(i);
       if (e.pressed.prev || e.pressed.next) this.change(i, e.pressed.next ? 1 : -1);
     }
+    const held = this.hold.frame(dt, (who) => this.holding(who));
+    if (this.hold.time(SLAB) > TAP_S || (held.done && fe.backDown)) fe.backHeldLong = true;
+    if (held.done) this.backOut();
+    for (const i of held.taps) if (st.seats[i].joined) this.leaveSeat(i);
     if (fe.current !== "cars") return;
-    if (st.tick(dt)) {
+    this.drawHold();
+    // (the countdown waits for whoever may be backing out)
+    if (!this.hold.active && st.tick(dt)) {
       uiSound("go");
       this.saveSetups();
       const lineup = st.joined().map((i) => this.tags[i]);
       fe.tags.lineup = lineup;
       fe.tags.book.setSeats(lineup);
+      fe.watching = false;
       fe.go(
         "loading",
         st.players().map((p) => teamPaint(p, st.teams)),
@@ -804,7 +908,10 @@ export class CarsScreen implements Screen {
           c.join.replaceChildren(
             ...(fe.touchLive
               ? [h("div", "big", "Tap to join"), h("div", "s", "Or press a button on a pad")]
-              : [h("div", "big", "Press", glyphEl(g), "to join"), h("div", "s", "Any pad or keyboard half")]),
+              : [
+                  h("div", "big", "Press", glyphEl(g), "to join"),
+                  h("div", "s", fe.pairable ? "Any pad or keyboard half · P pairs a pad" : "Any pad or keyboard half"),
+                ]),
           );
         }
         return;

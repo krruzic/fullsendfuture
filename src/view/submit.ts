@@ -14,8 +14,13 @@ const plain = THREE.Object3D.prototype.updateMatrixWorld;
 /**
  * World matrices of a tree, recomputed only where a transform (or an ancestor's) differs from the last call: three.js
  * recomputes every matrix of the scene for every view. Safe for anything that animates: nothing has to be marked static.
+ * What is hidden and has `userData.idle` (pools of things that wait for their turn) is left until it shows.
  */
 export function syncMatrices(o: THREE.Object3D, force = false): void {
+  if (!o.visible && o.userData.idle) {
+    if (force) o.matrixWorldNeedsUpdate = true;
+    return;
+  }
   if (o.updateMatrixWorld !== plain) return o.updateMatrixWorld(true);
   let s = (o as Node).seen;
   if (!s) {
@@ -70,6 +75,213 @@ export function syncMatrices(o: THREE.Object3D, force = false): void {
   for (let i = 0; i < c.length; i++) syncMatrices(c[i], dirty);
 }
 
+type Uniforms = Record<string, THREE.IUniform>;
+type Flat = { toArray(to: Float32Array, at: number): void };
+
+/** One array uniform many programs read: its numbers in a row, and how often they have changed. */
+interface Table {
+  value: unknown[];
+  flat: Float32Array;
+  /** Numbers an entry has. */
+  size: number;
+  version: number;
+}
+/** three.js's own (WebGLUniforms): one uniform of a program. */
+interface Slot {
+  id: string | number;
+  addr: WebGLUniformLocation;
+  type: number;
+  size?: number;
+  setValue(gl: WebGL2RenderingContext, v: unknown, textures: unknown): void;
+}
+interface Program {
+  usedTimes: number;
+  getUniforms(): { seq: Slot[] };
+}
+interface Props {
+  currentProgram?: Program;
+  uniforms: Uniforms;
+  uniformsList: Slot[] | null;
+}
+
+// Each: the values into `to`, and whether they were there already (a function a kind: they are read every frame).
+function floats(from: number[], to: Float32Array): boolean {
+  let same = true;
+  for (let i = 0; i < from.length; i++) {
+    const x = Math.fround(from[i]);
+    if (to[i] !== x) ((to[i] = x), (same = false));
+  }
+  return same;
+}
+function vectors(from: THREE.Vector4[], to: Float32Array): boolean {
+  let same = true;
+  for (let i = 0, o = 0; i < from.length; i++, o += 4) {
+    const v = from[i],
+      x = Math.fround(v.x),
+      y = Math.fround(v.y),
+      z = Math.fround(v.z),
+      w = Math.fround(v.w);
+    if (to[o] === x && to[o + 1] === y && to[o + 2] === z && to[o + 3] === w) continue;
+    ((to[o] = x), (to[o + 1] = y), (to[o + 2] = z), (to[o + 3] = w));
+    same = false;
+  }
+  return same;
+}
+function matrices(from: THREE.Matrix4[], to: Float32Array): boolean {
+  let same = true;
+  for (let i = 0, o = 0; i < from.length; i++) {
+    const e = from[i].elements;
+    for (let k = 0; k < 16; k++, o++) {
+      const x = Math.fround(e[k]);
+      if (to[o] !== x) ((to[o] = x), (same = false));
+    }
+  }
+  return same;
+}
+const next = new Float32Array(16);
+function others(from: Flat[], to: Float32Array, size: number): boolean {
+  let same = true;
+  for (let i = 0, o = 0; i < from.length; i++) {
+    from[i].toArray(next, 0);
+    for (let k = 0; k < size; k++, o++) if (to[o] !== next[k]) ((to[o] = next[k]), (same = false));
+  }
+  return same;
+}
+
+/** What one uniform of a program was last sent. */
+interface Sent {
+  addr: WebGLUniformLocation;
+  type: number;
+  t: Table | null;
+  version: number;
+  /** For whole numbers. */
+  ints: Int32Array | null;
+}
+
+/**
+ * The array uniforms of what the scene draws (shadow and lamp tables all lit materials share, a street's lamps, a car's
+ * lenses) sent to a program only when it does not have them. three.js flattens and sends each of them whenever another
+ * material comes round, in every view: some twenty-five tables, thirty times a frame. They may be written to between
+ * frames, before `begin`, and never between two views.
+ */
+class Tables {
+  private all = new Map<unknown, Table & { users: number }>();
+  private programs = new WeakMap<Program, Map<Slot["id"], Sent>>();
+  private seen = new WeakMap<THREE.Material, Slot[]>();
+  private held = new WeakMap<THREE.Material, unknown[]>();
+
+  constructor(private gl: THREE.WebGLRenderer) {}
+
+  private table(value: unknown[]): Table {
+    let t = this.all.get(value);
+    if (!t) {
+      const one = value[0] as number | (Flat & { elements?: number[]; isColor?: boolean });
+      const size = typeof one === "number" ? 1 : (one.elements?.length ?? (one.isColor ? 3 : Object.keys(one).length));
+      t = { value, flat: new Float32Array(value.length * size), size, version: 0, users: 0 };
+      this.all.set(value, t);
+      this.read(t);
+    }
+    t.users++;
+    return t;
+  }
+
+  private read(t: Table): void {
+    const { value, flat, size } = t;
+    const same =
+      size === 1
+        ? floats(value as number[], flat)
+        : size === 4
+          ? vectors(value as THREE.Vector4[], flat)
+          : size === 16
+            ? matrices(value as THREE.Matrix4[], flat)
+            : others(value as Flat[], flat, size);
+    if (!same || !t.version) t.version++;
+  }
+
+  /** Before the first draw after they were written to. */
+  begin(): void {
+    for (const t of this.all.values()) this.read(t);
+  }
+
+  private free(mat: THREE.Material): void {
+    for (const v of this.held.get(mat) ?? []) {
+      const t = this.all.get(v);
+      if (t && --t.users <= 0) this.all.delete(v);
+    }
+    this.held.delete(mat);
+  }
+
+  private fits(u: Slot, value: unknown): value is unknown[] {
+    if (u.size === undefined || !Array.isArray(value) || !value.length) return false;
+    const gl = this.gl.getContext() as WebGL2RenderingContext;
+    const known: number[] = [gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4, gl.FLOAT_MAT4, gl.INT];
+    if (!known.includes(u.type)) return false;
+    return typeof value[0] === "number" || typeof (value[0] as Partial<Flat> | null)?.toArray === "function";
+  }
+
+  /** After a draw with `mat`: three.js has made its list of uniforms by then, and made it anew where the program changed. */
+  adopt(mat: THREE.Material): void {
+    const props = this.gl.properties.get(mat) as Props;
+    const list = props.uniformsList;
+    if (!list || this.seen.get(mat) === list) return;
+    if (!this.held.has(mat)) mat.addEventListener("dispose", () => this.free(mat));
+    this.free(mat);
+    // (UniformsOnce picks from its materials' own)
+    const mine = mat.userData.live ? [] : list.filter((u) => this.fits(u, props.uniforms[u.id]?.value));
+    if (mine.length) props.uniformsList = [this.group(mat, mine, props), ...list.filter((u) => !mine.includes(u))];
+    else this.held.set(mat, []);
+    this.seen.set(mat, props.uniformsList!);
+  }
+
+  /** What stands for all of a material's tables in its list. */
+  private group(mat: THREE.Material, slots: Slot[], { uniforms, currentProgram }: Props): Slot {
+    let sent = this.programs.get(currentProgram!);
+    if (!sent) this.programs.set(currentProgram!, (sent = new Map()));
+    const list = slots.map((u) => {
+      let to = sent.get(u.id);
+      if (!to) sent.set(u.id, (to = { addr: u.addr, type: u.type, t: null, version: 0, ints: null }));
+      return { u, from: uniforms[u.id], t: this.table(uniforms[u.id].value), to };
+    });
+    // (just drawn as three.js does it: what the program has now is not known here)
+    for (const e of list) e.to.t = null;
+    this.held.set(
+      mat,
+      list.map((e) => e.t.value),
+    );
+    return {
+      ...slots[0],
+      setValue: (gl, _v, textures) => {
+        for (const e of list) {
+          const { t, to } = e;
+          if (e.from.value !== t.value) {
+            // (another array in its place)
+            e.u.setValue(gl, e.from.value, textures);
+            to.t = null;
+          } else if (to.t !== t || to.version !== t.version) {
+            to.t = t;
+            to.version = t.version;
+            send(gl, to, t);
+          }
+        }
+      },
+    };
+  }
+}
+
+function send(gl: WebGL2RenderingContext, to: Sent, { flat }: Table): void {
+  const { addr, type } = to;
+  if (type === gl.FLOAT_VEC4) gl.uniform4fv(addr, flat);
+  else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(addr, false, flat);
+  else if (type === gl.FLOAT_VEC3) gl.uniform3fv(addr, flat);
+  else if (type === gl.FLOAT_VEC2) gl.uniform2fv(addr, flat);
+  else if (type === gl.FLOAT) gl.uniform1fv(addr, flat);
+  else {
+    if (to.ints?.length !== flat.length) to.ints = new Int32Array(flat.length);
+    to.ints.set(flat);
+    gl.uniform1iv(addr, to.ints);
+  }
+}
+
 interface Once {
   mat: THREE.ShaderMaterial;
   /** Every uniform but the textures (those are bound per draw), its value when last sent, whether it moves in place. */
@@ -88,11 +300,18 @@ interface Once {
  */
 export class UniformsOnce {
   private mats = new Map<THREE.Material, Once>();
+  private tables: Tables;
 
-  constructor(private gl: THREE.WebGLRenderer) {
+  /** `main`: its materials' array uniforms are sent once they change. */
+  constructor(
+    private gl: THREE.WebGLRenderer,
+    main: THREE.Scene,
+  ) {
+    const tables = (this.tables = new Tables(gl));
     const draw = gl.renderBufferDirect;
     gl.renderBufferDirect = (cam, scene, geo, mat, obj, group) => {
       draw(cam, scene, geo, mat, obj, group);
+      if (scene === main) tables.adopt(mat);
       if (!mat.userData.live) return;
       const o = this.mats.get(mat) ?? this.add(mat as THREE.ShaderMaterial, mat.userData.live as string[]);
       if (!o.sent) this.done(o);
@@ -129,6 +348,7 @@ export class UniformsOnce {
 
   /** Before the frame's first view. */
   begin(): void {
+    this.tables.begin();
     for (const o of this.mats.values()) {
       const p = this.program(o);
       const all = !p || p !== o.program || p.usedTimes > 1 || o.mat.version !== o.version;
@@ -145,5 +365,33 @@ export class UniformsOnce {
       e.u.needsUpdate = false;
       e.last = e.u.value;
     }
+  }
+}
+
+/**
+ * A see-through material seen from both sides is drawn twice, back faces first; three.js does it by turning the one
+ * material round before each, and looks its program up again both times, in every view. Here once and for all: two
+ * meshes, one after the other in the order of drawing. For things made once, whose material nobody holds on to.
+ */
+export function splitSides(root: THREE.Object3D): void {
+  const list: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    if (!(o as THREE.Mesh).isMesh || !m || Array.isArray(m) || o.children.length || !o.parent) return;
+    if (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass) list.push(o as THREE.Mesh);
+  });
+  for (const o of list) {
+    const m = o.material as THREE.Material;
+    const back = m.clone();
+    back.onBeforeCompile = m.onBeforeCompile;
+    back.customProgramCacheKey = m.customProgramCacheKey;
+    back.side = THREE.BackSide;
+    m.side = THREE.FrontSide;
+    m.needsUpdate = true;
+    const front = o.clone();
+    o.material = back;
+    front.matrixAutoUpdate = o.matrixAutoUpdate;
+    front.onBeforeRender = o.onBeforeRender;
+    o.parent!.add(front);
   }
 }

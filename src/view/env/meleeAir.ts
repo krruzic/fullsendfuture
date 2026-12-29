@@ -210,7 +210,9 @@ function shafts(list: Beam[], a: Air): THREE.Mesh {
             vT.yzw = mix(dyKey.rgb * 0.0042, aT.yzw, dyKey.w) * (aS.w > 1.5 ? mix(0.7 * smoothstep(0.0, 0.2, L.z), 1.0, smoothstep(0.9, 0.995, dot(L, OWN))) : 1.0);
           }
           vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w; }`,
+          gl_Position = projectionMatrix * viewMatrix * w;
+          // (the light stands on the hall's other side: a shaft with none in it is not drawn)
+          if (vT.y + vT.z + vT.w <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: /* glsl */ `
         ${FOG_GLSL}
         varying vec4 vT; varying float vF; varying vec3 vW;

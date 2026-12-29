@@ -1,0 +1,651 @@
+[
+  {
+    "out": "runs/gen/announcer5/011-p1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[commanding, projected from the chest, big-fight broadcast voice, firm, controlled] Saturday night, and the title's on the LINE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-p1"
+  },
+  {
+    "out": "runs/gen/announcer5/012-p1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[commanding, projected from the chest, big-fight broadcast voice, firm, controlled] Under the lights, for the TITLE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-p1"
+  },
+  {
+    "out": "runs/gen/announcer5/013-p1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[commanding, projected from the chest, big-fight broadcast voice, firm, controlled] The champion's here, and they've ALL come to take it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-p1"
+  },
+  {
+    "out": "runs/gen/announcer5/011-p2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[powerful title-fight introduction, full resonant voice, steady, proud, building] Saturday night, and the title's on the LINE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-p2"
+  },
+  {
+    "out": "runs/gen/announcer5/012-p2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[powerful title-fight introduction, full resonant voice, steady, proud, building] Under the lights, for the TITLE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-p2"
+  },
+  {
+    "out": "runs/gen/announcer5/013-p2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[powerful title-fight introduction, full resonant voice, steady, proud, building] The champion's here, and they've ALL come to take it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-p2"
+  },
+  {
+    "out": "runs/gen/announcer5/011-p3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[strong confident live broadcaster opening the show, loud and clear, authoritative] Saturday night, and the title's on the LINE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-p3"
+  },
+  {
+    "out": "runs/gen/announcer5/012-p3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[strong confident live broadcaster opening the show, loud and clear, authoritative] Under the lights, for the TITLE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-p3"
+  },
+  {
+    "out": "runs/gen/announcer5/013-p3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[strong confident live broadcaster opening the show, loud and clear, authoritative] The champion's here, and they've ALL come to take it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-p3"
+  },
+  {
+    "out": "runs/gen/announcer5/02a-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] No chance!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 02a-a"
+  },
+  {
+    "out": "runs/gen/announcer5/02b-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Fair ENOUGH!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 02b-a"
+  },
+  {
+    "out": "runs/gen/announcer5/03a-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Too high, that's TOO high!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03a-a"
+  },
+  {
+    "out": "runs/gen/announcer5/03b-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, roaring over a stadium crowd, top of his voice] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03b-a"
+  },
+  {
+    "out": "runs/gen/announcer5/04-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Loads of time, LOADS of time!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 04-a"
+  },
+  {
+    "out": "runs/gen/announcer5/05a-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, full voice, voice lifting, very fast] Watch OUT for",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05a-a"
+  },
+  {
+    "out": "runs/gen/announcer5/05b-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Mines!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05b-a"
+  },
+  {
+    "out": "runs/gen/announcer5/06-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Good clean racing, this!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 06-a"
+  },
+  {
+    "out": "runs/gen/announcer5/07p-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[powerful title-fight introduction, full resonant voice, steady, proud, building] Full Send Future. Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07p-a"
+  },
+  {
+    "out": "runs/gen/announcer5/07b-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, full voice, voice lifting, very fast] Full Send FUTURE, same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07b-a"
+  },
+  {
+    "out": "runs/gen/announcer5/08a-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] All calm out there now!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08a-a"
+  },
+  {
+    "out": "runs/gen/announcer5/08b-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] NEARLY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08b-a"
+  },
+  {
+    "out": "runs/gen/announcer5/08xa-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] And everybody gets home SAFE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08xa-a"
+  },
+  {
+    "out": "runs/gen/announcer5/08xb-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Nearly everybody!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08xb-a"
+  },
+  {
+    "out": "runs/gen/announcer5/02a-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] No chance!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 02a-b"
+  },
+  {
+    "out": "runs/gen/announcer5/02b-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Fair ENOUGH!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 02b-b"
+  },
+  {
+    "out": "runs/gen/announcer5/03a-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Too high, that's TOO high!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03a-b"
+  },
+  {
+    "out": "runs/gen/announcer5/03b-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, roaring over a stadium crowd, top of his voice] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03b-b"
+  },
+  {
+    "out": "runs/gen/announcer5/04-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Loads of time, LOADS of time!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 04-b"
+  },
+  {
+    "out": "runs/gen/announcer5/05a-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, full voice, voice lifting, very fast] Watch OUT for",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05a-b"
+  },
+  {
+    "out": "runs/gen/announcer5/05b-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Mines!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05b-b"
+  },
+  {
+    "out": "runs/gen/announcer5/06-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Good clean racing, this!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 06-b"
+  },
+  {
+    "out": "runs/gen/announcer5/07p-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[powerful title-fight introduction, full resonant voice, steady, proud, building] Full Send Future. Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07p-b"
+  },
+  {
+    "out": "runs/gen/announcer5/07b-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, full voice, voice lifting, very fast] Full Send FUTURE, same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07b-b"
+  },
+  {
+    "out": "runs/gen/announcer5/08a-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] All calm out there now!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08a-b"
+  },
+  {
+    "out": "runs/gen/announcer5/08b-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] NEARLY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08b-b"
+  },
+  {
+    "out": "runs/gen/announcer5/08xa-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] And everybody gets home SAFE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08xa-b"
+  },
+  {
+    "out": "runs/gen/announcer5/08xb-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, quick, confident, smiling] Nearly everybody!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 08xb-b"
+  },
+  {
+    "out": "runs/gen/announcer5/011-wa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] Saturday night, and the title is on the LINE.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-wa"
+  },
+  {
+    "out": "runs/gen/announcer5/012-wa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] Under the lights. For the TITLE.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-wa"
+  },
+  {
+    "out": "runs/gen/announcer5/013-wa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] The champion is here. And they have ALL come to take it.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-wa"
+  },
+  {
+    "out": "runs/gen/announcer5/07s-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, big finish] Full SEND Future! Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07s-a"
+  },
+  {
+    "out": "runs/gen/announcer5/07t-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, big finish] Full. Send. Future. Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07t-a"
+  },
+  {
+    "out": "runs/gen/announcer5/03c-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, loud, projected, full-voiced, delighted live sports commentary] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03c-a"
+  },
+  {
+    "out": "runs/gen/announcer5/05c-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, urgent warning, quick] WATCH OUT for",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05c-a"
+  },
+  {
+    "out": "runs/gen/announcer5/011-wb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] Saturday night, and the title is on the LINE.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-wb"
+  },
+  {
+    "out": "runs/gen/announcer5/012-wb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] Under the lights. For the TITLE.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-wb"
+  },
+  {
+    "out": "runs/gen/announcer5/013-wb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced, deep chest voice, commanding title-fight introduction, steady] The champion is here. And they have ALL come to take it.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-wb"
+  },
+  {
+    "out": "runs/gen/announcer5/07s-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, big finish] Full SEND Future! Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07s-b"
+  },
+  {
+    "out": "runs/gen/announcer5/07t-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, big finish] Full. Send. Future. Same again SATURDAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07t-b"
+  },
+  {
+    "out": "runs/gen/announcer5/03c-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, loud, projected, full-voiced, delighted live sports commentary] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 03c-b"
+  },
+  {
+    "out": "runs/gen/announcer5/05c-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, urgent warning, quick] WATCH OUT for",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 05c-b"
+  },
+  {
+    "out": "runs/gen/announcer5/011-xa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] Saturday night, and the title is on the line.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-xa"
+  },
+  {
+    "out": "runs/gen/announcer5/012-xa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] Under the lights, for the title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-xa"
+  },
+  {
+    "out": "runs/gen/announcer5/013-xa.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] The champion is here, and they've all come to take it.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-xa"
+  },
+  {
+    "out": "runs/gen/announcer5/011-xb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] Saturday night, and the title is on the line.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.65,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 011-xb"
+  },
+  {
+    "out": "runs/gen/announcer5/012-xb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] Under the lights, for the title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.65,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 012-xb"
+  },
+  {
+    "out": "runs/gen/announcer5/013-xb.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low pitched, full resonant chest voice, firm and strong, title-fight introduction] The champion is here, and they've all come to take it.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.65,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 013-xb"
+  },
+  {
+    "out": "runs/gen/announcer5/07u-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, confident] Full SEND FUTURE! Same again Saturday!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07u-a"
+  },
+  {
+    "out": "runs/gen/announcer5/07u-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[loud, projected, full-voiced live sports commentary, proud, confident] Full SEND FUTURE! Same again Saturday!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: r5 07u-b"
+  }
+]

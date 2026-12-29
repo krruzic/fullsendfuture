@@ -301,7 +301,8 @@ export class MineViews {
   }
 
   /** Swap the stand-in shapes for the generated model once the weapon models have loaded. */
-  private useModel(): void {
+  useModel(): void {
+    if (this.modelled) return;
     const lm = landmineModel();
     if (!lm) return;
     this.modelled = true;
@@ -327,7 +328,7 @@ export class MineViews {
   update(now: number, dt: number, armTime: number, trigger: number, hooks: MineHooks): void {
     const w = this.world;
     this.frame++;
-    if (!this.modelled) this.useModel();
+    this.useModel();
     this.u.uTime.value = now;
     let n = 0;
     for (const m of w.mines) {

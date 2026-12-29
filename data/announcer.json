@@ -1,0 +1,3815 @@
+{
+  "_about": "The announcer: voice, ladder and lines (docs/handoff/announcer.md; events: data/announcer-events.json). before / after / ifMissed: he speaks, the thing happens, he finishes; text (or after alone): a line on its own; {a} {b}: the colours, one per recording; a colour written out is an example; to: that car's name is shouted first; needs: tags that must be true; level: the ladder; leadSecs: how long before the hit the line must start; secs: measured. Capitals are for the voice, not for captions. Recordings: runs/announcer/round4/game-lines/ in the main tree, <id>[.before|.after|.missed|.short][.<colour>].mp3. dynamics: how it is performed, in order: say, and how: loud or calm. In a line of two parts exactly one is loud; calm is a level, relaxed voice, never a whisper. toRecord: written, not recorded yet (the game passes over it). stale: dynamics has new words, the recording in the game still says text / before / after / ifMissed (which are its subtitles until a new take is packed). spoken: what one recording says where it differs from the line's others.",
+  "voice": {
+    "provider": "fal elevenlabs/tts/eleven-v4",
+    "id": "9rR45HW0vcBmpCbkc4m9",
+    "name": "Nathaniel - Live Football Commentator"
+  },
+  "ladder": [
+    {
+      "level": "A",
+      "name": "driving",
+      "direction": "thrilled, shouting at full voice, extremely fast, words tumbling out",
+      "stability": 0.3,
+      "write": "the floor: set-ups, the grid, the throwaway lines"
+    },
+    {
+      "level": "B",
+      "name": "high",
+      "direction": "ecstatic, shouting at full voice, extremely fast, words tumbling out",
+      "stability": 0.3,
+      "write": "nearly everything"
+    },
+    {
+      "level": "C",
+      "name": "peak",
+      "direction": "overjoyed, roaring over a stadium crowd, top of his voice, extremely fast",
+      "stability": 0.3,
+      "write": "the winning kill, the winner, once a match"
+    }
+  ],
+  "lines": [
+    {
+      "id": "g01",
+      "event": "mine.ahead",
+      "level": "B",
+      "when": "an enemy's armed mine in the car's path",
+      "before": "Watch OUT for",
+      "hit": "the mine goes off",
+      "leadSecs": 1.2,
+      "after": "MINES!",
+      "ifMissed": "Never MIND!",
+      "beforeSecs": 1.05,
+      "afterSecs": 1.14,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "WATCH OUT FOR",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Mines.",
+          "how": "calm"
+        },
+        {
+          "part": "ifMissed",
+          "say": "Never mind.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g02",
+      "event": "mine.ahead",
+      "level": "A",
+      "when": "as above",
+      "before": "CLEAR road ahead!",
+      "hit": "the mine goes off",
+      "leadSecs": 1.3,
+      "after": "WASN'T clear!",
+      "beforeSecs": 1.24,
+      "afterSecs": 1.27,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Clear road ahead.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "NOT CLEAR!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g03",
+      "event": "missile.closing",
+      "level": "B",
+      "when": "a homing missile near its target",
+      "before": "They've LOST it!",
+      "hit": "the missile hits",
+      "leadSecs": 1.4,
+      "after": "NOT lost it!",
+      "ifMissed": "They've LOST IT!",
+      "beforeSecs": 1.09,
+      "afterSecs": 1.47,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "They lost it.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "NO, THEY DIDN'T!",
+          "how": "loud"
+        },
+        {
+          "part": "ifMissed",
+          "say": "THEY LOST IT!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g04",
+      "event": "missile.closing",
+      "level": "B",
+      "when": "as above",
+      "before": "Don't look BACK!",
+      "hit": "the missile hits",
+      "leadSecs": 1.2,
+      "after": "SHOULD have looked back!",
+      "beforeSecs": 1.02,
+      "afterSecs": 1.48,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "DON'T LOOK BACK!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Should have looked back.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g05",
+      "event": "rocket.closing",
+      "level": "A",
+      "when": "a rocket about to pass within a car's length or hit",
+      "before": "That's going WIDE!",
+      "hit": "the rocket hits",
+      "leadSecs": 1.4,
+      "after": "That's NOT wide!",
+      "beforeSecs": 1.3,
+      "afterSecs": 1.2,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "That's going wide.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THAT'S NOT WIDE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g06",
+      "event": "bomb.ticking",
+      "level": "B",
+      "when": "Hot Potato, fuse 2.3 s; the bang cuts him off",
+      "before": "LOADS of time! LOADS of time!",
+      "hit": "the bomb goes off on the last word",
+      "leadSecs": 2.8,
+      "beforeSecs": 2.69,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Plenty of time.",
+          "how": "calm"
+        },
+        {
+          "part": "before",
+          "say": "PLENTY OF TIME!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g07",
+      "event": "bomb.ticking",
+      "level": "B",
+      "when": "Hot Potato",
+      "before": "Somebody TAKE it!",
+      "hit": "the bomb goes off",
+      "leadSecs": 1.5,
+      "after": "NOBODY took it!",
+      "beforeSecs": 1.23,
+      "afterSecs": 1.65,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "SOMEBODY TAKE IT!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Nobody took it.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g08",
+      "event": "edge.ahead",
+      "level": "B",
+      "when": "heading for the shaft, the chasm or a roof edge too fast to stop",
+      "before": "BRAKES! BRAKES!",
+      "hit": "the car goes over the edge",
+      "leadSecs": 1.9,
+      "after": "I said BRAKES!",
+      "ifMissed": "GOOD brakes!",
+      "beforeSecs": 1.8,
+      "afterSecs": 1.5,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "BRAKES! BRAKES!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "I said brakes.",
+          "how": "calm"
+        },
+        {
+          "part": "ifMissed",
+          "say": "Good brakes.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g09",
+      "event": "jump.short",
+      "level": "B",
+      "when": "airborne over a gap, the arc ends in it",
+      "before": "They'll MAKE this!",
+      "hit": "the car drops below the far side",
+      "leadSecs": 1.3,
+      "after": "They WON'T make this!",
+      "ifMissed": "They MADE it!",
+      "beforeSecs": 1.18,
+      "afterSecs": 1.39,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "They'll make this.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THEY WON'T MAKE THIS!",
+          "how": "loud"
+        },
+        {
+          "part": "ifMissed",
+          "say": "THEY MADE IT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g10",
+      "event": "jump.long",
+      "level": "A",
+      "when": "airborne over a gap, the arc clears it by little",
+      "before": "No CHANCE!",
+      "hit": "the car lands on the far side",
+      "leadSecs": 1.3,
+      "after": "Fair ENOUGH!",
+      "beforeSecs": 1.22,
+      "afterSecs": 1.04,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "NO CHANCE!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Well, okay.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g11",
+      "event": "hoop.approach",
+      "level": "B",
+      "when": "Stadium, in the air on the hoop's line",
+      "before": "That's too HIGH!",
+      "hit": "through the hoop",
+      "leadSecs": 2.4,
+      "after": "That's PERFECT!",
+      "ifMissed": "It WAS too high!",
+      "beforeSecs": 1.21,
+      "afterSecs": 1.39,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "That's too high.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THAT'S PERFECT!",
+          "how": "loud"
+        },
+        {
+          "part": "ifMissed",
+          "say": "It was too high.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g12",
+      "event": "lava.rising",
+      "level": "B",
+      "when": "Floor Is Lava, a car still on the floor",
+      "before": "Time to MOVE!",
+      "hit": "the lava takes a car",
+      "leadSecs": 2.0,
+      "after": "Too LATE to move!",
+      "beforeSecs": 1.13,
+      "afterSecs": 1.37,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "TIME TO MOVE!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Too late to move.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g13",
+      "event": "ring.closing",
+      "level": "A",
+      "when": "a car just inside the closing ring",
+      "before": "PLENTY of room!",
+      "hit": "the ring takes a car",
+      "leadSecs": 2.0,
+      "after": "LESS room!",
+      "beforeSecs": 1.25,
+      "afterSecs": 1.22,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Plenty of room.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "OUT OF ROOM!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g14",
+      "event": "ram.closing",
+      "level": "B",
+      "when": "a car with the ram closing on another; needs its colours",
+      "before": "Here comes BLUE!",
+      "hit": "the ram hits",
+      "leadSecs": 1.9,
+      "after": "There goes RED!",
+      "ifMissed": "And PAST!",
+      "beforeSecs": 1.79,
+      "afterSecs": 1.38,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Here comes Blue.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THERE GOES RED!",
+          "how": "loud"
+        },
+        {
+          "part": "ifMissed",
+          "say": "Just missed.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g15",
+      "event": "start",
+      "level": "A",
+      "when": "hold the second half until it happens",
+      "before": "Nice CLEAN start, please!",
+      "hit": "the first shot that hits, within 6 s",
+      "after": "Or NOT!",
+      "beforeSecs": 1.48,
+      "afterSecs": 1.05,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Let's have a clean start.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "OR NOT!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g16",
+      "event": "quiet",
+      "level": "A",
+      "when": "8 s without a hit; hold the second half",
+      "before": "All CALM out there now!",
+      "hit": "the next kill, within 4 s",
+      "after": "NEARLY!",
+      "beforeSecs": 1.72,
+      "afterSecs": 1.07,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Pretty quiet out there.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "NOT ANYMORE!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g17",
+      "event": "brawl",
+      "level": "B",
+      "when": "three or more cars trading hits close together",
+      "hit": "two kills within 2 s of it",
+      "text": "Good clean racing, this. MOSTLY!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Good clean racing, this.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "MOSTLY!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "g18",
+      "event": "danger.low",
+      "level": "B",
+      "when": "nearly wrecked and driving at an enemy or a mine; at most once a match a car",
+      "after": "Oh no, no no no, DON'T go in there! Red, DON'T go in there!",
+      "afterSecs": 4.66,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Oh no, no no no, don't go in there.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "RED, DON'T GO IN THERE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g19",
+      "event": "open",
+      "level": "A",
+      "when": "the grid, before the start",
+      "after": "EVENING, everyone! Here we GO!",
+      "afterSecs": 1.81,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "GOOD EVENING, EVERYBODY!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Here we go.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g20",
+      "event": "first",
+      "level": "B",
+      "when": "0.5 s after the first kill",
+      "after": "And we're RACING!",
+      "afterSecs": 1.23,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "AND WE'RE UNDERWAY!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g21",
+      "event": "kill.pea",
+      "level": "B",
+      "when": "a kill with the pea shooter",
+      "after": "With THAT?! Oh, well PLAYED!",
+      "afterSecs": 1.84,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WITH THAT?!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Nice shot.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g22",
+      "event": "kill.grenade",
+      "level": "B",
+      "when": "a grenade kill after two bounces or more",
+      "after": "Off the WALL! They MEANT that!",
+      "afterSecs": 1.85,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "OFF THE WALL!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "They meant that.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g23",
+      "event": "kill.sonic",
+      "level": "B",
+      "when": "a sonic kill through a wall",
+      "after": "KNOCK, KNOCK!",
+      "afterSecs": 1.22,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "KNOCK, KNOCK!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g24",
+      "event": "multi.2",
+      "level": "B",
+      "when": "second or third kill inside 4 s",
+      "after": "And ANOTHER! Oh, and ANOTHER!",
+      "afterSecs": 1.72,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "There's another.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "AND ANOTHER!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g25",
+      "event": "streak.5",
+      "level": "B",
+      "when": "five without dying",
+      "after": "Somebody stop BLUE! ANYBODY!",
+      "afterSecs": 2.06,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Somebody stop Blue.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ANYBODY!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g26",
+      "event": "shutdown",
+      "level": "B",
+      "when": "a streak of five or more ended",
+      "after": "And BREATHE, everyone!",
+      "afterSecs": 1.49,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "STREAK'S OVER!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g27",
+      "event": "revenge",
+      "level": "B",
+      "when": "kills the car that last killed it, within 20 s",
+      "after": "That was for EARLIER!",
+      "afterSecs": 1.37,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "PAYBACK!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g28",
+      "event": "self",
+      "level": "A",
+      "when": "wrecks itself",
+      "after": "Nobody NEAR them! NOBODY!",
+      "afterSecs": 2.16,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Nobody near them.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NOBODY!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g29",
+      "event": "self",
+      "level": "B",
+      "when": "wrecks itself (the game has no self-damage from blasts)",
+      "after": "That one was THEIRS!",
+      "afterSecs": 1.38,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DID THAT TO THEMSELVES!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g30",
+      "event": "flip",
+      "level": "B",
+      "when": "on its roof 0.7 s and still alive",
+      "after": "Other way UP, YELLOW!",
+      "afterSecs": 1.38,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WRONG SIDE UP, YELLOW!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g31",
+      "event": "wheel",
+      "level": "B",
+      "when": "first wheel lost, still being chased",
+      "after": "THREE'LL do! Keep going! KEEP GOING!",
+      "afterSecs": 2.83,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Three's enough.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "KEEP GOING! KEEP GOING!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g32",
+      "event": "air",
+      "level": "B",
+      "when": "2 s of air; the second half on the landing",
+      "before": "STILL going!",
+      "hit": "the landing",
+      "after": "And DOWN! LOVELY!",
+      "ifMissed": "Oh! NOT lovely!",
+      "beforeSecs": 1.56,
+      "afterSecs": 1.62,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Still going.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "STUCK THE LANDING!",
+          "how": "loud"
+        },
+        {
+          "part": "ifMissed",
+          "say": "Nope.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g33",
+      "event": "bowl",
+      "level": "B",
+      "when": "Atomic, a third of a lap on the wall",
+      "after": "Stay UP there! Stay UP THERE!",
+      "afterSecs": 2.56,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Stay up there.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "STAY UP THERE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g34",
+      "event": "repair.low",
+      "level": "B",
+      "when": "repair taken under a quarter health",
+      "after": "Oh, you NEEDED that!",
+      "afterSecs": 1.58,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "OH, YOU NEEDED THAT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g35",
+      "event": "lead",
+      "level": "B",
+      "when": "the lead changes, not in the first minute",
+      "after": "That's GREEN in FRONT!",
+      "afterSecs": 1.46,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That's GREEN in FRONT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g36",
+      "event": "chase",
+      "level": "B",
+      "when": "last place closing on a badly hurt leader",
+      "after": "Go ON, Yellow! GO ON!",
+      "afterSecs": 1.84,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Come on, Yellow.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "COME ON!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g37",
+      "event": "matchpoint",
+      "level": "B",
+      "when": "someone needs one",
+      "after": "One MORE! Nobody BLINK!",
+      "afterSecs": 1.66,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ONE MORE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Nobody blink.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "g38",
+      "event": "gungame.last",
+      "level": "B",
+      "when": "Gun Game, last weapon",
+      "after": "LAST one on the ladder! EASY now!",
+      "afterSecs": 2.45,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "LAST WEAPON!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "One more kill.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "g39",
+      "event": "win",
+      "level": "C",
+      "when": "the first half at match point; the second only if the winner is missing a wheel, else 'and Blue's DONE it!'",
+      "before": "One kill WINS it!",
+      "hit": "the winning kill",
+      "after": "And Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "beforeSecs": 1.98,
+      "afterSecs": 4.16,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "One kill wins it.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "AND BLUE'S DONE IT! BLUE'S DONE IT ON THREE WHEELS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "g40",
+      "event": "loss.close",
+      "level": "B",
+      "when": "results after a one-point defeat",
+      "after": "Oh! ONE point! ONE POINT!",
+      "afterSecs": 2.63,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Oh. One point.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ONE POINT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n01",
+      "event": "setup",
+      "level": "A",
+      "text": "Competitors are getting SET!",
+      "secs": 2.01,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Competitors are getting SET!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n02",
+      "event": "setup",
+      "level": "A",
+      "text": "Choose WELL! It's a LONG night!",
+      "secs": 2.04,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "PICK A GOOD ONE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "It's a long night.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n03",
+      "event": "setup",
+      "level": "A",
+      "text": "They were FRIENDS this morning!",
+      "secs": 1.82,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "They were FRIENDS this morning!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n04",
+      "event": "setup",
+      "level": "B",
+      "text": "Get in! Belts on! LET'S GO!",
+      "secs": 2.03,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Buckle up.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "LET'S GO!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n05",
+      "event": "open",
+      "level": "B",
+      "text": "BIG crowd! BIG night! LET'S GO!",
+      "secs": 2.26,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Big crowd. Big night.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "LET'S GO!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n06",
+      "event": "open",
+      "level": "B",
+      "text": "The STADIUM! LISTEN to that!",
+      "needs": [
+        "arena:stadium"
+      ],
+      "secs": 1.79,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THE STADIUM!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Listen to that.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n07",
+      "event": "open",
+      "level": "B",
+      "text": "MELEE! Somebody's losing PAINT!",
+      "needs": [
+        "arena:melee"
+      ],
+      "secs": 2.36,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "MELEE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "This one gets rough.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n08",
+      "event": "open",
+      "level": "B",
+      "text": "TUNDRA! Brakes are OPTIONAL tonight!",
+      "needs": [
+        "arena:tundra"
+      ],
+      "secs": 1.97,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "TUNDRA!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Good luck stopping.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n09",
+      "event": "open",
+      "level": "B",
+      "text": "ATOMIC! Nobody look DOWN!",
+      "needs": [
+        "arena:atomic"
+      ],
+      "secs": 1.83,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ATOMIC!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Don't look down.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n10",
+      "event": "open",
+      "level": "B",
+      "text": "DOWNTOWN! It's ALL downhill from here!",
+      "needs": [
+        "arena:downtown"
+      ],
+      "secs": 2.23,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DOWNTOWN!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Watch those hills.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n11",
+      "event": "open",
+      "level": "B",
+      "text": "The PLAZA! Keep it off the FOUNTAIN!",
+      "needs": [
+        "arena:plaza"
+      ],
+      "secs": 2.63,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THE PLAZA!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Stay out of the fountain.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n12",
+      "event": "open",
+      "level": "B",
+      "text": "ROAD KILL! Check your MIRRORS!",
+      "needs": [
+        "arena:roadkill"
+      ],
+      "secs": 1.76,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ROAD KILL!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Check your mirrors.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "event": "open",
+      "level": "B",
+      "text": "The DUNGEON! Stay OUT of the middle!",
+      "needs": [
+        "arena:dungeon"
+      ],
+      "secs": 2.71,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THE DUNGEON!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Stay out of the middle.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n14",
+      "event": "open",
+      "level": "B",
+      "text": "HIRISE! Mind the GAPS! ALL of them!",
+      "needs": [
+        "arena:hirise"
+      ],
+      "secs": 2.35,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HIRISE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Long way down.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n15",
+      "event": "start",
+      "level": "B",
+      "before": "Everybody play NICE!",
+      "after": "There it IS!",
+      "beforeSecs": 1.93,
+      "afterSecs": 1.08,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Everybody play nice.",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THERE IT IS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n16",
+      "event": "start",
+      "level": "B",
+      "before": "GO ON, then!",
+      "after": "THANK you!",
+      "beforeSecs": 1.12,
+      "afterSecs": 1.17,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "SOMEBODY SHOOT!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Thank you.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n17",
+      "event": "first",
+      "level": "B",
+      "text": "That didn't take LONG!",
+      "secs": 1.37,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That didn't take LONG!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n18",
+      "event": "first",
+      "level": "B",
+      "text": "{a} strikes FIRST!",
+      "secs": 1.84,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} STRIKES FIRST!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n19",
+      "event": "lead",
+      "level": "B",
+      "text": "{a} LEADS! Now HOLD it!",
+      "secs": 1.85,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} LEADS!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Now hold it.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n20",
+      "event": "lead",
+      "level": "B",
+      "text": "NEW leader! Now the HARD part!",
+      "secs": 2.05,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "NEW LEADER!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Now the hard part.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n21",
+      "event": "tied",
+      "level": "B",
+      "text": "LEVEL! We've got a GAME!",
+      "secs": 1.72,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "TIE GAME!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "This is getting good.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n22",
+      "event": "tied",
+      "level": "B",
+      "text": "{a}'s drawn LEVEL!",
+      "secs": 1.86,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} TIES IT UP!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n23",
+      "event": "catching",
+      "level": "B",
+      "text": "Here comes {a}!",
+      "secs": 1.33,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HERE COMES {a}!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n24",
+      "event": "catching",
+      "level": "B",
+      "text": "{a}'s got the SCENT now!",
+      "secs": 1.92,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S CLOSING IN!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n25",
+      "event": "catching",
+      "level": "B",
+      "text": "Don't look round NOW!",
+      "secs": 1.38,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DON'T LOOK BACK NOW!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n26",
+      "event": "away",
+      "level": "B",
+      "text": "{a}'s running AWAY with it!",
+      "secs": 1.96,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'s running AWAY with it!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n27",
+      "event": "away",
+      "level": "B",
+      "text": "Somebody CATCH {a}!",
+      "secs": 1.98,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "SOMEBODY CATCH {a}!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n28",
+      "event": "comeback",
+      "level": "B",
+      "text": "{a}! Where did THAT come from?!",
+      "secs": 2.47,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "WHERE DID THAT COME FROM?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n29",
+      "event": "comeback",
+      "level": "B",
+      "text": "NEVER count {a} out! NEVER!",
+      "secs": 2.36,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Never count {a} out.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NEVER!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n30",
+      "event": "drought",
+      "level": "A",
+      "text": "{a} needs one! ANY one!",
+      "secs": 2.49,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} needs a kill.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ANY KILL!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n31",
+      "event": "blowout",
+      "level": "A",
+      "text": "Somebody make a GAME of it!",
+      "secs": 2.06,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Somebody make a GAME of it!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n32",
+      "event": "matchpoint",
+      "level": "B",
+      "text": "ONE more for {a}! Just ONE!",
+      "secs": 2.33,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ONE MORE FOR {a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Just one.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n33",
+      "event": "matchpoint",
+      "level": "B",
+      "text": "This could be IT!",
+      "secs": 1.33,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THIS COULD BE IT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n34",
+      "event": "kill.gatling",
+      "level": "B",
+      "text": "ALL day LONG!",
+      "secs": 1.48,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ALL DAY LONG!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n35",
+      "event": "kill.missile",
+      "level": "B",
+      "text": "You can't OUTRUN that!",
+      "secs": 1.36,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "You can't OUTRUN that!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n36",
+      "event": "kill.rocket",
+      "level": "B",
+      "text": "Right on the NOSE!",
+      "secs": 1.72,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "RIGHT ON THE NOSE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n37",
+      "event": "kill.mine",
+      "level": "B",
+      "text": "EVERY TIME!",
+      "secs": 1.28,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "EVERY TIME!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n38",
+      "event": "kill.plasma",
+      "level": "B",
+      "text": "That's all it TOOK!",
+      "secs": 1.26,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THAT'S ALL IT TOOK!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n39",
+      "event": "kill.ram",
+      "level": "B",
+      "text": "STRAIGHT THROUGH!",
+      "secs": 1.5,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "STRAIGHT THROUGH!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n40",
+      "event": "kill.crash",
+      "level": "B",
+      "text": "Who needs a GUN?!",
+      "secs": 1.35,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WHO NEEDS A GUN?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n41",
+      "event": "kill.forced",
+      "level": "B",
+      "text": "Just a little SHOVE!",
+      "secs": 1.77,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "JUST A LITTLE SHOVE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n42",
+      "event": "kill.pea",
+      "level": "B",
+      "text": "That COUNTS!",
+      "secs": 0.9,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THAT COUNTS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n43",
+      "event": "multi.2",
+      "level": "B",
+      "text": "TWO! Don't stop NOW!",
+      "secs": 1.5,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "TWO!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Don't stop now.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n44",
+      "event": "multi.2",
+      "level": "B",
+      "text": "{a} wants MORE!",
+      "secs": 1.82,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} WANTS MORE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n45",
+      "event": "multi.3",
+      "level": "C",
+      "text": "{a}! Leave some for the REST!",
+      "secs": 3.02,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Leave some for the rest.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n46",
+      "event": "trade",
+      "level": "B",
+      "text": "Call it a DRAW!",
+      "secs": 1.33,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "CALL IT A DRAW!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n47",
+      "event": "long",
+      "level": "B",
+      "text": "From THERE?! You're JOKING!",
+      "secs": 1.7,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "FROM THERE?!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "No way.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n48",
+      "event": "pointblank",
+      "level": "B",
+      "text": "COULDN'T MISS!",
+      "secs": 1.03,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "COULDN'T MISS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n49",
+      "event": "clutch",
+      "level": "B",
+      "text": "{a}'s still IN this! HOW?!",
+      "secs": 1.73,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'s still in this.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "HOW?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n50",
+      "event": "nemesis",
+      "level": "B",
+      "text": "Not {a} AGAIN!",
+      "to": "b",
+      "secs": 1.87,
+      "dynamics": [
+        {
+          "part": "name",
+          "say": "{b}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Not {a} again.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n51",
+      "event": "nemesis",
+      "level": "B",
+      "text": "This is getting PERSONAL!",
+      "secs": 1.49,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "This is getting PERSONAL!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n52",
+      "event": "nemesis",
+      "level": "B",
+      "text": "{a} won't leave them ALONE!",
+      "secs": 2.05,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} won't leave them ALONE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n53",
+      "event": "revenge",
+      "level": "B",
+      "text": "{a} never FORGETS!",
+      "secs": 2.06,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} NEVER FORGETS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n54",
+      "event": "revenge",
+      "level": "B",
+      "text": "Oh, that's been COMING!",
+      "secs": 1.5,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HAD THAT COMING!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n55",
+      "event": "duel",
+      "level": "B",
+      "text": "SOMEBODY GIVE!",
+      "secs": 1.35,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "SOMEBODY BACK DOWN!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n56",
+      "event": "again",
+      "level": "B",
+      "text": "SAME MISTAKE!",
+      "secs": 1.25,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "SAME MISTAKE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n57",
+      "event": "again",
+      "level": "B",
+      "text": "{a}! What did we SAY?!",
+      "secs": 2.2,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Not again.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n58",
+      "event": "shutdown",
+      "level": "B",
+      "text": "The run is OVER!",
+      "secs": 1.45,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THE RUN IS OVER!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n59",
+      "event": "shutdown",
+      "level": "B",
+      "text": "{a} STOPS the run!",
+      "secs": 1.73,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} STOPS THE RUN!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n60",
+      "event": "streak",
+      "level": "B",
+      "text": "WHO is going to stop {a}?!",
+      "secs": 2.23,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WHO is going to stop {a}?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n61",
+      "event": "streak",
+      "level": "B",
+      "text": "{a}'s UNTOUCHABLE!",
+      "secs": 1.92,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S UNTOUCHABLE!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n62",
+      "event": "ahead.sights",
+      "level": "B",
+      "text": "{b}'s got you in their SIGHTS!",
+      "to": "a",
+      "secs": 2.32,
+      "dynamics": [
+        {
+          "part": "name",
+          "say": "{a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "{b}'s got you in their sights.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n63",
+      "event": "ahead.sights",
+      "level": "B",
+      "before": "MOVE! MOVE!",
+      "after": "DIDN'T move!",
+      "ifMissed": "They MOVED!",
+      "beforeSecs": 2.06,
+      "afterSecs": 1.39,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "MOVE! MOVE!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Didn't move.",
+          "how": "calm"
+        },
+        {
+          "part": "ifMissed",
+          "say": "They moved.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n64",
+      "event": "ahead.hunted",
+      "level": "B",
+      "text": "{b}'s right BEHIND you!",
+      "to": "a",
+      "secs": 2.13,
+      "dynamics": [
+        {
+          "part": "name",
+          "say": "{a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "{b}'s right behind you.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n65",
+      "event": "ahead.hunted",
+      "level": "B",
+      "before": "Get OUT of there!",
+      "after": "Too LATE!",
+      "ifMissed": "They're OUT!",
+      "beforeSecs": 1.45,
+      "afterSecs": 1.05,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "GET OUT OF THERE!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Too late.",
+          "how": "calm"
+        },
+        {
+          "part": "ifMissed",
+          "say": "THEY'RE OUT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n66",
+      "event": "ahead.missile",
+      "level": "B",
+      "before": "BEHIND YOU!",
+      "after": "NEVER looked!",
+      "beforeSecs": 0.92,
+      "afterSecs": 1.39,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "BEHIND YOU!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Never saw it.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n67",
+      "event": "ahead.wall",
+      "level": "B",
+      "before": "That's a WALL!",
+      "after": "FOUND it!",
+      "ifMissed": "MISSED it!",
+      "beforeSecs": 1.24,
+      "afterSecs": 0.98,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "THAT'S A WALL!",
+          "how": "loud"
+        },
+        {
+          "part": "after",
+          "say": "Found it.",
+          "how": "calm"
+        },
+        {
+          "part": "ifMissed",
+          "say": "Missed it.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n68",
+      "event": "phew",
+      "level": "B",
+      "text": "I take it ALL back!",
+      "secs": 1.74,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "I TAKE IT ALL BACK!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n69",
+      "event": "phew",
+      "level": "B",
+      "text": "Not TODAY!",
+      "secs": 1.38,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "NOT TODAY!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n70",
+      "event": "phew",
+      "level": "B",
+      "text": "HOW did they get away?!",
+      "secs": 1.77,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HOW did they get away?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n71",
+      "event": "camping",
+      "level": "A",
+      "text": "Any day NOW, {a}!",
+      "secs": 1.44,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ANY DAY NOW, {a}!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n72",
+      "event": "camping",
+      "level": "B",
+      "text": "{a}'s moved IN!",
+      "secs": 1.58,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S CAMPING OUT!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n73",
+      "event": "escape",
+      "level": "B",
+      "text": "{a}'s ALIVE! Don't ask me HOW!",
+      "secs": 2.7,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S ALIVE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Don't ask me how.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n74",
+      "event": "low",
+      "level": "B",
+      "text": "HOLD TOGETHER!",
+      "secs": 1.19,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HOLD TOGETHER!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n75",
+      "event": "low",
+      "level": "B",
+      "text": "{a}'s hanging ON!",
+      "secs": 1.81,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S HANGING ON!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n76",
+      "event": "wheel",
+      "level": "B",
+      "text": "That's not coming BACK!",
+      "secs": 1.4,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That's not coming BACK!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n77",
+      "event": "fall",
+      "level": "B",
+      "text": "WRONG WAY!",
+      "secs": 0.92,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WRONG WAY!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n78",
+      "event": "burned",
+      "level": "B",
+      "text": "I SAID it was hot!",
+      "needs": [
+        "lava"
+      ],
+      "secs": 1.7,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "NOWHERE TO GO!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n79",
+      "event": "quiet",
+      "level": "A",
+      "before": "Nobody wants to go FIRST?!",
+      "after": "THERE we are!",
+      "beforeSecs": 1.87,
+      "afterSecs": 1.38,
+      "dynamics": [
+        {
+          "part": "before",
+          "say": "Nobody wants to go first?",
+          "how": "calm"
+        },
+        {
+          "part": "after",
+          "say": "THERE WE GO!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n80",
+      "event": "lasttwo",
+      "level": "B",
+      "text": "Winner takes ALL!",
+      "secs": 1.21,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "WINNER TAKES ALL!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n81",
+      "event": "out",
+      "level": "B",
+      "text": "{a}'s OUT!",
+      "secs": 1.51,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S OUT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n82",
+      "event": "hill.move",
+      "level": "B",
+      "text": "It's MOVED! GO, GO, GO!",
+      "secs": 1.67,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "It's moved.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GO, GO, GO!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n83",
+      "event": "hill.fight",
+      "level": "B",
+      "text": "Somebody's got to GIVE!",
+      "secs": 1.74,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "SOMETHING'S GOTTA GIVE!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n84",
+      "event": "jugg",
+      "level": "B",
+      "text": "{a}'s the BIG one now! RUN!",
+      "secs": 2.32,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'s the big one now.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "RUN!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n85",
+      "event": "tag",
+      "level": "B",
+      "text": "{a}'s IT! Everybody AFTER them!",
+      "secs": 2.09,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S IT!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Go get them.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n86",
+      "event": "clock.60",
+      "level": "B",
+      "text": "ONE minute! Make it COUNT!",
+      "secs": 1.74,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "ONE MINUTE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Make it count.",
+          "how": "calm"
+        }
+      ]
+    },
+    {
+      "id": "n87",
+      "event": "clock.10",
+      "level": "B",
+      "text": "TEN SECONDS!",
+      "secs": 1.17,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "TEN SECONDS!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n88",
+      "event": "overtime",
+      "level": "C",
+      "text": "Next hit WINS it!",
+      "secs": 2.01,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "NEXT HIT WINS IT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n89",
+      "event": "potato.out",
+      "level": "B",
+      "text": "Don't LOOK at it! PASS it!",
+      "secs": 1.85,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DON'T LOOK AT IT!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Get rid of it.",
+          "how": "calm"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n90",
+      "event": "lava",
+      "level": "B",
+      "text": "Get UP! GET UP!",
+      "secs": 1.45,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Get up.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GET UP!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n91",
+      "event": "ring",
+      "level": "B",
+      "text": "It's CLOSING! IN, IN, IN!",
+      "secs": 1.7,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "It's closing.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GET INSIDE!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n92",
+      "event": "meteor",
+      "level": "B",
+      "text": "HEADS UP!",
+      "secs": 1.01,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HEADS UP!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n93",
+      "event": "final",
+      "level": "C",
+      "text": "THAT'S the match!",
+      "secs": 1.63,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THAT'S THE MATCH!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n94",
+      "event": "win",
+      "level": "C",
+      "text": "{a} WINS it! {a} WINS IT!",
+      "secs": 3.18,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} wins it.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "{a} WINS IT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n95",
+      "event": "win",
+      "level": "C",
+      "text": "It's {a}! It's {a}'s NIGHT!",
+      "secs": 2.94,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "It's {a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "IT'S {a}'S NIGHT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n96",
+      "event": "team.win",
+      "level": "C",
+      "text": "{a} team! They've DONE it!",
+      "secs": 2.49,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} team.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "THEY DID IT!",
+          "how": "loud"
+        }
+      ],
+      "stale": true
+    },
+    {
+      "id": "n97",
+      "event": "close",
+      "level": "B",
+      "text": "By ONE! By a SINGLE POINT!",
+      "secs": 2.04,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "By one.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "BY A SINGLE POINT!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "n98",
+      "event": "results",
+      "level": "B",
+      "text": "Same time TOMORROW?!",
+      "secs": 1.53,
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "SAME TIME TOMORROW?!",
+          "how": "loud"
+        }
+      ]
+    },
+    {
+      "id": "o01",
+      "event": "mode.stock",
+      "level": "B",
+      "text": "Count your lives. THEY WON'T LAST!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Count your lives.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "THEY WON'T LAST!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o02",
+      "event": "mode.stock",
+      "level": "B",
+      "text": "LAST ONE STANDING! That's all that counts.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "LAST ONE STANDING!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "That's all that counts.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o03",
+      "event": "mode.koth",
+      "level": "B",
+      "text": "GET ON THAT HILL! And stay on it.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "GET ON THAT HILL!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "And stay on it.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o04",
+      "event": "mode.koth",
+      "level": "B",
+      "text": "One hill. EVERYBODY WANTS IT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "One hill.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "EVERYBODY WANTS IT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o05",
+      "event": "mode.juggernaut",
+      "level": "B",
+      "text": "One of these cars is a monster. GET IT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "One of these cars is a monster.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GET IT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o06",
+      "event": "mode.juggernaut",
+      "level": "B",
+      "text": "BIGGEST TARGET IN THE PLACE! Good luck.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "BIGGEST TARGET IN THE PLACE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Good luck.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o07",
+      "event": "mode.tag",
+      "level": "B",
+      "text": "YOU WANT TO BE IT! So run.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "YOU WANT TO BE IT!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "So run.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o08",
+      "event": "mode.tag",
+      "level": "B",
+      "text": "Being it is good. STAY IT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Being it is good.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "STAY IT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o09",
+      "event": "mode.gungame",
+      "level": "B",
+      "text": "One kill, next weapon. KEEP CLIMBING!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "One kill, next weapon.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "KEEP CLIMBING!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o10",
+      "event": "mode.gungame",
+      "level": "B",
+      "text": "DON'T GET ATTACHED TO IT! You won't have it long.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DON'T GET ATTACHED TO IT!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "You won't have it long.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o11",
+      "event": "rule.lava",
+      "level": "B",
+      "text": "That floor won't last. FIND SOMEWHERE HIGH!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That floor won't last.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "FIND SOMEWHERE HIGH!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o12",
+      "event": "rule.ring",
+      "level": "B",
+      "text": "STAY NEAR THE MIDDLE! You'll see why.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "STAY NEAR THE MIDDLE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "You'll see why.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o13",
+      "event": "rule.meteor",
+      "level": "B",
+      "text": "Beautiful night out there. INCOMING!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Beautiful night out there.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "INCOMING!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o14",
+      "event": "rule.bomb",
+      "level": "B",
+      "text": "Somebody's getting a bomb. DON'T GET STUCK WITH IT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Somebody's getting a bomb.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "DON'T GET STUCK WITH IT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o15",
+      "event": "rule.mines",
+      "level": "B",
+      "text": "Mines everywhere tonight. WATCH YOUR WHEELS!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Mines everywhere tonight.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "WATCH YOUR WHEELS!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o16",
+      "event": "nearly",
+      "level": "B",
+      "text": "Nearly there, {a}. NEARLY THERE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Nearly there, {a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NEARLY THERE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o17",
+      "event": "nearly",
+      "level": "B",
+      "text": "STOP {a}! Somebody. Please.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "STOP {a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Somebody. Please.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o18",
+      "event": "clock.30",
+      "level": "B",
+      "text": "THIRTY SECONDS! Plenty of time.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THIRTY SECONDS!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Plenty of time.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o19",
+      "event": "clock.30",
+      "level": "B",
+      "text": "Thirty to go. GO!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Thirty to go.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GO!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o20",
+      "event": "clock.10",
+      "level": "B",
+      "text": "Ten seconds. ANYBODY?!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Ten seconds.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ANYBODY?!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o21",
+      "event": "overtime",
+      "level": "B",
+      "text": "All tied up. NEXT HIT WINS!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "All tied up.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NEXT HIT WINS!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o22",
+      "event": "team.lead",
+      "level": "B",
+      "text": "{a} TEAM LEADS! For now.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} TEAM LEADS!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "For now.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o23",
+      "event": "team.tied",
+      "level": "B",
+      "text": "Nothing between them. NOTHING!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Nothing between them.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NOTHING!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o24",
+      "event": "team.catching",
+      "level": "B",
+      "text": "HERE COMES {a} TEAM! Look out.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HERE COMES {a} TEAM!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Look out.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o25",
+      "event": "team.catching",
+      "level": "B",
+      "text": "{a} team's down one. JUST ONE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} team's down one.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "JUST ONE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o26",
+      "event": "team.away",
+      "level": "B",
+      "text": "{a} TEAM'S PULLING AWAY! Good night.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} TEAM'S PULLING AWAY!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Good night.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o27",
+      "event": "team.comeback",
+      "level": "B",
+      "text": "{a} team was buried. NOT ANYMORE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} team was buried.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NOT ANYMORE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o28",
+      "event": "team.matchpoint",
+      "level": "B",
+      "text": "One more for {a} team. ONE MORE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "One more for {a} team.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ONE MORE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o29",
+      "event": "team.win",
+      "level": "B",
+      "text": "{a} TEAM! That's a team win.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} TEAM!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "That's a team win.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o30",
+      "event": "lastlife",
+      "level": "B",
+      "text": "Careful, {a}. THAT'S YOUR LAST ONE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Careful, {a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "THAT'S YOUR LAST ONE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o31",
+      "event": "lastlife",
+      "level": "B",
+      "text": "LAST LIFE, {a}! Make it a long one.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "LAST LIFE, {a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Make it a long one.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o32",
+      "event": "hill.held",
+      "level": "B",
+      "text": "{a}'s getting comfortable. KNOCK THEM OFF!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'s getting comfortable.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "KNOCK THEM OFF!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o33",
+      "event": "hill.held",
+      "level": "B",
+      "text": "{a}'S GOT THE HILL! All alone.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S GOT THE HILL!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "All alone.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o34",
+      "event": "hill.fight",
+      "level": "B",
+      "text": "Room for one up there. JUST ONE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Room for one up there.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "JUST ONE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o35",
+      "event": "tag.long",
+      "level": "B",
+      "text": "CATCH {a}! Somebody. Anybody.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "CATCH {a}!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Somebody. Anybody.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o36",
+      "event": "gungame.up",
+      "level": "B",
+      "text": "{a} MOVES UP! Keep climbing.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a} MOVES UP!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Keep climbing.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o37",
+      "event": "gungame.up",
+      "level": "B",
+      "text": "{a}'s on the move. FAST!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'s on the move.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "FAST!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o38",
+      "event": "gungame.down",
+      "level": "B",
+      "text": "DOWN ONE! Tough break, {a}.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "DOWN ONE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Tough break, {a}.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o39",
+      "event": "gungame.down",
+      "level": "B",
+      "text": "That'll cost you, {a}. BACK ONE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That'll cost you, {a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "BACK ONE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o40",
+      "event": "gungame.last",
+      "level": "B",
+      "text": "Last weapon. FINISH IT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Last weapon.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "FINISH IT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o41",
+      "event": "potato.pass",
+      "level": "B",
+      "text": "{a}'S GOT IT! Good luck with that.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "{a}'S GOT IT!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Good luck with that.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o42",
+      "event": "potato",
+      "level": "B",
+      "text": "THERE IT GOES! Right on time.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THERE IT GOES!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Right on time.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o43",
+      "event": "potato",
+      "level": "B",
+      "text": "Should have passed that. SHOULD HAVE PASSED THAT!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Should have passed that.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "SHOULD HAVE PASSED THAT!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o44",
+      "event": "roulette",
+      "level": "B",
+      "text": "New rules. GOOD LUCK!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "New rules.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GOOD LUCK!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o45",
+      "event": "roulette",
+      "level": "B",
+      "text": "CHANGE OF PLANS! Don't ask me.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "CHANGE OF PLANS!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Don't ask me.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o46",
+      "event": "rout",
+      "level": "B",
+      "text": "NOBODY CLOSE! Great driving.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "NOBODY CLOSE!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Great driving.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o47",
+      "event": "rout",
+      "level": "B",
+      "text": "Was that close? NO!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Was that close?",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NO!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o48",
+      "event": "hoop",
+      "level": "B",
+      "text": "THROUGH THE HOOP! Just like that.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "THROUGH THE HOOP!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "Just like that.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o49",
+      "event": "hoop",
+      "level": "B",
+      "text": "Straight through. DID YOU SEE THAT?!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Straight through.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "DID YOU SEE THAT?!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o50",
+      "event": "phew",
+      "level": "B",
+      "text": "HOW?! I don't even know.",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "HOW?!",
+          "how": "loud"
+        },
+        {
+          "part": "whole",
+          "say": "I don't even know.",
+          "how": "calm"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o51",
+      "event": "phew",
+      "level": "B",
+      "text": "Well, that was it. NO IT WASN'T!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Well, that was it.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "NO IT WASN'T!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o52",
+      "event": "streak",
+      "level": "B",
+      "text": "Still {a}. STILL {a}!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Still {a}.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "STILL {a}!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o53",
+      "event": "results",
+      "level": "B",
+      "text": "Okay. ONE MORE?!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Okay.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "ONE MORE?!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o54",
+      "event": "shutdown",
+      "level": "B",
+      "text": "Had to end sometime. GOT THEM!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "Had to end sometime.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "GOT THEM!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    },
+    {
+      "id": "o55",
+      "event": "low",
+      "level": "B",
+      "text": "That's fine. THAT IS NOT FINE!",
+      "dynamics": [
+        {
+          "part": "whole",
+          "say": "That's fine.",
+          "how": "calm"
+        },
+        {
+          "part": "whole",
+          "say": "THAT IS NOT FINE!",
+          "how": "loud"
+        }
+      ],
+      "toRecord": true
+    }
+  ],
+  "trailer": [
+  {
+   "id": "t01",
+   "at": 7.04,
+   "level": "loud",
+   "before": "Saturday night. And the title is on the line.",
+   "over": "the grid under the floodlights, then the champion's 88, then the little Pip",
+   "status": "approved",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "Saturday night. And the title is on the line.",
+     "how": "loud",
+     "secs": 3.7
+    }
+   ],
+   "cut": "Control and weight, not a shout. Done before 11.5: the picture goes black, then the title hits."
+  },
+  {
+   "id": "t06",
+   "at": 28.24,
+   "level": "calm",
+   "before": "Good clean racing, this.",
+   "over": "four cars two by two, nose to tail, perfectly tidy",
+   "status": "approved",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "Good clean racing, this.",
+     "how": "calm",
+     "secs": 1.7
+    },
+    {
+     "part": "after",
+     "say": "MOSTLY!",
+     "how": "loud",
+     "secs": 1.0
+    }
+   ],
+   "hit": "all four go up at once",
+   "cut": "Said with complete confidence. 'Mostly' is a shocked yelp as the last of them goes over.",
+   "after": "MOSTLY!"
+  },
+  {
+   "id": "t03",
+   "at": 44.2,
+   "level": "calm",
+   "before": "That's not enough speed.",
+   "over": "the Pip goes at a ramp, the far roof a long way off",
+   "status": "in the cut",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "That's not enough speed.",
+     "how": "calm",
+     "secs": 1.7
+    },
+    {
+     "part": "after",
+     "say": "THAT'S ENOUGH SPEED!",
+     "how": "loud",
+     "secs": 1.9
+    }
+   ],
+   "hit": "its wheels touch the far roof",
+   "cut": "He is sure of it. Then he is delighted to be wrong. There are three seconds between the halves.",
+   "after": "THAT'S ENOUGH SPEED!"
+  },
+  {
+   "id": "t04",
+   "at": 54.1,
+   "level": "calm",
+   "before": "Loads of time. Loads of time.",
+   "over": "the bomb on the champion's roof, its clock in the picture from 2.3 seconds down",
+   "status": "in the cut",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "Loads of time. Loads of time.",
+     "how": "calm",
+     "secs": 2.8
+    }
+   ],
+   "hit": "the bomb",
+   "cut": "Say both, unhurried: the bomb cuts him off after the second 'loads of'."
+  },
+  {
+   "id": "t05",
+   "at": 62.32,
+   "level": "loud",
+   "before": "WATCH OUT FOR",
+   "over": "a car bearing down on a mine in the road",
+   "status": "approved",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "WATCH OUT FOR",
+     "how": "loud",
+     "secs": 1.2
+    },
+    {
+     "part": "after",
+     "say": "Mines.",
+     "how": "calm",
+     "secs": 0.6
+    }
+   ],
+   "hit": "the car finds it",
+   "cut": "The warning ends dead on the blast. Then flat, to nobody, as the wreck turns over in the sky.",
+   "after": "Mines."
+  },
+  {
+   "id": "t08",
+   "at": 72.28,
+   "level": "calm",
+   "before": "This is for the title.",
+   "over": "the 88 and the Pip coming at each other down the middle",
+   "status": "in the cut",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "This is for the title.",
+     "how": "calm",
+     "secs": 1.6
+    },
+    {
+     "part": "after",
+     "say": "THAT'S THE TITLE!",
+     "how": "loud",
+     "secs": 1.6
+    }
+   ],
+   "hit": "they meet, and the Pip drives out through the fire",
+   "cut": "Level, steady. Then the biggest of the night.",
+   "after": "THAT'S THE TITLE!"
+  },
+  {
+   "id": "t07",
+   "at": 82.04,
+   "level": "calm",
+   "before": "Full Send Future. Same again Saturday.",
+   "over": "the end card",
+   "status": "approved",
+   "dynamics": [
+    {
+     "part": "before",
+     "say": "Full Send Future. Same again Saturday.",
+     "how": "calm",
+     "secs": 2.7
+    }
+   ],
+   "cut": "Way calmer than the rest: warm, done for the night."
+  }
+ ]
+}

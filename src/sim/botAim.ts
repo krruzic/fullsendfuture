@@ -99,12 +99,16 @@ export function shotAt(w: World, car: Car, skill: number, sense = 0): Car | null
         return cone(W.gatling.aimDeg, 70);
       case "plasma":
         return cone(W.plasma.aimDeg * 0.7, 40 + 30 * Math.max(0, skill - 0.7) * 4);
-      case "rocket":
+      case "rocket": {
+        // three one-shot rounds: not into a shield, and not at the very end of the motor's reach
+        const few = car.ammo > 0 && skill > 0.5;
+        if (few && w.time < o.shieldUntil) return false;
         // it comes round a little on the way (turn x flight time), while the motor burns
         return cone(
           Math.min(12, W.rocket.aimDeg + (d / speed) * W.rocket.turn * 0.4 * (1 / RAD)),
-          speed * W.rocket.burn,
+          speed * W.rocket.burn * (few ? 0.8 : 1),
         );
+      }
       case "missile": {
         // homes hard, but leaves the pod straight: a clear lane first, and room to come round
         const lane = { x: from.x + f.x * 10, y: from.y + 0.5, z: from.z + f.z * 10 };

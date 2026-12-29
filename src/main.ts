@@ -1,6 +1,6 @@
 // Entry: build the game and start the frame loop (src/app/game.ts says what the URL can ask for). With no match
 // params in the URL the front end (src/ui) runs: title, menus, car select. Dev: ?players=2&arena=... skips it
-// (as before); ?menu=cars (or title, main, options, credits, setup, results) opens the front end on that screen.
+// (as before); ?watch shows four CPU cars in four views; ?menu=cars (or title, main, options, credits, setup, results) opens the front end on that screen.
 import * as THREE from "three";
 import { Game } from "./app/game.ts";
 import { FrontEnd } from "./ui/frontend.ts";
@@ -24,9 +24,13 @@ THREE.DefaultLoadingManager.onProgress = (_url, done, total) => {
 };
 const booted = () => {
   if (!boot) return;
+  // (behind the Couchbox ident's slab: nothing to fade)
+  if (document.getElementById("splash")) return boot.remove();
   boot.classList.add("done");
   setTimeout(() => boot.remove(), 500);
 };
+/** The Couchbox ident (index.html): resolves as it hands over, undefined when it isn't shown. */
+const splashOver = (window as unknown as { splashOver?: Promise<void> }).splashOver;
 const DEV = [
   "players",
   "arena",
@@ -42,7 +46,9 @@ const DEV = [
   "seed",
   "bots",
 ];
-const direct = !params.has("menu") && DEV.some((k) => params.has(k));
+/** `?watch` (&arena=, &seed=, any rule): straight to four CPU cars in four views, as the setup's WATCH row does. */
+const watch = params.has("watch") && !params.has("players");
+const direct = !watch && !params.has("menu") && DEV.some((k) => params.has(k));
 
 /** The game, or the card that says why there is none. */
 const makeGame = (p: URLSearchParams): Game => {
@@ -56,7 +62,10 @@ const makeGame = (p: URLSearchParams): Game => {
 if (direct) {
   const game = makeGame(params);
   recoverFrom(game.renderer.gl.domElement, () => false);
-  void game.start().then(() => boot?.remove());
+  void game.start().then(() => {
+    game.sound.begin();
+    boot?.remove();
+  });
 } else {
   // (&attract=<arena>: the title's arena, for the load measurements; random otherwise)
   const asked = params.get("attract") ?? "";
@@ -68,10 +77,15 @@ if (direct) {
   recoverFrom(game.renderer.gl.domElement, () => fe.online.active);
   // (the arena's geometry is built while the car bodies come in; its textures, which the title does not wait for,
   // are asked for after them)
-  void game.prepareGeometry(game.params);
+  if (!watch) void game.prepareGeometry(game.params);
   void prepareArt();
   void game
     .start(false)
-    .then(() => fe.boot((params.get("menu") as ScreenName | null) ?? "title"))
+    .then(() => game.sound.begin())
+    .then(() =>
+      watch
+        ? fe.bootWatch(params)
+        : fe.boot((params.get("menu") as ScreenName | null) ?? "title", undefined, splashOver),
+    )
     .then(booted);
 }

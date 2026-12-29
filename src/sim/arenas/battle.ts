@@ -73,6 +73,7 @@ import {
   tyreWall,
 } from "./props.ts";
 import { hirise } from "./hirise.ts";
+import { PLAZA_TREES, plazaBenches, plazaTrunks } from "./plazaGreen.ts";
 import { SEDAN } from "./models/hirise.ts";
 import { downtownWall, wallAt, wallLamps } from "./downtownWall.ts";
 import { dungeonDress } from "./dungeonDress.ts";
@@ -1802,10 +1803,11 @@ function plaza(): ArenaDef {
       }
   const lights: Light[] = [];
   for (const [x, z, yaw] of [
-    [68, 55, 0],
-    [-77, -95, 0],
-    [59, 81, 180],
-    [-50, -95, 0],
+    // (the lots': in the medians and the verge, between the trees)
+    [68, 50.4, 0],
+    [-81.5, -100.1, 0],
+    [59, 85, 180],
+    [-53, -95, 0],
     [-60, 19.7, 90],
     [62, -10.7, -90],
     [60, 19.7, -90],
@@ -1813,7 +1815,7 @@ function plaza(): ArenaDef {
     [10.4, -60, 90],
     [-10.4, 54, -90],
   ])
-    lamp(prims, lights, x, 0, z, yaw, 9, "#eef3ff", 11000);
+    lamp(prims, lights, x, 0, z, yaw, 9, "#eef3ff", Math.abs(z) > 48 && Math.abs(x) > 40 ? 15000 : 11000);
   // (the court's stand in its two corner seat walls, the terrace's in the south corners beyond the pergola's ends)
   for (const [x, z] of [
     [-43.5, -38.5],
@@ -1861,6 +1863,20 @@ function plaza(): ArenaDef {
       0,
     ),
   );
+  // the trees (trunks: solid, drawn by the view), benches under them; from dusk the light their crowns throw back down
+  prims.push(...plazaTrunks(), ...plazaBenches(xf));
+  for (const t of PLAZA_TREES) {
+    if (t.pot) continue;
+    const l = dm.hypot(t.x, t.z);
+    const lot = Math.abs(t.z) > 48 && Math.abs(t.x) > 44;
+    lights.push({
+      p: [t.x - (t.x / l) * 1.7, 3.5, t.z - (t.z / l) * 1.7],
+      color: "#ffd0a0",
+      power: lot ? 1500 : 900,
+      r: 0.8,
+      tag: "tree",
+    });
+  }
   // planters along the north and south walls
   for (const x of [-30, 0, 30]) for (const z of [-99, 99]) prims.push(...xf(planter(), x, 0, z, z > 0 ? 180 : 0));
   // the boost ramp to the canopy's repair: south of the civic deck, east along the canopy's length (it lands 10-14 m

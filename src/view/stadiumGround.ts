@@ -436,12 +436,13 @@ export function makeStadiumGround(arena: Arena, fogDensity: number, lite: boolea
         wear *= 1.0 - 0.75 * churn;
         src = max(src, vec3(-0.8));
         src += vec3(3.4, 3.3, 2.9) * t.g * wear + vec3(4.2, 2.9, -0.4) * t.b * wear;
-        gl_FragColor = vec4(src * exp(-fogDensity * vD * 1.5), 1.0); }`,
+        // (times one more, not added: the packed scene target takes nothing below 0)
+        gl_FragColor = vec4(1.0 + src * exp(-fogDensity * vD * 1.5), 1.0); }`,
     transparent: true,
     depthWrite: false,
     blending: THREE.CustomBlending,
     blendSrc: THREE.DstColorFactor,
-    blendDst: THREE.OneFactor,
+    blendDst: THREE.ZeroFactor,
     blendEquation: THREE.AddEquation,
     polygonOffset: true,
     polygonOffsetFactor: -1,

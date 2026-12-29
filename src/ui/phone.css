@@ -203,6 +203,20 @@
   font-size: 12px;
   z-index: 70;
 }
+#fe.phone .mutechip {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 24px;
+  gap: 6px;
+  padding: 0 10px;
+  border-bottom-width: 2px;
+  font-size: 10px;
+}
+#fe.phone .mutechip i {
+  width: 14px;
+  height: 14px;
+}
 #fe.phone .netchip {
   left: auto;
   right: 0;

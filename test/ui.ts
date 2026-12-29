@@ -6,6 +6,7 @@ import { SPECIALS, STOCK, skinOf } from "../src/view/specials.ts";
 import { PARTS, applyParts, carStats, parseParts, partsKey, STOCK_PARTS } from "../src/sim/parts.ts";
 import { defaultTuning } from "../src/sim/tuning.ts";
 import { CarSelectState, COUNTDOWN } from "../src/ui/carSelect.ts";
+import { HOLD_S, HoldBack } from "../src/ui/holdBack.ts";
 import { ListCursor } from "../src/ui/cursor.ts";
 import { ARENA_ACCENT, BRANDS, PCOL, SIGNAL } from "../src/ui/identity.ts";
 import { existsSync } from "node:fs";
@@ -23,6 +24,7 @@ import {
   defaultSave,
   loadSave,
   matchParams,
+  watchParams,
   RANDOM,
   rollArena,
   STAGE_IDS,
@@ -192,6 +194,18 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     mem.set(SAVE_KEY, "{not json");
     eq(loadSave(store).rules.kills, 10, "corrupt save -> defaults");
     eq(loadSave(null).rules.kills, 10, "no storage -> defaults");
+  });
+
+  test("watch params: four CPU cars in four views, the URL's rules over the saved ones", () => {
+    const s = defaultSave();
+    s.rules.bots = 0;
+    const p = watchParams(s.rules, s.cheats, 3, new URLSearchParams("watch&kills=2&daytime=night"));
+    eq(p.get("players"), "4", "a view each");
+    eq(p.get("bots"), null, "none beside them");
+    ok(p.has("watch"), "the CPU has the players' cars");
+    eq(p.get("botskill"), "0.7", "at the card's skill");
+    eq(p.get("cars")?.split(",").length, 4, "four cars");
+    eq([p.get("kills"), p.get("daytime")].join(), "2,night", "the URL's rules");
   });
 
   test("match params: players, CPU cars, teams paint, weapons", () => {
@@ -484,6 +498,31 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(g.input(start), null, "closed: nothing");
     ok(g.open(0), "opens again");
     eq(g.input(start), null, "and again ignores its own press");
+  });
+
+  test("hold B: a tap is a tap, a hold let go early is nothing, a whole one goes back once", () => {
+    const run = (secs: number, tap: boolean) => {
+      const b = new HoldBack();
+      b.press(2, tap);
+      let out = "";
+      for (let t = 0; t < 2; t += 1 / 60) {
+        const r = b.frame(1 / 60, () => t < secs);
+        if (r.done) out += "back ";
+        if (r.taps.length) out += `tap${r.taps.join()} `;
+      }
+      return out.trim();
+    };
+    eq(run(0.1, true), "tap2", "a tap leaves the seat");
+    eq(run(0.1, false), "", "one whose press did its work already does no more");
+    eq(run(0.6, true), "", "let go early: nothing");
+    eq(run(1.5, true), "back", "held: back, once, and no tap");
+    const two = new HoldBack();
+    two.press(0, true);
+    two.press(1);
+    two.frame(HOLD_S / 2, () => true);
+    ok(Math.abs(two.progress() - 0.5) < 0.01 && two.progress(3) === 0, "the bar, of whoever holds");
+    eq(two.frame(0.01, (i) => i === 1).done, false, "one lets go");
+    eq(two.frame(HOLD_S / 2, () => true).done, true, "the other goes on");
   });
 
   test("pause rows: offline everything; online nothing that would end the room's match but QUIT", () => {

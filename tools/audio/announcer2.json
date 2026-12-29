@@ -1,0 +1,266 @@
+[
+  {
+    "out": "runs/gen/announcer2/luke-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "XwoZPZxbynR76suxXMHd",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 luke cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/luke-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "XwoZPZxbynR76suxXMHd",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 luke broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/luke-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "XwoZPZxbynR76suxXMHd",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 luke peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/luke-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "XwoZPZxbynR76suxXMHd",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 luke all lines, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jett-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "6IwYbsNENZgAB1dtBZDp",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jett cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jett-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "6IwYbsNENZgAB1dtBZDp",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jett broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jett-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "6IwYbsNENZgAB1dtBZDp",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jett peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jett-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "6IwYbsNENZgAB1dtBZDp",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jett all lines, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jerry-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "rHWSYoq8UlV0YIBKMryp",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jerry cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jerry-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "rHWSYoq8UlV0YIBKMryp",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jerry broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jerry-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "rHWSYoq8UlV0YIBKMryp",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jerry peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/jerry-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "rHWSYoq8UlV0YIBKMryp",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 jerry all lines, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/george-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "GLSWsaquVBsIPLPPRi2s",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 george cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/george-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "GLSWsaquVBsIPLPPRi2s",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 george broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/george-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "GLSWsaquVBsIPLPPRi2s",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 george peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/george-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "GLSWsaquVBsIPLPPRi2s",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 george all lines, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/chris-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "Anr9GtYh2VRXxiPplzxM",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 chris cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/chris-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "Anr9GtYh2VRXxiPplzxM",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 chris broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/chris-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "Anr9GtYh2VRXxiPplzxM",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 chris peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/chris-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "Anr9GtYh2VRXxiPplzxM",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 chris all lines, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/nathaniel-cool.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, relaxed, amused] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 nathaniel cool, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/nathaniel-broadcast.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 nathaniel broadcast, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/nathaniel-peak.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, excited] Rocket's away and that's Red gone Yellow's up and not coming down One kill wins it Blue wins it on three wheels",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.2,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 nathaniel peak, unpunctuated"
+  },
+  {
+    "out": "runs/gen/announcer2/nathaniel-full.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking extremely fast without pausing for breath, upbeat, grinning] Road Kill's live and we're already late One gone and my tea's still hot Rocket's away and that's Red gone Yellow's up and not coming down Straight off the roof and on purpose New leader and it won't last One kill wins it Blue wins it on three wheels Thirteen cars and one sells ice cream That carpet's got a rocket launcher It's free and it's already started",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: round 2 nathaniel all lines, unpunctuated"
+  }
+]

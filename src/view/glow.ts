@@ -25,6 +25,10 @@ export const GLOW = {
   lens: 0.7,
   /** Lit layers: windows, shopfronts, screens, neon. */
   sign: 0.65,
+  /** Road Kill's filling station (gasStation.ts): a backlit white face, a price's diodes, the light on the ground. */
+  station: 2.1,
+  stationDigit: 2,
+  stationPool: 0.9,
   /** Lit parts of generated models. */
   model: 0.65,
   /** Boost pads' chevrons. */

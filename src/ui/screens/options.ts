@@ -1,7 +1,8 @@
 // Options, as the network's set-up desk: three sections as big tabs (LB / RB, or left / right on the SECTION row),
 // that section's rows as a match card, and a side panel with what the selection does. Video: quality presets
 // (render scale for weaker PCs), fullscreen. Audio: master, effects, music. Controls: every connected device's
-// bindings, a guided remap (press each action's button in turn, hold to skip) and reset. The cheats moved to the
+// bindings, a guided remap (press each action's button in turn, hold to skip) and reset, pairing (src/app/pairing.ts),
+// what every pad sends live, and a test in which the buttons do nothing else. The cheats moved to the
 // battle setup's rulebook (mutators). Everything saves at once. On a touchscreen a fourth section, TOUCH: layout, auto-gas,
 // left-handed, button size and opacity (src/app/touchMap.ts).
 import { FAMILY_NAME } from "@kindling/input";
@@ -11,11 +12,22 @@ import { glyphEl, h, ui } from "../dom.ts";
 import { SIGNAL } from "../broadcast.ts";
 import { ListMenu, type Item } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { aaName, aaStep, BRIGHTNESS, brightnessName, FPS_MODES, passesOf, QUALITY } from "../setup.ts";
+import {
+  aaName,
+  aaStep,
+  announcerName,
+  announcerStep,
+  BRIGHTNESS,
+  brightnessName,
+  FPS_MODES,
+  passesOf,
+  QUALITY,
+} from "../setup.ts";
 import { LEVELS, type Level } from "../../view/gfx/settings.ts";
 import { HintBar, type Hint } from "../hints.ts";
 import { uiSound } from "../sfx.ts";
 import { touchCapable } from "../../app/mobile.ts";
+import { PadLive, triggerNews } from "../padLive.ts";
 
 type Section = "VIDEO" | "AUDIO" | "CONTROLS" | "TOUCH";
 const SECTIONS: Section[] = ["VIDEO", "AUDIO", "CONTROLS", ...(touchCapable() ? (["TOUCH"] as const) : [])];
@@ -40,6 +52,9 @@ const QUALITY_HELP: Record<string, string> = {
   ultra: "For strong graphics cards.",
 };
 
+const PAIR_WAKE = "Pair a Switch 2 pad";
+const PAIR_FIND = "Pair a GameCube adapter";
+
 function meter(v: number): HTMLSpanElement {
   const m = h("span", "meter");
   for (let i = 0; i < 10; i++) m.append(h("i", i < Math.round(v * 10) ? "on" : ""));
@@ -59,6 +74,10 @@ export class OptionsScreen implements Screen {
   private tabs = h("div", "tabs");
   private tabKey = "";
   private hints = new HintBar("foot");
+  private live = new PadLive();
+  /** Testing the buttons: they show, and do nothing else, until B is held (or Escape, or the mouse). */
+  private testing = false;
+  private backHeld = 0;
 
   constructor(private fe: FrontEnd) {
     const S = () => fe.save.settings;
@@ -67,7 +86,8 @@ export class OptionsScreen implements Screen {
       fe.applySettings();
       fe.persist();
     };
-    const vol = (k: "master" | "sfx" | "music", label: string): Item => ({
+    const announcer = () => this.section !== "AUDIO";
+    const vol = (k: "master" | "sfx" | "music" | "voice", label: string): Item => ({
       label,
       value: () => meter(S()[k]),
       change: (dx) => {
@@ -76,7 +96,7 @@ export class OptionsScreen implements Screen {
         S()[k] = v;
         save();
       },
-      hidden: only("AUDIO"),
+      hidden: k === "voice" ? announcer : only("AUDIO"),
     });
     const pass = (k: "shadows" | "ao" | "refl", label: string): Item => ({
       label,
@@ -152,6 +172,28 @@ export class OptionsScreen implements Screen {
       vol("sfx", "Effects"),
       vol("music", "Music"),
       {
+        label: "Announcer",
+        value: () => announcerName(S().commentary),
+        change: (dx) => {
+          const v = announcerStep(S().commentary, dx);
+          if (v === S().commentary) return false;
+          S().commentary = v;
+          save();
+        },
+        hidden: announcer,
+      },
+      vol("voice", "Announcer volume"),
+      {
+        label: "Subtitles",
+        value: () => (S().subtitles ? "ON" : "OFF"),
+        toggle: () => S().subtitles,
+        change: () => {
+          S().subtitles = !S().subtitles;
+          save();
+        },
+        hidden: announcer,
+      },
+      {
         label: "Device",
         value: () => this.device()?.name.toUpperCase().slice(0, 24) ?? "NONE",
         change: (dx) => {
@@ -173,9 +215,19 @@ export class OptionsScreen implements Screen {
         hidden: only("CONTROLS"),
       },
       {
-        label: "Find GameCube / Switch 2 pads",
-        activate: () => fe.game.controls.findHid(),
-        // (WebHID pads: not on a phone)
+        label: () => (this.testing ? "Testing the buttons" : "Test buttons"),
+        activate: () => this.test(!this.testing),
+        hidden: () => ui.phone || this.section !== "CONTROLS",
+      },
+      {
+        label: PAIR_WAKE,
+        activate: () => fe.game.controls.pairing.request("wake", performance.now() / 1000),
+        // (pads on a cable: not on a phone)
+        hidden: () => ui.phone || this.section !== "CONTROLS",
+      },
+      {
+        label: PAIR_FIND,
+        activate: () => fe.game.controls.pairing.request("find", performance.now() / 1000),
         hidden: () => ui.phone || this.section !== "CONTROLS",
       },
     ];
@@ -220,7 +272,7 @@ export class OptionsScreen implements Screen {
     this.el.append(
       h("div", "hd", h("div", "k", "The set-up desk"), h("div", "t", "Options")),
       this.tabs,
-      h("div", "body", this.menu.el),
+      h("div", "body", this.menu.el, this.live.el),
       h("div", "side", h("div", "k", "What this does"), this.noteT, this.noteS, this.binds),
       this.hints.el,
     );
@@ -250,12 +302,52 @@ export class OptionsScreen implements Screen {
     if (!s) this.fe.toast("CAN'T REMAP THAT DEVICE");
   }
 
+  private test(on: boolean): void {
+    this.testing = on;
+    this.backHeld = 0;
+    this.describe();
+    this.menu.render();
+  }
+
+  /** The pairing rows: what the last try did, and what this site may already use. */
+  private pairHelp(what: string): string {
+    const p = this.fe.game.controls.pairing;
+    if (p.support !== "yes")
+      return p.support === "insecure"
+        ? "Pairing needs a secure address: open the game on https or localhost."
+        : "This browser can't pair pads. Use Chrome or Edge: Firefox and Safari have no way to.";
+    const here = p.allowed?.length
+      ? `Paired on this site: ${p.allowed.join(", ")}.`
+      : "Nothing is paired on this site yet. Browsers keep this per site: a pad paired on another one has to be paired here once too.";
+    return `${what} ${here}`;
+  }
+
   /** What the highlighted row does: a title and a line or two. */
   private help(): [string, string] {
     const S = this.fe.save.settings;
     const it = this.menu.cur.item;
     const row = typeof it.label === "string" ? it.label : it.label();
     switch (row) {
+      case PAIR_WAKE:
+        return [
+          "Switch 2 pads",
+          this.pairHelp(
+            this.fe.game.controls.pro.asleep
+              ? "One is plugged in but asleep: pair it here to wake it."
+              : "A Switch 2 Pro or NSO GameCube pad on a USB cable sends nothing until it is woken. P does it too.",
+          ),
+        ];
+      case PAIR_FIND:
+        return [
+          "GameCube adapter",
+          this.pairHelp(
+            "The adapter (its switch on Wii U), a Switch Pro pad, and the analog L / R of an NSO GameCube pad. Shift + P does it too.",
+          ),
+        ];
+      case "Test buttons":
+        return ["Test buttons", "Press everything: the strip shows what each pad sends, and the menu stays put."];
+      case "Testing the buttons":
+        return ["Testing", triggerNews(this.fe) || "Press everything. Pull L and R all the way to see what they send."];
       case "Quality": {
         const q = QUALITY.find((x) => x.id === S.quality)!;
         return [
@@ -290,6 +382,15 @@ export class OptionsScreen implements Screen {
         return ["Effects", "Engines, weapons, crashes and the menus."];
       case "Music":
         return ["Music", "In the menus and in battle."];
+      case "Announcer":
+        return [
+          "Announcer",
+          "The voice of FSF LIVE. Key moments keeps him to the kills and turns that decide the match.",
+        ];
+      case "Announcer volume":
+        return ["Announcer volume", "The music and the effects step back a little while he talks."];
+      case "Subtitles":
+        return ["Subtitles", "What the announcer says, along the bottom of the screen."];
       case "Auto-gas":
         return ["Auto-gas", `The car drives by itself. ${S.touchClassic ? "BRAKE stops it." : "Pull back to brake."}`];
       case "Left-handed":
@@ -323,6 +424,7 @@ export class OptionsScreen implements Screen {
     this.noteT.textContent = t;
     this.noteS.textContent = s;
     this.binds.style.display = sec === "CONTROLS" ? "" : "none";
+    this.live.el.style.display = sec === "CONTROLS" && !ui.phone ? "" : "none";
     this.bindKey = "";
     this.drawTabs();
   }
@@ -378,6 +480,7 @@ export class OptionsScreen implements Screen {
   }
 
   private leaveTo(): void {
+    this.testing = false;
     this.fe.input.cancelRemap();
     uiSound("back");
     this.fe.go("main");
@@ -396,6 +499,7 @@ export class OptionsScreen implements Screen {
   }
 
   leave(): void {
+    this.testing = false;
     this.fe.input.cancelRemap();
   }
 
@@ -403,6 +507,7 @@ export class OptionsScreen implements Screen {
   private drawHints(): void {
     const fe = this.fe;
     if (fe.input.session) return this.hints.set(fe, [], "Press the button for each action · hold one to skip");
+    if (this.testing) return this.hints.set(fe, [], `Hold ${fe.btn("back")} for a second, or press Esc, to stop`);
     const it = this.menu.cur.item;
     const row: Hint[] = it.toggle
       ? [[["x", "ok"], it.toggle() ? "off" : "on"]]
@@ -410,7 +515,13 @@ export class OptionsScreen implements Screen {
         ? [
             [
               "ok",
-              it.label === "Remap" ? "start the remap" : it.label === "Reset to defaults" ? "reset" : "look for pads",
+              it.label === "Remap"
+                ? "start the remap"
+                : it.label === "Reset to defaults"
+                  ? "reset"
+                  : it.label === PAIR_WAKE || it.label === PAIR_FIND
+                    ? "open the browser's list"
+                    : "start the test",
             ],
           ]
         : it.label === "Device" && fe.input.deviceList().length < 2
@@ -419,14 +530,26 @@ export class OptionsScreen implements Screen {
     this.hints.set(fe, [...row, [["prev", "next"], "section"], ["back", "back"]]);
   }
 
-  update(_dt: number, n: Nav): void {
+  update(dt: number, n: Nav): void {
     this.drawTabs();
     this.drawHints();
     if (this.section === "CONTROLS") {
       this.drawBinds();
       this.menu.render();
+      if (!ui.phone) this.live.draw(this.fe);
+      const s = this.help()[1];
+      if (this.noteS.textContent !== s) this.noteS.textContent = s;
     }
     if (this.fe.input.session) return;
+    if (this.testing) {
+      const held = this.fe.input.deviceList().filter((d) => d.state.held.back);
+      this.backHeld = held.length ? this.backHeld + dt : 0;
+      if (this.backHeld > 1 || held.some((d) => d.kind === "keyboard")) {
+        uiSound("back");
+        this.test(false);
+      }
+      return;
+    }
     if (n.back) return this.leaveTo();
     if (n.pressed.prev || n.pressed.next) {
       this.flip(n.pressed.next ? 1 : -1);

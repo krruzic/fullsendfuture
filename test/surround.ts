@@ -1,6 +1,9 @@
 // Surroundings tests (src/view/surround.ts): every arena's world beyond the walls stays outside the play space (no
 // vertex inside the air fence), is deterministic, and keeps to its draw budget.
+import { createHash } from "node:crypto";
 import * as THREE from "three";
+import lawn from "../data/lawn.json" with { type: "json" };
+import { lawnPixels } from "../src/view/lawn.ts";
 import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { fenceOf } from "../src/sim/arena.ts";
 import { hasSurround, makeSurround, SURROUND_CLEAR } from "../src/view/surround.ts";
@@ -43,6 +46,10 @@ export function surroundTests(test: T, ok: Ok): void {
     // the reported one: a roof frame across Downtown's rooftop run (z ~ -42), cars drove through it
     const run: Board = { p: [-57, 10, -42], yaw: 0, w: 18, h: 4.5, kind: "wide", lit: 0.7, frame: 0.5, legs: 8 };
     ok(!boardFits(run, layoutOf(buildArena(BATTLE_ARENAS.downtown))), "a frame on Downtown's rooftop run fits");
+  });
+  test("the Plaza's lawn map is of the layout as it is", () => {
+    const now = createHash("sha1").update(lawnPixels(8)).digest("hex");
+    ok(now === lawn.sha1, "stale: node --experimental-transform-types tools/lawnmap.ts");
   });
   test("shop fronts hang on buildings only: none on a boost ramp or another set piece", () => {
     const def = BATTLE_ARENAS.downtown;

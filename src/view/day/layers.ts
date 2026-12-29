@@ -48,6 +48,11 @@ void main() {
 
 /** Strips the whole of it is cut into. */
 const STRIPS = 24;
+/** A strip is drawn again once one of its lights has changed by this share. Measured against maps mixed for the moment, over
+ * dawn, day, dusk and night: off by as much at worst as when every strip comes round in 24 frames. */
+const SEEN = 1 / 50;
+/** What a strip is mixed from: lamps by day and from dusk, the sky, the bounce from four places. */
+const MIXED = 17;
 
 export class LayerMix {
   readonly light: THREE.WebGLRenderTarget;
@@ -58,6 +63,9 @@ export class LayerMix {
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh;
   private at = 0;
+  /** The numbers each strip was last drawn with, and the hour's. */
+  private drawn = new Float32Array(STRIPS * MIXED).fill(NaN);
+  private now = new Float32Array(MIXED);
   /** Another arena's took its place (its files may have come in after that). */
   private gone = false;
 
@@ -116,6 +124,28 @@ export class LayerMix {
     (U.bounce.value as THREE.Vector3).set(S.bounce.r * t[0], S.bounce.g * t[1], S.bounce.b * t[2]);
     (U.shares.value as THREE.Vector4).copy(S.shares);
     const n = Math.min(STRIPS, strips);
+    const N = this.now,
+      b = U.bounce.value as THREE.Vector3;
+    N[0] = S.inside;
+    N[1] = S.lamps;
+    N[2] = S.sky.r;
+    N[3] = S.sky.g;
+    N[4] = S.sky.b;
+    S.shares.toArray(N, 5);
+    for (let i = 3; i >= 0; i--) {
+      const s = N[5 + i];
+      N[5 + i * 3] = b.x * s;
+      N[6 + i * 3] = b.y * s;
+      N[7 + i * 3] = b.z * s;
+    }
+    if (n < STRIPS) {
+      // (the next whose light has changed; by day and in the depth of the night that is one frame in several)
+      let k = 0;
+      while (k < STRIPS && !this.stale((this.at + k) % STRIPS)) k++;
+      if (k === STRIPS) return;
+      this.at = (this.at + k) % STRIPS;
+    }
+    for (let i = 0; i < n && this.at + i < STRIPS; i++) this.drawn.set(N, (this.at + i) * MIXED);
     const was = gl.getRenderTarget(),
       auto = gl.autoClear;
     gl.autoClear = false;
@@ -131,6 +161,21 @@ export class LayerMix {
     gl.setRenderTarget(was);
     gl.autoClear = auto;
     this.at = this.at + n >= STRIPS ? 0 : this.at + n;
+  }
+  /** Whether strip `i` would look different now. */
+  private stale(i: number): boolean {
+    const { now: N, drawn: D } = this,
+      o = i * MIXED;
+    // (the lamps' two are shares of what is baked, the sky and the bounce light itself: each against its own size and a
+    // little of the brightest beside it, under which nobody sees it)
+    const lamps = Math.max(N[0], N[1]);
+    let top = 0;
+    for (let k = 2; k < MIXED; k++) top = Math.max(top, N[k]);
+    for (let k = 0; k < MIXED; k++) {
+      const by = Math.abs(N[k] - D[o + k]);
+      if (!(by <= SEEN * (N[k] + 0.1 * (k < 2 ? lamps : top)))) return true;
+    }
+    return false;
   }
   /** All of it, now. */
   whole(gl: THREE.WebGLRenderer, S: DayState): void {

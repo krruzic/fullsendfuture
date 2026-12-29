@@ -136,15 +136,17 @@ tagged human isn't recorded.
 
 ## Controls
 
-| | GameCube (Rush's layout) | Xbox / standard pad | Keyboard 1 | Keyboard 2 |
+Pads drive by position: the same button in the same place on every one. Menus go by label (A confirms, B backs).
+
+| | GameCube (adapter, NSO) | Xbox (Switch Pro and Pro 2; PlayStation) | Keyboard 1 | Keyboard 2 |
 | --- | --- | --- | --- | --- |
-| gas | A | RT (analog) | W | Up |
-| brake / reverse | B | LT (analog) | S | Down |
+| gas | R (analog) | RT (ZR; R2), analog where it is | W | Up |
+| brake / reverse | L (analog) | LT (ZL; L2) | S | Down |
 | steer; pitch / roll with wings | stick | left stick | A D (W S pitch) | arrows |
-| wings (hold, in the air) | Z | A | Space | Right Shift |
-| fire | R | RB or X | F / J | . |
-| powerslide | L | B | Left Shift | / |
-| look back | X | Y | E | , |
-| drop weapon | Y | LB | R | ; |
+| wings (hold, in the air) | A | A (B; cross) | Space | Right Shift |
+| fire | B | X or RB (Y or R; square or R1) | F / J | . |
+| powerslide | X | B (A; circle) | Left Shift | / |
+| look back | Y | Y (X; triangle) | E | , |
+| drop weapon | Z (NSO: ZL too) | LB (L; L1) | R | ; |
 | shift up / down (manual box) | C-stick up / down, d-pad | right stick flick up / down, d-pad | Q / Z | ' / L (Num 8 / 2) |
-| pause | Start | Start | Esc | Enter |
+| pause | Start | Menu (+; Options) | Esc | Enter |

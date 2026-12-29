@@ -56,3 +56,23 @@ OOB texturing changes what they show.
 - **When the fourth set has merged:** the owner: "the headlight agent needs to check every special skin because I
   already know some aren't set up properly." Send the car-lights agent over all 52 specials (4 x 13) plus standard
   colours: lamps lit in the right places, nothing else glowing, props and lettering not covering lamps.
+
+## 2026-12-28
+
+- **Trailer re-cut with the announcer's lines: LAST.** Owner: "Just save that for once everything else is done and
+  deployed and pushed." Then: cut the approved voice lines into the trailer (the end card keeps "PLAY FREE IN YOUR
+  BROWSER"; no spoken call to action), re-shoot shots that have changed since (liveries, lamps, glass, edge lamps, fog,
+  rockets), and "make a rendering of the trailer (once finalized) that's under 50MB but is the full length if at all
+  possible; if not it's fine."
+- Open, waiting on the owner: is the announcer's player naming by HUD colour fine; Gun Game rocket / grenade swap;
+  whether CPU rockets feel harsh.
+
+## 2026-12-28 afternoon
+
+- Owner: Plaza greenery ("one last gameplay thing") is with an agent (`plazagreen`). "Once it and every other agent is
+  done, deploy and push." Pre-approved. Running at that moment: perf D's merge, the voiced trailer cut (v2; v1 kept),
+  the recording page's edit-wording feature. The trailer will need re-shooting for Plaza afterwards: the owner knows
+  ("that's a problem for later").
+- After the deploy: one combined look at master from all four perf merges; the 3400G is still in the owner's hands
+  (rig paused: docs/perf.local.md.paused, git-ignored): measure the merged perf total when it is free.
+- Small open: the green blast ring on Plaza is cut off flat at the bottom (seen by perf B, predates its merge).

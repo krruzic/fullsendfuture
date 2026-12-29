@@ -6,9 +6,9 @@
 // Usage: node --experimental-transform-types tools/firstload.ts [url] (default http://127.0.0.1:5231/)
 //   [--attract=<arena>]            the title's arena (random otherwise: sizes differ by arena)
 //   [--battle=<arena>|all]         also time a cold battle load (4 players, CPU drivers) per arena
-//   [--card=<arena>|all]           time the way from the menus: the title's battle running (another arena), then the
+//   [--card=<arena>[,<arena>]|all] time the way from the menus: the title's battle running (another arena), then the
 //                                  loading card for this arena until its battle shows; the longest main-thread task
-//                                  and the longest time the card stood still meanwhile; the heap and GPU after
+//                                  (a,b,a: the second visit is from the cache) and the longest time the card stood still meanwhile; the heap and GPU after
 //   [--quality=mobile|low|medium|high]   the preset for the battle loads (default high; phone profile: mobile)
 //   [--profile=phone]              a mid phone: 844x390 at 3x, touch, 9 Mbit/s down / 60 ms, CPU x4
 //   [--net=<mbit>] [--rtt=<ms>] [--throttle=<n>]   or pick the throttles by hand
@@ -34,7 +34,7 @@ const quality = opt("quality", phone ? "mobile" : "high");
 const battle = opt("battle");
 const arenas = battle === "all" ? Object.keys(BATTLE_ARENAS).filter((a) => a !== "test") : battle ? [battle] : [];
 const card = opt("card");
-const cards = card === "all" ? Object.keys(BATTLE_ARENAS).filter((a) => a !== "test") : card ? [card] : [];
+const cards = card === "all" ? Object.keys(BATTLE_ARENAS).filter((a) => a !== "test") : card ? card.split(",") : [];
 const mb = (b: number) => (b / 1e6).toFixed(2);
 
 interface Load {

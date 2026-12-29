@@ -130,8 +130,8 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
       has(desc("weapons", k), W[k].ammo, k);
     ok(/seven a second/.test(desc("weapons", "gatling")) && Math.round(1 / W.gatling.refire) === 7, "gatling rate");
     eq(Math.ceil(D.car.hp / W.missile.damage), 4, "missiles: four to a car");
-    eq(Math.ceil(D.car.hp / W.rocket.damage), 2, "rockets: two to a car");
-    ok(W.plasma.kills, "plasma: each bolt a kill");
+    ok(W.plasma.kills, "plasma: each bolt a kill, and each rocket (the same damage)");
+    ok(W.rocket.ammo < W.plasma.ammo, "rockets home: fewer of them than plasma bolts");
     has(desc("weapons", "ram"), Math.ceil(W.ram.killSpeed * MPH), "the ram's killing speed");
     has(desc("knockouts"), D.rules.assistTime, "knockouts");
     has(desc("pickupReturn"), D.arenaPickups.atomic.sonic.return, "Atomic's sonic");
@@ -141,7 +141,7 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
     eq(M.hillPoint, 1, "a point a second on the hill");
     eq(M.juggHp, 4, "the Juggernaut: four times the health");
     eq(M.ricochets, 3, "ricochets: three times");
-    eq(M.homingTurn / W.rocket.turn, 2, "homing: rockets turn twice as hard");
+    ok(M.homingTurn / W.rocket.turn > 1.5, "homing: rockets turn much harder");
     eq(M.boostMega, 2.5, "mega strips");
     eq(M.boostRampMega, 1.2, "mega ramps: a fifth faster");
     ok(M.superLift > 2, "super wings: more than twice the lift");

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { loadImage } from "./images.ts";
 import { Mat, type Arena, type Tri } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
+import { onGrass } from "../sim/arenas/plazaGreen.ts";
 import cfg from "../../data/textures.json" with { type: "json" };
 
 type Decals = {
@@ -152,6 +153,8 @@ export function makeFloorDecals(arena: Arena, name: string, fogDensity: number, 
       y = t.a.y;
       z = t.a.z + (t.b.z - t.a.z) * u + (t.c.z - t.a.z) * v;
     }
+    // (drips, cracks and drains are the paving's)
+    if (name === "plaza" && kind > 3 && onGrass(x, y, z)) continue;
     const a = R() * Math.PI * 2,
       cs = (Math.cos(a) * s) / 2,
       sn = (Math.sin(a) * s) / 2;

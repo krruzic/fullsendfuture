@@ -583,3 +583,1144 @@
 | 2026-12-28T02:50 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | liveries4: hen mesh |
 | 2026-12-28T02:57 | google/nano-banana-3/edit | 4K | $0.1439 | liveries4: vortex getaway g2 |
 | 2026-12-28T02:57 | google/nano-banana-3/edit | 4K | $0.1432 | liveries4: vortex getaway g1 |
+| 2026-12-28T03:47 | elevenlabs/music/v2.5 | -s | $0.6000 | trailer: score candidate (Eleven Music v2.5, 60 s) |
+| 2026-12-28T03:47 | google/lyria-3.5 | -s | $0.1000 | trailer: score candidate (Lyria 3.5, take 0) |
+| 2026-12-28T03:47 | google/lyria-3.5 | -s | $0.1000 | trailer: score candidate (Lyria 3.5, take 1) |
+| 2026-12-28T03:48 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0442 | trailer: judge lyria.0.mp3 |
+| 2026-12-28T03:48 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0454 | trailer: judge eleven.0.mp3 |
+| 2026-12-28T03:48 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0503 | trailer: judge lyria.1.mp3 |
+| 2026-12-28T05:12 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0648 | trailer: judge trailer.wav |
+| 2026-12-28T05:33 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0595 | trailer: judge trailer.wav |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0411 | announcer: audition callum (Eleven v4) |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0416 | announcer: audition wyatt (Eleven v4) |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0411 | announcer: audition warren (Eleven v4) |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0416 | announcer: audition baxter (Eleven v4) |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0418 | announcer: audition sawyer (Eleven v4) |
+| 2026-12-28T05:41 | elevenlabs/tts/eleven-v4 | -s | $0.0418 | announcer: audition eldrin (Eleven v4) |
+| 2026-12-28T05:41 | google/gemini-3.8-flash-tts | -s | $0.0080 | announcer: audition puck (Gemini 3.8 Flash TTS) |
+| 2026-12-28T05:41 | fal-ai/qwen-3-tts/voice-design/1.7b | -s | $0.0352 | announcer: audition designed play-by-play (Qwen3) |
+| 2026-12-28T05:41 | google/gemini-3.8-flash-tts | -s | $0.0080 | announcer: audition algieba (Gemini 3.8 Flash TTS) |
+| 2026-12-28T05:41 | google/gemini-3.8-flash-tts | -s | $0.0080 | announcer: audition charon (Gemini 3.8 Flash TTS) |
+| 2026-12-28T05:41 | fal-ai/qwen-3-tts/voice-design/1.7b | -s | $0.0352 | announcer: audition designed late-night (Qwen3) |
+| 2026-12-28T05:42 | fal-ai/qwen-3-tts/voice-design/1.7b | -s | $0.0352 | announcer: audition designed veteran (Qwen3) |
+| 2026-12-28T05:45 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0519 | announcer: judge j1.mp3 |
+| 2026-12-28T05:45 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0577 | announcer: judge j2.mp3 |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0121 | announcer: energy 1 of 3, warren (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: energy 2 of 3, warren (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0156 | announcer: energy 3 of 3, warren (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0121 | announcer: energy 1 of 3, baxter (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: energy 2 of 3, baxter (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0156 | announcer: energy 3 of 3, baxter (Eleven v4) |
+| 2026-12-28T05:45 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: energy 2 of 3, sawyer (Eleven v4) |
+| 2026-12-28T05:45 | google/gemini-3.8-flash-tts | -s | $0.0080 | announcer: audition puck, second direction (Gemini 3.8 Flash TTS) |
+| 2026-12-28T06:02 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take XwoZPZxbynR76suxXMHd (v4) |
+| 2026-12-28T06:02 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0034 | announcer: does fal take XwoZPZxbynR76suxXMHd (v2) |
+| 2026-12-28T06:02 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0034 | announcer: does fal take 6IwYbsNENZgAB1dtBZDp (v2) |
+| 2026-12-28T06:02 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take 6IwYbsNENZgAB1dtBZDp (v4) |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take GLSWsaquVBsIPLPPRi2s (v4) |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take 9rR45HW0vcBmpCbkc4m9 (v4) |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take rHWSYoq8UlV0YIBKMryp (v4) |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0034 | announcer: does fal take Anr9GtYh2VRXxiPplzxM (v4) |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0033 | announcer: pace, v4 rushed, esports |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: pace, v4 plain, esports |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: pace, v4 fast, esports |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: pace, v4 pbp, esports |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.1, esports |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: pace, v4 clip, esports |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.15, esports |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.2, esports |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0033 | announcer: pace, v4 rushed, voice3 |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: pace, v4 plain, voice3 |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: pace, v4 fast, voice3 |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.1, voice3 |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: pace, v4 clip, voice3 |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.15, voice3 |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: pace, v4 pbp, voice3 |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0032 | announcer: pace, v2 speed 1.2, voice3 |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0139 | announcer: pace, v4-auction, luke |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0102 | announcer: pace, v4-dash, luke |
+| 2026-12-28T06:03 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | announcer: pace, v4-bang, luke |
+| 2026-12-28T06:03 | fal-ai/elevenlabs/tts/eleven-v3 | -s | $0.0127 | announcer: pace, v3-rushed, luke |
+| 2026-12-28T06:04 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0115 | announcer: pace, v2-lively, luke |
+| 2026-12-28T06:04 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0115 | announcer: pace, v2-context, luke |
+| 2026-12-28T06:04 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | announcer: pace, v4-bang, jett |
+| 2026-12-28T06:04 | elevenlabs/tts/eleven-v4 | -s | $0.0102 | announcer: pace, v4-dash, jett |
+| 2026-12-28T06:04 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0115 | announcer: pace, v2-context, jett |
+| 2026-12-28T06:04 | elevenlabs/tts/eleven-v4 | -s | $0.0139 | announcer: pace, v4-auction, jett |
+| 2026-12-28T06:04 | fal-ai/elevenlabs/tts/eleven-v3 | -s | $0.0127 | announcer: pace, v3-rushed, jett |
+| 2026-12-28T06:04 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0115 | announcer: pace, v2-lively, jett |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 luke broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 luke peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 luke cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 jett cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 luke all lines |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 jett broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 jett peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 jerry cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 jerry peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 jerry broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 jett all lines |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 george broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 george cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 george peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 jerry all lines |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 chris cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 george all lines |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 chris broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 chris peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0150 | announcer: round 2 nathaniel cool |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | announcer: round 2 nathaniel broadcast |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 chris all lines |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0174 | announcer: round 2 nathaniel peak |
+| 2026-12-28T06:06 | elevenlabs/tts/eleven-v4 | -s | $0.0370 | announcer: round 2 nathaniel all lines |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 luke broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 luke peak, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 luke cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 luke all lines, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 jett cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 jett broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 jett peak, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 jerry cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 jett all lines, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 jerry broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 jerry peak, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 george cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 george broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 george peak, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 jerry all lines, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 chris cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 chris broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 george all lines, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 chris peak, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0145 | announcer: round 2 nathaniel cool, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 chris all lines, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0146 | announcer: round 2 nathaniel broadcast, unpunctuated |
+| 2026-12-28T06:08 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | announcer: round 2 nathaniel peak, unpunctuated |
+| 2026-12-28T06:09 | elevenlabs/tts/eleven-v4 | -s | $0.0343 | announcer: round 2 nathaniel all lines, unpunctuated |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: range 1-welcome, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: range 2-aside, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: range 1-welcome, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0111 | announcer: range 2-aside, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: range 3-rising, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: range 4-concern, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: range 5-disbelief, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0134 | announcer: range 3-rising, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0118 | announcer: range 4-concern, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0125 | announcer: range 5-disbelief, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0110 | announcer: range 7-win, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0122 | announcer: range 6-appalled, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: range 6-appalled, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: range 8-loss, tag |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0134 | announcer: range 7-win, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0135 | announcer: range 8-loss, written with run-up |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: stability 0, 4-concern |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: stability 0.15, 4-concern |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: stability 0.6, 4-concern |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: stability 0, 7-win |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: stability 0.15, 7-win |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: stability 0.6, 7-win |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: no tag, 4-concern |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: no run-up, 4-concern |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: no run-up, 7-win |
+| 2026-12-28T06:15 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: no tag, 7-win |
+| 2026-12-28T06:15 | fal-ai/elevenlabs/tts/multilingual-v2 | -s | $0.0071 | announcer: style exaggeration on the older model |
+| 2026-12-28T06:22 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0557 | announcer: judge range-reel.mp3 |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: trailer line 01 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: ladder 1 routine |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: ladder 2 notable |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: ladder 3 big |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: trailer line 01 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: trailer line 02 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: trailer line 02 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: trailer line 03 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: trailer line 03 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: trailer line 04 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: trailer line 04 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: trailer line 05 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: trailer line 06 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: trailer line 05 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: trailer line 06 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0033 | announcer: trailer line 08 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0033 | announcer: trailer line 08 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: trailer line 07 take a |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: trailer line 07 take b |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: game line revenge |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: game line bowl |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: game line open |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: game line grenade |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0035 | announcer: game line fall |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: game line wheel |
+| 2026-12-28T06:23 | elevenlabs/tts/eleven-v4 | -s | $0.0041 | announcer: game line ring |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer (timed) 1 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: trailer (timed) 2 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: trailer (timed) 2 take b |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer (timed) 1 take b |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: trailer (timed) 3 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: trailer (timed) 3 take b |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer (timed) 4 take b |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer (timed) 4 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: trailer (timed) 5 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: trailer (timed) 5 take b |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer (timed) 6 take a |
+| 2026-12-28T06:27 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer (timed) 6 take b |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: trailer (timed) 7 take b |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: trailer (timed) 7 take a |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: trailer (timed) 8 take b |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: trailer (timed) 8 take a |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: game line (timed) theirs |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: game line (timed) wayup |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0035 | announcer: game line (timed) needed |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0038 | announcer: game line (timed) another |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0017 | announcer: game line (timed) goon |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0029 | announcer: game line (timed) three |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: game line (timed) ram |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: game line (timed) make |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: game line (timed) steady |
+| 2026-12-28T06:28 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: game line (timed) that |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0016 | announcer: reel 2-aside, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0024 | announcer: reel 1-welcome, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: reel 1-welcome, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: reel 1-welcome, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0041 | announcer: reel 2-aside, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0041 | announcer: reel 2-aside, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0037 | announcer: reel 3-rising, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: reel 3-rising, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: reel 3-rising, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: reel 4-concern, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: reel 4-concern, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: reel 5-disbelief, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: reel 4-concern, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0025 | announcer: reel 5-disbelief, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: reel 5-disbelief, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: reel 6-appalled, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: reel 6-appalled, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: reel 6-appalled, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: reel 7-win, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | announcer: reel 7-win, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | announcer: reel 7-win, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0022 | announcer: reel 8-loss, writing only |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: reel 8-loss, direction |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: reel 8-loss, direction, stability 0.1 |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0036 | announcer: ladder step 1 take a |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0036 | announcer: ladder step 1 take b |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: ladder step 2 take a |
+| 2026-12-28T06:37 | elevenlabs/tts/eleven-v4 | -s | $0.0036 | announcer: ladder step 1 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: ladder step 2 take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: ladder step 2 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: ladder step 3 take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: ladder step 3 take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0026 | announcer: ladder step 3 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: ladder step 4 take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: ladder step 4 take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer 1 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer 1 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: ladder step 4 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: trailer 2 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: trailer 2 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer 4 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: trailer 4 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: trailer 3 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: trailer 3 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: trailer 5 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: trailer 5 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer 6 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer 6 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: trailer 7 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: trailer 8 take d |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: trailer 7 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: trailer 8 take c |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0024 | announcer: trailer half 2x take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0024 | announcer: trailer half 2x take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0030 | announcer: trailer half 2y take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0030 | announcer: trailer half 2y take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0041 | announcer: trailer half 3x take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0022 | announcer: trailer half 3y take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0041 | announcer: trailer half 3x take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0022 | announcer: trailer half 3y take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer half 5x take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0032 | announcer: trailer half 5x take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0022 | announcer: trailer half 5y take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0022 | announcer: trailer half 5y take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0038 | announcer: trailer half 8x take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0038 | announcer: trailer half 8x take b |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0018 | announcer: trailer half 8y take a |
+| 2026-12-28T06:38 | elevenlabs/tts/eleven-v4 | -s | $0.0018 | announcer: trailer half 8y take b |
+| 2026-12-28T06:46 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0471 | announcer: judge trailer-takes.mp3 |
+| 2026-12-28T06:46 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0567 | announcer: judge range-reel.mp3 |
+| 2026-12-28T07:06 | elevenlabs/tts/eleven-v4 | -s | $0.0019 | announcer: r4 recipe rx-none-clean |
+| 2026-12-28T07:06 | elevenlabs/tts/eleven-v4 | -s | $0.0045 | announcer: r4 recipe rx-ref-title |
+| 2026-12-28T07:06 | elevenlabs/tts/eleven-v4 | -s | $0.0016 | announcer: r4 recipe rx-none-theirs |
+| 2026-12-28T07:06 | elevenlabs/tts/eleven-v4 | -s | $0.0018 | announcer: r4 recipe rx-none-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 recipe rx-ref-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe rx-crowd-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 recipe rx-ref-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 recipe rx-crowd-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 recipe rx-crowd-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 recipe rx-pro-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe rx-pro-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe rx-pro-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 recipe rx-urgent-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 recipe rx-urgent-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 recipe rx-urgent-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0045 | announcer: r4 recipe rx-ref5-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 recipe rx-ref5-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 recipe rx-ref5-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 recipe rx-crowd5-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 recipe rx-crowd5-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe rx-crowd5-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 recipe rx-nonerun-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 recipe rx-nonerun-theirs |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 recipe rx-nonerun-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0106 | announcer: r4 recipe rx-crowdrun-title |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0106 | announcer: r4 recipe rx-crowdrun-clean |
+| 2026-12-28T07:07 | elevenlabs/tts/eleven-v4 | -s | $0.0103 | announcer: r4 recipe rx-crowdrun-theirs |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 recipe b1 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 recipe b1 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 recipe b1 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 recipe b1 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 recipe b1 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 recipe b2 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 recipe b1 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 recipe b2 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 recipe b2 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 recipe b2 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 recipe b2 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 recipe b2 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 recipe b3 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 recipe b3 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 recipe b3 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 recipe b3 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 recipe b3 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 recipe b3 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 recipe c1 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 recipe c1 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe c1 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 recipe c1 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 recipe c1 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 recipe c1 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 recipe c2 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | announcer: r4 recipe c2 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | announcer: r4 recipe c2 clean |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 recipe c2 front |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | announcer: r4 recipe c2 done |
+| 2026-12-28T07:08 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | announcer: r4 recipe c2 done |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g01.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 g01.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 g01.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 g02.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 g03.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g02.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g03.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 g03.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 g04.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g04.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 g05.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 g05.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g06.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g07.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g07.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g08.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 g08.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g09.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g08.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g09.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g10.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g09.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g10.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 g11.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g11.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g11.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g12.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g12.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g13.before take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g13.after take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g14.before.red take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g14.before.blue take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g14.before.yellow take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g14.before.green take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g14.after.blue take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g14.after.red take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g14.after.green take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 g14.missed take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g14.after.yellow take 1 |
+| 2026-12-28T07:10 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 g15.before take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g16.before take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g16.after take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 g17.before take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 g18.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0087 | announcer: r4 g18.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 g18.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g19 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r4 g18.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g20 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 g21 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g22 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g23 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g24 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 g25.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 g25.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g25.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g25.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 g26 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g27 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 g28 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g29 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g30.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g30.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g30.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g30.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 g32.before take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g31 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 g32.after take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g32.missed take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g33 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g34 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 g35.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 g35.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 g35.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g35.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g36.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 g36.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g36.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 g36.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 g37 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 g38 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g39.before take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | announcer: r4 g39.after.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | announcer: r4 g39.after.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: r4 g39.after.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0098 | announcer: r4 g39.after.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g39.short.blue take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g39.short.red take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 g39.short.yellow take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 g40 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n01 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g39.short.green take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n02 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n03 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n04 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n06 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n07 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n08 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n05 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n09 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n10 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n11 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n12 take 1 |
+| 2026-12-28T07:11 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n13 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n14 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n15.before take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 n15.after take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 n16.before take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n16.after take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 n17 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n18.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n18.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n18.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n19.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n18.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n19.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n19.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n19.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n21 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n22.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n22.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n20 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n22.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n22.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 n23.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n23.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n23.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n23.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n24.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n24.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n24.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n24.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n25 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n26.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n26.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n26.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n26.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n27.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n27.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 n27.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n28.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n27.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n28.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n28.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n29.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n28.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n29.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n29.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n29.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n30.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n30.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n30.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n30.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n31 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n32.blue take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n32.red take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n32.green take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n33 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n32.yellow take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n34 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 n35 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n36 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n38 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n39 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n40 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n37 take 1 |
+| 2026-12-28T07:12 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n41 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n42 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n43 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 n44.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n44.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n44.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n44.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n45.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n45.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n45.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n46 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n45.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n47 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n48 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n49.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n49.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n49.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n49.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n50.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n50.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n50.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 n50.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n51 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n52.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n52.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n52.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n52.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n53.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n53.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n54 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n53.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n53.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n55 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0056 | announcer: r4 n57.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n57.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n56 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n57.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n57.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 n58 take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n59.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n59.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n59.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n59.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n60.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n60.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n60.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n60.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n61.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n61.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n61.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n62.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n61.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n62.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n62.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n62.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 n63.after take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.missed take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n64.red take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n64.blue take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n64.yellow take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n65.before take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n64.green take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n65.after take 1 |
+| 2026-12-28T07:13 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 n65.missed take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n66.before take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 n66.after take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n67.before take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.after take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n68 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n69 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n70 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n71.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n71.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n71.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n71.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n72.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n72.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n72.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 n72.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n73.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n73.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n73.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n73.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n74 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n75.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n75.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n75.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n75.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n76 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 n77 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n78 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n79.before take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n79.after take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n81.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 n80 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 n81.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0048 | announcer: r4 n81.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n81.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n82 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 n83 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n84.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n84.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n84.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 n84.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0064 | announcer: r4 n85.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 n85.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n85.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n85.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n86 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n88 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n89 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n87 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 n91 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n92 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n93 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n90 take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n94.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n94.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n94.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n94.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n95.yellow take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n95.blue take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n95.red take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n95.green take 1 |
+| 2026-12-28T07:14 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n96.blue take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n96.red take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n96.yellow take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n96.green take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n97 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 n98 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.blue.1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 name.blue.2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.red.1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0045 | announcer: r4 name.red.2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | announcer: r4 name.yellow.1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 name.yellow.2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 name.green.1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 name.green.2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t01 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 t01c take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 t02b take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 t03a take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 t03b take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t04 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 t05b take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 t07 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t08a take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 t06 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | announcer: r4 t08b take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 t07c take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t08xa take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 t08xb take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 ladA1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 ladA2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 ladA3 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 ladB1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 ladB2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 ladB3 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladC1 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 ladC2 take 1 |
+| 2026-12-28T07:15 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 ladC3 take 1 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 g13.after take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0055 | announcer: r4 g13.before take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 g08.before take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 g01.after take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 g15.before take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n28.green take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 g14.missed take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 n44.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n44.yellow take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r4 n49.blue take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | announcer: r4 n49.green take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 n49.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n53.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n61.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n69 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n78 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n81.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 n81.yellow take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | announcer: r4 name.yellow.1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 name.green.1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n96.red take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.red.1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t01 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 t01c take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 t02b take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 t03a take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 t03b take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t04 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 t05b take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 t07 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 t06 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 t07c take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t08a take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | announcer: r4 t08b take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t08xa take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 t08xb take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 ladA1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 ladA3 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 ladB1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 ladA2 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | announcer: r4 ladB2 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r4 ladB3 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladC1 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 ladC2 take 2 |
+| 2026-12-28T07:45 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 ladC3 take 2 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n44.yellow take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n81.red take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 n81.yellow take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.red.1 take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t01 take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 t01c take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 t02b take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0059 | announcer: r4 t03a take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | announcer: r4 t03b take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0043 | announcer: r4 t05b take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t04 take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0058 | announcer: r4 t06 take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 t07 take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | announcer: r4 t08a take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | announcer: r4 t08b take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 t07c take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t08xa take 3 |
+| 2026-12-28T07:50 | elevenlabs/tts/eleven-v4 | -s | $0.0052 | announcer: r4 t08xb take 3 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | announcer: r4 n44.yellow take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.red.1 take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 4 |
+| 2026-12-28T07:53 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 4 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0042 | announcer: r4 name.red.1 take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 5 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0046 | announcer: r4 n67.missed take 6 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0047 | announcer: r4 n63.before take 6 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0051 | announcer: r4 t02a take 6 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 g15.after take 6 |
+| 2026-12-28T07:54 | elevenlabs/tts/eleven-v4 | -s | $0.0049 | announcer: r4 t05a take 6 |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 fast recipe q1p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 fast recipe q1p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 fast recipe q1s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 fast recipe q1s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 fast recipe q1s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 fast recipe q1p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 fast recipe q2p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 fast recipe q2s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 fast recipe q2p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 fast recipe q2s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 fast recipe q2p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 fast recipe q2s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 fast recipe q3p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 fast recipe q3s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0085 | announcer: r4 fast recipe q3p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0084 | announcer: r4 fast recipe q3s |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 fast recipe q3p |
+| 2026-12-28T07:58 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 fast recipe q3s |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 t02b take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 t02a take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 t01c take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 t01 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 t03b take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 t03a take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 t04 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 t05a take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t05b take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 t07 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 t06 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: r4 t07c take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 t08a take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t08b take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 t08xa take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 t08xb take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 ladA2 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladA1 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 ladA3 take f1 |
+| 2026-12-28T07:59 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladB1 take f1 |
+| 2026-12-28T08:00 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 ladB2 take f1 |
+| 2026-12-28T08:00 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 ladC1 take f1 |
+| 2026-12-28T08:00 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 ladB3 take f1 |
+| 2026-12-28T08:00 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 ladC2 take f1 |
+| 2026-12-28T08:00 | elevenlabs/tts/eleven-v4 | -s | $0.0085 | announcer: r4 ladC3 take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 g03.after take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g01.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g02.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g03.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g04.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g03.missed take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g05.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g05.after take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g07.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 g06.before take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g07.after take f1 |
+| 2026-12-28T08:02 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 g08.after take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g09.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g09.missed take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g09.after take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g11.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g11.missed take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g12.after take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g12.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g13.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g14.before.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g14.before.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.before.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.before.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.after.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g14.after.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g14.after.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.after.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 g15.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g15.after take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 g17.before take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 g21 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 g22 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 g19 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 g25.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 g25.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g20 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 g24 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 g25.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 g25.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g26 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g27 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 g28 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 g29 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g30.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g30.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 g30.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 g30.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 g31 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g32.after take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 g32.missed take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 g33 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 g34 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g35.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 g35.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 g35.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g36.blue take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g35.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g36.red take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 g36.yellow take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g36.green take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n01 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n02 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 g40 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n04 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 g37 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n05 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n06 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n07 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0085 | announcer: r4 n08 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n09 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 n10 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n12 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r4 n14 take f1 |
+| 2026-12-28T08:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n15.before take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n18.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n18.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n18.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n18.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n19.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n19.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n19.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n19.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n20 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n21 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n22.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n22.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n22.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n22.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n23.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n23.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n23.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n23.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n25 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n26.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n26.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n27.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n27.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n27.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n27.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n28.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n28.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n28.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n29.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n28.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n29.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n29.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n30.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n29.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n30.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n30.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n30.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n32.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n32.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n32.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n33 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n34 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n35 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n36 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n37 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n38 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n40 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n41 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n42 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n43 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n44.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n44.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n44.yellow take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n44.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n46 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n47 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n48 take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n49.blue take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n49.red take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n49.green take f1 |
+| 2026-12-28T08:04 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n49.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n50.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n50.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n50.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n50.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n51 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n52.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n52.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n52.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n52.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n53.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n53.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n53.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n53.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n54 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n55 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n56 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n57.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n57.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n57.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n57.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n58 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n59.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n59.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n59.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n59.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n60.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n60.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n63.before take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0076 | announcer: r4 n64.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n64.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n64.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n64.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n66.before take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n67.before take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n67.missed take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n71.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n71.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n71.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n71.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n72.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 n72.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n72.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n72.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n73.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n73.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n73.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n73.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n74 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 n75.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n75.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n75.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n75.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n76 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 n77 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 n79.after take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 n80 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 n82 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 n83 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 n84.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 n84.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 n84.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n85.blue take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 n85.red take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r4 n85.yellow take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0082 | announcer: r4 n85.green take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n86 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 n87 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 n90 take f1 |
+| 2026-12-28T08:05 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 n91 take f1 |
+| 2026-12-28T08:06 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 n97 take f1 |
+| 2026-12-28T08:06 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r4 n98 take f1 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0065 | announcer: r4 t02a take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 t02b take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 t01c take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 t01 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 t04 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 t03b take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 t03a take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 t05a take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r4 t07 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: r4 t07c take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 t06 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t05b take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 t08a take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | announcer: r4 t08xa take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 t08b take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 t08xb take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladA1 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 ladA2 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r4 ladB1 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 ladA3 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | announcer: r4 ladB3 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r4 ladB2 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r4 ladC1 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | announcer: r4 ladC2 take f2 |
+| 2026-12-28T08:29 | elevenlabs/tts/eleven-v4 | -s | $0.0085 | announcer: r4 ladC3 take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g05.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g02.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | announcer: r4 g03.after take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g03.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g05.after take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | announcer: r4 g06.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g07.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | announcer: r4 g08.after take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g09.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0067 | announcer: r4 g09.missed take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g07.after take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g13.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g14.before.red take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.before.blue take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g11.before take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g14.before.yellow take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.before.green take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.after.blue take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0069 | announcer: r4 g14.after.red take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | announcer: r4 g14.after.yellow take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | announcer: r4 g15.after take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g14.after.green take f2 |
+| 2026-12-28T08:32 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r4 g20 take f2 |
+| 2026-12-28T08:33 | elevenlabs/tts/eleven-v4 | -s | $0.0075 | announcer: r4 g17.before take f2 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0110 | announcer: r5 013-p1 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0102 | announcer: r5 011-p1 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0101 | announcer: r5 011-p2 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0093 | announcer: r5 012-p1 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0093 | announcer: r5 012-p3 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0108 | announcer: r5 013-p2 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0102 | announcer: r5 011-p3 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0091 | announcer: r5 012-p2 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r5 02a-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r5 03a-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0110 | announcer: r5 013-p3 |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r5 02b-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r5 03b-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 04-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r5 05b-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r5 05a-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0084 | announcer: r5 06-a |
+| 2026-12-28T08:58 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r5 08a-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: r5 07p-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r5 07b-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r5 08b-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r5 08xb-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 08xa-a |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0074 | announcer: r5 02b-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r5 02a-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | announcer: r5 03a-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0060 | announcer: r5 03b-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | announcer: r5 05a-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 04-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r5 05b-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0084 | announcer: r5 06-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r5 07b-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | announcer: r5 08a-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0096 | announcer: r5 07p-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 08xa-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0070 | announcer: r5 08b-b |
+| 2026-12-28T08:59 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | announcer: r5 08xb-b |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0101 | announcer: r5 012-wa |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | announcer: r5 07s-a |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0120 | announcer: r5 013-wa |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0111 | announcer: r5 011-wa |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r5 03c-a |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r5 05c-a |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0111 | announcer: r5 011-wb |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: r5 07t-a |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0101 | announcer: r5 012-wb |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0120 | announcer: r5 013-wb |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | announcer: r5 07s-b |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0073 | announcer: r5 03c-b |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0072 | announcer: r5 05c-b |
+| 2026-12-28T09:03 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | announcer: r5 07t-b |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0110 | announcer: r5 013-xa |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0093 | announcer: r5 012-xa |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0103 | announcer: r5 011-xb |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0103 | announcer: r5 011-xa |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0093 | announcer: r5 012-xb |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 07u-a |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0088 | announcer: r5 07u-b |
+| 2026-12-28T09:06 | elevenlabs/tts/eleven-v4 | -s | $0.0110 | announcer: r5 013-xb |
+| 2026-12-28T15:59 | fal-ai/elevenlabs/voice-changer | 1 min | $0.3000 | announcer: voice changer test (v2) |
+| 2026-12-28T15:59 | fal-ai/elevenlabs/voice-changer | 1 min | $0.3000 | announcer: voice changer test (v1) |
+| 2026-12-28T16:09 | fal-ai/elevenlabs/voice-changer | 1 min | $0.3000 | announcer: voice changer test (batch of 15 stand-in clips) |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0081 | trailer: voice t06.before take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | trailer: voice t06.before take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | trailer: voice t06.before take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0050 | trailer: voice t06.after take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0057 | trailer: voice t06.after take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | trailer: voice t03.before take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | trailer: voice t03.before take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0044 | trailer: voice t06.after take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0083 | trailer: voice t03.before take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | trailer: voice t03.after take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0061 | trailer: voice t03.after take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | trailer: voice t03.after take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0084 | trailer: voice t04.before take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | trailer: voice t04.before take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0068 | trailer: voice t05.before take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0098 | trailer: voice t04.before take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0071 | trailer: voice t05.before take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0063 | trailer: voice t05.before take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0080 | trailer: voice t05.after take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | trailer: voice t05.after take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0054 | trailer: voice t05.after take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0093 | trailer: voice t08.before take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | trailer: voice t08.before take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0078 | trailer: voice t08.before take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0062 | trailer: voice t08.after take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0066 | trailer: voice t08.after take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0090 | trailer: voice t07 take 1 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0053 | trailer: voice t08.after take 3 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0106 | trailer: voice t07 take 2 |
+| 2026-12-28T20:20 | elevenlabs/tts/eleven-v4 | -s | $0.0092 | trailer: voice t07 take 3 |
+| 2026-12-28T20:22 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0610 | trailer: judge all.mp3 |
+| 2026-12-28T20:57 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0788 | trailer: judge trailer.wav |
+| 2026-12-28T21:38 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0653 | trailer: judge trailer.wav |
+| 2026-12-28T21:30 | google/nano-banana-3 | 4K | $0.1387 | plazagreen: four leaf sprays |
+| 2026-12-28T21:30 | google/nano-banana-3 | 4K | $0.1396 | plazagreen: lawn, flower bed, worn grass, bark |
+| 2026-12-28T21:30 | google/nano-banana-3 | 2K | $0.0639 | plazagreen: border plants |

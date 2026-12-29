@@ -71,18 +71,21 @@ reload for a new game build.
 - `tools/weakcheck.ts <url>`: at 9 Mbit/s floor and walls are there from the first frame the card lifts; a battle without
   half-float targets, without multisampling, with 256 uniform vectors, with the shadow shaders broken on purpose, and after
   the graphics context is taken away twice. Look at the pictures in runs/weak/ too.
+- **Large 2D canvases** (signs, floor paint) go through src/view/sheet2d.ts: painted on the graphics card, HIRISE's 2048 x 16384
+  sheet took a 1.2 GB surface while loading. Where one allocation may not pass 1 GB (ANGLE on Vulkan with Chromium's own Vulkan
+  off) the browser restarts its graphics process, and the page loses its context. `weakcheck`'s `lostload` loses it on purpose there.
 - To see a weaker machine: `?caps=nofloat,nomsaa,frag256,tex4096`.
 
 ## Checks before a release
 
 - `pnpm check --release`: the whole check plus the release gate: no arena may ship a draft lightmap (`pnpm bake
-  <arena> --draft` writes `"draft": true` into `public/light/<arena>.json`). `pnpm build` refuses one too; rebake
+<arena> --draft` writes `"draft": true` into `public/light/<arena>.json`). `pnpm build` refuses one too; rebake
   with `pnpm bake <arena>` (full, on the GPU) and commit it.
 - `node --experimental-transform-types tools/perf.ts all --url=<build> [--rules=chaos]` and the weak profile
   `--scale=0.5 --cartex=1024 --throttle=4` (numbers in docs/decisions.md "Release 1").
 - `node --experimental-transform-types tools/firstload.ts <url>/play [--attract=melee] [--battle=all]
-  [--card=all]
-  [--profile=phone]`: what the title screen downloads and holds (requests, MB by type, anything fetched twice, long
+[--card=all]
+[--profile=phone]`: what the title screen downloads and holds (requests, MB by type, anything fetched twice, long
   main-thread tasks, heap, GPU memory), the same again from the cache, and a cold load into a battle per arena;
   numbers in docs/handoff/perf-load.md;
   `pnpm site:check --url=<url>/` looks at the landing page (full-page shots in runs/site/, its weight: < 4 MB).
@@ -91,6 +94,6 @@ reload for a new game build.
   other cars, 4 players then 1), then online; fails on a card that never ends, any error, a lost WebGL context, memory
   that climbs. After a change to the loading path: `--matches=20 --online=10`, once more with `--angle=gl` and `--firefox`.
 - Test the image locally: `docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --user 101:101 -p
-  127.0.0.1:5232:8080 rushbattle:latest`, then `tools/smoke.ts http://127.0.0.1:5232/` and
+127.0.0.1:5232:8080 rushbattle:latest`, then `tools/smoke.ts http://127.0.0.1:5232/` and
   `pnpm online --base=http://127.0.0.1:5232` (host + guest through the image's relay, a full battle, same end hash).
 - `curl https://fsf.couchbox.games/net/info` (rooms, players) and `/net/stats` (relay counters) on the live site.

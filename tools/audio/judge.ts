@@ -4,6 +4,7 @@
 // Files are re-encoded to 64 kbps mono mp3 (first 150 s) and sent inline.
 import { appendFileSync, readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const root = new URL("../..", import.meta.url).pathname;
@@ -11,13 +12,16 @@ const SPEND = join(root, "SPEND.md");
 const args = process.argv.slice(2);
 const mi = args.indexOf("--model");
 const model = mi >= 0 ? args.splice(mi, 2)[1] : "google/gemini-4-neon";
+// (--as trailer: whose spending it is, the word before the colon in SPEND.md)
+const ai = args.indexOf("--as");
+const kind = ai >= 0 ? args.splice(ai, 2)[1] : "audio";
 const [promptFile, ...files] = args;
 const prompt = readFileSync(promptFile, "utf8");
 
 function key(): string {
   if (process.env.FAL_KEY) return process.env.FAL_KEY;
-  const env = join(root, "../grudge/.env");
-  for (const line of existsSync(env) ? readFileSync(env, "utf8").split("\n") : []) {
+  const env = [join(root, "../grudge/.env"), join(homedir(), "Projects/grudge/.env")].find((f) => existsSync(f));
+  for (const line of env ? readFileSync(env, "utf8").split("\n") : []) {
     const m = line.match(/^\s*FAL_KEY\s*=\s*(.*)\s*$/);
     if (m) return m[1].replace(/^["']|["']$/g, "");
   }
@@ -47,7 +51,7 @@ async function judge(f: string): Promise<void> {
   const cost = data.usage?.cost ?? 0.01;
   appendFileSync(
     SPEND,
-    `| ${new Date().toISOString().slice(0, 16)} | openrouter/router/audio (${model}) | - | $${cost.toFixed(4)} | audio: judge ${f.split("/").pop()} |\n`,
+    `| ${new Date().toISOString().slice(0, 16)} | openrouter/router/audio (${model}) | - | $${cost.toFixed(4)} | ${kind}: judge ${f.split("/").pop()} |\n`,
   );
   console.log(`=== ${f}  ($${cost.toFixed(4)})\n${data.output}\n`);
 }

@@ -430,6 +430,11 @@ export class CarViews {
     }
   }
 
+  /** Each car's weapon on it, before the first frame (Renderer.rehearse). */
+  ready(): void {
+    this.views.forEach((v, i) => v.weapon.update(this.world.cars[i], this.world.time, 0));
+  }
+
   private hulls = new Map<string, number[]>();
   private fits = new Map<string, Fit>();
   /** The shield bubble round car i as it is now: its body, wheels and weapon, and its wings when they are out. */

@@ -25,6 +25,8 @@ export class GhostPass {
   readonly quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   private copyScene = new THREE.Scene();
+  /** As the copy is drawn, to compile it by. */
+  readonly copy: THREE.Mesh;
   private copyMat: THREE.ShaderMaterial;
   private cam = new THREE.Camera();
   private at = new THREE.Vector3();
@@ -56,6 +58,7 @@ export class GhostPass {
     const copy = new THREE.Mesh(plane, this.copyMat);
     copy.frustumCulled = false;
     this.copyScene.add(copy);
+    this.copy = copy.clone();
     this.quad = new THREE.Mesh(
       plane,
       new THREE.ShaderMaterial({

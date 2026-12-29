@@ -58,7 +58,7 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       when: (r) => armed(r, "missile"),
     },
     {
-      text: `A rocket burns for ${word(Math.round(W.rocket.burn))} seconds, then drops like a brick. Get close.`,
+      text: `One rocket, one wreck. It burns for ${word(Math.round(W.rocket.burn))} seconds, then drops like a brick. Get close.`,
       when: (r) => armed(r, "rocket"),
     },
     {

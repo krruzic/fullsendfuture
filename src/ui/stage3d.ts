@@ -113,6 +113,26 @@ export class CarStage {
     for (const s of this.stands.values()) s.carKey = "";
   }
 
+  /** Cars never drawn: three.js forgets a shader with the last material that uses it, and these keep theirs. */
+  private spare: THREE.Object3D[] = [];
+
+  /** The shaders the results will want for one of these cars, compiled behind the loading card. */
+  async warm(setups: PlayerSetup[], accent: string): Promise<void> {
+    const s = this.stand("hero"),
+      was = this.spare;
+    const cars = (this.spare = setups.filter((p) => carsLoaded([p.car])).map((p) => displayCar(p, this.T)));
+    const env = studioEnv(this.gl, accent);
+    for (const c of cars) {
+      studioPaint(c, env);
+      s.spin.add(c);
+    }
+    const done = this.gl.compileAsync(s.scene, s.cam);
+    for (const c of cars) s.spin.remove(c);
+    was.forEach(disposeCar);
+    dropStudio(this.gl);
+    await done;
+  }
+
   /** Off for a battle: no cars, no studio, no car textures on this context, the smallest canvas. The next draw()
    * sets it all up again. */
   rest(): void {

@@ -1,0 +1,471 @@
+{
+  "_about": "For the recording page (tools/announcer/record.ts): each event's group, and what is happening when its lines play.",
+  "setup": {
+    "group": "Before the match",
+    "now": "Everyone is choosing a car. You are filling time while the competitors get ready."
+  },
+  "open": {
+    "group": "Before the match",
+    "now": "The loading card for this arena is up. You are welcoming viewers to it."
+  },
+  "start": {
+    "group": "The start",
+    "now": "The very first moment of the match: they have just been let go. The second part comes when the first shot lands."
+  },
+  "mode.stock": {
+    "group": "How this one works",
+    "now": "Three seconds into Last Car Standing: everyone has a few lives, and that is all they get."
+  },
+  "mode.koth": {
+    "group": "How this one works",
+    "now": "Three seconds into King of the Hill: a glowing zone scores for whoever holds it alone."
+  },
+  "mode.juggernaut": {
+    "group": "How this one works",
+    "now": "Three seconds into Juggernaut: one car is huge and tough, and everybody hunts it."
+  },
+  "mode.tag": {
+    "group": "How this one works",
+    "now": "Three seconds into Tag: the one who is IT scores for as long as nobody catches them."
+  },
+  "mode.gungame": {
+    "group": "How this one works",
+    "now": "Three seconds into Gun Game: every kill swaps your weapon for the next one."
+  },
+  "rule.lava": {
+    "group": "How this one works",
+    "now": "Three seconds in, and later on the floor will turn to lava."
+  },
+  "rule.ring": {
+    "group": "How this one works",
+    "now": "Three seconds in, and a ring is going to close on the arena."
+  },
+  "rule.meteor": {
+    "group": "How this one works",
+    "now": "Three seconds in, and meteors will be falling all match."
+  },
+  "rule.bomb": {
+    "group": "How this one works",
+    "now": "Three seconds in, and somebody will be handed a ticking bomb to pass on."
+  },
+  "rule.mines": {
+    "group": "How this one works",
+    "now": "Three seconds in, and the arena is full of mines."
+  },
+  "first": {
+    "group": "The score",
+    "now": "The first car of the match has just blown up."
+  },
+  "lead": {
+    "group": "The score",
+    "now": "The lead has just changed hands. {a} is the new leader."
+  },
+  "tied": {
+    "group": "The score",
+    "now": "{a} has just caught up: two are level at the top."
+  },
+  "catching": {
+    "group": "The score",
+    "now": "{a} was well behind and is now one point off the leader."
+  },
+  "away": {
+    "group": "The score",
+    "now": "{a} is pulling a long way clear of everyone."
+  },
+  "comeback": {
+    "group": "The score",
+    "now": "{a} was miles behind and is suddenly level or in front."
+  },
+  "blowout": {
+    "group": "The score",
+    "now": "The leader is nearly there and nobody is close."
+  },
+  "drought": {
+    "group": "The score",
+    "now": "{a} has not had a kill in over a minute, while everyone else scores."
+  },
+  "matchpoint": {
+    "group": "The score",
+    "now": "{a} needs one more kill to win the whole thing."
+  },
+  "nearly": {
+    "group": "The score",
+    "now": "{a} is seconds from winning King of the Hill or Tag."
+  },
+  "clock.60": {
+    "group": "The clock",
+    "now": "One minute left."
+  },
+  "clock.30": {
+    "group": "The clock",
+    "now": "Thirty seconds left."
+  },
+  "clock.10": {
+    "group": "The clock",
+    "now": "Ten seconds left, and it is still on."
+  },
+  "overtime": {
+    "group": "The clock",
+    "now": "Time ran out with the scores level: the next hit decides it."
+  },
+  "team.lead": {
+    "group": "Teams",
+    "now": "{a}'s team has just gone in front."
+  },
+  "team.tied": {
+    "group": "Teams",
+    "now": "The two teams are level."
+  },
+  "team.catching": {
+    "group": "Teams",
+    "now": "{a}'s team is one point behind and closing."
+  },
+  "team.away": {
+    "group": "Teams",
+    "now": "{a}'s team is running away with it."
+  },
+  "team.comeback": {
+    "group": "Teams",
+    "now": "{a}'s team was four behind and is back in it."
+  },
+  "team.matchpoint": {
+    "group": "Teams",
+    "now": "{a}'s team needs one more."
+  },
+  "team.win": {
+    "group": "The end",
+    "now": "{a}'s team has just won the match."
+  },
+  "kill.pea": {
+    "group": "Kills",
+    "now": "Somebody has been destroyed with the pea shooter, the feeblest gun there is."
+  },
+  "kill.gatling": {
+    "group": "Kills",
+    "now": "A long burst from the gatling has finished a car off."
+  },
+  "kill.grenade": {
+    "group": "Kills",
+    "now": "A grenade came off a wall and got someone."
+  },
+  "kill.missile": {
+    "group": "Kills",
+    "now": "A homing missile chased a car down and got it."
+  },
+  "kill.sonic": {
+    "group": "Kills",
+    "now": "The sonic blast went straight through a wall and wrecked someone behind it."
+  },
+  "kill.mine": {
+    "group": "Kills",
+    "now": "Somebody has driven over a mine."
+  },
+  "kill.plasma": {
+    "group": "Kills",
+    "now": "One plasma bolt, one wrecked car."
+  },
+  "kill.rocket": {
+    "group": "Kills",
+    "now": "A rocket has hit a car square on."
+  },
+  "kill.ram": {
+    "group": "Kills",
+    "now": "A car with the battering ram has gone through another one."
+  },
+  "kill.crash": {
+    "group": "Kills",
+    "now": "A car has been wrecked by being driven into. No weapon at all."
+  },
+  "kill.forced": {
+    "group": "Kills",
+    "now": "A small nudge has sent someone over an edge or into something nasty."
+  },
+  "multi.2": {
+    "group": "Kills",
+    "now": "{a} has just taken out two cars within four seconds."
+  },
+  "multi.3": {
+    "group": "Kills",
+    "now": "{a} has taken out three cars in a few seconds."
+  },
+  "trade": {
+    "group": "Kills",
+    "now": "Two cars have blown each other up at the same moment."
+  },
+  "long": {
+    "group": "Kills",
+    "now": "A hit from the far side of the arena."
+  },
+  "pointblank": {
+    "group": "Kills",
+    "now": "A kill from about a car's length away."
+  },
+  "clutch": {
+    "group": "Kills",
+    "now": "{a} is nearly wrecked and has just won the fight anyway."
+  },
+  "nemesis": {
+    "group": "Rivalries",
+    "now": "{a} has wrecked the same driver yet again."
+  },
+  "revenge": {
+    "group": "Rivalries",
+    "now": "{a} has got back at the one who kept wrecking them."
+  },
+  "duel": {
+    "group": "Rivalries",
+    "now": "Two cars have been trading hits for seven seconds and neither will back off."
+  },
+  "again": {
+    "group": "Rivalries",
+    "now": "{a} has been wrecked by the very same thing, again."
+  },
+  "shutdown": {
+    "group": "Rivalries",
+    "now": "Somebody on a long unbeaten run has finally been wrecked. {a} did it."
+  },
+  "streak": {
+    "group": "Rivalries",
+    "now": "{a} has several kills in a row without being wrecked once."
+  },
+  "streak.5": {
+    "group": "Rivalries",
+    "now": "{a} has five kills in a row without being wrecked once."
+  },
+  "ahead.sights": {
+    "group": "Warnings",
+    "now": "A car is sitting still and {b} has a loaded gun lined up on it. The shot has not come yet."
+  },
+  "ahead.hunted": {
+    "group": "Warnings",
+    "now": "A badly damaged car has {b} right on its tail with a loaded gun."
+  },
+  "ahead.wall": {
+    "group": "Warnings",
+    "now": "A car is in mid air, at speed, with a wall in the way."
+  },
+  "mine.ahead": {
+    "group": "Warnings",
+    "now": "A car is about to drive over a mine. You see it, they don't."
+  },
+  "missile.closing": {
+    "group": "Warnings",
+    "now": "A missile is homing in on a car and is about a second away."
+  },
+  "ahead.missile": {
+    "group": "Warnings",
+    "now": "A missile is homing in on a car and is about a second away."
+  },
+  "rocket.closing": {
+    "group": "Warnings",
+    "now": "A rocket is on its way and looks like missing. It won't."
+  },
+  "bomb.ticking": {
+    "group": "Warnings",
+    "now": "Somebody is holding the ticking bomb with two seconds left."
+  },
+  "edge.ahead": {
+    "group": "Warnings",
+    "now": "A car is heading for a drop much too fast."
+  },
+  "jump.short": {
+    "group": "Warnings",
+    "now": "A car is in mid air over a gap and is not going to reach the other side."
+  },
+  "jump.long": {
+    "group": "Warnings",
+    "now": "A car is in mid air over a gap and looks finished. It just makes it."
+  },
+  "hoop.approach": {
+    "group": "Warnings",
+    "now": "A car is flying at the Stadium's hoop and looks too high."
+  },
+  "lava.rising": {
+    "group": "Warnings",
+    "now": "The lava is coming up and a car is still on the floor."
+  },
+  "ring.closing": {
+    "group": "Warnings",
+    "now": "A car is only just inside the closing ring."
+  },
+  "ram.closing": {
+    "group": "Warnings",
+    "now": "A car with the battering ram is about to hit another one at full speed."
+  },
+  "danger.low": {
+    "group": "Warnings",
+    "now": "{a} is almost wrecked and is driving straight at more trouble. You really want them to stop."
+  },
+  "chase": {
+    "group": "Warnings",
+    "now": "The driver in last place is closing in on a badly damaged leader."
+  },
+  "phew": {
+    "group": "Near misses",
+    "now": "You were sure they were done for. They got away with it."
+  },
+  "camping": {
+    "group": "Odd moments",
+    "now": "{a} has been parked in one spot for ages."
+  },
+  "escape": {
+    "group": "Near misses",
+    "now": "{a} was a hit from wrecked and has survived."
+  },
+  "repair.low": {
+    "group": "Near misses",
+    "now": "A nearly wrecked car has just grabbed the repair."
+  },
+  "low": {
+    "group": "Near misses",
+    "now": "{a} is one good hit from being wrecked."
+  },
+  "wheel": {
+    "group": "Odd moments",
+    "now": "A wheel has just come off a car."
+  },
+  "flip": {
+    "group": "Odd moments",
+    "now": "{a} is on its roof, wheels in the air, and still alive."
+  },
+  "air": {
+    "group": "Odd moments",
+    "now": "A car has been in the air for three seconds. The second part is the landing."
+  },
+  "hoop": {
+    "group": "Odd moments",
+    "now": "A car has just flown straight through the Stadium's hoop."
+  },
+  "bowl": {
+    "group": "Odd moments",
+    "now": "A car is riding right round the wall at Atomic."
+  },
+  "fall": {
+    "group": "Odd moments",
+    "now": "Somebody has driven off the edge with nobody near them."
+  },
+  "self": {
+    "group": "Odd moments",
+    "now": "Somebody has wrecked themselves with nobody else involved."
+  },
+  "burned": {
+    "group": "Odd moments",
+    "now": "The lava has got somebody who should have moved."
+  },
+  "quiet": {
+    "group": "Odd moments",
+    "now": "Nothing has happened for a while. The second part comes when somebody finally blows up."
+  },
+  "brawl": {
+    "group": "Odd moments",
+    "now": "Three or four cars are all shooting each other at once."
+  },
+  "out": {
+    "group": "Last Car Standing",
+    "now": "{a} has just lost their last life."
+  },
+  "lasttwo": {
+    "group": "Last Car Standing",
+    "now": "Everyone is out except two."
+  },
+  "lastlife": {
+    "group": "Last Car Standing",
+    "now": "{a} is down to one life."
+  },
+  "hill.move": {
+    "group": "King of the Hill",
+    "now": "The scoring zone has jumped to a new place."
+  },
+  "hill.held": {
+    "group": "King of the Hill",
+    "now": "{a} has had the zone to themselves for a while."
+  },
+  "hill.fight": {
+    "group": "King of the Hill",
+    "now": "Two cars are fighting over the zone, so nobody is scoring."
+  },
+  "jugg": {
+    "group": "Juggernaut and Tag",
+    "now": "{a} has just become the Juggernaut: huge, tough and hunted."
+  },
+  "tag": {
+    "group": "Juggernaut and Tag",
+    "now": "{a} has just become IT."
+  },
+  "tag.long": {
+    "group": "Juggernaut and Tag",
+    "now": "{a} has been IT for ages and is piling up points."
+  },
+  "gungame.up": {
+    "group": "Gun Game",
+    "now": "{a} is past half way and has just moved up a weapon."
+  },
+  "gungame.down": {
+    "group": "Gun Game",
+    "now": "{a} has wrecked themselves and drops back a weapon."
+  },
+  "gungame.last": {
+    "group": "Gun Game",
+    "now": "Somebody is on the last weapon: one kill and it is over."
+  },
+  "potato.out": {
+    "group": "The bomb",
+    "now": "Somebody has just been handed the ticking bomb."
+  },
+  "potato.pass": {
+    "group": "The bomb",
+    "now": "The bomb has been passed on: {a} has it now."
+  },
+  "potato": {
+    "group": "The bomb",
+    "now": "The bomb has just gone off."
+  },
+  "lava": {
+    "group": "Arena trouble",
+    "now": "The lava is starting to rise. Everyone has five seconds."
+  },
+  "ring": {
+    "group": "Arena trouble",
+    "now": "The ring is starting to close."
+  },
+  "meteor": {
+    "group": "Arena trouble",
+    "now": "The first meteor has come down near somebody."
+  },
+  "roulette": {
+    "group": "Arena trouble",
+    "now": "The rules have just changed in the middle of the match."
+  },
+  "win": {
+    "group": "The end",
+    "now": "{a} needs one more. The second part is the winning kill."
+  },
+  "final": {
+    "group": "The end",
+    "now": "The kill that ends the match."
+  },
+  "close": {
+    "group": "The end",
+    "now": "It is over, decided by a single point."
+  },
+  "loss.close": {
+    "group": "The end",
+    "now": "It is over, and somebody has lost it by a single point."
+  },
+  "rout": {
+    "group": "The end",
+    "now": "It is over, and it was never close."
+  },
+  "results": {
+    "group": "The end",
+    "now": "The results are on the screen."
+  },
+  "name": {
+    "group": "Names to shout",
+    "now": "The color shouted on its own, just before a line like \"Blue's right behind you\"."
+  },
+  "trailer": {
+    "group": "Trailer",
+    "now": ""
+  }
+}

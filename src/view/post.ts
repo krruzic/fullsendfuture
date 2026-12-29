@@ -78,8 +78,39 @@ void main(){ vec2 cell = cellOf(vUv); vec3 c = vec3(0.0);
   }
   gl_FragColor = vec4(c / 12.0, k); }`;
 
+/** The grade is drawn a view at a time: what is one view's own comes with its corners, not looked up at every pixel. */
+const gradeVert = /* glsl */ `
+attribute float aView;
+uniform vec4 expo;
+uniform vec4 views[4];
+uniform int nViews;
+uniform vec4 flash[4];
+uniform vec4 edge[4]; // a hazard's colour licking in from the view's edges
+uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
+uniform float camFar[4];
+uniform vec4 airH;
+varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
+flat varying vec4 vRect, vFlash, vEdge, vEye;
+flat varying vec3 vMore; // exposure, far, the air's thickness at the eye
+void main() {
+  int i = int(aView);
+  vRect = views[i];
+  vUv = vRect.xy + uv * vRect.zw;
+  vIn = uv;
+  // (three views: the empty quarter)
+  if (i >= nViews) { i = 0; vRect = views[0]; vIn = vUv; }
+  vec2 q = vIn * 2.0 - 1.0;
+  vRay = camF[i] + camR[i] * q.x + camU[i] * q.y;
+  vFlash = flash[i];
+  vEdge = edge[i];
+  vEye = camP[i];
+  vMore = vec3(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y));
+  gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
 const gradeFrag = /* glsl */ `
 uniform sampler2D tScene;
+uniform sampler2D tMask;
 uniform sampler2D tDepth;
 uniform sampler2D tBloom;
 uniform float bloom;
@@ -90,16 +121,12 @@ ${LEVEL}
 uniform vec3 lift;
 uniform vec3 gain;
 uniform vec4 accentA; uniform vec4 accentB; // the arena's own hues: direction in (blue, red) off grey, how much of the rest stays
-uniform vec4 views[4];
-uniform int nViews;
-uniform vec4 flash[4];
-uniform vec4 edge[4]; // a hazard's colour licking in from the view's edges
 uniform vec4 hotAt; // the same over one hot thing: where it is, how strong
 uniform vec3 heat; // shimmer over lava: its height, strength, the clock
-uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
-uniform float camFar[4];
 uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // colour + the most it hides; y0, 1 / h, density; sun dir + g; its colour
-varying vec2 vUv;
+varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
+flat varying vec4 vRect, vFlash, vEdge, vEye;
+flat varying vec3 vMore;
 // AgX (Troy Sobotka's display transform, Benjamin Wrensch's fit): bright colours run to white the way film does
 // instead of clipping to neon, the toe keeps detail in the shade
 vec3 agx(vec3 c) {
@@ -120,29 +147,24 @@ vec3 agxOut(vec3 c) {
 }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  int vi = 0;
-  vec2 p = vUv;
-  for (int i = 0; i < 4; i++) {
-    if (i >= nViews) break;
-    vec2 q = (vUv - views[i].xy) / views[i].zw;
-    if (q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0) { vi = i; p = q; }
-  }
+  vec2 p = vIn;
+  float nr = vEye.w, fr = vMore.y;
   vec2 at = vUv;
   if (heat.y > 0.0) {
-    float zh = camP[vi].w * camFar[vi] / max(camFar[vi] - texture2D(tDepth, vUv).r * (camFar[vi] - camP[vi].w), 1e-4);
-    float y = camP[vi].y - heat.x + (camF[vi].y + camR[vi].y * (p.x * 2.0 - 1.0) + camU[vi].y * (p.y * 2.0 - 1.0)) * zh;
+    float zh = nr * fr / max(fr - texture2D(tDepth, vUv).r * (fr - nr), 1e-4);
+    float y = vEye.y - heat.x + vRay.y * zh;
     float k = heat.y * smoothstep(9.0, 0.5, y) * smoothstep(-1.5, 0.0, y) * smoothstep(8.0, 32.0, zh);
     vec2 o = vec2(sin(p.y * 95.0 - heat.z * 9.0 + 2.0 * sin(p.x * 31.0 + heat.z * 2.3)), 0.6 * sin(p.x * 70.0 + p.y * 40.0 - heat.z * 7.0));
-    at = clamp(vUv + o * k * 0.0017 * views[vi].zw, views[vi].xy + 1e-3, views[vi].xy + views[vi].zw - 1e-3);
+    at = clamp(vUv + o * k * 0.0017 * vRect.zw, vRect.xy + 1e-3, vRect.xy + vRect.zw - 1e-3);
   }
   if (hotAt.w > 0.0) {
-    vec3 ray = camF[vi] + camR[vi] * (p.x * 2.0 - 1.0) + camU[vi] * (p.y * 2.0 - 1.0), to = hotAt.xyz - camP[vi].xyz;
+    vec3 ray = vRay, to = hotAt.xyz - vEye.xyz;
     float t = dot(to, ray) / dot(ray, ray);
     vec3 q = ray * t - to;
     float k = t > 0.5 ? hotAt.w * exp(-dot(q.xz, q.xz) * 5.0) * smoothstep(-0.3, 0.25, q.y) * smoothstep(1.7, 0.4, q.y) / t : 0.0;
     if (k > 0.002) {
       vec2 o = vec2(sin(q.y * 26.0 - heat.z * 13.0 + 3.0 * sin(q.x * 9.0 + q.z * 9.0)), 0.5 * sin(q.x * 21.0 + q.z * 17.0 - heat.z * 11.0));
-      at = clamp(at + o * k * 0.013 * views[vi].zw, views[vi].xy + 1e-3, views[vi].xy + views[vi].zw - 1e-3);
+      at = clamp(at + o * k * 0.013 * vRect.zw, vRect.xy + 1e-3, vRect.xy + vRect.zw - 1e-3);
     }
   }
   vec4 src = texture2D(tScene, at);
@@ -151,24 +173,23 @@ void main() {
     src = texelFetch(tScene, ivec2(gl_FragCoord.xy) + ivec2(i < 2 ? 1 - 2 * i : 0, i < 2 ? 0 : 5 - 2 * i), 0);
   vec3 hdr = bad(src.rgb) ? vec3(0.0) : src.rgb * UNSTORE;
   // (src/view/carMask.ts)
-  float car = 1.0 - clamp(src.a, 0.0, 1.0);
-  float nr = camP[vi].w, fr = camFar[vi];
+  float car = 1.0 - (APART ? texture2D(tMask, at).r : clamp(src.a, 0.0, 1.0));
   float z = nr * fr / max(fr - texture2D(tDepth, at).r * (fr - nr), 1e-4);
   if (airH.z > 0.0) {
     // the air: an exponential height haze between the eye and what is there, lit toward the sun / moon
-    vec3 ray = camF[vi] + camR[vi] * (p.x * 2.0 - 1.0) + camU[vi] * (p.y * 2.0 - 1.0);
+    vec3 ray = vRay;
     float len = length(ray);
     float dist = min(z * len, 700.0);
     ray /= len;
     float dy = ray.y * dist * airH.y;
-    float od = airH.z * exp(-max(camP[vi].y - airH.x, 0.0) * airH.y) * (abs(dy) > 1e-3 ? (1.0 - exp(-clamp(dy, -8.0, 40.0))) / dy : 1.0) * max(dist - 24.0, 0.0);
+    float od = airH.z * vMore.z * (abs(dy) > 1e-3 ? (1.0 - exp(-clamp(dy, -8.0, 40.0))) / dy : 1.0) * max(dist - 24.0, 0.0);
     float g = airS.w, mu = dot(ray, airS.xyz);
     float ph = (1.0 - g) * (1.0 - g) * (1.0 - g) / pow(max(1.0 + g * g - 2.0 * g * mu, 1e-3), 1.5);
     hdr = mix(hdr, airC.rgb + airSC * ph, (1.0 - exp(-od)) * airC.a * (1.0 - 0.6 * car));
   }
   // a rival far down the straight stands out of the dark a little
   hdr *= 1.0 + 1.1 * car * smoothstep(35.0, 110.0, z);
-  hdr = level(hdr, expo[vi]);
+  hdr = level(hdr, vMore.x);
   // (what glows is spread, not added)
   hdr += (texture2D(tBloom, vUv).rgb - glows(hdr)) * bloom;
   hdr *= tone.z;
@@ -191,11 +212,11 @@ void main() {
   c = mix(vec3(lum), c, saturation * keep * mix(mix(0.7, 1.0, car), 1.0, smoothstep(0.05, 0.4, lum)));
   c = agxOut(c);
   // damage flash: a red rim
-  c = mix(c, flash[vi].rgb, flash[vi].a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
-  if (edge[vi].a > 0.0) {
+  c = mix(c, vFlash.rgb, vFlash.a * smoothstep(0.18, 0.5, max(abs(dv.x), abs(dv.y))));
+  if (vEdge.a > 0.0) {
     float along = abs(dv.x) > abs(dv.y) ? dv.y : dv.x + 1.7;
     float lick = 0.5 + 0.28 * sin(along * 33.0 + heat.z * 4.1) + 0.22 * sin(along * 61.0 - heat.z * 6.7);
-    c = mix(c, edge[vi].rgb, edge[vi].a * smoothstep(0.4 - 0.1 * lick, 0.54, max(abs(dv.x), abs(dv.y))));
+    c = mix(c, vEdge.rgb, vEdge.a * smoothstep(0.4 - 0.1 * lick, 0.54, max(abs(dv.x), abs(dv.y))));
   }
   // (half a step of noise: no bands in dark skies and haze)
   c += (h12(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -268,6 +289,12 @@ export class Post {
   private scene = new THREE.Scene();
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh;
+  /** A quad a view. */
+  private quads = new THREE.BufferGeometry();
+  private whole = new THREE.PlaneGeometry(2, 2);
+  /** One triangle over everything: no seam down the middle, whose pixels two would each shade. Not for the bloom: there
+   * a pixel may lie exactly between two views, and the last bit of vUv says whose it is. */
+  private tri = new THREE.BufferGeometry();
   private grade: THREE.ShaderMaterial;
   private bright: THREE.ShaderMaterial;
   private down: THREE.ShaderMaterial;
@@ -287,6 +314,8 @@ export class Post {
     look: { saturation: number; contrast: number; vignette: number },
     /** Half-float pictures (src/view/caps.ts); without them the scene comes as a share of its light in 8 bits. */
     private float: boolean,
+    /** The car mask is the scene target's second picture (src/view/packed.ts). */
+    private apart: boolean,
   ) {
     const four = <T>(f: () => T) => [0, 1, 2, 3].map(f);
     const shared = { expo: { value: new THREE.Vector4(1, 1, 1, 1) }, tone: { value: new THREE.Vector4(1, 1, 1, 1) } };
@@ -294,7 +323,7 @@ export class Post {
     const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more = {}) =>
       new THREE.ShaderMaterial({
         vertexShader: quadVert,
-        fragmentShader: `${RAW}const float UNSTORE = ${(float ? 1 : 1 / STORE).toFixed(3)};\n${fragmentShader}`,
+        fragmentShader: `${RAW}const float UNSTORE = ${(float ? 1 : 1 / STORE).toFixed(3)};\nconst bool APART = ${apart};\n${fragmentShader}`,
         uniforms,
         depthTest: false,
         depthWrite: false,
@@ -303,6 +332,7 @@ export class Post {
     this.u = {
       ...shared,
       tScene: { value: null },
+      tMask: { value: null },
       tDepth: { value: null },
       tBloom: { value: null },
       bloom: { value: BLOOM.strength },
@@ -330,7 +360,7 @@ export class Post {
       flash: { value: four(() => new THREE.Vector4(0.8, 0.05, 0.02, 0)) },
     };
     const px = () => ({ value: new THREE.Vector2() });
-    this.grade = mat(gradeFrag, this.u);
+    this.grade = mat(gradeFrag, this.u, { vertexShader: gradeVert });
     this.bright = mat(brightFrag, { ...shared, cells, t: this.u.tScene, px: px() });
     this.down = mat(downFrag, { cells, t: { value: null }, px: px() });
     this.up = mat(
@@ -340,7 +370,25 @@ export class Post {
     );
     this.edge = mat(edgeFrag, { t: { value: null }, px: px(), sub: { value: 0.4 } });
     this.out = mat(outFrag, { t: { value: null }, to: px(), down: { value: 0 }, sharp: { value: 0.4 } });
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.grade);
+    this.tri.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    this.tri.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    this.quad = new THREE.Mesh(this.whole, this.grade);
+    const each = [0, 1, 2, 3];
+    const put = (name: string, of: number[], n: number) =>
+      this.quads.setAttribute(name, new THREE.Float32BufferAttribute(of, n));
+    const corners = [0, 0, 1, 0, 1, 1, 0, 1];
+    put("position", new Array(48).fill(0) as number[], 3);
+    put(
+      "uv",
+      each.flatMap(() => corners),
+      2,
+    );
+    put(
+      "aView",
+      each.flatMap((i) => [i, i, i, i]),
+      1,
+    );
+    this.quads.setIndex(each.flatMap((i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
   }
@@ -421,7 +469,11 @@ export class Post {
       this.chain.push(
         new THREE.WebGLRenderTarget(4, 4, {
           depthBuffer: false,
-          ...(this.float ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }),
+          ...(this.apart
+            ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type }
+            : this.float
+              ? { type: THREE.HalfFloatType }
+              : { colorSpace: THREE.SRGBColorSpace }),
         }),
       );
     this.chain.forEach((t, i) => t.setSize(Math.max(1, s.w >> (2 + i)), Math.max(1, s.h >> (2 + i))));
@@ -438,11 +490,27 @@ export class Post {
     }
   }
 
+  private shape(m: THREE.ShaderMaterial): THREE.BufferGeometry {
+    return m === this.grade ? this.quads : m === this.edge || m === this.out ? this.tri : this.whole;
+  }
+
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
     this.quad.material = m;
+    this.quad.geometry = this.shape(m);
     this.gl.setRenderTarget(to);
     if (!to) this.gl.setViewport(0, 0, this.size.cw, this.size.ch);
     this.gl.render(this.scene, this.cam);
+  }
+
+  /** What run() draws, to compile it by: `last`, those that may be the one on the canvas. */
+  samples(): { all: THREE.Scene; last: THREE.Scene } {
+    const sheet = (mats: THREE.ShaderMaterial[]) => {
+      const s = new THREE.Scene();
+      for (const m of mats) s.add(new THREE.Mesh(this.shape(m), m));
+      return s;
+    };
+    const last = [this.grade, this.edge, this.out];
+    return { all: sheet([this.bright, this.down, this.up, this.grade, this.edge]), last: sheet(last) };
   }
 
   /** From the scene's target to the canvas. */
@@ -450,6 +518,7 @@ export class Post {
     const s = this.size;
     const U = this.u;
     U.tScene.value = target.texture;
+    if (this.apart) U.tMask.value = target.textures[1];
     U.tDepth.value = target.depthTexture;
     const at = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => {
       m.uniforms.t.value = t.texture;
@@ -470,6 +539,10 @@ export class Post {
       }
     }
     U.tBloom.value = C[0].texture;
+    const n = U.nViews.value as number;
+    // (three views: the fourth quad is the empty quarter)
+    if (n === 3) (U.views.value as THREE.Vector4[])[3].set(0.5, 0, 0.5, 0.5);
+    this.quads.setDrawRange(0, 6 * (n === 3 ? 4 : n));
     const [a, b] = this.pic;
     this.pass(this.grade, a);
     if (!a) return;

@@ -23,7 +23,8 @@ export class OnlineScreen implements Screen {
   private keys: HTMLDivElement[] = [];
   private code = "";
   private at = 0;
-  private typing = false;
+  /** A room code is being typed (the letters are not keys of the menus). */
+  typing = false;
   private khint = h("div", "khint");
   private onKey = (e: KeyboardEvent) => this.key(e);
 
@@ -175,7 +176,7 @@ export class OnlineScreen implements Screen {
         ? ""
         : fe.touchLive
           ? "Tap to select"
-          : `${fe.btn("ok")} select · ${fe.btn("back")} back`;
+          : `${fe.btn("ok")} select · ${fe.btn("back")} back${fe.pairable ? " · P pair a pad" : ""}`;
     const del = `${fe.btn("back")} ${this.code ? "deletes" : "closes"}`;
     const k = KEYS[this.at];
     const kh = fe.touchLive

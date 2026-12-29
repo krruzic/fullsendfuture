@@ -18,7 +18,18 @@ import { RulesHud } from "../../app/rulesHud.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { aaName, aaStep, BRIGHTNESS, brightnessName, FPS_MODES, passesOf, QUALITY, TEAMS } from "../setup.ts";
+import {
+  aaName,
+  aaStep,
+  announcerName,
+  announcerStep,
+  BRIGHTNESS,
+  brightnessName,
+  FPS_MODES,
+  passesOf,
+  QUALITY,
+  TEAMS,
+} from "../setup.ts";
 import { uiSound } from "../sfx.ts";
 import { CONFIRM, PauseGate, pauseRows, type PauseRow } from "../pauseGate.ts";
 
@@ -124,7 +135,7 @@ export class PauseScreen implements Screen {
   }
 
   private name(car: number): string {
-    const humans = this.fe.game.players;
+    const humans = this.fe.game.humans;
     return car < humans ? this.fe.game.hud.names?.[car] || `P${car + 1}` : `CPU ${car - humans + 1}`;
   }
 
@@ -155,7 +166,7 @@ export class PauseScreen implements Screen {
       for (let i = 0; i < 10; i++) m.append(h("i", i < Math.round(v * 10) ? "on" : ""));
       return m;
     };
-    const vol = (k: "master" | "sfx" | "music", label: string): Row => ({
+    const vol = (k: "master" | "sfx" | "music" | "voice", label: string): Row => ({
       label: () => label,
       value: () => meter(S()[k]),
       change: (dx) => {
@@ -164,6 +175,25 @@ export class PauseScreen implements Screen {
       },
     });
     const rows: Row[] = [vol("master", "Master"), vol("sfx", "Effects"), vol("music", "Music")];
+    rows.push(
+      {
+        label: () => "Announcer",
+        value: () => announcerName(S().commentary),
+        change: (dx) => {
+          S().commentary = announcerStep(S().commentary, dx);
+          save();
+        },
+      },
+      vol("voice", "Announcer volume"),
+      {
+        label: () => "Subtitles",
+        value: () => (S().subtitles ? "ON" : "OFF"),
+        change: () => {
+          S().subtitles = !S().subtitles;
+          save();
+        },
+      },
+    );
     const q = QUALITY.filter((x) => (x.id as string) !== "mobile" || this.phone);
     rows.push({
       label: () => "Quality",
@@ -447,7 +477,7 @@ export class PauseScreen implements Screen {
     const seat = this.seat;
     const r = this.rows[this.index];
     const what = r?.act ? (this.armed ? "Confirm" : "Select") : r?.change ? "Change" : "";
-    const key = `${fe.btn("ok", seat)}|${fe.btn("back", seat)}|${fe.btn("pause", seat)}|${this.panel}|${what}`;
+    const key = `${fe.btn("ok", seat)}|${fe.btn("back", seat)}|${fe.btn("pause", seat)}|${this.panel}|${what}|${fe.pairable}`;
     if (key === this.hintKey) return;
     this.hintKey = key;
     const back = this.panel !== "main" ? "Back" : this.armed ? "Cancel" : "Resume";
@@ -457,6 +487,7 @@ export class PauseScreen implements Screen {
       h("span", "", glyphEl(fe.glyph("back", seat), "B"), back),
     ];
     if (!same) kids.push(h("span", "", glyphEl(fe.glyph("pause", seat), "START"), "Resume"));
+    if (fe.pairable) kids.push(h("span", "", h("span", "pad key arr", "P"), "Pair a pad"));
     this.hint.replaceChildren(...kids);
   }
 

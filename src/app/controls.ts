@@ -1,14 +1,16 @@
-// Input (@kindling/input): the game's actions, default bindings per pad family (Rush-like on a GameCube pad: A gas,
-// B brake, Z wings, R fire, L powerslide), two keyboard halves, the GameCube adapter and Switch 2 / NSO pads over
-// WebHID, and the PadState -> Command mapping with a per-seat latch so a press between two ticks is never lost
+// Input (@kindling/input): the game's actions, default bindings per pad family (src/app/padBindings.ts: the same
+// positions on every pad), two keyboard halves, the GameCube adapter and Switch 2 / NSO pads over
+// WebHID (src/app/pads.ts: their layouts and every pad's triggers; src/app/pairing.ts: P pairs one), and the PadState -> Command mapping with a per-seat latch so a press between two ticks is never lost
 // (drop, and the manual gearbox's shifts: bound buttons plus right-stick / C-stick flicks).
 // Seat i drives car i; a device joins the first free seat when it presses a button. A touchscreen is one more pad
 // (src/app/touch.ts: on-screen stick and buttons, seated by a tap), with its own Command rules (src/app/touchMap.ts).
-import { attachDom, InputManager, type KeyboardLayout, type PadState } from "@kindling/input";
-import { GcAdapter, ProCon2, ProCon2Waker, requestHidPads } from "@kindling/input/hid";
+import { attachDom, InputManager, type KeyboardLayout, type PadState, type RemapData } from "@kindling/input";
+import { ProCon2Waker } from "@kindling/input/hid";
 import { IDLE, type Command } from "../sim/world.ts";
 import { ACTIONS, type Action } from "./actions.ts";
 import { PAD_BINDINGS } from "./padBindings.ts";
+import { drivingOnly, GcPads, PadTriggers, PROFILES, pull, SwitchPads } from "./pads.ts";
+import { Pairing } from "./pairing.ts";
 import { TOUCH_HANDLE, TouchControls } from "./touch.ts";
 
 export { ACTIONS, type Action };
@@ -62,10 +64,12 @@ export const KEYBOARDS: KeyboardLayout<Action>[] = [
 ];
 
 export const CONTROLS_HELP = [
-  "XBOX PAD: RT gas · LT brake / reverse · A wings (in the air) · RB / X fire · B powerslide · Y look back · LB drop weapon",
-  "GAMECUBE: A gas · B brake · Z wings · R fire · L powerslide · X look back · Y drop · stick steers, pitches and rolls with wings",
+  "XBOX PAD: RT gas · LT brake / reverse · X / RB fire · A wings (in the air) · B powerslide · Y look back · LB drop weapon",
+  "SWITCH PRO, PRO 2: ZR gas · ZL brake / reverse · Y / R fire · B wings · A powerslide · X look back · L drop weapon",
+  "GAMECUBE: R gas · L brake / reverse · B fire · A wings · X powerslide · Y look back · Z drop weapon",
   "KEYS LEFT: W / S gas / brake · A / D steer · Space wings · F fire · Left Shift powerslide · E look back · R drop",
   "KEYS RIGHT: arrows drive · Right Shift wings · . fire · / powerslide · , look back · ; drop",
+  "PAIR A PAD: P in the menus (Switch 2 Pro, NSO GameCube, the GameCube adapter)",
   "MANUAL GEARBOX: right stick (GameCube: C-stick) or d-pad up / down · KEYS LEFT: Q / Z · KEYS RIGHT: ' / L",
 ];
 
@@ -73,10 +77,33 @@ export const CONTROLS_HELP = [
 const FLICK = 0.7;
 const REARM = 0.35;
 
+/** Remaps, by controller (localStorage). */
+const REMAPS_KEY = "rushbattle.pads.v1";
+
+function loadRemaps(): RemapData {
+  try {
+    return drivingOnly(JSON.parse(localStorage.getItem(REMAPS_KEY) ?? "{}") as RemapData);
+  } catch {
+    return {};
+  }
+}
+
+function saveRemaps(data: RemapData): void {
+  drivingOnly(data);
+  try {
+    localStorage.setItem(REMAPS_KEY, JSON.stringify(data));
+  } catch {
+    // private mode / full storage: they last until the page closes
+  }
+}
+
 export class Controls {
   readonly input: InputManager<Action>;
-  readonly gc = new GcAdapter();
-  readonly pro = new ProCon2();
+  private now = 0;
+  readonly triggers = new PadTriggers();
+  readonly gc = new GcPads(this.triggers, () => this.now);
+  readonly pro = new SwitchPads(this.triggers, () => this.now);
+  readonly pairing: Pairing;
   /** The touchscreen's controls (null on machines without one). */
   readonly touch = TouchControls.make();
   private touchSeen = -Infinity;
@@ -88,27 +115,24 @@ export class Controls {
   private keyAt = -Infinity;
 
   constructor() {
-    new ProCon2Waker();
+    const waker = new ProCon2Waker();
     this.input = new InputManager<Action>({
       actions: ACTIONS,
       seats: 4,
       bindings: PAD_BINDINGS,
       keyboards: KEYBOARDS,
       providers: [this.gc, this.pro, ...(this.touch ? [this.touch.pad] : [])],
-      triggerOn: { rt: 0.15, lt: 0.15 },
+      profiles: PROFILES,
+      gamepads: () => this.triggers.gamepads(navigator.getGamepads?.() ?? [], this.now),
+      remaps: { load: loadRemaps, save: saveRemaps },
       joinActions: ["ok", "pause", "gas"],
     });
+    this.pairing = new Pairing({ input: this.input, gc: this.gc, pro: this.pro, waker });
     attachDom(this.input.keyboard);
-    window.addEventListener("keydown", (e) => {
+    window.addEventListener("keydown", () => {
       this.keyAt = performance.now() / 1000;
       this.input.keyboardEnabled = true;
-      if (e.code === "KeyH" && e.ctrlKey) void requestHidPads(this.gc, this.pro);
     });
-  }
-
-  /** WebHID pads (GameCube adapter, Switch 2) need a user gesture. */
-  findHid(): void {
-    void requestHidPads(this.gc, this.pro);
   }
 
   /** The seat the touchscreen holds (-1: none). */
@@ -118,6 +142,7 @@ export class Controls {
 
   /** `battle`: a battle is on and no menu over it. */
   poll(now: number, battle = false): void {
+    this.now = now;
     this.input.keyboardEnabled = !battle || this.keysWanted(now);
     this.input.poll(now);
     const touch = this.touch;
@@ -169,17 +194,14 @@ export class Controls {
   command(seat: number): Command {
     const p = this.input.players[seat];
     if (!p || !p.connected) return IDLE;
-    const digital = p.family === "gc" || p.family === "keyboard";
-    const analog = (held: boolean, travel: number) =>
-      !held ? 0 : digital || travel < 0.02 ? 1 : Math.min(1, travel / 0.85);
     const drop = this.dropLatch[seat];
     const shiftUp = this.upLatch[seat];
     const shiftDown = this.downLatch[seat];
     this.dropLatch[seat] = this.upLatch[seat] = this.downLatch[seat] = false;
     const cmd: Command = {
       steer: Math.max(-1, Math.min(1, p.stickX)),
-      throttle: analog(p.held.gas, p.rt),
-      brake: analog(p.held.brake, p.lt),
+      throttle: pull(this.input, this.triggers, seat, "gas"),
+      brake: pull(this.input, this.triggers, seat, "brake"),
       pitch: Math.max(-1, Math.min(1, -p.stickY)),
       handbrake: p.held.slide,
       wings: p.held.wings,

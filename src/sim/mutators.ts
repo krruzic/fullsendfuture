@@ -77,9 +77,10 @@ export const SPELLS: { label: string; rules: Partial<Rules> }[] = [
 ];
 
 /**
- * Gun Game's ladder, easy to hard: the gatling sprays, the missile homes, the rocket and the grenade need two hits or a
- * near miss, the sonic wants you in among them, the plasma is one exact bolt, a mine has to be driven over, the ram is
- * the car itself at speed, and the pea shooter is ten hits on somebody who has a real weapon.
+ * Gun Game's ladder, easy to hard: the gatling sprays, the missile homes, the rocket is one slow round that steers a
+ * little, the grenade needs two hits or a near miss, the sonic wants you in among them, the plasma is one exact bolt, a
+ * mine has to be driven over, the ram is the car itself at speed, and the pea shooter is ten hits on somebody who has a
+ * real weapon.
  */
 export const GUN_LADDER: readonly WeaponKind[] = [
   "gatling",
@@ -94,6 +95,16 @@ export const GUN_LADDER: readonly WeaponKind[] = [
 ];
 
 const SHOT_WEAPONS: WeaponKind[] = ["pea", "gatling", "plasma", "rocket", "grenade"];
+
+/** What of the tuning buildTune() copies or reads (it reads `modes`); all the rest passes through it by reference. */
+const COPIED = ["sim", "rules", "wings", "boost", "wheels", "blast", "weapons", "modes"] as const;
+const COPIES = new Set<string>(COPIED);
+const sections: unknown[] = [];
+/** Those sections in a row, in an array of its own (allocates nothing). */
+function copiedOf(T: Tuning): unknown[] {
+  for (let i = 0; i < COPIED.length; i++) sections[i] = T[COPIED[i]];
+  return sections;
+}
 
 export class Mutators {
   /** The match's rules. */
@@ -173,6 +184,9 @@ export class Mutators {
    * tuning and the rules in force stand (they were rebuilt every tick: seven section spreads and one 217-key spread
    * per car); a spell, a new juggernaut or a live tuning edit rebuilds them. Nobody writes into the results. */
   private tuned: { base: Tuning; r: Rules; rules: unknown[]; from: unknown[]; out: Tuning } | null = null;
+  /** The rules and the modes looked at once a tick for all cars: how often each has changed (tune() .. settled()). */
+  private stood: { r: Rules; modes: unknown; at: number } | null = null;
+  private stands = 0;
   private carTuned: (
     | {
         CT: Tuning;
@@ -182,6 +196,8 @@ export class Mutators {
         jugg: boolean;
         g: number;
         modes: unknown[];
+        /** `stands` when it was last found to hold (-1: not in a tick). */
+        at: number;
         out: Tuning;
       }
     | undefined
@@ -191,11 +207,27 @@ export class Mutators {
   tune(base: Tuning): Tuning {
     if (this.plain) return base;
     const m = this.tuned;
-    if (m && m.base === base && m.r === this.r && sameLeaves(this.r, m.rules) && sameLeaves(base, m.from)) return m.out;
+    if (m && m.base === base && m.r === this.r && sameLeaves(this.r, m.rules) && this.current(base, m)) {
+      this.stood = { r: this.r, modes: base.modes, at: this.stands };
+      return m.out;
+    }
     // (the snapshot after: a rule with a `tuning` key outside the copied sections writes into the base)
     const out = this.buildTune(base);
-    this.tuned = { base, r: this.r, rules: leaves(this.r), from: leaves(base), out };
+    this.tuned = { base, r: this.r, rules: leaves(this.r), from: COPIED.flatMap((k) => leaves(base[k])), out };
+    this.stood = { r: this.r, modes: base.modes, at: ++this.stands };
     return out;
+  }
+
+  /** The tick's cars have their tunings: from here on the rules may change. */
+  settled(): void {
+    this.stood = null;
+  }
+
+  /** Whether `m` is still what buildTune(base) would give: the sections it copies as they were, the others the same
+   * objects (those are read live through it). */
+  private current(base: Tuning, m: { from: unknown[]; out: Tuning }): boolean {
+    for (const k in base) if (!COPIES.has(k) && base[k as keyof Tuning] !== m.out[k as keyof Tuning]) return false;
+    return sameLeaves(copiedOf(base), m.from);
   }
 
   private buildTune(base: Tuning): Tuning {
@@ -267,17 +299,20 @@ export class Mutators {
     const jugg = this.state.jugg === car.id,
       g = this.w.spec.tuning.sim.gravity;
     const m = this.carTuned[car.id];
+    const S = this.stood,
+      now = S && S.r === this.r && S.modes === CT.modes ? S.at : -1;
     if (
       m &&
       m.CT === CT &&
       m.r === this.r &&
       m.jugg === jugg &&
       m.g === g &&
-      sameLeaves(this.r, m.rules) &&
       sameLeaves(this.base.handicap, m.handicap) &&
-      sameLeaves(CT.modes, m.modes)
-    )
+      ((now >= 0 && now === m.at) || (sameLeaves(this.r, m.rules) && sameLeaves(CT.modes, m.modes)))
+    ) {
+      m.at = now;
       return m.out;
+    }
     const out = this.buildCarTune(CT, car);
     this.carTuned[car.id] = {
       CT,
@@ -287,6 +322,7 @@ export class Mutators {
       jugg,
       g,
       modes: leaves(CT.modes),
+      at: now,
       out,
     };
     return out;

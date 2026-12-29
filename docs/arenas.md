@@ -453,6 +453,9 @@ round ten lines every car holds flat out, straight across it (`tools/plazalines.
   ####################################################
 ```
 
+**Planting** (docs/handoff/plazagreen.md; src/sim/arenas/plazaGreen.ts): lawns between the deck's lines, a verge with trees round
+the walls, medians on the parking rows, a panel at each of the deck's corners, a grove by the tower. Grass is only a look.
+
 Layout fixes: ramps (not stairs) up the civic deck's east and west ends, four more ways on; the car park's level 1
 runs to the walls and its roof ramp climbs the west wall onto a solid corner block (no lane beside it, no pocket
 under it); the office tower stands in the corner (a 5 m lane behind it was a dead end); the dock's containers sit on

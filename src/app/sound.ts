@@ -19,6 +19,7 @@ import type { Command, GameEvent, World } from "../sim/world.ts";
 import type { EngineProfile } from "./audio/engineDsp.ts";
 import { engineRpm } from "./audio/rpm.ts";
 import { isManual, revs } from "../sim/gearbox.ts";
+import { pageAudio } from "./audio/page.ts";
 import workletUrl from "./audio/engine.worklet.ts?worker&url";
 import AUDIO from "../../data/audio.json" with { type: "json" };
 import MUSIC from "../../data/music.json" with { type: "json" };
@@ -90,6 +91,8 @@ class Loop {
   readonly lp: BiquadFilterNode;
   readonly pan: StereoPannerNode;
   private level = 0;
+  /** Where each of its parameters is on its way to. */
+  private to = new Map<AudioParam, { v: number; tc: number }>();
 
   constructor(
     private ctx: AudioContext,
@@ -120,9 +123,18 @@ class Loop {
     const t = this.ctx.currentTime;
     if (Math.abs(gain - this.level) > 0.002 || gain === 0) this.gain.gain.setTargetAtTime(gain, t, tc);
     this.level = gain;
-    this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.05);
-    if (this.lp.type === "lowpass") this.lp.frequency.setTargetAtTime(muffle ? 1500 : 20000, t, 0.08);
-    if (this.src) this.src.playbackRate.setTargetAtTime(rate, t, 0.05);
+    this.aim(this.pan.pan, Math.max(-1, Math.min(1, pan)), 0.05);
+    if (this.lp.type === "lowpass") this.aim(this.lp.frequency, muffle ? 1500 : 20000, 0.08);
+    if (this.src) this.aim(this.src.playbackRate, rate, 0.05);
+  }
+
+  /** Eases a parameter to `v`. (Asked for the same again it goes on as it was: an exponential's own continuation.) */
+  aim(p: AudioParam, v: number, tc: number): void {
+    const was = this.to.get(p);
+    if (was && was.v === v && was.tc === tc) return;
+    if (was) ((was.v = v), (was.tc = tc));
+    else this.to.set(p, { v, tc });
+    p.setTargetAtTime(v, this.ctx.currentTime, tc);
   }
 
   stop(): void {
@@ -153,12 +165,21 @@ export class Sound {
     maxVoices: MIX.maxVoices,
     volume: 1,
     compressor: false,
+    createContext: () => {
+      const { ctx } = pageAudio();
+      if (!ctx) throw new Error("no audio");
+      return ctx;
+    },
     buses: {
       mix: { level: 1, trim: MIX.mix },
-      sfx: { parent: "mix", level: MIX.defaults.sfx },
+      // (the two beds only step back under the announcer: Sound.under; the effects' own ducks and levels are theirs)
+      sfxBed: { parent: "mix", level: 1 },
+      musicBed: { parent: "mix", level: 1 },
+      voice: { parent: "mix", level: MIX.defaults.voice, trim: MIX.voice },
+      sfx: { parent: "sfxBed", level: MIX.defaults.sfx },
       engines: { parent: "sfx", level: 1, trim: MIX.engines },
       ui: { parent: "mix", level: MIX.defaults.ui, trim: MIX.ui },
-      music: { parent: "mix", level: MIX.defaults.music, trim: MIX.music },
+      music: { parent: "musicBed", level: MIX.defaults.music, trim: MIX.music },
     },
   });
   private limit = new VoiceLimiter({
@@ -191,7 +212,12 @@ export class Sound {
   constructor() {
     this.audio.bank.register(groupVariants(sfxUrls));
     this.audio.bank.register(groupVariants(stingUrls));
-    this.audio.attachUnlock(window);
+  }
+
+  /** Once the first screen's files are in: builds the graph on the page's context and loads the samples, running or not
+   * (the page wakes it: index.html), so the first press is heard at once. */
+  begin(): void {
+    this.audio.unlock();
   }
 
   get ready(): boolean {
@@ -218,6 +244,17 @@ export class Sound {
     this.audio.setLevel("sfx", v.master * v.sfx);
     this.audio.setLevel("ui", v.master * v.sfx);
     this.audio.setLevel("music", v.master * v.music);
+  }
+
+  private low = false;
+  /** The announcer talking (src/app/announcer): the music and the effects step back under him, a little. */
+  under(on: boolean): void {
+    const ctx = this.audio.ctx;
+    if (!ctx || on === this.low) return;
+    this.low = on;
+    const tc = on ? 0.05 : 0.2;
+    this.audio.bus("musicBed").gain.setTargetAtTime(on ? MIX.underMusic : 1, ctx.currentTime, tc);
+    this.audio.bus("sfxBed").gain.setTargetAtTime(on ? MIX.underSfx : 1, ctx.currentTime, tc);
   }
 
   // ── Match ──
@@ -458,9 +495,10 @@ export class Sound {
   quiet(): void {
     this.audio.frame();
     this.wire();
+    this.updateMusic(this.musicManual ? this.musicWant : null, false);
+    if (!this.audio.ready) return;
     for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
     for (const p of this.params) p[2].value = 0;
-    this.updateMusic(this.musicManual ? this.musicWant : null, false);
   }
 
   /** Every frame: continuous sounds, alarms, music. `mode` is the game's ("match" plays battle music). */
@@ -468,7 +506,11 @@ export class Sound {
     const a = this.audio;
     a.frame();
     this.wire();
-    if (!a.ready || !this.wired) return;
+    if (!a.ready || !this.wired) {
+      const battle = mode === "match" && !world.over;
+      this.updateMusic(this.musicManual ? this.musicWant : battle ? this.battleTrack : null, paused);
+      return;
+    }
     const h = hearing;
     const dt = 1 / 60;
     const mute = paused;
@@ -575,8 +617,8 @@ export class Sound {
         1,
         0.15,
       );
-      this.wind[v].lp.frequency.setTargetAtTime(350 + 1500 * k - 200 * glide, a.now, 0.15);
-      this.wind[v].lp.Q.setTargetAtTime(0.7 + glide * 1.5, a.now, 0.15);
+      this.wind[v].aim(this.wind[v].lp.frequency, 350 + 1500 * k - 200 * glide, 0.15);
+      this.wind[v].aim(this.wind[v].lp.Q, 0.7 + glide * 1.5, 0.15);
     }
     // rockets and missiles in flight: the closest four
     let n = 0;
@@ -619,6 +661,15 @@ export class Sound {
     return f;
   }
 
+  private track: { url: string; buf: Promise<AudioBuffer> } | null = null;
+  private loadTrack(url: string): Promise<AudioBuffer> {
+    if (this.track?.url !== url) {
+      const ctx = this.audio.ctx!;
+      this.track = { url, buf: fetch(url).then(async (r) => ctx.decodeAudioData(await r.arrayBuffer())) };
+    }
+    return this.track.buf;
+  }
+
   private updateMusic(want: string | null, paused: boolean): void {
     if (want !== this.playerTrack) {
       this.player?.stop(1.2);
@@ -626,13 +677,17 @@ export class Sound {
       this.playerTrack = want;
       const meta = want ? (MUSIC as Record<string, { loopStart?: number; loopEnd?: number }>)[want] : undefined;
       const url = want ? trackUrl(want) : undefined;
+      this.track = null;
       if (want && url)
         this.player = new MusicPlayer(
           this.audio,
           { [want]: { url, loopStart: meta?.loopStart, loopEnd: meta?.loopEnd } },
-          { prefetch: false, fade: 1.2 },
+          { prefetch: false, fade: 1.2, load: (u) => this.loadTrack(u) },
         );
     }
+    // (waiting for the first press: the track is fetched meanwhile, and starts from its top on it)
+    const url = want ? trackUrl(want) : undefined;
+    if (url && this.audio.ctx && !this.audio.ready) void this.loadTrack(url).catch(() => undefined);
     if (this.player) {
       this.player.set(this.playerTrack, paused ? 0.45 : 1);
       this.player.update();

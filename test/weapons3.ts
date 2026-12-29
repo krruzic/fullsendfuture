@@ -458,6 +458,48 @@ export function weapons3Tests(test: Test, ok: Ok, eq: Eq): void {
     ok(P.speed <= 110, `dodgeable: ${P.speed} m/s (${(40 / P.speed).toFixed(2)} s over 40 m)`);
   });
 
+  test("rocket: a direct hit does what a plasma bolt does (any frame, shields, damage rules); a near miss doesn't kill", () => {
+    const hit = (
+      kind: "plasma" | "rocket",
+      frame: string,
+      rules: Record<string, number>,
+      prep?: (w: World) => void,
+    ) => {
+      const w = make(["vortex", "freighter"], kind, undefined, rules, ["stock", frame]);
+      place(w, 0, 0, 0);
+      place(w, 1, 0, 30, 90);
+      settle(w, 10);
+      prep?.(w);
+      let dmg = 0;
+      for (let k = 0; k < 90 && !dmg; k++)
+        for (const e of step(w, [{ fire: k === 0 }]))
+          if (e.type === "hit" && e.car === 1 && e.weapon === kind) dmg = e.dmg;
+      return { dmg, alive: w.cars[1].alive };
+    };
+    for (const frame of ["light", "stock", "heavy"])
+      for (const rules of [{}, { damage: 0.5 }, { hp: 2 }] as Record<string, number>[]) {
+        const r = hit("rocket", frame, rules);
+        const p = hit("plasma", frame, rules);
+        ok(!r.alive && !p.alive, `${frame} ${JSON.stringify(rules)}: one shot`);
+        eq(r.dmg, p.dmg, `${frame} ${JSON.stringify(rules)}: the same damage`);
+      }
+    const shield = (w: World) => void (w.cars[1].shieldUntil = w.time + 10);
+    const r = hit("rocket", "stock", {}, shield);
+    ok(r.alive && r.dmg > 0, "a shield stops it");
+    eq(r.dmg, hit("plasma", "stock", {}, shield).dmg, "shielded: the same damage");
+    const safe = hit("rocket", "stock", {}, (w) => void (w.cars[1].safeUntil = w.time + 10));
+    ok(safe.alive && safe.dmg === 0, "spawn-protected");
+    const w = make(["vortex", "vortex", "vortex"], "rocket");
+    const R = w.T.weapons.rocket;
+    place(w, 0, 0, -60);
+    place(w, 1, 0, 0);
+    place(w, 2, 3, 0);
+    settle(w, 10);
+    w.explode(w.cars[1].body.pos, R.radius, R.damage, R.edgeDamage, 0, "rocket", w.cars[1], { hit: 9999 });
+    ok(!w.cars[1].alive && w.cars[2].alive, "the car beside it only takes the splash");
+    ok(w.cars[2].hp >= w.cars[2].T.car.hp - R.damage && w.cars[2].hp < w.cars[2].T.car.hp, `splash: ${w.cars[2].hp}`);
+  });
+
   test("sonic: an upright car isn't hopped by its own blast", () => {
     const w = make(["vortex"], "sonic");
     place(w, 0, 0, 0);

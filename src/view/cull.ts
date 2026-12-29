@@ -19,6 +19,7 @@ import { buildTree, type Tree } from "./cullTree.ts";
 import { CAMERA, ENDS, GUARD, OCC, SIDES, UMBRA, Walker, type Source } from "./cullWalk.ts";
 import type { Answer, Ask } from "./cullWorker.ts";
 import type { Occluder } from "./occluders.ts";
+import { spots, weld } from "./weld.ts";
 
 /** The next answer is asked for this many frames before it is needed. */
 const LEAD = 3;
@@ -52,6 +53,16 @@ export function isStatic(m: THREE.Mesh): boolean {
   );
 }
 
+/** A mesh's triangles by their places alone; kept with its geometry. */
+export function placesOf(g: THREE.BufferGeometry): Uint32Array | null {
+  const p = g.attributes.position;
+  const has = g.userData.spots as Uint32Array | undefined;
+  if (has) return has;
+  if (!(p instanceof THREE.BufferAttribute) || !(p.array instanceof Float32Array) || p.itemSize !== 3) return null;
+  if (!p.array.length) return null;
+  return (g.userData.spots = spots(p.array, g.index?.array ?? null));
+}
+
 const isIdentity = (m: THREE.Matrix4) => m.elements.every((v, i) => v === (i % 5 ? 0 : 1));
 
 export interface Item extends Source {
@@ -62,8 +73,11 @@ export interface Item extends Source {
   own: WebGLBuffer | null | undefined;
   /** Where its triangles begin in the index buffer of everything (in numbers). */
   base: number;
-  /** The view being drawn: first index and how many. */
+  /** The same triangles by their places alone (weld.ts spots), for the passes that only want depth: -1: has none. */
+  flat: number;
+  /** The view being drawn: first index and how many; the first of the places. */
   first: number;
+  firstFlat: number;
   count: number;
 }
 
@@ -76,6 +90,7 @@ interface View {
   /** Numbers it has room for; per item where its part begins, and last where it all ends. */
   room: number;
   first: Int32Array;
+  flat: Int32Array;
   /** The camera, as the walker takes it; two, one may be with the worker. */
   camera: Float64Array;
   sent: Float64Array | null;
@@ -104,6 +119,7 @@ export class Culler {
   private guests: { item: Item; p: THREE.Mesh }[] = [];
   /** The mesh being drawn, between its onBeforeRender and onAfterRender. */
   private now: Item | null = null;
+  private flat = false;
   /** The view being drawn, between view() and end(). */
   private cur: View | null = null;
   private margin = 0;
@@ -121,7 +137,7 @@ export class Culler {
           ? (ctx.getParameter(ctx.ELEMENT_ARRAY_BUFFER_BINDING) as WebGLBuffer | null)
           : null;
       ctx.bindBuffer(ctx.ELEMENT_ARRAY_BUFFER, this.cur!.buffer);
-      elements(mode, it.count, ctx.UNSIGNED_INT, it.first * 4);
+      elements(mode, it.count, ctx.UNSIGNED_INT, (this.flat && it.flat >= 0 ? it.firstFlat : it.first) * 4);
       // (a mesh without an index never looks at it)
       if (it.own) ctx.bindBuffer(ctx.ELEMENT_ARRAY_BUFFER, it.own);
     };
@@ -142,7 +158,8 @@ export class Culler {
   private reset(): void {
     this.arena++;
     this.walker = null;
-    for (const v of this.views) this.ctx.deleteBuffer(v.buffer);
+    // (with gaps: the reflections' views have numbers of their own, src/view/probes.ts)
+    this.views.forEach((v) => this.ctx.deleteBuffer(v.buffer));
     this.ctx.deleteBuffer(this.all);
     this.all = null;
     this.views = [];
@@ -160,12 +177,16 @@ export class Culler {
     visit(root);
     for (const m of list) {
       const mat = m.material as THREE.Material;
+      // (what is drawn many times over is not walked, but welded all the same)
+      const many = (m as THREE.InstancedMesh).isInstancedMesh || m.geometry instanceof THREE.InstancedBufferGeometry;
+      if (many || m.geometry.attributes.position?.count > 1000) weld(m.geometry);
       if (!isStatic(m) || !isIdentity(m.matrixWorld)) continue;
       const g = m.geometry,
         p = g.attributes.position;
       const n = Math.floor((g.index?.count ?? p.count) / 3);
       // (what is pulled forward in depth, or not tested, shows through what is in front of it: nothing hides it)
-      if (!n || !mat.depthTest || mat.polygonOffset || p instanceof THREE.InterleavedBufferAttribute) continue;
+      const forward = mat.polygonOffset && mat.polygonOffsetUnits < 1;
+      if (!n || !mat.depthTest || forward || p instanceof THREE.InterleavedBufferAttribute) continue;
       this.take(m, buildTree(p.array, n, g.index?.array ?? null));
       yield;
     }
@@ -183,7 +204,9 @@ export class Culler {
       oneSided: (m.material as THREE.Material).side === THREE.FrontSide,
       own: undefined,
       base: 0,
+      flat: -1,
       first: 0,
+      firstFlat: 0,
       count: 0,
     };
     for (const p of item.passes) this.hook(p, item);
@@ -199,7 +222,10 @@ export class Culler {
       after = p.onAfterRender;
     p.onBeforeRender = (...a) => {
       before.apply(p, a);
-      if (this.cur) this.now = item;
+      if (!this.cur) return;
+      this.now = item;
+      // (the mesh itself is drawn with everything it has; the others are the depth passes: they read places only)
+      this.flat = p !== item.mesh;
     };
     p.onAfterRender = (...a) => {
       after.apply(p, a);
@@ -248,6 +274,7 @@ export class Culler {
       buffer: this.indexBuffer(),
       room: 0,
       first: new Int32Array(this.items.length + 1),
+      flat: new Int32Array(this.items.length + 1),
       camera: new Float64Array(CAMERA),
       sent: new Float64Array(CAMERA),
       used: 0,
@@ -258,13 +285,20 @@ export class Culler {
   /** The index buffer of everything. */
   private fill(): void {
     let n = 0;
-    for (const it of this.items) ((it.base = n), (n += it.tree.tris * 3));
+    const places = this.items.map((it) => (it.passes.length > 1 ? placesOf(it.mesh.geometry) : null));
+    this.items.forEach((it, i) => {
+      it.base = n;
+      n += it.tree.tris * 3;
+      it.flat = places[i] ? n : -1;
+      if (places[i]) n += it.tree.tris * 3;
+    });
     const data = new Uint32Array(n);
-    for (const it of this.items) {
+    this.items.forEach((it, i) => {
       const own = it.mesh.geometry.index?.array;
+      if (places[i]) data.set(places[i], it.flat);
       if (own) data.set(own, it.base);
       else for (let k = 0; k < it.tree.tris * 3; k++) data[it.base + k] = k;
-    }
+    });
     const gl = this.ctx;
     this.all = this.indexBuffer();
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.all);
@@ -325,20 +359,29 @@ export class Culler {
     const { runs, at } = a,
       last = at[this.items.length];
     let n = 0;
-    for (let i = 0; i < last; i++) n += runs[i * 2 + 1] * 3;
+    this.items.forEach((it, i) => {
+      for (let r = at[i]; r < at[i + 1]; r++) n += runs[r * 2 + 1] * (it.flat < 0 ? 3 : 6);
+    });
     gl.bindBuffer(gl.COPY_READ_BUFFER, this.all);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, v.buffer);
     if (n > v.room) gl.bufferData(gl.COPY_WRITE_BUFFER, (v.room = Math.ceil(n * 1.3)) * 4, gl.STATIC_DRAW);
     n = 0;
-    this.items.forEach((it, i) => {
-      v.first[i] = n;
+    const copy = (base: number, i: number) => {
       for (let r = at[i]; r < at[i + 1]; r++) {
         const c = runs[r * 2 + 1] * 3;
-        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, (it.base + runs[r * 2] * 3) * 4, n * 4, c * 4);
+        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, (base + runs[r * 2] * 3) * 4, n * 4, c * 4);
         n += c;
       }
+    };
+    this.items.forEach((it, i) => {
+      v.first[i] = n;
+      copy(it.base, i);
     });
     v.first[this.items.length] = n;
+    this.items.forEach((it, i) => {
+      v.flat[i] = n;
+      if (it.flat >= 0) copy(it.flat, i);
+    });
     gl.bindBuffer(gl.COPY_READ_BUFFER, null);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
   }
@@ -376,11 +419,21 @@ export class Culler {
       v.spare = v.sent = null;
     }
     C[25] = 1;
+    this.show(v);
+  }
+
+  /** View number `n` again, its camera as it was at this frame's view(). */
+  again(n: number): void {
+    if (this.on && this.views[n]) this.show(this.views[n]);
+  }
+
+  private show(v: View): void {
     const at = v.first;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       it.first = at[i];
       it.count = at[i + 1] - at[i];
+      it.firstFlat = v.flat[i];
       for (const p of it.passes) p.layers.mask = it.count ? 1 : 0;
     }
     this.cur = v;

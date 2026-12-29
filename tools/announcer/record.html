@@ -1,0 +1,1372 @@
+<!doctype html>
+<!-- The page of tools/announcer/record.ts (`pnpm announcer:record`): one line at a time, performed, trimmed, kept on disk. No build step. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Record the announcer</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --bg: #0b0c10;
+        --panel: #15171e;
+        --line: #2a2e3a;
+        --text: #f2efe8;
+        --dim: #a2a8b8;
+        --loud: #ff6a2a;
+        --calm: #7ccbff;
+        --ok: #49d17d;
+        --warn: #ffc020;
+        --bad: #ff4438;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          18px/1.4 system-ui,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        background: #20232d;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 12px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: #2c303d;
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      button.on {
+        background: var(--text);
+        color: #000;
+      }
+      :focus-visible {
+        outline: 3px solid var(--calm);
+        outline-offset: 2px;
+      }
+      kbd {
+        font:
+          600 14px ui-monospace,
+          monospace;
+        border: 1px solid #555b6b;
+        border-radius: 5px;
+        padding: 1px 6px;
+        margin-left: 6px;
+        color: var(--dim);
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--panel);
+        border-right: 1px solid var(--line);
+      }
+      #top {
+        padding: 14px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+      }
+      #count {
+        font-size: 22px;
+        font-weight: 700;
+      }
+      #progress {
+        height: 8px;
+        border-radius: 4px;
+        background: #262a35;
+        overflow: hidden;
+      }
+      #progress i {
+        display: block;
+        height: 100%;
+        background: var(--ok);
+      }
+      #list {
+        overflow: auto;
+        flex: 1;
+        padding-bottom: 30px;
+      }
+      #list h3 {
+        margin: 0;
+        padding: 14px 14px 4px;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      #list button {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        padding: 5px 14px;
+        font-size: 15px;
+      }
+      #list button span:last-child {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      #list button.cur {
+        background: #343a4b;
+      }
+      .dot {
+        flex: 0 0 18px;
+        color: #5b6172;
+      }
+      .done .dot {
+        color: var(--ok);
+      }
+      .part .dot {
+        color: var(--warn);
+      }
+      main {
+        min-width: 0;
+        overflow: auto;
+        padding: 26px 40px 40px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      #head {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+        color: var(--dim);
+      }
+      #now {
+        font-size: 25px;
+        max-width: 60ch;
+      }
+      #when {
+        color: var(--dim);
+      }
+      #say {
+        font-size: clamp(40px, 5.2vw, 84px);
+        line-height: 1.12;
+        font-weight: 800;
+      }
+      #say .loud {
+        color: var(--loud);
+      }
+      #say .calm {
+        color: var(--calm);
+        font-weight: 500;
+      }
+      #say .hit {
+        display: block;
+        margin: 10px 0;
+        font-size: 24px;
+        font-weight: 600;
+        color: #000;
+        background: var(--warn);
+        width: fit-content;
+        padding: 3px 14px;
+        border-radius: 6px;
+      }
+      #say .off {
+        opacity: 0.22;
+      }
+      #say .miss {
+        display: block;
+        font-size: 36px;
+      }
+      #say .hit.miss {
+        font-size: 18px;
+      }
+      #say .piece {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      #say .piece input {
+        flex: 1;
+        min-width: 0;
+        font-size: clamp(28px, 3.4vw, 54px);
+        font-weight: 700;
+      }
+      #say .piece button {
+        flex: 0 0 130px;
+        font-size: 18px;
+      }
+      #say.can:hover {
+        outline: 1px dashed #555b6b;
+        outline-offset: 8px;
+        cursor: text;
+      }
+      #was {
+        color: var(--dim);
+        font-size: 17px;
+      }
+      #key {
+        display: flex;
+        gap: 22px;
+        color: var(--dim);
+        font-size: 16px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #bar {
+        position: relative;
+        height: 34px;
+        border-radius: 8px;
+        background: #20232d;
+        overflow: hidden;
+      }
+      #bar i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 0;
+        background: var(--ok);
+      }
+      #bar b {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--text);
+      }
+      #times {
+        display: flex;
+        justify-content: space-between;
+        font-variant-numeric: tabular-nums;
+      }
+      #clock {
+        font-size: 30px;
+        font-weight: 700;
+      }
+      #rec {
+        font-size: 30px;
+        font-weight: 800;
+        padding: 20px 46px;
+        border-radius: 14px;
+        background: #c3261c;
+        border-color: #ff6a5e;
+      }
+      #rec.live {
+        background: #fff;
+        color: #c3261c;
+      }
+      #level {
+        flex: 1;
+        min-width: 180px;
+        height: 22px;
+        border-radius: 6px;
+        background: #20232d;
+        overflow: hidden;
+      }
+      #level i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, #2e9d5b 0 70%, var(--warn) 85%, var(--bad) 97%);
+        background-size: var(--w, 300px) 100%;
+      }
+      #note {
+        min-height: 28px;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      #note.bad {
+        color: var(--bad);
+      }
+      #note.warn {
+        color: var(--warn);
+      }
+      #note.ok {
+        color: var(--ok);
+      }
+      canvas {
+        width: 100%;
+        height: 110px;
+        background: var(--panel);
+        border-radius: 8px;
+        display: block;
+      }
+      #takes div {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 3px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      #takes .best {
+        color: var(--ok);
+      }
+      #help {
+        color: var(--dim);
+        font-size: 15px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div id="top">
+        <div id="count">…</div>
+        <div id="progress"><i></i></div>
+        <select id="filter" aria-label="Which lines">
+          <option value="todo">Not recorded yet</option>
+          <option value="all">Everything</option>
+          <option value="game">Game lines</option>
+          <option value="new">Never recorded by anyone (silent now)</option>
+          <option value="trailer">Trailer lines</option>
+          <option value="multi">Lines with a loud and a calm part</option>
+          <option value="done">Recorded</option>
+          <option value="edited">Lines whose wording you changed</option>
+          <option value="stale">Rewritten: the game still says the old words</option>
+        </select>
+        <input id="find" type="search" placeholder="Find a line" aria-label="Find a line" />
+      </div>
+      <div id="list"></div>
+    </aside>
+    <main>
+      <div id="head">
+        <b id="group"></b><span id="id"></span><span id="status"></span>
+        <span id="colours" class="row"></span>
+      </div>
+      <div id="now"></div>
+      <div id="when"></div>
+      <div id="say"></div>
+      <div id="was"></div>
+      <div id="key">
+        <span style="color: var(--loud)">ORANGE CAPITALS: full voice</span>
+        <span style="color: var(--calm)">Thin pale letters: calm, level, normal volume. Never a whisper</span>
+      </div>
+      <div>
+        <div id="times"><span id="clock">0.0 s</span><span id="limits"></span></div>
+        <div id="bar"><i></i><b id="aim"></b></div>
+      </div>
+      <div class="row">
+        <button id="rec">RECORD</button>
+        <button id="keep" disabled>Keep, next<kbd>Enter</kbd></button>
+        <button id="again" disabled>Again<kbd>R</kbd></button>
+        <button id="play" disabled>Hear mine<kbd>P</kbd></button>
+        <button id="edit">Edit wording<kbd>E</kbd></button>
+        <button id="ai">Hear the AI<kbd>A</kbd></button>
+        <button id="prev">Back<kbd>←</kbd></button>
+        <button id="skip">Skip<kbd>→</kbd></button>
+      </div>
+      <div class="row">
+        <span>Microphone</span
+        ><select id="mic" aria-label="Microphone"></select>
+        <button id="wake">Test it</button>
+        <div id="level"><i></i></div>
+      </div>
+      <div id="note" role="status"></div>
+      <canvas id="wave" hidden></canvas>
+      <div id="takes"></div>
+      <div class="row">
+        <button id="split">One part at a time<kbd>M</kbd></button>
+        <label><input type="checkbox" id="four" /> All four colors of a line that names one</label>
+        <label><input type="checkbox" id="countin" /> Count me in</label>
+        <label><input type="checkbox" id="auto" checked /> Play it back at once</label>
+      </div>
+      <div id="help">
+        <kbd>Space</kbd> starts and stops. <kbd>Enter</kbd> keeps it and goes on. <kbd>1</kbd>–<kbd>9</kbd> marks a kept
+        take as the best. <kbd>C</kbd> changes the color. <kbd>E</kbd> changes the words. Takes are saved on this
+        computer only: <span id="dir"></span>
+      </div>
+    </main>
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const RATE = 48000;
+      const COLOURS = ["blue", "red", "yellow", "green"];
+      const OTHER = { blue: "red", red: "blue", yellow: "green", green: "yellow" };
+      const store = {
+        get: (k, d) => localStorage.getItem(`rec.${k}`) ?? d,
+        set: (k, v) => localStorage.setItem(`rec.${k}`, v),
+      };
+
+      let jobs = [];
+      let takes = [];
+      let cur = 0;
+      let step = 0;
+      let colour = "blue";
+      let state = "idle"; // idle, counting, recording, working, review
+      /** The take being looked at: { y, from, to, split, peak } */
+      let shot = null;
+
+      /** The words being changed: [{ p, say, how }], or null. */
+      let editing = null;
+      /** Parts that are never said straight after the others. */
+      const ALONE = ["missed", "short"];
+      const TOKEN = /\{[ab]\}|\b(blue|red|yellow|green)\b/gi;
+
+      // ── what there is to record
+
+      const job = () => jobs[cur];
+      const oneByOne = () => store.get("split", "0") === "1";
+      const four = () => $("four").checked;
+      const cap = (c) => c[0].toUpperCase() + c.slice(1);
+      /** The parts taken in one go: before and after together unless they are wanted singly; the miss always alone. */
+      function groups(j) {
+        if (oneByOne()) return j.parts.map((p) => [p]);
+        const main = j.parts.filter((p) => !ALONE.includes(p.name));
+        const miss = j.parts.filter((p) => ALONE.includes(p.name));
+        return [main, ...miss.map((p) => [p])];
+      }
+      const named = (ps) => ps.some((p) => p.named);
+      /** Every sitting a line needs: its parts, and with "all four" the colours of those that name one. */
+      const steps = (j) =>
+        groups(j).flatMap((ps) =>
+          four() && named(ps) ? COLOURS.map((c) => ({ ps, c })) : [{ ps, c: named(ps) ? null : "" }],
+        );
+      /** "Here comes Blue / there goes Red" names two: the second part takes the partner. */
+      function colourOf(j, p, c) {
+        // (a shouted name is its own colour, whichever one the page is on)
+        if (j.kind === "name") return j.id.split(".")[1];
+        const said = j.parts
+          .map((x) => /\b(blue|red|yellow|green)\b/i.exec(x.script.map((s) => s.say).join(" "))?.[0].toLowerCase())
+          .filter(Boolean);
+        return p.name === "after" && new Set(said).size > 1 ? OTHER[c] : c;
+      }
+      const clip = (j, p, c) => [j.id, p.name, p.named ? colourOf(j, p, c) : ""].filter(Boolean).join(".");
+      const kept = (j, p, c) =>
+        takes.some((t) => t.id === j.id && t.part === p.name && (!c || !p.named || t.colour === colourOf(j, p, c)));
+      const stepDone = (j, s) => s.ps.every((p) => kept(j, p, s.c));
+      const done = (j) => steps(j).every((s) => stepDone(j, s));
+      const some = (j) => takes.some((t) => t.id === j.id);
+      /** (a part that can't know the colour says what it says) */
+      const words = (s, c, p) =>
+        p && !p.named ? s.say : s.say.replace(TOKEN, () => (s.how === "loud" ? c.toUpperCase() : cap(c)));
+      const flat = (j) =>
+        j.parts
+          .filter((p) => !ALONE.includes(p.name))
+          .flatMap((p) => p.says.map((s) => words(s, colourOf(j, p, "blue"), p)))
+          .join(" ");
+
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const changed = (j) => j.parts.some((p) => !same(p.says, p.script));
+
+      const FILTER = {
+        todo: (j) => !done(j),
+        all: () => true,
+        game: (j) => j.kind !== "trailer",
+        new: (j) => j.isNew,
+        trailer: (j) => j.kind === "trailer",
+        multi: (j) => j.multi,
+        done: (j) => some(j),
+        edited: (j) => changed(j),
+        stale: (j) => j.stale && !done(j),
+      };
+      const shown = (j) => {
+        const f = $("find").value.trim().toLowerCase();
+        return FILTER[$("filter").value](j) && (!f || `${j.id} ${flat(j)} ${j.group}`.toLowerCase().includes(f));
+      };
+
+      // ── the screen
+
+      function drawList() {
+        const n = jobs.filter(done).length;
+        $("count").textContent = `${n} of ${jobs.length} recorded`;
+        $("progress").firstElementChild.style.width = `${(100 * n) / Math.max(1, jobs.length)}%`;
+        const box = $("list");
+        const top = box.scrollTop;
+        box.replaceChildren();
+        let g = "";
+        jobs.forEach((j, i) => {
+          if (!shown(j) && i !== cur) return;
+          if (j.group !== g) {
+            g = j.group;
+            const h = document.createElement("h3");
+            h.textContent = g;
+            box.append(h);
+          }
+          const b = document.createElement("button");
+          b.className = `${i === cur ? "cur " : ""}${done(j) ? "done" : some(j) ? "part" : ""}`;
+          b.innerHTML = `<span class="dot">${done(j) ? "✓" : some(j) ? "◐" : "○"}</span><span></span>`;
+          b.lastElementChild.textContent = `${changed(j) ? "✎ " : ""}${flat(j)}`;
+          b.onclick = () => go(i);
+          box.append(b);
+        });
+        box.scrollTop = top;
+        const c = box.querySelector(".cur");
+        if (
+          c &&
+          (c.offsetTop < box.scrollTop + 40 || c.offsetTop > box.scrollTop + box.clientHeight + box.offsetTop - 80)
+        )
+          c.scrollIntoView({ block: "center" });
+      }
+
+      const now = () => steps(job())[step] ?? steps(job())[0];
+      const who = () => now().c || colour;
+
+      /** About how long to say it: the AI's take where it is in time, else three words a second. */
+      function aimOf(p) {
+        const guess = 0.35 + p.says.reduce((n, s) => n + s.say.split(/\s+/).length, 0) / 3;
+        // (his take is no guide to other words)
+        const known = p.was || !same(p.says, p.script) ? undefined : p.aiSecs;
+        return Math.min(known ?? guess, p.max || 99, guess * 1.5);
+      }
+
+      function draw() {
+        const j = job();
+        const s = now();
+        const c = who();
+        $("group").textContent = j.group;
+        $("id").textContent = j.id;
+        $("status").textContent =
+          { approved: "approved", waiting: "may change when the trailer is re-cut" }[j.status] ??
+          (j.isNew
+            ? "silent in the game until you record it"
+            : j.stale
+              ? "rewritten: the AI and the game still say the old words"
+              : "");
+        const fill = (t) =>
+          t
+            .replace(/\{a\}/g, cap(c))
+            .replace(
+              /\{b\}/g,
+              j.parts.some((p) => p.script.some((x) => x.say.includes("{b}"))) ? cap(c) : cap(OTHER[c]),
+            );
+        $("now").textContent = fill(j.now);
+        $("when").textContent = [
+          j.when && (j.kind === "trailer" ? `Note: ${j.when}` : `Only when: ${j.when}`),
+          named(s.ps) && !four() && "Names a color: one is enough, the others can come later.",
+        ]
+          .filter(Boolean)
+          .join("  ·  ");
+        const say = $("say");
+        say.replaceChildren();
+        const word = (cls, t) => {
+          const e = document.createElement("span");
+          e.className = cls;
+          e.textContent = `${t} `;
+          say.append(e);
+          return e;
+        };
+        say.classList.toggle("can", !editing);
+        if (editing) drawEditor(say);
+        else
+          for (const p of j.parts) {
+            const off = s.ps.includes(p) ? "" : " off";
+            if (p.name === "after" && j.hit) word(`hit${off}`, `[ ${j.hit} ]`);
+            if (p.name === "missed") word(`hit miss${off}`, "[ if it doesn't happen ]");
+            if (p.name === "short") word(`hit miss${off}`, "[ the same, when no wheel is missing ]");
+            for (const x of p.says)
+              word(x.how + off + (ALONE.includes(p.name) ? " miss" : ""), words(x, colourOf(j, p, c), p));
+          }
+        const old = (f) =>
+          j.parts
+            .filter((p) => f(p))
+            .map((p) => f(p))
+            .join(" / ")
+            .replace(TOKEN, () => cap(c));
+        $("was").replaceChildren(
+          ...(changed(j)
+            ? [
+                `The script says: ${old((p) => !same(p.says, p.script) && p.script.map((x) => x.say).join(" "))}  `,
+                resetButton(),
+              ]
+            : j.stale
+              ? [`The AI's take still says: ${old((p) => p.was)}`]
+              : []),
+        );
+        const cs = $("colours");
+        cs.replaceChildren();
+        if (named(s.ps))
+          for (const k of COLOURS) {
+            const b = document.createElement("button");
+            b.textContent = `${cap(k)}${s.ps.every((p) => !p.named || kept(j, p, k)) ? " ✓" : ""}`;
+            b.className = k === c ? "on" : "";
+            b.onclick = () => setColour(k);
+            cs.append(b);
+          }
+        const aim = s.ps.reduce((n, p) => n + aimOf(p), 0) + (s.ps.length > 1 ? 0.4 : 0);
+        const max = s.ps.every((p) => p.max) ? s.ps.reduce((n, p) => n + p.max, 0) + (s.ps.length > 1 ? 0.4 : 0) : 0;
+        shape = { aim, max: Math.max(max || aim * 1.4, aim) };
+        $("limits").textContent = `aim for ${aim.toFixed(1)} s${max ? `, at most ${shape.max.toFixed(1)} s` : ""}`;
+        $("aim").style.left = `${(100 * aim) / (shape.max * 1.25)}%`;
+        $("split").textContent = oneByOne() ? "Both parts in one go" : "One part at a time";
+        const k = document.createElement("kbd");
+        k.textContent = "M";
+        $("split").append(k);
+        $("split").disabled = j.parts.filter((p) => !ALONE.includes(p.name)).length < 2;
+        drawBar(shot ? spoken(shot) : 0);
+        drawTakes();
+        drawWave();
+        const rev = state === "review";
+        $("keep").disabled = !rev || (s.ps.length > 1 && !shot?.split);
+        $("again").disabled = !rev;
+        $("play").disabled = !rev && !best(s);
+        $("ai").disabled = !s.ps.some((p) => p.hasAi);
+        $("rec").textContent = state === "recording" ? "STOP" : state === "counting" ? "…" : "RECORD";
+        const h = document.createElement("kbd");
+        h.textContent = "Space";
+        $("rec").append(h);
+        $("rec").classList.toggle("live", state === "recording");
+      }
+      // ── other words
+
+      const shout = (t) => t.replace(/[^{}]+(?![^{]*\})/g, (x) => x.toUpperCase());
+      /** A loud piece is written in capitals; one that was, and is calm now, goes back to a sentence. */
+      function dress(say, how) {
+        const t = say.replace(/\s+/g, " ").trim();
+        if (how === "loud") return shout(t);
+        const bare = t.replace(TOKEN, "");
+        if (!/[A-Z]/.test(bare) || /[a-z]/.test(bare)) return t;
+        const low = t
+          .toLowerCase()
+          .replace(/\bi\b/g, "I")
+          .replace(TOKEN, (m) => (m[0] === "{" ? m : cap(m)));
+        return low.replace(/(^|[.!?]\s+)([a-z])/g, (_m, a, b) => a + b.toUpperCase());
+      }
+      function startEdit() {
+        if (editing || !["idle", "review"].includes(state)) return;
+        stopSound();
+        const j = job();
+        editing = j.parts.flatMap((p) =>
+          p.says.map((x) => ({ p, say: words({ ...x, how: "calm" }, colourOf(j, p, who()), p), how: x.how })),
+        );
+        draw();
+        const s = now().ps;
+        const at = editing.findIndex((x) => s.includes(x.p));
+        const box = $("say").querySelectorAll("input")[at];
+        box?.focus();
+        box?.select();
+        note("Enter saves the words, Escape leaves them as they were");
+      }
+      function drawEditor(say) {
+        for (const x of editing) {
+          const d = document.createElement("div");
+          d.className = "piece";
+          const i = document.createElement("input");
+          i.type = "text";
+          i.value = x.say;
+          i.maxLength = 160;
+          i.setAttribute("aria-label", "Words");
+          i.oninput = () => (x.say = i.value);
+          const b = document.createElement("button");
+          const show = () => {
+            b.textContent = x.how === "loud" ? "LOUD" : "calm";
+            b.style.color = i.style.color = x.how === "loud" ? "var(--loud)" : "var(--calm)";
+          };
+          b.title = "Loud or calm";
+          b.onclick = () => {
+            x.how = x.how === "loud" ? "calm" : "loud";
+            show();
+            i.focus();
+          };
+          show();
+          d.append(i, b);
+          say.append(d);
+        }
+        const row = document.createElement("div");
+        row.className = "piece";
+        for (const [t, f] of [
+          ["Save", saveEdit],
+          ["Cancel", cancelEdit],
+        ]) {
+          const b = document.createElement("button");
+          b.textContent = t;
+          b.onclick = f;
+          row.append(b);
+        }
+        say.append(row);
+      }
+      function cancelEdit() {
+        editing = null;
+        note("");
+        draw();
+      }
+      async function saveEdit() {
+        const j = job();
+        const c = who();
+        const parts = {};
+        let warn = "";
+        for (const p of j.parts) {
+          const mineNow = editing.filter((x) => x.p === p && x.say.trim());
+          if (!mineNow.length) return note("Every part needs some words. Escape leaves them as they were", "bad");
+          // (the colour on the screen stands for any of them: back to the line's own mark for it)
+          const mark =
+            p.named &&
+            p.script
+              .map((x) => x.say)
+              .join(" ")
+              .match(TOKEN)?.[0];
+          const says = mineNow.map((x) => {
+            const old = p.says.find(
+              (o) => o.how === x.how && words({ ...o, how: "calm" }, colourOf(j, p, c), p) === x.say,
+            );
+            if (old) return old;
+            const t = mark ? x.say.replace(new RegExp(`\\b${colourOf(j, p, c)}\\b`, "gi"), mark) : x.say;
+            return { say: dress(t, x.how), how: x.how };
+          });
+          parts[p.name] = says;
+          const has = /\{[ab]\}|\b(blue|red|yellow|green)\b/i.test(says.map((x) => x.say).join(" "));
+          if (p.named && !has) warn = "No color in it anymore: one take will do for all four";
+          else if (!p.named && has && j.kind === "game")
+            warn = "This line can't know the color: it would say that one to everybody";
+          else if (
+            p.named &&
+            has &&
+            new RegExp(`\\b(${COLOURS.filter((k) => k !== colourOf(j, p, c)).join("|")})\\b`, "i").test(
+              mineNow.map((x) => x.say).join(" "),
+            )
+          )
+            warn = `Two colors in one part: the game can only change one of them`;
+        }
+        if (!(await sendEdit(j, parts))) return;
+        editing = null;
+        drawList();
+        draw();
+        note(warn || (changed(j) ? "New wording saved" : "The script's own words"), warn ? "warn" : "ok");
+      }
+      async function sendEdit(j, parts) {
+        const r = await fetch(`/edit?id=${encodeURIComponent(j.id)}`, {
+          method: "POST",
+          headers: { "x-announcer": "1" },
+          body: JSON.stringify(parts),
+        }).catch(() => null);
+        if (!r?.ok) {
+          note(r ? await r.text() : "Not saved: is `pnpm announcer:record` still running?", "bad");
+          return false;
+        }
+        const all = await r.json();
+        for (const p of j.parts) p.says = all[j.id]?.[p.name] ?? p.script;
+        return true;
+      }
+      function resetButton() {
+        const b = document.createElement("button");
+        b.textContent = "Reset";
+        b.onclick = async () => {
+          if (!(await sendEdit(job(), null))) return;
+          drawList();
+          draw();
+          note("Back to the script's words", "ok");
+        };
+        return b;
+      }
+      $("say").onclick = () => !editing && startEdit();
+
+      let shape = { aim: 1, max: 2 };
+      function drawBar(secs) {
+        $("clock").textContent = `${secs.toFixed(1)} s`;
+        const i = $("bar").firstElementChild;
+        i.style.width = `${Math.min(100, (100 * secs) / (shape.max * 1.25))}%`;
+        i.style.background = secs > shape.max ? "var(--bad)" : secs > shape.aim * 1.1 ? "var(--warn)" : "var(--ok)";
+      }
+      const note = (t, cls = "") => {
+        $("note").textContent = t;
+        $("note").className = cls;
+      };
+
+      const mine = (s) =>
+        s.ps.flatMap((p) => takes.filter((t) => t.clip === clip(job(), p, who())).map((t) => ({ t, p })));
+      const best = (s) => mine(s).some(({ t }) => t.best);
+      function drawTakes() {
+        const box = $("takes");
+        box.replaceChildren();
+        mine(now()).forEach(({ t, p }, i) => {
+          const d = document.createElement("div");
+          d.className = t.best ? "best" : "";
+          const say = document.createElement("span");
+          const part =
+            { before: "first part", after: "second part", missed: "the miss", short: "the short one" }[p.name] ?? "";
+          const said = (t.says ?? p.script).map((x) => x.say).join(" ");
+          const other =
+            said === p.says.map((x) => x.say).join(" ") ? "" : ` · says "${said.replace(TOKEN, () => cap(who()))}"`;
+          say.textContent = `${i + 1}. take ${t.n} ${part} · ${t.secs.toFixed(1)} s ${t.best ? "· the best" : ""}${other}`;
+          const btn = (label, f) => {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.onclick = f;
+            return b;
+          };
+          d.append(
+            btn("Play", () => playUrls([`/owner/${encodeURIComponent(t.file)}`])),
+            say,
+            ...(t.best ? [] : [btn("Mark best", () => post("best", t.file))]),
+            btn("Delete", () => post("delete", t.file)),
+          );
+          box.append(d);
+        });
+      }
+      async function post(what, file) {
+        const r = await fetch(`/${what}?file=${encodeURIComponent(file)}`, {
+          method: "POST",
+          headers: { "x-announcer": "1" },
+        }).catch(() => null);
+        if (!r?.ok) return note("The recorder isn't answering. Is `pnpm announcer:record` still running?", "bad");
+        takes = await r.json();
+        drawList();
+        draw();
+      }
+
+      function go(i, st) {
+        if (state === "recording" || state === "counting" || state === "working") return;
+        editing = null;
+        stopSound();
+        cur = Math.max(0, Math.min(jobs.length - 1, i));
+        const todo = steps(job()).findIndex((s) => !stepDone(job(), s));
+        step = st ?? Math.max(0, todo);
+        shot = null;
+        state = "idle";
+        store.set("at", job().id);
+        note("");
+        drawList();
+        draw();
+        void aiLengths(job());
+      }
+      /** On to the line's next part or colour, else the next line the filter shows. */
+      function next(kind) {
+        const left = steps(job()).findIndex((s, i) => i > step && !(kind === "kept" && stepDone(job(), s)));
+        if (left > 0) return go(cur, left);
+        const i = jobs.findIndex((j, k) => k > cur && shown(j));
+        if (i >= 0) return go(i);
+        const first = jobs.findIndex((j, k) => k !== cur && shown(j));
+        if (first >= 0) return go(first);
+        go(cur);
+        note("That was the last one.", "ok");
+      }
+      function back() {
+        if (step > 0) return go(cur, step - 1);
+        for (let i = cur - 1; i >= 0; i--) if (shown(jobs[i])) return go(i);
+        for (let i = cur - 1; i >= 0; i--) if (some(jobs[i])) return go(i);
+      }
+      function setColour(c) {
+        if (state === "recording" || state === "counting" || state === "working") return;
+        colour = c;
+        store.set("colour", c);
+        const i = steps(job()).findIndex((s) => s.c === c && s.ps[0].name === now().ps[0].name);
+        go(cur, i >= 0 ? i : step);
+      }
+
+      // ── the microphone
+
+      let ctx = null;
+      let stream = null;
+      let source = null;
+      let tap = null;
+      let chunks = [];
+      let since = 0;
+      let clipped = false;
+      const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
+        process(i) { const c = i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } });`;
+
+      let opening = null;
+      const mic = () => (opening ??= open().finally(() => (opening = null)));
+      async function open() {
+        if (!ctx) {
+          ctx = new AudioContext({ latencyHint: "interactive" });
+          await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: "text/javascript" })));
+        }
+        if (ctx.state !== "running") await ctx.resume();
+        if (stream?.getAudioTracks()[0]?.readyState === "live") return;
+        const id = store.get("mic", "");
+        // (nothing done to the voice on the way in: it is a performance, not a call)
+        const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+        const ask = (extra) => navigator.mediaDevices.getUserMedia({ audio: { ...want, ...extra } });
+        stream = await (id ? ask({ deviceId: { exact: id } }).catch(() => ask({})) : ask({}));
+        source?.disconnect();
+        source = ctx.createMediaStreamSource(stream);
+        tap ??= new AudioWorkletNode(ctx, "tap", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
+        tap.port.onmessage = (e) => heard(e.data);
+        source.connect(tap);
+        $("wake").hidden = true;
+        await listMics();
+      }
+      async function listMics() {
+        const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+        const used = stream?.getAudioTracks()[0]?.getSettings().deviceId;
+        $("mic").replaceChildren(
+          ...all.map((d, i) => new Option(d.label || `Microphone ${i + 1}`, d.deviceId, false, d.deviceId === used)),
+        );
+      }
+      let meter = 0;
+      let hot = -1e9;
+      function heard(c) {
+        let p = 0;
+        for (const v of c) p = Math.max(p, Math.abs(v));
+        meter = Math.max(p, meter * 0.96);
+        if (p >= 0.985) hot = performance.now();
+        if (state !== "recording") return;
+        chunks.push(c);
+        if (p >= 0.985) clipped = true;
+      }
+      function tick() {
+        requestAnimationFrame(tick);
+        const db = 20 * Math.log10(meter + 1e-5);
+        const i = $("level").firstElementChild;
+        $("level").style.setProperty("--w", `${$("level").clientWidth}px`);
+        i.style.width = `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%`;
+        meter *= 0.98;
+        if (state === "recording") {
+          drawBar((performance.now() - since) / 1000);
+          if (clipped) note("Too loud for the microphone: move back or turn it down", "bad");
+          if (performance.now() - since > 30000) void stop();
+        } else if (state === "idle" && performance.now() - hot < 1200) note("Too loud for the microphone", "bad");
+        else if (state === "idle" && $("note").textContent === "Too loud for the microphone") note("");
+      }
+
+      async function start() {
+        if (editing || state === "recording" || state === "counting" || state === "working") return;
+        stopSound();
+        shot = null;
+        state = "counting";
+        draw();
+        try {
+          await mic();
+        } catch (e) {
+          state = "idle";
+          draw();
+          const why =
+            e.name === "NotAllowedError"
+              ? "The browser was refused the microphone: allow it in the address bar"
+              : e.message;
+          return note(why, "bad");
+        }
+        if (state !== "counting") return;
+        if ($("countin").checked)
+          for (const n of [3, 2, 1]) {
+            note(String(n), "warn");
+            await new Promise((r) => setTimeout(r, 550));
+            if (state !== "counting") return;
+          }
+        chunks = [];
+        clipped = false;
+        since = performance.now();
+        state = "recording";
+        note("");
+        draw();
+      }
+
+      async function stop() {
+        if (state === "counting") {
+          state = "idle";
+          note("");
+          return draw();
+        }
+        if (state !== "recording") return;
+        state = "working";
+        // (what is still on its way from the microphone)
+        await new Promise((r) => setTimeout(r, 90));
+        const got = chunks;
+        chunks = [];
+        let y = new Float32Array(got.reduce((n, c) => n + c.length, 0));
+        got.reduce((n, c) => (y.set(c, n), n + c.length), 0);
+        if (y.length && ctx.sampleRate !== RATE) {
+          const off = new OfflineAudioContext(1, Math.ceil((y.length * RATE) / ctx.sampleRate), RATE);
+          const b = off.createBuffer(1, y.length, ctx.sampleRate);
+          b.copyToChannel(y, 0);
+          const s = off.createBufferSource();
+          s.buffer = b;
+          s.connect(off.destination);
+          s.start();
+          y = (await off.startRendering()).getChannelData(0);
+        }
+        const cut = trim(y);
+        if (!cut) {
+          state = "idle";
+          draw();
+          return note("Nothing heard. Is it the right microphone?", "bad");
+        }
+        shot = { y, ...cut, clipped };
+        if (now().ps.length < 2) shot.split = null;
+        state = "review";
+        draw();
+        const s = length(shot);
+        if (clipped) note("It clipped: too loud for the microphone. Better take it again", "bad");
+        else if (shot.peak < 0.03) note("Very quiet: come closer or turn the microphone up", "warn");
+        else if (now().ps.length > 1 && !shot.split)
+          note(
+            "No clear pause: click the wave where the second part starts, or press M to do the parts singly",
+            "warn",
+          );
+        else if (over(shot)) note(`${over(shot)}. It will only be used when nothing else is going on`, "warn");
+        else note(`${s.toFixed(1)} s. Enter keeps it`, "ok");
+        if ($("auto").checked) playShot();
+      }
+
+      /** Where the voice is: the ends without silence (or the key's click), and the longest pause inside. */
+      function trim(y, need = 0.18) {
+        const F = RATE / 100;
+        const n = Math.floor(y.length / F);
+        if (n < 12) return null;
+        const db = new Float32Array(n);
+        let peak = 0;
+        for (let i = 0; i < n; i++) {
+          let e = 0;
+          for (let k = i * F; k < (i + 1) * F; k++) {
+            e += y[k] * y[k];
+            if (i > 6 && i < n - 9) peak = Math.max(peak, Math.abs(y[k]));
+          }
+          db[i] = 10 * Math.log10(e / F + 1e-10);
+        }
+        const sorted = [...db].sort((a, b) => a - b);
+        const floor = sorted[Math.floor(n * 0.08)];
+        const top = sorted[Math.floor(n * 0.97)];
+        if (top < -58 || (top - floor < 8 && top < -40)) return null;
+        const on = Math.min(Math.max(floor + 10, top - 38), top - 10);
+        let segs = [];
+        for (let i = 0; i < n; i++)
+          if (db[i] > on) {
+            const l = segs[segs.length - 1];
+            if (l && i - l[1] < 9) l[1] = i + 1;
+            else segs.push([i, i + 1]);
+          }
+        // (a click of a key at either end is short and on its own)
+        while (segs.length > 1 && segs[0][1] - segs[0][0] < 7 && segs[1][0] - segs[0][1] > 8) segs.shift();
+        const z = () => segs[segs.length - 1];
+        while (segs.length > 1 && z()[1] - z()[0] < 7 && z()[0] - segs[segs.length - 2][1] > 8) segs.pop();
+        if (!segs.length) return null;
+        let split = null;
+        let widest = need * 100;
+        for (let i = 1; i < segs.length; i++) {
+          const w = segs[i][0] - segs[i - 1][1];
+          if (w > widest) {
+            widest = w;
+            split = Math.round(((segs[i][0] + segs[i - 1][1]) / 2) * F);
+          }
+        }
+        return {
+          from: Math.max(0, (segs[0][0] - 6) * F),
+          to: Math.min(y.length, (z()[1] + 15) * F),
+          split,
+          peak,
+        };
+      }
+      /** Which part is longer than its moment allows, in words. A pause between two parts is the game's: it doesn't count. */
+      function over(s) {
+        const ps = now().ps;
+        if (ps.length > 1 && !s.split) return "";
+        const name = (p) => ({ before: "The first part", after: "The second part" })[p.name] ?? "It";
+        return pieces(s, ps)
+          .map((y, i) => [y.length / RATE - 0.2, ps[i]])
+          .filter(([n, p]) => p.max && n > Math.max(p.max, p.aiSecs ?? 0))
+          .map(([n, p]) => `${name(p)} is ${n.toFixed(1)} s, the moment allows ${p.max.toFixed(1)}`)
+          .join(". ");
+      }
+      /** Without the pause between two parts, but for what the limit leaves for it. */
+      const spoken = (s) =>
+        s.split ? pieces(s, now().ps).reduce((n, y) => n + y.length / RATE - 0.2, 0.4) : length(s);
+      const length = (s) => (s.to - s.from) / RATE;
+      /** The takes in a recording: one, or the two sides of its pause, each trimmed. */
+      function pieces(s, ps) {
+        if (ps.length < 2) return [s.y.slice(s.from, s.to)];
+        return [s.y.slice(s.from, s.split), s.y.slice(s.split, s.to)].map((y) => {
+          const t = trim(y);
+          return t ? y.slice(t.from, t.to) : y;
+        });
+      }
+
+      function wav(y) {
+        const b = new DataView(new ArrayBuffer(44 + y.length * 2));
+        const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+        s(0, "RIFF");
+        b.setUint32(4, 36 + y.length * 2, true);
+        s(8, "WAVEfmt ");
+        b.setUint32(16, 16, true);
+        b.setUint16(20, 1, true);
+        b.setUint16(22, 1, true);
+        b.setUint32(24, RATE, true);
+        b.setUint32(28, RATE * 2, true);
+        b.setUint16(32, 2, true);
+        b.setUint16(34, 16, true);
+        s(36, "data");
+        b.setUint32(40, y.length * 2, true);
+        const fade = Math.min(240, y.length >> 2);
+        for (let i = 0; i < y.length; i++) {
+          const k = Math.min(1, i / fade, (y.length - 1 - i) / fade);
+          b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, y[i] * k)) * 32767, true);
+        }
+        return b.buffer;
+      }
+
+      async function keep() {
+        const s = now();
+        if (editing || state !== "review" || !shot || (s.ps.length > 1 && !shot.split)) return;
+        stopSound();
+        state = "working";
+        const j = job();
+        const c = who();
+        try {
+          const cut = pieces(shot, s.ps);
+          for (const [i, p] of s.ps.entries()) {
+            const y = cut[i];
+            const peak = 20 * Math.log10(y.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-5));
+            const q = new URLSearchParams({
+              id: j.id,
+              part: p.name,
+              colour: p.named ? colourOf(j, p, c) : "",
+              peak,
+              says: JSON.stringify(p.says),
+            });
+            const r = await fetch(`/take?${q}`, { method: "POST", headers: { "x-announcer": "1" }, body: wav(y) });
+            if (!r.ok) throw new Error(await r.text());
+            const t = await r.json();
+            for (const x of takes) if (x.clip === t.clip) x.best = false;
+            takes.push(t);
+          }
+        } catch (e) {
+          state = "review";
+          draw();
+          return note(
+            `Not saved (${e.message}). It is still here: check the recorder is running and press Enter again`,
+            "bad",
+          );
+        }
+        state = "idle";
+        next("kept");
+        note("Saved", "ok");
+      }
+
+      // ── hearing things
+
+      let sounds = [];
+      function stopSound() {
+        for (const s of sounds) (s.pause?.(), s.stop?.());
+        sounds = [];
+      }
+      function playShot() {
+        if (!shot) return;
+        stopSound();
+        const y = shot.y.slice(shot.from, shot.to);
+        const b = ctx.createBuffer(1, y.length, RATE);
+        b.copyToChannel(y, 0);
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(ctx.destination);
+        s.start();
+        sounds = [s];
+      }
+      async function playUrls(urls) {
+        stopSound();
+        const mineNow = (sounds = [{}]);
+        for (const [i, u] of urls.entries()) {
+          if (sounds !== mineNow) return;
+          if (i) await new Promise((r) => setTimeout(r, 350));
+          if (sounds !== mineNow) return;
+          const a = new Audio(u);
+          mineNow.push(a);
+          await a.play().catch(() => note("Can't play that one", "bad"));
+          await new Promise((r) => {
+            a.onended = r;
+            a.onerror = r;
+            a.onpause = r;
+          });
+        }
+      }
+      function playMine() {
+        if (state === "review") return playShot();
+        const c = who();
+        const f = now()
+          .ps.map((p) => takes.find((t) => t.best && t.clip === clip(job(), p, c)))
+          .filter(Boolean)
+          .map((t) => `/owner/${encodeURIComponent(t.file)}`);
+        if (f.length) void playUrls(f);
+      }
+      const aiUrl = (j, p, c) => `/ai/${p.ai}${p.named && j.kind === "game" ? `.${colourOf(j, p, c)}` : ""}`;
+      function playAi() {
+        const f = now().ps.filter((p) => p.hasAi);
+        if (f.length) void playUrls(f.map((p) => aiUrl(job(), p, who())));
+      }
+      /** How long the AI takes over each part, for the target. */
+      async function aiLengths(j) {
+        await Promise.all(
+          j.parts
+            .filter((p) => p.hasAi && !p.aiSecs)
+            .map(
+              (p) =>
+                new Promise((r) => {
+                  const a = new Audio();
+                  a.preload = "metadata";
+                  a.onloadedmetadata = () => ((p.aiSecs = Number.isFinite(a.duration) ? a.duration : undefined), r());
+                  a.onerror = () => r();
+                  a.src = aiUrl(j, p, "blue");
+                }),
+            ),
+        );
+        if (j === job() && state !== "recording") draw();
+      }
+
+      function drawWave() {
+        const c = $("wave");
+        c.hidden = !shot;
+        if (!shot) return;
+        const W = (c.width = c.clientWidth * devicePixelRatio);
+        const H = (c.height = c.clientHeight * devicePixelRatio);
+        const g = c.getContext("2d");
+        const n = shot.y.length;
+        for (let x = 0; x < W; x++) {
+          const a = Math.floor((x / W) * n);
+          const b = Math.max(a + 1, Math.floor(((x + 1) / W) * n));
+          let p = 0;
+          for (let i = a; i < b; i += 4) p = Math.max(p, Math.abs(shot.y[i]));
+          g.fillStyle = a < shot.from || a > shot.to ? "#3a3f4e" : "#f2efe8";
+          g.fillRect(x, H / 2 - (p * H) / 2, 1, Math.max(1, p * H));
+        }
+        if (shot.split) {
+          g.fillStyle = "#ffc020";
+          g.fillRect((shot.split / n) * W - 2, 0, 4, H);
+        }
+      }
+      $("wave").onclick = (e) => {
+        if (!shot || now().ps.length < 2) return;
+        const r = $("wave").getBoundingClientRect();
+        const at = Math.round(((e.clientX - r.left) / r.width) * shot.y.length);
+        if (at <= shot.from + 2400 || at >= shot.to - 2400) return;
+        shot.split = at;
+        draw();
+        note("Cut there. Enter keeps both parts", "ok");
+      };
+
+      // ── keys and buttons
+
+      const toggle = () => (state === "recording" || state === "counting" ? stop() : start());
+      const act = {
+        rec: toggle,
+        keep,
+        again: () => state === "review" && start(),
+        play: playMine,
+        ai: playAi,
+        edit: () => (editing ? saveEdit() : startEdit()),
+        prev: back,
+        skip: () => next("skip"),
+        wake: () =>
+          mic()
+            .then(() => ($("wake").hidden = true))
+            .catch((e) => note(e.message, "bad")),
+        split: () => {
+          if ($("split").disabled || state === "recording") return;
+          store.set("split", oneByOne() ? "0" : "1");
+          go(cur);
+        },
+      };
+      for (const [id, f] of Object.entries(act))
+        $(id).onclick = () => {
+          $(id).blur();
+          void f();
+        };
+      addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (editing) {
+          if (e.key === "Escape") return cancelEdit();
+          if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+            e.preventDefault();
+            void saveEdit();
+          }
+          return;
+        }
+        const typing = e.target instanceof HTMLInputElement && e.target.type === "search";
+        if (typing && e.key !== "Escape") return;
+        if (e.target instanceof HTMLSelectElement) return;
+        if (e.repeat) return e.key === " " && e.preventDefault();
+        const k = e.key.toLowerCase();
+        const f = {
+          " ": toggle,
+          enter: keep,
+          r: act.again,
+          p: playMine,
+          a: playAi,
+          arrowleft: back,
+          arrowright: act.skip,
+          s: act.skip,
+          m: act.split,
+          e: startEdit,
+        }[k];
+        if (k === "escape") return e.target.blur?.();
+        if (k === "c" && named(now().ps)) return setColour(COLOURS[(COLOURS.indexOf(who()) + 1) % 4]);
+        if (/^[1-9]$/.test(k)) {
+          const m = mine(now())[Number(k) - 1];
+          return m && post("best", m.t.file);
+        }
+        if (!f) return;
+        // (a focused button would take the space bar and Enter for itself)
+        e.preventDefault();
+        document.activeElement?.blur?.();
+        void f();
+      });
+      addEventListener("keyup", (e) => e.key === " " && !(e.target instanceof HTMLInputElement) && e.preventDefault());
+      for (const id of ["filter", "find"])
+        $(id).oninput = () => {
+          if (id === "filter") store.set("filter", $("filter").value);
+          drawList();
+        };
+      $("filter").onchange = () => {
+        $("filter").blur();
+        const i = jobs.findIndex(shown);
+        if (!shown(job()) && i >= 0) go(i);
+      };
+      for (const id of ["four", "countin", "auto"])
+        $(id).onchange = () => {
+          store.set(id, $(id).checked ? "1" : "0");
+          $(id).blur();
+          if (id === "four") go(cur);
+        };
+      $("mic").onchange = async () => {
+        store.set("mic", $("mic").value);
+        $("mic").blur();
+        stream?.getTracks().forEach((t) => t.stop());
+        stream = null;
+        await mic().catch((e) => note(e.message, "bad"));
+      };
+      navigator.mediaDevices?.addEventListener?.("devicechange", () => void listMics());
+      addEventListener("beforeunload", (e) => state === "review" && e.preventDefault());
+      addEventListener("resize", drawWave);
+
+      const r = await fetch("/lines").then((x) => x.json());
+      jobs = r.jobs;
+      for (const j of jobs)
+        for (const p of j.parts) {
+          p.script = p.says;
+          p.says = r.edits[j.id]?.[p.name] ?? p.script;
+        }
+      // (the groups in the order they first come, each together)
+      const order = [...new Set(jobs.map((j) => j.group))];
+      const late = (g) => (g.startsWith("Trailer: may") ? 99 : g.startsWith("Trailer") ? -1 : order.indexOf(g));
+      jobs.sort((a, b) => late(a.group) - late(b.group));
+      takes = r.takes;
+      $("dir").textContent = r.dir;
+      for (const id of ["four", "countin", "auto"]) $(id).checked = store.get(id, id === "auto" ? "1" : "0") === "1";
+      $("filter").value = store.get("filter", "todo");
+      colour = store.get("colour", "blue");
+      const was = jobs.findIndex((j) => j.id === store.get("at", ""));
+      go(was >= 0 && !done(jobs[was]) ? was : Math.max(0, jobs.findIndex(shown)));
+      tick();
+      // ready before the first line, if the browser has already said yes
+      navigator.permissions
+        ?.query({ name: "microphone" })
+        .then((p) => {
+          if (p.state !== "granted") return;
+          void listMics();
+          // (a page may not listen before it is touched)
+          const wake = () => {
+            for (const k of ["pointerdown", "keydown"]) removeEventListener(k, wake);
+            if (state === "idle") void act.wake();
+          };
+          for (const k of ["pointerdown", "keydown"]) addEventListener(k, wake);
+        })
+        .catch(() => {});
+    </script>
+  </body>
+</html>

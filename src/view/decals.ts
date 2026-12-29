@@ -5,6 +5,7 @@
 import { RAW } from "./caps.ts";
 import * as THREE from "three";
 import { Mat, type Arena } from "../sim/arena.ts";
+import { onGrass } from "../sim/arenas/plazaGreen.ts";
 
 const CELLS = 4; // 4 x 4 atlas
 type Kind = "oil" | "tyre" | "crack" | "drain" | "manhole" | "grime";
@@ -165,6 +166,7 @@ export function makeDecals(arena: Arena, fogDensity: number): THREE.Mesh | null 
     let pick = rnd() * total,
       kind: Kind = kinds[0][0];
     for (const [k, w] of kinds) if ((pick -= w) <= 0) ((kind = k), (pick = Infinity));
+    if (name === "plaza" && kind !== "tyre" && onGrass(x, hit.point.y, z)) continue;
     const cells = LAYOUT.map((k, i) => (k === kind ? i : -1)).filter((i) => i >= 0);
     const cell = cells[Math.floor(rnd() * cells.length)];
     const size =

@@ -1,7 +1,7 @@
 // What this browser and graphics card can do, read once and asked for by whoever wants something dear (docs/deploy.md
 // "Shader limits"). Nothing is assumed: a feature that does not fit is left out before it is built, and a shader that
 // still does not link is replaced by a plainer one (watchShaders), never by a hole in the picture.
-// `?caps=nofloat,nomsaa,frag256,tex4096` pretends to a weaker machine, for tools and for looking.
+// `?caps=nofloat,nopacked,nomsaa,frag256,tex4096` pretends to a weaker machine, for tools and for looking.
 import * as THREE from "three";
 import type { Gfx, Level } from "./gfx/settings.ts";
 
@@ -24,6 +24,9 @@ export interface Caps {
   texture: number;
   /** Half-float pictures can be drawn into (and more samples a pixel of them). */
   float: boolean;
+  /** The scene in 11 + 11 + 10 bits a pixel, half the size of half floats, its car mask in a picture beside it
+   * (src/view/packed.ts). */
+  packed: boolean;
   samples: number;
 }
 
@@ -52,23 +55,30 @@ export function capsOf(gl: WebGL2RenderingContext): Caps {
   const float =
     (!!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float")) &&
     drawable(gl, gl.RGBA16F);
-  const samples = gl.getInternalformatParameter(
-    gl.RENDERBUFFER,
-    float ? gl.RGBA16F : gl.SRGB8_ALPHA8,
-    gl.SAMPLES,
-  ) as Int32Array | null;
+  const most = (format: number) => {
+    const s = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) as Int32Array | null;
+    return s?.length ? Math.max(...s) : 0;
+  };
+  const samples = most(float ? gl.RGBA16F : gl.SRGB8_ALPHA8);
+  const packed =
+    float &&
+    !!gl.getExtension("OES_draw_buffers_indexed") &&
+    drawable(gl, gl.R11F_G11F_B10F) &&
+    Math.min(most(gl.R11F_G11F_B10F), most(gl.R8)) >= Math.min(4, samples);
   c = {
     fragment: n(gl.MAX_FRAGMENT_UNIFORM_VECTORS, 224),
     vertex: n(gl.MAX_VERTEX_UNIFORM_VECTORS, 256),
     units: n(gl.MAX_TEXTURE_IMAGE_UNITS, 16),
     texture: n(gl.MAX_TEXTURE_SIZE, 2048),
     float,
-    samples: samples?.length ? Math.max(...samples) : 0,
+    packed,
+    samples,
   };
   const play =
     new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("caps")?.split(",") ?? [];
   for (const p of play) {
-    if (p === "nofloat") c.float = false;
+    if (p === "nofloat") c.float = c.packed = false;
+    else if (p === "nopacked") c.packed = false;
     else if (p === "nomsaa") c.samples = 0;
     else if (p.startsWith("frag")) c.fragment = Number(p.slice(4));
     else if (p.startsWith("tex")) c.texture = Number(p.slice(3));

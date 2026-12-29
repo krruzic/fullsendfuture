@@ -1,0 +1,1620 @@
+[
+  {
+    "out": "runs/gen/announcer3/range-1-welcome-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, quietly excited, live sports commentator] Good evening from the Stadium where nobody's sitting down",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 1-welcome, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-1-welcome-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, close, smiling] What a night we have for you. Good evening from the Stadium, where NOBODY'S sitting down.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 1-welcome, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-2-aside-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, deadpan, under his breath] The ice-cream van's got a rocket launcher course it has",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 2-aside, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-2-aside-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[muttering, dry, trying not to laugh] Right, who's this coming out of the tunnel? The ice-cream van's got a rocket launcher. Course it has.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 2-aside, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-3-rising-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking very fast, tension building, voice climbing] Blue's closing Blue's right there Blue's got the shot",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 3-rising, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-3-rising-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[breathless, building, each sentence higher than the last] Red's looking the wrong way, Red hasn't seen it. Blue's closing... Blue's right THERE... Blue's got the SHOT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 3-rising, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-4-concern-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking fast, genuinely worried, pleading with the driver] Oh no no no don't go in there Red don't go in there",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 4-concern, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-4-concern-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, pleading, voice tight] There's a mine round that corner and Red can't see it. Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 4-concern, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-5-disbelief-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking fast, laughing with delighted disbelief] Did you see that off the wall over the core and landed it",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 5-disbelief, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-5-disbelief-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[gasps, laughing, delighted, can't believe it] That's too far, that's never going to make it. Did you SEE that?! Off the wall, over the core, and LANDED it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 5-disbelief, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-6-appalled-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[wincing, appalled, sharp breath in] Ooh that's horrible oh that is horrible is Yellow all right",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 6-appalled, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-6-appalled-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[winces, appalled, dropping to a hush] Yellow's upside down on the edge of the flyover. Ooh! Oh, that's horrible. That is HORRIBLE. Is Yellow all right?",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 6-appalled, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-7-win-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[speaking fast, overjoyed, voice breaking with emotion, not screaming] One kill wins it and Blue's done it Blue's done it on three wheels",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 7-win, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-7-win-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] All season, all season they've waited for this. One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 7-win, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/range-8-loss-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[deflated, quiet, gutted, breathing out] Oh that's it that's Red's night over one point all that for one point",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 8-loss, tag"
+  },
+  {
+    "out": "runs/gen/announcer3/range-8-loss-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[sighs, gutted, quiet, slowly shaking his head] Red was leading. Red was leading all night. Oh... that's it. That's Red's night over. One point. All that, for one point.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: range 8-loss, written with run-up"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-concern-0.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, pleading, voice tight] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0, 4-concern"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-win-0.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0, 7-win"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-concern-0.15.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, pleading, voice tight] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.15,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0.15, 4-concern"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-win-0.15.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.15,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0.15, 7-win"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-concern-0.6.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, pleading, voice tight] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.6,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0.6, 4-concern"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-win-0.6.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.6,
+      "language_code": "en"
+    },
+    "purpose": "announcer: stability 0.6, 7-win"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-concern-0.3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, pleading, voice tight] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: no run-up, 4-concern"
+  },
+  {
+    "out": "runs/gen/announcer3/stab-win-0.3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: no run-up, 7-win"
+  },
+  {
+    "out": "runs/gen/announcer3/plain-concern.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: no tag, 4-concern"
+  },
+  {
+    "out": "runs/gen/announcer3/plain-win.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: no tag, 7-win"
+  },
+  {
+    "out": "runs/gen/announcer3/v2-win.mp3",
+    "model": "fal-ai/elevenlabs/tts/multilingual-v2",
+    "input": {
+      "text": "One kill wins it... and Blue's DONE it! Blue's done it on THREE WHEELS!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.2,
+      "style": 0.8,
+      "speed": 1.15
+    },
+    "purpose": "announcer: style exaggeration on the older model"
+  },
+  {
+    "out": "runs/gen/announcer3/ladder-1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, conversational] Rocket from Blue, Red's gone, and that's Blue level.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder 1 routine"
+  },
+  {
+    "out": "runs/gen/announcer3/ladder-2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] Rocket from Blue, and Red's gone! That's Blue level!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder 2 notable"
+  },
+  {
+    "out": "runs/gen/announcer3/ladder-3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh, what a rocket from Blue! Red's GONE! We are ALL square!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder 3 big"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-01-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low, serious, building] Nine arenas. One season. ONE champion.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 01 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-01-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[low, serious, building] Nine arenas. One season. ONE champion.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 01 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-02-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[serious, full of respect] HIRISE. Road Kill. Atomic. Every one of them has ended somebody's season.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 02 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-02-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[serious, full of respect] HIRISE. Road Kill. Atomic. Every one of them has ended somebody's season.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 02 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-03-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, intense] Thirteen cars. And every one of them believes it's THEIRS.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 03 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-03-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, intense] Thirteen cars. And every one of them believes it's THEIRS.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 03 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-04-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Look at the height. Come on... come on... YES! Straight THROUGH!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 04 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-04-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Look at the height. Come on... come on... YES! Straight THROUGH!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 04 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-05-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Get it away. You've got seconds, get it away. Get it AWAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 05 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-05-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Get it away. You've got seconds, get it away. Get it AWAY!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 05 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-06-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[fast, tense, admiring] Four cars left, and not ONE of them is lifting!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 06 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-06-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[fast, tense, admiring] Four cars left, and not ONE of them is lifting!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 06 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-07-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, building, big occasion] Full Send Future. The championship. LIVE, this Saturday night.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 07 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-07-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, building, big occasion] Full Send Future. The championship. LIVE, this Saturday night.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 07 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-08-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[urgent, thrilled] Here comes the ROOKIE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 08 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/trailer-08-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[urgent, thrilled] Here comes the ROOKIE!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer line 08 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/game-open.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, conversational] Good evening from the Stadium, and listen to that crowd.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line open"
+  },
+  {
+    "out": "runs/gen/announcer3/game-grenade.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, conversational] Off the wall and in. They meant that.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line grenade"
+  },
+  {
+    "out": "runs/gen/announcer3/game-revenge.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] Red's been waiting for that. You could see it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line revenge"
+  },
+  {
+    "out": "runs/gen/announcer3/game-bowl.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] Look at the speed round that wall. That's beautiful driving!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line bowl"
+  },
+  {
+    "out": "runs/gen/announcer3/game-wheel.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "They've lost a wheel! Keep it moving, keep it MOVING!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line wheel"
+  },
+  {
+    "out": "runs/gen/announcer3/game-fall.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Too wide, too wide... oh, NO. Red's gone in.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line fall"
+  },
+  {
+    "out": "runs/gen/announcer3/game-ring.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Yellow's outside the ring. Come on, get in. Get IN!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line ring"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-1-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quiet, sure of it, looking forward to this] Nine arenas. ONE title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 1 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-1-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quiet, sure of it, looking forward to this] Nine arenas. ONE title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 1 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-2-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive, then quietly impressed] No chance. [pause] ...Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 2 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-2-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive, then quietly impressed] No chance. [pause] ...Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 2 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-3-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high... [pause] [delighted] that's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 3 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-3-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high... [pause] [delighted] that's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 3 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-4-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, relaxed, completely confident] Loads of time. Loads of time.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 4 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-4-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, relaxed, completely confident] Loads of time. Loads of time.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 4 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-5-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning, then flat] Watch OUT for [pause] ...mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 5 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-5-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning, then flat] Watch OUT for [pause] ...mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 5 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-6-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, pleased] Good clean racing, this.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 6 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-6-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, pleased] Good clean racing, this.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 6 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-7-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, then dry and warm] Full Send Future. [pause] Same again Saturday.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 7 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-7-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, then dry and warm] Full Send Future. [pause] Same again Saturday.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 7 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-8-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down, then dry] All calm out there now. [pause] ...Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 8 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-8-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down, then dry] All calm out there now. [pause] ...Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer (timed) 8 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-theirs.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dry] That one was theirs.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) theirs"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-wayup.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, dry] Other way up, Yellow.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) wayup"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-needed.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, relieved] Oh, you NEEDED that!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) needed"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-another.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[fast, impressed] And another. Oh, and ANOTHER!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) another"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-goon.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Go on, Yellow. Go ON!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) goon"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-three.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Three'll do. Keep going. KEEP going!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) three"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-ram.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, rising, then dry] Here comes Blue. [pause] There goes Red.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) ram"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-make.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, hopeful, then flat] They'll make this. [pause] They won't make this.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) make"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-steady.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, polite, then dry] Nice clean start, please. [pause] Or not.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) steady"
+  },
+  {
+    "out": "runs/gen/announcer3/g2-that.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[delighted disbelief, laughing] With THAT?! Oh, well PLAYED!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: game line (timed) that"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-1-welcome-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Evening, everyone. Here we go.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 1-welcome, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-1-welcome-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, relaxed, looking forward to it] Evening, everyone. Here we go.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 1-welcome, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-1-welcome-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, relaxed, looking forward to it] Evening, everyone. Here we go.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 1-welcome, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-2-aside-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "That one was theirs.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 2-aside, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-2-aside-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dry, under his breath] That one was theirs.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 2-aside, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-2-aside-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dry, under his breath] That one was theirs.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 2-aside, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-3-rising-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Blue's closing... Blue's right THERE... go ON!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 3-rising, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-3-rising-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[breathless, each phrase higher than the last] Blue's closing... Blue's right THERE... go ON!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 3-rising, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-3-rising-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[breathless, each phrase higher than the last] Blue's closing... Blue's right THERE... go ON!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 3-rising, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-4-concern-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 4-concern, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-4-concern-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[frightened for the driver, pleading] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 4-concern, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-4-concern-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[frightened for the driver, pleading] Oh no, no no no, don't go in there. Red, DON'T go in there!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 4-concern, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-5-disbelief-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "No. No! Oh, you are KIDDING me!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 5-disbelief, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-5-disbelief-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[delighted disbelief, laughing] No. No! Oh, you are KIDDING me!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 5-disbelief, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-5-disbelief-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[delighted disbelief, laughing] No. No! Oh, you are KIDDING me!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 5-disbelief, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-6-appalled-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Ooh. Oh, no. Are they all RIGHT?",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 6-appalled, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-6-appalled-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[wincing, hushed, genuinely shaken] Ooh. Oh, no. Are they all RIGHT?",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 6-appalled, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-6-appalled-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[wincing, hushed, genuinely shaken] Ooh. Oh, no. Are they all RIGHT?",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 6-appalled, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-7-win-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "One kill wins it... and Green's DONE it! Oh, Green's only gone and DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 7-win, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-7-win-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Green's DONE it! Oh, Green's only gone and DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 7-win, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-7-win-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] One kill wins it... and Green's DONE it! Oh, Green's only gone and DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 7-win, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-8-loss-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh... one point. ONE point.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 8-loss, writing only"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-8-loss-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[gutted, quiet, breathing out] Oh... one point. ONE point.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 8-loss, direction"
+  },
+  {
+    "out": "runs/gen/announcer3/reel-8-loss-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[gutted, quiet, breathing out] Oh... one point. ONE point.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.1,
+      "language_code": "en"
+    },
+    "purpose": "announcer: reel 8-loss, direction, stability 0.1"
+  },
+  {
+    "out": "runs/gen/announcer3/step1-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, conversational] That's Blue in front.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 1 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/step1-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, conversational] That's Blue in front.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 1 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/step1-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, conversational] That's Blue in front.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 1 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/step2-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] That's Blue in front! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 2 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/step2-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] That's Blue in front! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 2 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/step2-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, warm, leaning in] That's Blue in front! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 2 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/step3-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh, that's Blue! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 3 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/step3-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh, that's Blue! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 3 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/step3-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "Oh, that's Blue! Blue's in FRONT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 3 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/step4-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] That's BLUE! Blue's in FRONT! Oh, Blue's DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 4 take a"
+  },
+  {
+    "out": "runs/gen/announcer3/step4-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] That's BLUE! Blue's in FRONT! Oh, Blue's DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 4 take b"
+  },
+  {
+    "out": "runs/gen/announcer3/step4-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[overjoyed, emotional, voice cracking, laughing] That's BLUE! Blue's in FRONT! Oh, Blue's DONE it!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: ladder step 4 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-1-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quiet, sure of it, looking forward to this] Nine arenas. ONE title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 1 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-1-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quiet, sure of it, looking forward to this] Nine arenas. ONE title.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 1 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-2-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive, then quietly impressed] No chance. [pause] ...Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 2 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-2-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive, then quietly impressed] No chance. [pause] ...Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 2 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-3-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high... [pause] [delighted] that's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 3 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-3-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high... [pause] [delighted] that's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 3 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-4-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, relaxed, completely confident] Loads of time. Loads of time.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 4 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-4-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, relaxed, completely confident] Loads of time. Loads of time.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 4 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-5-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning, then flat] Watch OUT for [pause] ...mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 5 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-5-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning, then flat] Watch OUT for [pause] ...mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 5 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-6-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, pleased] Good clean racing, this.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 6 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-6-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[warm, pleased] Good clean racing, this.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 6 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-7-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, then dry and warm] Full Send Future. [pause] Same again Saturday.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 7 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-7-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[proud, then dry and warm] Full Send Future. [pause] Same again Saturday.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 7 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-8-c.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down, then dry] All calm out there now. [pause] ...Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 8 take c"
+  },
+  {
+    "out": "runs/gen/announcer3/tr-8-d.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down, then dry] All calm out there now. [pause] ...Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer 8 take d"
+  },
+  {
+    "out": "runs/gen/announcer3/half-2x-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive] No chance.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 2x take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-2x-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, dismissive] No chance.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 2x take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-2y-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quietly impressed, dry] Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 2y take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-2y-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quietly impressed, dry] Fair enough.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 2y take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-3x-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high...",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 3x take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-3x-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[worried, watching it] Too high. That's TOO high...",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 3x take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-3y-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[delighted] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 3y take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-3y-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[delighted] That's PERFECT!",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 3y take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-5x-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning] Watch OUT for...",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 5x take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-5x-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[quick, urgent warning] Watch OUT for...",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 5x take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-5y-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[flat, resigned, dry] Mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 5y take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-5y-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[flat, resigned, dry] Mines.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 5y take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-8x-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down] All calm out there now.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 8x take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-8x-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, winding down] All calm out there now.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 8x take b"
+  },
+  {
+    "out": "runs/gen/announcer3/half-8y-a.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[dry, sheepish] Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 8y take a"
+  },
+  {
+    "out": "runs/gen/announcer3/half-8y-b.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[dry, sheepish] Nearly.",
+      "voice": "9rR45HW0vcBmpCbkc4m9",
+      "stability": 0.5,
+      "language_code": "en"
+    },
+    "purpose": "announcer: trailer half 8y take b"
+  }
+]

@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
-const BUDGET = 73;
+const BUDGET = 91;
 const SPEND = join(root, "SPEND.md");
 
 function key(): string {

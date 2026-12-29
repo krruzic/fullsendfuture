@@ -409,10 +409,15 @@ export class RoundViews {
     void car;
   }
 
+  /** The batches there are models for by now. */
+  ready(): void {
+    for (const k in this.batches) this.batches[k as Kind].ready();
+  }
+
   update(dt: number, now: number): void {
     this.frame++;
     const w = this.world;
-    for (const b of Object.values(this.batches)) b.ready();
+    this.ready();
     for (const s of w.shots) {
       if (!this.owns(s)) continue;
       let st = this.state.get(s.id);

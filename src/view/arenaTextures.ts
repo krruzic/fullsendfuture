@@ -504,11 +504,12 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   const ridge = ridgeOf(name),
     pines = name === "tundra" ? "pines.ktx2" : null;
   const cards = ["plaza", "hirise", "roadkill"].includes(name) ? "cards.ktx2" : null;
-  for (const f of [ridge, pines, cards]) if (f) mine.add(f);
+  const green = name === "plaza" ? "green.ktx2" : null;
+  for (const f of [ridge, pines, cards, green]) if (f) mine.add(f);
   HORIZON.on.value = 0;
   dropKtx((file, key) => !mine.has(file) || key.endsWith(":m") !== TEX.lite);
   loadedArrays.clear();
-  const [alb, nrm, sAlb, sNrm, env, fac, far, trees, stand] = await Promise.all([
+  const [alb, nrm, sAlb, sNrm, env, fac, far, trees, stand, leaves] = await Promise.all([
     load(gl, `${name}_alb.ktx2`),
     load(gl, `${name}_nrm.ktx2`),
     load(gl, "shared_alb.ktx2"),
@@ -518,10 +519,12 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
     ridge ? load(gl, ridge) : null,
     pines ? load(gl, pines) : null,
     cards ? load(gl, cards) : null,
+    green ? load(gl, green) : null,
   ]);
   HORIZON.ridge.value = far;
   HORIZON.pines.value = trees;
   HORIZON.cards.value = stand;
+  HORIZON.green.value = leaves;
   HORIZON.on.value = 1;
   FAC.tex.value = fac;
   FAC.on.value = fac ? 1 : 0;

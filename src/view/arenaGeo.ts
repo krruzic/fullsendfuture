@@ -4,6 +4,7 @@
 // the arena's definition (no three.js, no DOM, no randomness): it runs in a worker while the textures load
 // (arenaWorker.ts; arenaPrep.ts asks for it and keeps the result), or on the main thread where there is no worker, or
 // in node. Hundreds of milliseconds of work (seconds on a phone): nothing here belongs on the frame loop's thread.
+import { spots } from "./weld.ts";
 import { buildTree, type Tree } from "./cullTree.ts";
 import { buildOccluders, type Occluder } from "./occluders.ts";
 import {
@@ -59,6 +60,8 @@ export interface ArenaGeo {
   attrs: Record<string, { array: Float32Array; size: number }>;
   /** Vertices. */
   count: number;
+  /** Per vertex the first at its place (weld.ts): the index of the passes that only want depth. */
+  spots: Uint32Array;
   /** Bounding sphere (centre, radius) and box (least and greatest corner). */
   sphere: [number, number, number, number];
   box: [number, number, number, number, number, number];
@@ -127,6 +130,7 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
       aShop: { array: shop, size: 1 },
     },
     count: tris.length * 3,
+    spots: spots(mesh.pos),
     cull: { tree: buildTree(mesh.pos, tris.length, null), occluders: buildOccluders(tris) },
     ...bounds(mesh.pos),
     hash,
@@ -163,7 +167,7 @@ export function buffersOf(g: ArenaGeo): ArrayBuffer[] {
     if (ArrayBuffer.isView(v)) out.add(v.buffer as ArrayBuffer);
     else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
   };
-  walk([g.cull, g.attrs, g.probe, g.floor, g.foot, g.roof, g.meshes, g.nav]);
+  walk([g.cull, g.attrs, g.spots, g.probe, g.floor, g.foot, g.roof, g.meshes, g.nav]);
   return [...out];
 }
 

@@ -5,6 +5,7 @@
 //   frag256  a card with 256 fragment uniform vectors (reported only: tools/shadercheck.ts counts them)
 //   broken   the arena's and the cars' shadow shaders do not compile: plainer ones take over
 //   lost     the graphics context is taken away in a battle, twice: the page starts again, the second time lighter
+//   lostload it is taken away on the loading card, while the arena is being put together: the page starts again by itself
 // Usage: node --experimental-transform-types tools/weakcheck.ts <url> [case ...] [--angle=gl] [--quality=high] [--arena=downtown]
 //   pictures in runs/weak/
 import { mkdirSync } from "node:fs";
@@ -14,7 +15,7 @@ import { launchBrowser } from "./lib/capture.ts";
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const [url = "http://127.0.0.1:8080", ...named] = argv.filter((a) => !a.startsWith("--"));
-const cases = named.length ? named : ["slow", "nofloat", "nomsaa", "frag256", "broken", "lost"];
+const cases = named.length ? named : ["slow", "nofloat", "nomsaa", "frag256", "broken", "lost", "lostload"];
 const angle = opt("angle", "gl");
 const quality = opt("quality", "high");
 const arena = opt("arena", "downtown");
@@ -150,10 +151,25 @@ for (const name of cases) {
         );
         await p.screenshot({ path: `runs/weak/lost-${n}.jpg`, type: "jpeg" });
       }
+    if (name === "lostload") {
+      const built = `fe.current === "loading" && rb.renderer.scene.children.length > 9`;
+      await p.evaluate("fe.go('loading', fe.save.players.slice(0, 1))");
+      await p.waitForFunction(built, null, { timeout: 60000, polling: 1 });
+      await Promise.all([
+        p.waitForNavigation({ timeout: 15000 }),
+        p.evaluate("rb.renderer.gl.getContext().getExtension('WEBGL_lose_context').loseContext()"),
+      ]);
+      await p.waitForFunction("window.fe && !document.getElementById('boot')", null, { timeout: 90000 });
+      await battle(p);
+      await p.waitForTimeout(1500);
+      const b = await light(p);
+      say(b.mean > 6, `lostload: started again by itself, a battle after it, light ${b.mean.toFixed(0)}`);
+    }
     // (a context taken away on purpose, and a shader broken on purpose, are allowed to be mentioned)
     // (nor is it a fault that a wait ends on a slow line: that is what the waits are for)
     const fine: Record<string, RegExp> = {
       lost: /context/i,
+      lostload: /context|graphics|uniform|WebGL/i,
       slow: /going on without/,
       broken: /program not valid|missing fragment shader outputs/,
     };

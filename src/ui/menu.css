@@ -385,6 +385,33 @@
 #fe .toast.on {
   display: block;
 }
+#fe .mutechip {
+  position: absolute;
+  right: 72px;
+  top: 0;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 18px 0 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 5px solid var(--sig);
+  font: 700 18px "JetBrains Mono";
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 60;
+}
+#fe .mutechip.on {
+  display: flex;
+}
+#fe .mutechip i {
+  width: 26px;
+  height: 26px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230a0b0f' d='M2 9v6h4l6 5V4L6 9z'/%3E%3Cpath stroke='%23e3122d' stroke-width='3' d='M15 8.5l7 7m0-7l-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 
 /* ── shared pieces ───────────────────────────────── */
 
@@ -969,6 +996,82 @@
   grid-column: 1 / -1;
 }
 #fe .opts .binds .b.wait b {
+  color: var(--acc);
+}
+/* every pad's live inputs (src/ui/padLive.ts) */
+#fe .padlive {
+  margin-top: 14px;
+}
+#fe .padlive .ln {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  font: 700 13px "JetBrains Mono";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .padlive .none {
+  opacity: 0.6;
+}
+#fe .padlive .who {
+  width: 270px;
+  letter-spacing: 0;
+  overflow: hidden;
+}
+#fe .padlive .stk {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+}
+#fe .padlive .stk i {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+#fe .padlive .trg {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 124px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+}
+#fe .padlive .trg em {
+  font-style: normal;
+}
+#fe .padlive .trg i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(242, 239, 232, 0.25);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#fe .padlive .trg i.on {
+  background: var(--acc);
+}
+#fe .padlive .trg u {
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(242, 239, 232, 0.5);
+}
+#fe .padlive .trg u.on {
+  background: var(--paper);
+}
+#fe .padlive .down {
+  flex: 1;
+  overflow: hidden;
   color: var(--acc);
 }
 #fe .meter {
@@ -2897,4 +3000,93 @@
 }
 #fe.touch .setup.rules .field .words {
   visibility: hidden;
+}
+
+/* hold B to go back (src/ui/holdBack.ts): the label and the bar that fills behind it */
+#fe .holdback {
+  position: absolute;
+  isolation: isolate;
+  overflow: hidden;
+  height: 32px;
+  background: rgba(10, 11, 15, 0.85);
+  color: var(--paper);
+  font: 700 13px "JetBrains Mono";
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .holdback .fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sig);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#fe .holdback .tx {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px;
+}
+#fe .holdback .tx em {
+  font-style: normal;
+}
+#fe .holdback .pad {
+  height: 24px;
+}
+#fe .holdback.cback {
+  left: 72px;
+  top: 988px;
+  cursor: pointer;
+}
+#fe .holdback.chold {
+  display: none;
+  left: 18px;
+  right: 18px;
+  top: 138px;
+  height: 44px;
+  z-index: 6;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+#fe .holdback.chold.on {
+  display: block;
+}
+#fe .holdback.chold .tx {
+  justify-content: center;
+  font-size: 16px;
+}
+#fe .holdback.lback {
+  right: 72px;
+  top: 52px;
+}
+#fe .holdback.lback .fill {
+  background: rgba(242, 239, 232, 0.4);
+}
+#fe.touch:not(.phone)[data-screen="cars"] .tback b::after {
+  content: " · hold";
+  font-size: 0.6em;
+}
+#fe.touch .holdback.cback,
+#fe.touch .holdback.lback,
+#fe.phone .holdback.cback,
+#fe.phone .holdback.lback {
+  display: none;
+}
+#fe .tback {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#fe .tback::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  background: var(--sig);
+  transform: scaleX(var(--hold, 0));
+  transform-origin: left;
 }

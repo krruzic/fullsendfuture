@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { airFollows, DAY_GLSL, DAY_U, DAYLIGHT } from "../day/relight.ts";
 import { GLOW } from "../glow.ts";
 import { dressing, TEX } from "../assets.ts";
+import { sheet2d } from "../sheet2d.ts";
 import shopData from "../../../data/shops.json" with { type: "json" };
 import { SHOPS } from "../arenaTextures.ts";
 import { SURF_GLSL } from "./surfaces.ts";
@@ -1495,7 +1496,7 @@ export function labels(list: Label[], a: Air): THREE.Mesh {
   tex.anisotropy = 8;
   u.map.value = tex;
   const paint = () => {
-    const g2 = cv.getContext("2d")!;
+    const g2 = sheet2d(cv);
     g2.clearRect(0, 0, W, H);
     list.forEach((l, i) => {
       const c = cells[i];

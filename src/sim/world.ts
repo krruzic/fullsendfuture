@@ -502,6 +502,7 @@ export class World {
       car.body.impact = 0;
       car.body.roofHit = 0;
     }
+    this.mods.settled();
     const wasDown = this.cars.map((c) => wheelsDown(c.body));
     const wasWings = this.cars.map((c) => c.body.wingsOpen > 0.5);
     const wasBoost = this.cars.map((c) => c.body.boostT > 0);
@@ -1144,7 +1145,8 @@ export class World {
   }
 
   /** A blast: damage falling from dmg at the centre to edge at the radius, a shove and a tumble. `opts.as`: what
-   * the damage counts as (default the kind); `opts.shove`: share of the shove. */
+   * the damage counts as (default the kind); `opts.shove`: share of the shove; `opts.hit`: the direct car's damage
+   * when it isn't the blast's own. */
   explode(
     pos: V3,
     radius: number,
@@ -1153,7 +1155,7 @@ export class World {
     owner: number,
     kind: WeaponKind | "car",
     direct?: Car,
-    opts: { as?: DamageKind; shove?: number } = {},
+    opts: { as?: DamageKind; shove?: number; hit?: number } = {},
   ): void {
     const at = { ...pos };
     this.emit({ type: "explode", pos: at, radius, kind });
@@ -1164,7 +1166,7 @@ export class World {
       if (c !== direct && d > radius + 1) continue;
       // a direct hit takes the full blast (and its shove)
       const k = c === direct ? 0 : clamp((d - 1) / radius, 0, 1);
-      this.damage(c, lerp(dmg, edge, k), owner, as, at);
+      this.damage(c, c === direct && opts.hit !== undefined ? opts.hit : lerp(dmg, edge, k), owner, as, at);
       // a shove away from the blast, and a kick of spin from its off-centre push
       if (c.alive) {
         const B = this.T.blast;
@@ -1374,13 +1376,22 @@ export class World {
     return s.pos.y > this.T.sim.killY;
   }
 
+  /** What a one-shot round (a plasma bolt, a rocket's direct hit) does to a car: one hit, one kill (any hp / armour /
+   * frame); a shield or the respawn shield blocks it (damage() skips the spawn-protected and scales by the shield). */
+  private boltDamage(c: Car): number {
+    const P = this.T.weapons.plasma;
+    return P.kills && this.time >= c.shieldUntil ? c.hp + 1000 : P.damage;
+  }
+
   private shotHit(s: Shot, c: Car, pos: V3): void {
     const W = this.T.weapons;
     if (s.meteor) return this.meteorHit(s, pos, c);
     if (this.mods.explosive(s)) return this.burst(s, addScaled(c.body.pos, norm(s.vel), -1.2), c);
     switch (s.kind) {
       case "rocket":
-        this.explode(pos, W.rocket.radius, W.rocket.damage, W.rocket.edgeDamage, s.owner, "rocket", c);
+        this.explode(pos, W.rocket.radius, W.rocket.damage, W.rocket.edgeDamage, s.owner, "rocket", c, {
+          hit: this.boltDamage(c),
+        });
         break;
       case "missile":
         this.explode(pos, W.missile.radius, W.missile.damage, 0, s.owner, "missile", c, { shove: W.missile.shove });
@@ -1389,10 +1400,7 @@ export class World {
         this.explode(pos, W.grenade.radius, W.grenade.damage, W.grenade.edgeDamage, s.owner, "grenade", c);
         break;
       case "plasma":
-        // one bolt, one kill (any hp / armour / frame); a shield or the respawn shield blocks it (damage() skips
-        // the spawn-protected and scales by the shield)
-        if (W.plasma.kills && this.time >= c.shieldUntil) this.damage(c, c.hp + 1000, s.owner, "plasma", s.pos);
-        else this.damage(c, W.plasma.damage, s.owner, "plasma", s.pos);
+        this.damage(c, this.boltDamage(c), s.owner, "plasma", s.pos);
         if (c.alive) c.body.vel = addScaled(c.body.vel, norm(s.vel), W.plasma.knock * knockScale(this.T, c.T));
         break;
       default: {

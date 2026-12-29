@@ -15,6 +15,7 @@
 //   paint    parking bays in both lots and on the car park's decks, lane arrows at the ramps, the tunnel's centre
 //            line, hatching at the kicker, the helipad on the tower's roof; one canvas atlas, blended as
 //            dst x (1 + paint) so it sits in the baked light
+import { BAY, BAY_ROWS, PLAZA_TREES } from "../sim/arenas/plazaGreen.ts";
 import { LAMP } from "./edgeLamps.ts";
 import { glass, type Spot } from "./edgeMarks.ts";
 import { RAW } from "./caps.ts";
@@ -150,7 +151,24 @@ const BASE = 0.2;
 type Baked = { p: number[]; at?: number[]; color: string; power: number };
 const PLAN = (LIGHTS as unknown as { plaza: { lamps: Baked[]; spots: Baked[] } }).plaza;
 /** The deck's in-ground markers, drawn with the edges' (src/view/edgeMarks.ts). */
-export const plazaMarks = (): Spot[] =>
+/** And the uplights at the feet of the trees, two each. */
+const treeMarks = (): Spot[] =>
+  PLAZA_TREES.filter((t) => !t.pot).flatMap((t) =>
+    [-1, 1].map((s) => ({
+      kind: "stud" as const,
+      p: [t.x + s * 0.95, 0, t.z - Math.sign(t.z) * 0.5] as V3,
+      up: [0, 1, 0] as V3,
+      out: [0, 0, 1] as V3,
+      edge: 99,
+      drop: 0,
+      color: glass("#ffc27a"),
+      pulse: false,
+      size: 1,
+      pool: LAMP.stud.pool * 1.5,
+    })),
+  );
+export const plazaMarks = (): Spot[] => [...treeMarks(), ...deckMarks()];
+const deckMarks = (): Spot[] =>
   PLAN.lamps
     .filter((l) => l.p[1] === 3.2 || l.p[1] === 5.22)
     .map((l) => ({
@@ -247,7 +265,7 @@ export function makePlazaDress(
   th: Theme,
   fogDensity: number,
   /** The arena's pole lamps (ArenaDef.lights): a soft cone in the air under each. */
-  posts: { p: number[] }[] = [],
+  posts: { p: number[]; tag?: string }[] = [],
 ): { root: THREE.Group; update(t: number): void } {
   const root = new THREE.Group();
   const time = { value: 0 };
@@ -474,21 +492,20 @@ export function makePlazaDress(
       paint.add([x, y + 0.03, z], [(-cs * w) / 2, 0, (sn * w) / 2], [(sn * l) / 2, 0, (cs * l) / 2], glyph, c, K, rep);
     };
     // the two lots: bays 3 m wide either side of each row of cars, a line closing the row's head, aisle arrows
-    for (const [x0, x1, rows, heads] of [
-      [45.5, 93.5, [55, 81], [1, -1]],
-      [-99.5, -54.5, [-95, -69], [-1, 1]],
-    ] as [number, number, number[], number[]][]) {
-      rows.forEach((z, r) => {
-        for (let x = x0; x <= x1 + 0.01; x += 3) mark(x, 0, z, 0.15, 5.4, 0, "solid", white);
-        mark((x0 + x1) / 2, 0, z - heads[r] * 2.7, x1 - x0 + 0.12, 0.12, 0, "solid", white);
-      });
-      const za = (rows[0] + rows[1]) / 2;
+    // (a row's head is the kerb of its median, or of the verge. FULL: the stencil's bar is under half its cell)
+    const FULL = 512 / 248;
+    for (const { x0, x1, z } of BAY_ROWS)
+      for (let x = x0; x <= x1 + 0.01; x += BAY.w) mark(x, 0, z, 0.12 * FULL, 2 * BAY.half * FULL, 0, "solid", white);
+    for (const [x0, x1, za] of [
+      [45.5, 78.5, 68],
+      [-78.5, -54.5, -82],
+    ]) {
       for (const f of [0.2, 0.5, 0.8]) {
         const x = x0 + (x1 - x0) * f;
         mark(x, 0, za - 2.2, 1.3, 4.2, Math.PI / 2, "arrow", white);
         mark(x, 0, za + 2.2, 1.3, 4.2, -Math.PI / 2, "arrow", white);
       }
-      mark((x0 + x1) / 2, 0, za, x1 - x0, 0.12, 0, "dash", white, [12, 1]);
+      mark((x0 + x1) / 2, 0, za, x1 - x0, 0.12, 0, "dash", white, [Math.round((x1 - x0) / 4), 1]);
     }
     mark(40.5, 0, 68, 3.4, 3.4, Math.PI / 2, "P", white);
     mark(-49.5, 0, -82, 3.4, 3.4, -Math.PI / 2, "P", white);
@@ -608,6 +625,7 @@ export function makePlazaDress(
   // light in the air: a soft cone under each pole lamp, a wider one thrown in from each coping floodlight
   const shafts: Parameters<typeof cones>[0] = [];
   for (const l of posts) {
+    if (l.tag === "tree") continue;
     // (ground posts, the deck's warm ones, the car park roof's)
     const court = Math.abs(l.p[2] - 37.6) < 0.1;
     const ground = l.p[1] > 14 ? 10 : l.p[1] > 9 ? 5 : court ? 3 : 0;

@@ -296,7 +296,22 @@ function placeAll(def: ArenaDef, ribbon: Board[] | null, fit: Layout): Board[] {
           tag: "roof",
         });
       }
-    } else if (h > 12 && (name === "roadkill" || name === "plaza")) {
+    } else if (h > 12 && name === "plaza") {
+      // a framed light box standing off the curtain wall, clear of its pilasters, over the string course and the canopy.
+      // (a print 10 cm off the glass flickered with it: the curtain wall is drawn with a depth offset that grows with the
+      // slant it is seen at, and its lit windows came through)
+      out.push({
+        p: [x + Math.sin(a) * (half + 0.75), 11, z + Math.cos(a) * (half + 0.75)],
+        yaw,
+        w: 4,
+        h: 12,
+        kind: "tall",
+        lit: 0.5,
+        frame: 0.4,
+        blade: true,
+        tag: "roof",
+      });
+    } else if (h > 12 && name === "roadkill") {
       const hh = Math.min(h - 6, 12);
       out.push({
         p: [x + Math.sin(a) * (half + 0.08), y - h / 2 + 4, z + Math.cos(a) * (half + 0.08)],

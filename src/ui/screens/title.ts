@@ -162,7 +162,9 @@ export class MainScreen implements Screen {
     const fe = this.fe;
     drawSlots(this.slots, names(fe), fe.btn("ok"));
     joinHint(fe, this.joinK);
-    const hh = fe.touchLive ? "Tap to select" : `${fe.btn("ok")} select · ${fe.btn("back")} back`;
+    const hh = fe.touchLive
+      ? "Tap to select"
+      : `${fe.btn("ok")} select · ${fe.btn("back")} back${fe.pairable ? " · P pair a pad" : ""}`;
     if (this.hdHint.textContent !== hh) this.hdHint.textContent = hh;
     onScreen(fe, this.nowT, this.nowS);
     this.idleT += dt;

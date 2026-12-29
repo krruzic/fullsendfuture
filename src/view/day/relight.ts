@@ -71,6 +71,7 @@ export function daylight(on: boolean): void {
   fogs = [];
   densities = [];
   known.clear();
+  idle = [];
   // (what is shared with an arena that has none of it: as it is)
   DAY_U.dyKey.value.set(0, 0, 0, 1);
   DAY_U.dyLit.value.set(1, 1, 1);
@@ -89,6 +90,14 @@ const K: Record<Exclude<Follows, "none">, string> = {
   look: "dyKey.w",
   fade: "1.0",
 };
+
+/** Light in the air and glows of lamps that are out: drawn for nothing, at the full price of blending. They leave the
+ * scene while their share is nil. */
+let idle: { o: THREE.Object3D; f: Follows }[] = [];
+const shareOf = (f: Follows): number => (f === "lamp" ? DAY_U.dyLamp.value.x : DAY_U.dyKey.value.w);
+function rest(): void {
+  for (const { o, f } of idle) o.visible = shareOf(f) > 0;
+}
 
 function guess(m: THREE.Material): Follows {
   if (m.blending === THREE.AdditiveBlending) return "lamp";
@@ -109,7 +118,11 @@ export function relight(root: THREE.Object3D): void {
       seen.add(m);
       wrap(m, (o.userData.day as Follows) ?? (m.userData.day as Follows) ?? guess(m));
     }
+    // (nothing hangs under one of these, and nobody else hides them)
+    const f = !Array.isArray(mm) && mm?.userData.idle;
+    if (f && o.visible && !o.children.length) idle.push({ o, f });
   });
+  rest();
 }
 
 function wrap(m: THREE.Material, f: Follows): void {
@@ -119,20 +132,26 @@ function wrap(m: THREE.Material, f: Follows): void {
   if (m instanceof THREE.ShaderMaterial) {
     if (m.fragmentShader.includes("dySky")) return;
     m.userData.dayWrapped = true;
+    const glow = m.blending === THREE.AdditiveBlending && (f === "lamp" || f === "look");
     Object.assign(m.uniforms, DAY_U);
     // (under its fog where it has one: the fog has the hour's own colour)
     const src = m.fragmentShader,
       under = src.replace(/(mix|air)\((\w+), (fogCol, |length|d\)|vD\))/g, `$1($2 * ${K[f]}, $3`);
+    if (glow && under === src) m.userData.idle = f;
     m.fragmentShader =
       under !== src
         ? DAY_GLSL + under
         : src.replace(/void\s+main\s*\(\s*\)/, `${DAY_GLSL}\nvoid dayless()`) +
-          `\nvoid main() { dayless(); gl_FragColor.rgb *= ${K[f]}; }`;
+          // (additive light counts in the target's alpha, "not a car", src/view/carMask.ts: from nothing up with the light)
+          (glow
+            ? `\nvoid main() { dayless(); float k = ${K[f]}, a = clamp(k * 8.0, 1e-4, 1.0); gl_FragColor *= vec4(vec3(k / a), a); }`
+            : `\nvoid main() { dayless(); gl_FragColor.rgb *= ${K[f]}; }`);
     m.needsUpdate = true;
     return;
   }
   if (!(m instanceof THREE.MeshBasicMaterial)) return;
   m.userData.dayWrapped = true;
+  if (f === "fade" || (m.blending === THREE.AdditiveBlending && (f === "lamp" || f === "look"))) m.userData.idle = f;
   if (f === "fade") {
     m.transparent = true;
     m.depthWrite = false;
@@ -182,4 +201,5 @@ export function relit(S: DayState, at: number): void {
     (f.v as THREE.Vector3).fromArray([S.fog.r * j + f.was.x * k, S.fog.g * j + f.was.y * k, S.fog.b * j + f.was.z * k]);
   }
   for (const f of densities) f.u.value = f.was * d;
+  rest();
 }

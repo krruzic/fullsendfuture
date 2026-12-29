@@ -310,7 +310,7 @@ interface View {
   buf: THREE.InstancedInterleavedBuffer;
 }
 /** One shape's draw, with a buffer per view. */
-class Batch {
+export class Batch {
   readonly mesh: THREE.Mesh;
   private views: View[] = [];
   private v: View;
@@ -509,7 +509,10 @@ export class EdgeMarks {
     for (let k = 0; k < this.spots.length; k++) {
       const o = k * STRIDE;
       ball.center.set(D[o], D[o + 1], D[o + 2]);
-      const d = Math.hypot(D[o] - e[12], D[o + 1] - e[13], D[o + 2] - e[14]);
+      const x = D[o] - e[12],
+        y = D[o + 1] - e[13],
+        z = D[o + 2] - e[14],
+        d = Math.sqrt(x * x + y * y + z * z);
       ball.radius = 2;
       if (!frustum.intersectsSphere(ball)) continue;
       if (d < far) this.shapes[D[o + 20]][d < near ? 0 : 1].put(D, k);

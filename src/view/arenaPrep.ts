@@ -153,6 +153,7 @@ export function arenaGeometry(geo: ArenaGeo): THREE.BufferGeometry {
   const [x0, y0, z0, x1, y1, z1] = geo.box;
   g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
   g.userData.cached = true;
+  g.userData.spots = geo.spots;
   onGpu = { geo, buffers: g };
   return g;
 }

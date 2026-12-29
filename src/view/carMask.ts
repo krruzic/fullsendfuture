@@ -1,4 +1,4 @@
-// The game's scene target keeps "this pixel is a car" in its alpha: 0 on a car's own parts, 1 (or more, under additive
+// The game's scene keeps "this pixel is a car" as its alpha (packed colours have none: src/view/packed.ts): 0 on a car's own parts, 1 (or more, under additive
 // light) everywhere else. The grade (src/view/post.ts) keeps paint and player colours true there and distant cars clear
 // of the haze. Only for the battle's renderer: the menus' stages use the same materials on a see-through canvas.
 import type { WebGLProgramParametersWithUniforms, WebGLRenderer } from "three";

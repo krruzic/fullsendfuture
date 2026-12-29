@@ -11,13 +11,15 @@ import { GAME_LOOK, setGameLook } from "./carPaint.ts";
 import { ProbeCam, type ProbeSet } from "./probes.ts";
 import type { Day } from "./day/index.ts";
 import { prof } from "./prof.ts";
+import { Flat } from "./flat.ts";
 import { syncMatrices, UniformsOnce } from "./submit.ts";
 import { Culler } from "./cull.ts";
 import { Post, type AA } from "./post.ts";
 import { carMaskOn } from "./carMask.ts";
+import { Packed } from "./packed.ts";
 import { SceneGfx } from "./gfx/index.ts";
 import { GhostPass, type Ghost } from "./ghost.ts";
-import { capsOf, STORE, storeShare, videoSafe, watchShaders, type Caps } from "./caps.ts";
+import { capsOf, storeShare, videoSafe, watchShaders, type Caps } from "./caps.ts";
 
 export type RenderCfg = typeof cfg;
 export const RENDER = cfg;
@@ -53,11 +55,13 @@ export class Renderer {
   /** What each view can see of the static scene (Game.newMatch fills it). */
   readonly cull: Culler;
   readonly scene = new THREE.Scene();
+  private flat = new Flat(this.scene, () => this.sky);
   /** Live shadows, occlusion, reflections: the passes before the picture's own (src/view/gfx). */
   readonly gfx: SceneGfx;
   readonly sun: THREE.DirectionalLight;
   private target: THREE.WebGLRenderTarget;
   private mend: () => void;
+  private packed: Packed | null = null;
   /** What this machine can do (src/view/caps.ts). */
   readonly caps: Caps;
   /** The menus may play video beside it (videoSafe). */
@@ -89,10 +93,20 @@ export class Renderer {
   /** The scene is never larger than this (million pixels), whatever the screen. */
   private cap = Infinity;
   private viewsNow = 1;
-  private pacer = { t: 0, n: 0, slow: 0, idle: 0, hold: 0 };
+  /** `found`: the size it settles at has been found once (since the settings changed). */
+  private pacer = { t: 0, n: 0, slow: 0, idle: 0, hold: 0, found: false, looks: 0 };
 
   constructor(parent: HTMLElement) {
-    this.gl = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false });
+    // (nothing behind it shows and it gets finished pictures only: the browser need not blend it, nor keep a depth for
+    // it. three.js always asks for an alpha; without a context of ours it makes its own, and says what is wrong)
+    const canvas = document.createElement("canvas");
+    const like = { alpha: false, depth: false, stencil: false, antialias: false, powerPreference: "high-performance" };
+    const context = canvas.getContext("webgl2", like) as WebGL2RenderingContext | null;
+    this.gl = new THREE.WebGLRenderer({
+      canvas,
+      ...(context ? { context } : {}),
+      ...like,
+    } as THREE.WebGLRendererParameters);
     const ctx = this.gl.getContext() as WebGL2RenderingContext;
     this.caps = capsOf(ctx);
     this.videos = videoSafe(ctx);
@@ -100,11 +114,17 @@ export class Renderer {
     if (!this.caps.float) storeShare(ctx);
     this.mend = watchShaders(this.gl, this.scene);
     carMaskOn(this.gl);
+    if (this.caps.packed)
+      this.packed = new Packed(this.gl, () => {
+        const to = this.gl.getRenderTarget();
+        // (or a probe's cube: src/view/probes.ts)
+        return to === this.target || to instanceof THREE.WebGLCubeRenderTarget;
+      });
     this.cull = new Culler(this.gl);
     this.gfx = new SceneGfx(this.gl);
     this.gl.setPixelRatio(1);
     this.gl.autoClear = false;
-    this.once = new UniformsOnce(this.gl);
+    this.once = new UniformsOnce(this.gl, this.scene);
     // (render() brings the world matrices up to date once a frame: src/view/submit.ts)
     this.scene.matrixWorldAutoUpdate = false;
     // batches fill their instances for each view (a match object's `userData.beforeView`), its camera up to date
@@ -118,8 +138,16 @@ export class Renderer {
       ...(this.caps.float ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }),
       depthBuffer: true,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
+      count: this.caps.packed ? 2 : 1,
     });
-    this.post = new Post(this.gl, cfg, this.caps.float);
+    if (this.caps.packed) {
+      const [colour, mask] = this.target.textures;
+      colour.format = THREE.RGBFormat;
+      colour.type = THREE.UnsignedInt101111Type;
+      mask.format = THREE.RedFormat;
+      mask.type = THREE.UnsignedByteType;
+    }
+    this.post = new Post(this.gl, cfg, this.caps.float, this.caps.packed);
     this.scene.fog = new THREE.Fog(cfg.fogColor, 8, 500);
     this.sky = makeSky(this.theme);
     this.scene.add(this.sky, this.ghost.quad);
@@ -143,7 +171,6 @@ export class Renderer {
     this.probeCam?.set.dispose();
     this.probeCam = null;
     this.theme = { ...th };
-    this.fogNow.set(th.fog).multiplyScalar(this.caps.float ? 1 : STORE);
     this.scene.remove(this.sky);
     this.sky = day ? day.sky.mesh : makeSky(th);
     this.scene.add(this.sky);
@@ -175,7 +202,6 @@ export class Renderer {
     // (the arena's fog is held in a deeper scale than this one: brought back by the root it was taken from)
     fog.color.set(th.fog).lerp(S.fog, 1 - S.sig);
     fog.far = 8 + 1.6 / S.fogDensity;
-    this.fogNow.copy(fog.color).multiplyScalar(this.caps.float ? 1 : STORE);
     const lit = 0.3 * S.lit.r + 0.5 * S.lit.g + 0.2 * S.lit.b,
       k = 1 - S.sig;
     // (the picture's level is in the light by day, in the exposure by night: these two are only fills)
@@ -218,11 +244,66 @@ export class Renderer {
   /** Compiles the scene's shaders as render() will use them; resolves when the driver has them. */
   async compile(): Promise<void> {
     const cam = new THREE.PerspectiveCamera();
+    this.packed?.ready(this.scene);
     this.gl.setRenderTarget(this.target);
-    const done = this.gl.compileAsync(this.scene, cam);
+    const done = [this.gl.compileAsync(this.scene, cam)];
+    // (what goes into the passes is numbers: made for a target that is not the scene's, src/view/packed.ts)
+    const aside = new THREE.WebGLRenderTarget(4, 4);
+    const { all, last } = this.post.samples();
+    const passes = this.gfx.samples();
+    passes.add(this.ghost.copy);
+    for (const s of [passes, all, last]) this.packed?.ready(s);
+    this.gl.setRenderTarget(aside);
+    done.push(this.gl.compileAsync(passes, cam), this.gl.compileAsync(all, cam));
+    // (the canvas has a colour space of its own, which a shader is made for)
     this.gl.setRenderTarget(null);
-    await done;
+    done.push(this.gl.compileAsync(last, cam));
+    await Promise.all(done);
+    aside.dispose();
   }
+
+  /**
+   * Everything that moves drawn once, unseen, before a match shows: what is hidden, too, and each car as its driver's
+   * ghost (a lamp of the scenery's is not in that drawing, so its shaders are others). Vertex buffers, vertex arrays and
+   * whatever shader the scene alone does not tell of are there then, not made at their first use in the battle.
+   */
+  rehearse(cars: { root: THREE.Object3D; views: { root: THREE.Object3D }[] }, roots: THREE.Object3D[]): void {
+    const back: (() => void)[] = [];
+    for (const r of roots)
+      r.traverse((o) => {
+        const { visible, frustumCulled } = o,
+          m = o as THREE.InstancedMesh,
+          g = m.geometry as THREE.InstancedBufferGeometry | undefined;
+        back.push(() => ((o.visible = visible), (o.frustumCulled = frustumCulled)));
+        o.visible = true;
+        o.frustumCulled = false;
+        // (one of none: all its numbers are zero, and it covers nothing)
+        if (m.isInstancedMesh && !m.count) ((m.count = 1), back.push(() => (m.count = 0)));
+        else if (g?.isInstancedBufferGeometry && !g.instanceCount) {
+          g.instanceCount = 1;
+          back.push(() => (g.instanceCount = 0));
+        }
+      });
+    const on = this.cull.on;
+    this.cull.on = false;
+    this.rehearsing = true;
+    const cam = new THREE.PerspectiveCamera(60, 1, 0.3, 2000);
+    try {
+      const views = splitRects(4, this.width, this.height).map((rect) => ({ cam, rect, flash: 0 }));
+      this.render(views, (i) => {
+        const car = cars.views[i % cars.views.length].root;
+        cam.position.setFromMatrixPosition(car.matrixWorld).add(this.tmpV.set(0, 4, 8));
+        cam.lookAt(this.tmpV.setFromMatrixPosition(car.matrixWorld));
+        cam.updateMatrixWorld();
+        return { cars: cars.root, car, k: 1 };
+      });
+    } finally {
+      this.rehearsing = false;
+      this.cull.on = on;
+      for (const f of back) f();
+    }
+  }
+  private rehearsing = false;
 
   /** A quality preset's part of the picture (src/ui/setup.ts QUALITY). */
   setPicture(o: { aa: AA; over?: readonly [number, number]; least?: number; cap?: number }): void {
@@ -232,7 +313,7 @@ export class Renderer {
     this.cap = (o.cap ?? Infinity) * 1e6;
     // (from the top: the first seconds bring it down where the card is slower)
     this.over = 9;
-    this.pacer.slow = this.pacer.idle = this.pacer.hold = 0;
+    Object.assign(this.pacer, { t: 0, n: 0, slow: 0, idle: 0, hold: 0, found: false, looks: 0 });
   }
 
   /** Canvas and target follow the window (checked every frame, before the views' rects are made from them). */
@@ -262,8 +343,6 @@ export class Renderer {
     this.height = h;
   }
   private samples = 0;
-  /** The fog's colour as the scene's target holds it. */
-  private fogNow = new THREE.Color();
 
   /**
    * Holds the frame rate by the resolution (every played frame, `dt` s): less when the graphics card needs most of the
@@ -277,6 +356,7 @@ export class Renderer {
     const p = this.pacer;
     p.t += dt;
     p.n++;
+    if (!p.found && this.seek()) return;
     if (p.t < 0.75) return;
     const frame = (p.t / p.n) * 1000,
       gpu = prof.takeGpu();
@@ -302,6 +382,52 @@ export class Renderer {
     }
   }
 
+  /** Clears the bound scene target (or its scissored part) to a colour, no car on it. */
+  private wipe(c: THREE.Color): void {
+    const gl = this.gl;
+    if (!this.packed) {
+      gl.setClearColor(c, 1);
+      gl.clear(true, true, false);
+      return;
+    }
+    const ctx = gl.getContext() as WebGL2RenderingContext;
+    gl.state.buffers.color.setMask(true);
+    gl.state.buffers.depth.setMask(true);
+    this.packed.open();
+    ctx.clearBufferfv(ctx.COLOR, 0, [c.r, c.g, c.b, 1]);
+    ctx.clearBufferfv(ctx.COLOR, 1, ONES);
+    ctx.clearBufferfv(ctx.DEPTH, 0, ONES);
+  }
+
+  /** The mask's plain texture as a target of its own, made again with it. */
+  private flatMask: { of: WebGLFramebuffer; fb: WebGLFramebuffer } | null = null;
+
+  /**
+   * The first moments of the first battle: from the top down to where a slower card holds the frame rate in a few looks,
+   * not a step every second and a half (14 s of a stuttering battle on integrated graphics). The time does not fall as fast
+   * as the pixels do, so a look never goes further than the steps would. True: nothing more to decide this frame.
+   */
+  private seek(): boolean {
+    const p = this.pacer;
+    if (p.t < 0.25) return true;
+    const frame = (p.t / p.n) * 1000,
+      gpu = prof.takeGpu();
+    // (no answer yet, or no timer here: the steady way)
+    if (gpu < 0) return (p.found = p.t >= 0.75) === false;
+    p.t = p.n = 0;
+    // (the very first holds what a battle uploads once)
+    if (p.looks++ === 0) return true;
+    const budget = Math.max(7, Math.min(13, frame * 0.8));
+    if (gpu <= budget || this.over <= this.least || p.looks > 8) {
+      p.found = true;
+      return true;
+    }
+    const to = Math.ceil((this.over * Math.sqrt(budget / gpu)) / 0.125) * 0.125;
+    this.over = Math.max(this.least, Math.min(this.over - 0.125, to));
+    p.hold = 12;
+    return true;
+  }
+
   /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost. */
   private resolve(part?: { x: number; y: number; w: number; h: number }): void {
     const t = this.target;
@@ -310,21 +436,40 @@ export class Renderer {
       __webglFramebuffer?: WebGLFramebuffer;
       __webglMultisampledFramebuffer?: WebGLFramebuffer;
     };
-    if (!this.samples || !at.__webglMultisampledFramebuffer || !at.__webglFramebuffer) return;
+    const flat = at.__webglFramebuffer;
+    if (!this.samples || !at.__webglMultisampledFramebuffer || !flat) return;
     const gl = this.gl.getContext() as WebGL2RenderingContext;
     const S = this.gl.state;
     S.bindFramebuffer(gl.READ_FRAMEBUFFER, at.__webglMultisampledFramebuffer);
-    S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, at.__webglFramebuffer);
+    S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
     const { x, y, w, h } = part ?? { x: 0, y: 0, w: t.width, h: t.height };
     gl.blitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    if (!part) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    if (!part && this.caps.packed) {
+      if (this.flatMask?.of !== flat) {
+        if (this.flatMask) gl.deleteFramebuffer(this.flatMask.fb);
+        const tex = (this.gl.properties.get(t.textures[1]) as { __webglTexture: WebGLTexture }).__webglTexture;
+        this.flatMask = { of: flat, fb: gl.createFramebuffer()! };
+        S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.flatMask.fb);
+        gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.flatMask.fb);
+      gl.readBuffer(gl.COLOR_ATTACHMENT1);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    }
+    if (!part)
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [
+        gl.COLOR_ATTACHMENT0,
+        ...(this.caps.packed ? [gl.COLOR_ATTACHMENT1] : []),
+        gl.DEPTH_ATTACHMENT,
+      ]);
     S.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
   /**
-   * Draws each camera into its rect (device px, top-left origin) and grades. `before(i)` runs before view i
-   * (per-view visibility, the view's own HUD-only markers) and returns the view's own car when it is invisible, to be
+   * Draws each camera into its rect (device px, top-left origin) and grades. `before(i, picture)` runs before view i
+   * (per-view visibility, the view's own HUD-only markers), first for its passes and then for its picture, and returns the view's own car when it is invisible, to be
    * drawn see-through (src/view/ghost.ts). `level`: the baked light where the
    * view's car is; the exposure follows it a little, as an eye does (Theme.adapt).
    */
@@ -336,61 +481,71 @@ export class Renderer {
       level?: number;
       edge?: THREE.Vector4 | null;
     }[],
-    before?: (i: number) => Ghost | null | void,
+    before?: (i: number, picture: boolean) => Ghost | null | void,
   ): void {
     this.fit(views.length);
     const gl = this.gl;
     prof.gpuBegin(gl.getContext() as WebGL2RenderingContext);
     this.mend();
-    syncMatrices(this.scene);
+    this.flat.sync();
     // (the target still has the last frame: what the reflections are coloured from)
     this.gfx.begin(this.target.texture, this.width, this.height, this.over);
     this.reflect();
     this.once.begin();
     prof.mark("shadows");
+    // The views' own passes, all before the first is drawn: the scene's target is then drawn into in one go, and not put
+    // aside and taken up again (written out and read back) for each of them.
+    const passes = this.gfx.screen.on;
+    views.forEach((v, i) => {
+      const r = v.rect;
+      v.cam.aspect = r.w / r.h;
+      v.cam.updateProjectionMatrix();
+      v.cam.updateMatrixWorld();
+      if (!passes) return;
+      before?.(i, false);
+      this.view = i;
+      this.cull.view(i, v.cam);
+      prof.mark("cull");
+      this.gfx.view(i, { cam: v.cam, x: r.x, y: this.height - r.y - r.h, w: r.w, h: r.h }, this.width, this.height);
+      this.cull.end();
+      prof.mark("screen");
+    });
     gl.setRenderTarget(this.target);
     // (three.js would resolve all of a multisampled target after every view: resolve() does it once, after the last)
     this.target.samples = 0;
     const U = this.post.u;
-    if (views.length === 3) {
-      // (the empty quarter)
-      gl.setScissorTest(false);
-      gl.setClearColor(0, 1);
-      gl.clear(true, true, false);
-    }
+    // (its level stays what it was until it has moved: the rehearsal is not to be where it starts from)
+    if (!this.rehearsing) this.packed?.begin(0.18 * this.unit);
+    // (all of it in one go, which a graphics card does without touching the pixels; to black, which it need not even
+    // write out later: no pixel stays that way, the sky is a whole sphere)
+    gl.setScissorTest(false);
+    this.wipe(BLACK);
     gl.setScissorTest(true);
     views.forEach((v, i) => {
       const r = v.rect;
       const y = this.height - r.y - r.h;
-      v.cam.aspect = r.w / r.h;
-      v.cam.updateProjectionMatrix();
       this.sky.position.copy(v.cam.position);
       syncMatrices(this.sky);
-      const ghost = before?.(i);
+      const ghost = before?.(i, true);
       this.view = i;
-      v.cam.updateMatrixWorld();
-      this.cull.view(i, v.cam);
+      if (passes) this.cull.again(i);
+      else this.cull.view(i, v.cam);
       prof.mark("cull");
-      // (its passes bind targets of their own and this one again: which three.js does by its sample count)
-      this.target.samples = this.samples;
-      this.gfx.view(i, { cam: v.cam, x: r.x, y, w: r.w, h: r.h }, this.width, this.height);
-      this.target.samples = 0;
-      prof.mark("screen");
-      // (binding the target again put its own viewport and scissor back)
       const G = this.ghost;
       const at = { x: r.x, y, w: r.w, h: r.h };
-      const start = (clear: THREE.ColorRepresentation) => {
+      const start = (clear?: THREE.Color) => {
         gl.setScissorTest(true);
         gl.setViewport(r.x, y, r.w, r.h);
         gl.setScissor(r.x, y, r.w, r.h);
-        gl.setClearColor(clear, 1);
-        gl.clear(true, true, false);
+        if (clear) this.wipe(clear);
       };
+      let used = false;
       G.quad.visible = false;
       // (the ghost's picture holds distances, which only half floats can: its driver sees the car solid without them)
       if (ghost && !this.caps.float) ghost.car.visible = true;
       else if (ghost && G.frame(ghost, v.cam, at)) {
-        start(0);
+        start(BLACK);
+        used = true;
         G.only(this.scene, ghost);
         // (the wheels' buffers are per view: this drawing has its own)
         this.view = i + 4;
@@ -403,7 +558,7 @@ export class Renderer {
         this.target.samples = 0;
         G.quad.visible = true;
       }
-      start(this.fogNow);
+      start(used ? BLACK : undefined);
       gl.render(this.scene, v.cam);
       G.quad.visible = false;
       this.cull.end();
@@ -428,7 +583,7 @@ export class Renderer {
     U.nViews.value = views.length;
     gl.setScissorTest(false);
     this.resolve();
-    this.post.run(this.target);
+    if (!this.rehearsing) this.post.run(this.target);
     prof.gpuEnd();
     prof.mark("post");
   }
@@ -442,11 +597,11 @@ export class Renderer {
     this.probeCam?.set.dispose();
     const h = size / 2;
     const list = this.theme.probes ?? [{ p: [0, 6, 0], box: [-h, -1, -h, h, 45, h] }];
-    syncMatrices(this.scene, true);
+    this.flat.sync();
     this.once.begin();
     // (not the last battle's last view: this match may have fewer)
     this.view = 0;
-    const cam = (this.probeCam = new ProbeCam(this.gl, this.scene, this.sky, list, hide));
+    const cam = (this.probeCam = new ProbeCam(this.gl, this.scene, this.sky, list, hide, this.day ? this.cull : null));
     cam.all();
     if (!this.day) cam.done();
     return cam.set;
@@ -456,7 +611,9 @@ export class Renderer {
   private reflect(): void {
     const every = this.day?.cost.probes ?? 0;
     if (!every || !this.probeCam) return;
-    const take = ++this.turn % every === 0;
+    this.probeCam.poll();
+    // (its small pieces follow each other closely)
+    const take = ++this.turn % (this.probeCam.light ? Math.ceil(every / 5) : every) === 0;
     if (!take && !this.probeCam.fading) return;
     // (no view of its own: nothing of the screen's in it, and the shaders' numbers sent again after it)
     this.gfx.screen.without(() => {
@@ -468,4 +625,6 @@ export class Renderer {
   }
 }
 
+const BLACK = new THREE.Color(0, 0, 0);
+const ONES = [1, 1, 1, 1];
 const VIEW_MARK = ["view0", "view1", "view2", "view3"];

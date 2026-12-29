@@ -6,9 +6,10 @@
 // field with its huge number, name, line and facts; A confirms the stage, B goes back to the rundown. STEP 2, set the
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
 // WHEEL LOSS, WEAPONS and RULEBOOK (both open the rulebook: every rule and mutator with presets,
-// src/ui/screens/rulebook.ts), CPU CARS and their skill, then PICK CARS. The card's rule rows are the rulebook's own
+// src/ui/screens/rulebook.ts), CPU CARS and their skill, WATCH 4 CPU CARS (straight to a battle the CPU
+// drives in all four views), then PICK CARS. The card's rule rows are the rulebook's own
 // entries. Left / right (or A) change a row, A opens WEAPONS and RULEBOOK; the PICK CARS row, or Start / Enter from any
-// row, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
+// row but WATCH, goes on to the car select unless the rules clash; B goes back to the stage. The hint bar under the card follows
 // the row. An online guest only watches the host's setup: its prompts say so and nothing but leaving works.
 import type { FrontEnd } from "../frontend.ts";
 import { PICKUP_WEAPONS } from "../../sim/tuning.ts";
@@ -116,6 +117,13 @@ export class SetupScreen implements Screen {
       ...rule("bots", "CPU cars"),
       ...rule("botSkill", "CPU skill").map((it) => ({ ...it, hidden: () => !R().bots })),
       {
+        label: "Watch 4 CPU cars",
+        value: () => "4 VIEWS",
+        activate: () => this.watch(),
+        hidden: () => !!fe.online?.active,
+        cls: "watch",
+      },
+      {
         label: () => (fe.online?.isGuest ? "The host sets the rules" : "Pick cars"),
         activate: () => this.forward(),
         cls: "go",
@@ -124,6 +132,7 @@ export class SetupScreen implements Screen {
     this.rowHints = items.map((it) => () => {
       if (it.toggle) return [[["x", "open"], it.toggle() ? "off" : "on"]];
       if (it.change) return [[["x", "open"], "change"]];
+      if (it.cls === "watch") return [["open", "start watching"]];
       return [["open", it.cls === "go" ? "pick cars" : it.cls === "muts" ? "open rulebook" : "choose weapons"]];
     });
     this.menu = new ListMenu(items, "card");
@@ -224,6 +233,19 @@ export class SetupScreen implements Screen {
       uiSound("error");
       this.fe.toast(pr[0].why.toUpperCase());
     } else this.fe.go("cars");
+  }
+
+  /** Four CPU cars in four views, here and on these rules: no cars to pick. */
+  private watch(): void {
+    const pr = this.book.problems();
+    if (pr.length) {
+      uiSound("error");
+      return this.fe.toast(pr[0].why.toUpperCase());
+    }
+    uiSound("go");
+    this.fe.watching = true;
+    this.fe.watchUrl = null;
+    this.fe.go("loading");
   }
 
   private toStage(): void {
@@ -368,12 +390,13 @@ export class SetupScreen implements Screen {
       b = fe.glyph("back");
     const s = fe.startGlyph();
     const guest = fe.online.isGuest;
-    const onGo = this.menu.cur.item.cls === "go";
+    const onGo = this.menu.cur.item.cls === "go",
+      onWatch = this.menu.cur.item.cls === "watch";
     const leave = guest ? "Leave the room" : fe.online.active ? "Close the room" : "Back";
-    const gk = `${this.flow.step}|${g?.label}${g?.color}|${b?.label}${b?.color}|${s?.label}|${onGo}|${leave}`;
+    const gk = `${this.flow.step}|${g?.label}${g?.color}|${b?.label}${b?.color}|${s?.label}|${onGo}|${onWatch}|${leave}`;
     if (gk !== this.goKey) {
       this.goKey = gk;
-      this.goPad.replaceChildren(guest ? "" : glyphEl(onGo ? g : s, "START"));
+      this.goPad.replaceChildren(guest || onWatch ? "" : glyphEl(onGo ? g : s, "START"));
       this.step1.replaceChildren(
         ...(guest
           ? [h("span", "a", h("b", "", "The host picks the arena"))]
@@ -396,7 +419,11 @@ export class SetupScreen implements Screen {
       fe,
       guest
         ? [["back", "leave the room"]]
-        : [...this.rowHints[this.menu.index](), ...(onGo ? [] : [["start", "pick cars"] as Hint]), ["back", "arenas"]],
+        : [
+            ...this.rowHints[this.menu.index](),
+            ...(onGo || onWatch ? [] : [["start", "pick cars"] as Hint]),
+            ["back", "arenas"],
+          ],
     );
     // (touch: the card is drawn larger, as an overlay over the venue's field)
     const big = fe.touchLive && this.flow.step === "rules";
@@ -415,7 +442,7 @@ export class SetupScreen implements Screen {
       if (n.confirm) this.forward();
       return;
     }
-    if (n.start) return this.forward();
+    if (n.start) return onWatch ? this.watch() : this.forward();
     this.menu.input(n);
   }
 }

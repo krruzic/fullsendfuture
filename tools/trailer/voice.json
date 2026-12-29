@@ -1,0 +1,332 @@
+[
+ {
+  "out": "runs/gen/trailer2/t06.before.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] Good clean racing, this.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.before take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t06.before.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Good, clean racing, this.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.before take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t06.before.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Good clean racing this.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.4,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.before take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t06.after.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[shocked, startled yelp, voice jumping up, full voice] MOSTLY!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.after take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t06.after.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[shocked, startled yelp, voice jumping up, full voice] Mostly?! MOSTLY!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.after take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t06.after.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[startled, shouting in surprise, high pitched] MOSTLY!!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t06.after take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.before.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] That's not enough speed.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.before take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.before.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] That's not enough speed.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.before take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.before.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] No, that's not enough speed.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.4,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.before take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.after.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[ecstatic, shouting at full voice, live sports commentary, fast] THAT'S ENOUGH SPEED!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.after take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.after.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[ecstatic, shouting at full voice, live sports commentary, fast] That's ENOUGH SPEED!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.after take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t03.after.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[overjoyed, roaring live sports commentary, astonished] THAT'S ENOUGH SPEED!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t03.after take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t04.before.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] Loads of time. Loads of time.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t04.before take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t04.before.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Loads of time. Loads of time.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t04.before take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t04.before.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Loads of time... loads of time.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.4,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t04.before take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.before.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[alarmed live commentator, shouting a warning at full voice, very fast] WATCH OUT FOR",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.before take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.before.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[alarmed live commentator, shouting a warning at full voice, very fast] WATCH OUT FOR THE",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.before take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.before.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[ecstatic, shouting at full voice, live sports commentary, fast] WATCH OUT FOR!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.before take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.after.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] Mines.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.after take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.after.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Mines.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.after take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t05.after.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[flat, level, resigned commentator at normal speaking volume] Mines.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t05.after take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.before.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] This is for the title.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.before take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.before.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] This, for the title.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.before take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.before.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] This is for the title.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.4,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.before take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.after.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[overjoyed, roaring over a stadium crowd, top of his voice] THAT'S THE TITLE!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.after take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.after.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[ecstatic, shouting at full voice, live sports commentary, fast] THAT'S THE TITLE!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.after take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t08.after.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[overjoyed, emotional, voice cracking, shouting] THAT'S the TITLE!",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.3,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t08.after take 3"
+ },
+ {
+  "out": "runs/gen/trailer2/t07.1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, assured broadcaster signing off, warm, unhurried, clear full voice] Full Send Future. Same again Saturday.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t07 take 1"
+ },
+ {
+  "out": "runs/gen/trailer2/t07.2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[level, relaxed, unhurried live sports commentator at normal speaking volume, matter of fact] Full Send Future. Same again Saturday.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.5,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t07 take 2"
+ },
+ {
+  "out": "runs/gen/trailer2/t07.3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm, warm, experienced commentator, settled, clear full voice, easy pace] Full Send Future. Same again, Saturday.",
+   "voice": "9rR45HW0vcBmpCbkc4m9",
+   "stability": 0.4,
+   "language_code": "en"
+  },
+  "purpose": "trailer: voice t07 take 3"
+ }
+]

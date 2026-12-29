@@ -1,0 +1,218 @@
+[
+  {
+    "out": "runs/gen/announcer/el-baxter.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, warm, amused] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[deadpan] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[leaning in, voice rising] Blue's off the ramp... wings out... oh, that's lined up. [excited, delighted, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [quiet chuckle] Oh, that's lovely.\n\n[confident, dry] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "jSuBIjxMKhqIfb0wCK1F",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition baxter (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/el-wyatt.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[relaxed, warm, amused] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[deadpan] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[leaning in, voice rising] Blue's off the ramp... wings out... oh, that's lined up. [excited, delighted, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [quiet chuckle] Oh, that's lovely.\n\n[confident, dry] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "FrS6cKLB1wg4WYgPa9GW",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition wyatt (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/el-callum.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[bright, warm, quick] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[dry, amused] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[fast, building] Blue's off the ramp... wings out... oh, that's lined up. [thrilled, voice lifting, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [laughing] Oh, that's lovely.\n\n[grinning, punchy] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "fs2OqxduwXgp9foh2xjK",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition callum (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/el-warren.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[bright, warm, quick] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[dry, amused] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[fast, building] Blue's off the ramp... wings out... oh, that's lined up. [thrilled, voice lifting, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [laughing] Oh, that's lovely.\n\n[grinning, punchy] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "7QN34D2r3hCNwbOYIeK0",
+      "stability": 0.35,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition warren (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/el-eldrin.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[smooth, low, unhurried] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[velvety, deadpan] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[hushed, building] Blue's off the ramp... wings out... oh, that's lined up. [swept up, excited, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [satisfied sigh] Oh, that's lovely.\n\n[smooth, playful] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "6WwXjDDEMyNmFG95zycZ",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition eldrin (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/el-sawyer.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[smooth, low, unhurried] Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\n[velvety, deadpan] Red has gone down the reactor. There's a red line round it. The line lights up.\n\n[hushed, building] Blue's off the ramp... wings out... oh, that's lined up. [swept up, excited, not shouting] That is LINED UP! Through the hoop! Straight through the HOOP! [satisfied sigh] Oh, that's lovely.\n\n[smooth, playful] Full Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "8dEUmyPMdDdK91vboYih",
+      "stability": 0.4,
+      "language_code": "en"
+    },
+    "purpose": "announcer: audition sawyer (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/qw-vet.mp3",
+    "model": "fal-ai/qwen-3-tts/voice-design/1.7b",
+    "input": {
+      "text": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "language": "English",
+      "max_new_tokens": 2048,
+      "prompt": "Male, mid fifties, Northern English. A retired racing driver turned live motorsport commentator. Warm, slightly gravelly baritone, close to the microphone, amused by everything. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition designed veteran (Qwen3)"
+  },
+  {
+    "out": "runs/gen/announcer/qw-fast.mp3",
+    "model": "fal-ai/qwen-3-tts/voice-design/1.7b",
+    "input": {
+      "text": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "language": "English",
+      "max_new_tokens": 2048,
+      "prompt": "Male, early thirties, light Irish accent. A quick-witted, charming live sports play-by-play commentator. Bright, agile tenor-baritone, fast but crystal clear, audibly grinning. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition designed play-by-play (Qwen3)"
+  },
+  {
+    "out": "runs/gen/announcer/qw-night.mp3",
+    "model": "fal-ai/qwen-3-tts/voice-design/1.7b",
+    "input": {
+      "text": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "language": "English",
+      "max_new_tokens": 2048,
+      "prompt": "Male, forties, American. A smooth late-night radio and television host commentating a live motorsport show. Rich low velvet voice, unhurried, playful, elegant phrasing. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition designed late-night (Qwen3)"
+  },
+  {
+    "out": "runs/gen/announcer/gm-puck.mp3",
+    "model": "google/gemini-3.8-flash-tts",
+    "input": {
+      "prompt": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "Puck",
+      "style_instructions": "A quick, charming live motorsport play-by-play commentator, British, grinning. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition puck (Gemini 3.8 Flash TTS)"
+  },
+  {
+    "out": "runs/gen/announcer/gm-algieba.mp3",
+    "model": "google/gemini-3.8-flash-tts",
+    "input": {
+      "prompt": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "Algieba",
+      "style_instructions": "A smooth late-night host commentating live motorsport, low and playful. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition algieba (Gemini 3.8 Flash TTS)"
+  },
+  {
+    "out": "runs/gen/announcer/gm-charon.mp3",
+    "model": "google/gemini-3.8-flash-tts",
+    "input": {
+      "prompt": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "Charon",
+      "style_instructions": "A dry, amused veteran motorsport commentator, an ex-driver, warm and wry. Starts relaxed, gets dry and deadpan on the second line, builds to real, natural excitement on the big call without ever shouting, then finishes confident with a smile."
+    },
+    "purpose": "announcer: audition charon (Gemini 3.8 Flash TTS)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-warren-1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[calm, warm, quietly impressed] Blue's off the ramp... wings out... oh, that's lined up. That is lined up. Through the hoop. Straight through the hoop.",
+      "voice": "7QN34D2r3hCNwbOYIeK0",
+      "stability": 0.6,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 1 of 3, warren (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-warren-2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[live sports commentary, pace picking up, smiling] Blue's off the ramp... wings out... oh, that's lined up. That is lined up... through the hoop! Straight through the hoop!",
+      "voice": "7QN34D2r3hCNwbOYIeK0",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 2 of 3, warren (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-warren-3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, voice lifting, delighted laugh, not shouting] Blue's off the ramp, wings out, oh, that's lined up, that is lined up... through the hoop! Oh, straight through the hoop!",
+      "voice": "7QN34D2r3hCNwbOYIeK0",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 3 of 3, warren (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-baxter-1.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[calm, warm, quietly impressed] Blue's off the ramp... wings out... oh, that's lined up. That is lined up. Through the hoop. Straight through the hoop.",
+      "voice": "jSuBIjxMKhqIfb0wCK1F",
+      "stability": 0.6,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 1 of 3, baxter (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-baxter-2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[live sports commentary, pace picking up, smiling] Blue's off the ramp... wings out... oh, that's lined up. That is lined up... through the hoop! Straight through the hoop!",
+      "voice": "jSuBIjxMKhqIfb0wCK1F",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 2 of 3, baxter (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-baxter-3.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[thrilled live commentator, voice lifting, delighted laugh, not shouting] Blue's off the ramp, wings out, oh, that's lined up, that is lined up... through the hoop! Oh, straight through the hoop!",
+      "voice": "jSuBIjxMKhqIfb0wCK1F",
+      "stability": 0.3,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 3 of 3, baxter (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/dial-sawyer-2.mp3",
+    "model": "elevenlabs/tts/eleven-v4",
+    "input": {
+      "text": "[live sports commentary, pace picking up, smiling] Blue's off the ramp... wings out... oh, that's lined up. That is lined up... through the hoop! Straight through the hoop!",
+      "voice": "8dEUmyPMdDdK91vboYih",
+      "stability": 0.45,
+      "language_code": "en"
+    },
+    "purpose": "announcer: energy 2 of 3, sawyer (Eleven v4)"
+  },
+  {
+    "out": "runs/gen/announcer/gm-puck2.mp3",
+    "model": "google/gemini-3.8-flash-tts",
+    "input": {
+      "prompt": "Good evening from Road Kill... where the top road stops halfway, and nobody's told the traffic.\n\nRed has gone down the reactor. There's a red line round it. The line lights up.\n\nBlue's off the ramp... wings out... oh, that's lined up. That is LINED UP! Through the hoop! Straight through the HOOP! Oh, that's lovely.\n\nFull Send Future. It's live, it's free... and the ice-cream van is armed.",
+      "voice": "Puck",
+      "style_instructions": "A charming British live motorsport play-by-play commentator in the booth, close to the microphone, enjoying himself. Welcome: easy and warm. Second line: completely deadpan, tiny pause before the last sentence. The big call: starts hushed, speeds up as the car flies, breaks into real delight on 'through the hoop', laughing, never shouting. Last line: a grin, then drop the voice on 'is armed'."
+    },
+    "purpose": "announcer: audition puck, second direction (Gemini 3.8 Flash TTS)"
+  }
+]

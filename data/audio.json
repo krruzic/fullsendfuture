@@ -1,13 +1,16 @@
 {
   "_about": "Every sound number (src/app/sound.ts, docs/audio.md). `engines`: synth profiles (src/app/audio/engineDsp.ts); `cars`: engine per car id; `mix`: bus trims and limits; `mix`: bus trims, loop levels, ducking, the limiter; `gain`: per-sound gain over the normalised files (tools/audio/build.py: one-shots peak at -14 LUFS momentary); `limits`: copies at once / min gap per sound; `arenaTrack`: battle music per arena.",
   "mix": {
-    "_": "maxVoices: sample voices at once; mix/engines/ui/music: bus trims; limitDb: limiter threshold (dBFS); duckBig/duckSmall: music level under car / weapon explosions; ownEngine/otherEngine: engine level for a player's own car / everyone else's; squeal, scrape, wind, rocketfly: loop levels; doppler: exaggeration (1 = real); defaults: the bus levels the menus' option defaults give (master 0.8 x sfx 0.8, x music 0.6), so the dev URLs sound like a real start",
+    "_": "maxVoices: sample voices at once; mix/engines/ui/music: bus trims; limitDb: limiter threshold (dBFS); duckBig/duckSmall: music level under car / weapon explosions; ownEngine/otherEngine: engine level for a player's own car / everyone else's; squeal, scrape, wind, rocketfly: loop levels; doppler: exaggeration (1 = real); voice: the announcer's trim; underMusic / underSfx: the music's and the effects' level while he talks; defaults: the bus levels the menus' option defaults give (master 0.8 x sfx 0.8, x music 0.6), so the dev URLs sound like a real start",
     "maxVoices": 40,
     "mix": 3.1,
     "engines": 0.55,
     "ui": 0.8,
     "music": 1.15,
     "limitDb": -2,
+    "voice": 1.15,
+    "underMusic": 0.55,
+    "underSfx": 0.7,
     "duckBig": 0.45,
     "duckSmall": 0.75,
     "ownEngine": 0.7,
@@ -20,7 +23,8 @@
     "defaults": {
       "sfx": 0.64,
       "ui": 0.64,
-      "music": 0.48
+      "music": 0.48,
+      "voice": 0.72
     }
   },
   "gain": {

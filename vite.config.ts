@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { brotliCompressSync, constants as zc, gzipSync } from "node:zlib";
 import { createRelay } from "@kindling/net/relay";
 import { landing } from "./site/vite.ts";
+import { leanThree } from "./vite.three.ts";
 import { stripTopMip } from "./tools/lib/ktxlod.ts";
 import { litePath, wantsLite } from "./tools/lib/litetex.ts";
 import { meshSplit } from "./tools/lib/meshsplit.ts";
@@ -149,6 +150,7 @@ export default defineConfig({
     __ASSETS__: process.argv.includes("build") ? JSON.stringify(assetVersions()) : "undefined",
   },
   plugins: [
+    leanThree(),
     meshSplit(),
     // the landing page (site/): /site/ on the dev server, /play = the game; copied into dist/site by the build
     landing(),

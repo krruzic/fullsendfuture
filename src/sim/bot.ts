@@ -47,7 +47,7 @@ const WANT: Record<WeaponKind, number> = {
   sonic: 1.1,
   mine: 0.7,
   plasma: 1.4,
-  rocket: 1.3,
+  rocket: 1.4,
   ram: 0.9,
 };
 
@@ -1202,9 +1202,12 @@ export class Bot {
     // reaction time: a target has to stay in the sights for a moment (less for one it was just shooting at)
     if (want) this.aimedAt = w.time;
     this.seenT = want ? this.seenT + w.dt : 0;
-    // (one plasma bolt wrecks a car: it takes a steadier aim, but on HARD)
-    const react = (0.42 - this.skill * 0.42) * (car.weapon !== "plasma" ? 1 : w.match.gun ? 1.5 : 3.5);
-    const warm = w.time - this.firedAt < 1.5 && car.weapon !== "plasma" ? 0.4 : 1;
+    // (one plasma bolt or rocket wrecks a car: they take a steadier aim, but on HARD; the rocket less, it homes, and
+    // least when it never runs out)
+    const plasma = car.weapon === "plasma",
+      rocket = car.weapon === "rocket" && car.ammo > 0;
+    const react = (0.42 - this.skill * 0.42) * (plasma ? (w.match.gun ? 1.5 : 3.5) : rocket ? 2 : 1);
+    const warm = w.time - this.firedAt < 1.5 && !plasma && !rocket ? 0.4 : 1;
     cmd.fire = want && !this.lapse && this.seenT > react * warm;
     if (cmd.fire) this.firedAt = w.time;
   }

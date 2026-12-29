@@ -15,9 +15,11 @@
 import * as THREE from "three";
 import type { Arena, ArenaDef } from "../../sim/arena.ts";
 import type { CarViews } from "../cars.ts";
+import { placesOf } from "../cull.ts";
 import { CASTER_VERT, type Casters, LOOSE, trio } from "./casters.ts";
 import { blockersOf, lampAt, lampsOf, ownKeys, type KeyLight, type Lamp } from "./keys.ts";
 import type { Level } from "./settings.ts";
+import { KEY_BIT, LAMP_BIT, type LightGrid } from "../lightGrid.ts";
 
 /** Texels: a key's still map (one key, two keys), its loose map, a car's map. */
 const SIZE = [
@@ -116,7 +118,7 @@ precision highp sampler2DShadow;
 uniform sampler2DShadow tShadow;
 uniform mat4 uKeyM[2]; uniform vec4 uKeyP[2]; uniform vec4 uKeyC[2]; uniform vec4 uKeyA[6]; uniform vec4 uKeyB[6]; uniform vec4 uStillR[2];
 ${KEYAT}
-float keyVis(int k, vec3 p, vec3 n, vec3 L) {
+float keyVis(int k, vec3 p, vec3 n, vec3 L, int cars) {
   float sn = sqrt(max(1.0 - dot(n, L) * dot(n, L), 0.0));
   vec4 q = uKeyM[k] * vec4(p + n * (uKeyC[k].w * (0.5 + 1.2 * sn)), 1.0);
   q.xyz /= q.w;
@@ -144,11 +146,14 @@ const vec2 DISC[TAPS] = vec2[TAPS](${disc(level > 1 ? 16 : 5)});
 const vec2 RING[6] = vec2[6](${disc(6)});
 float shadowTap(vec2 q, float z, vec4 R) { return textureLod(tShadow, vec3(clamp(q * R.xy + R.zw, R.zw + 0.0003, R.zw + R.xy - 0.0003), z), 0.0); }
 // q: place in the map (0..1) and depth; r: the disc in map units; R: the map's place in the atlas; cs: its turn
+// (the disc's two axes on the atlas once: a read is two sums, the map's edge and the fetch)
 float discShadow(vec3 q, vec2 r, vec4 R, vec2 cs) {
   float s = 0.0;
+  r *= R.xy;
+  vec2 u = cs * r, v = vec2(-cs.y, cs.x) * r, c = q.xy * R.xy + R.zw, lo = R.zw + 0.0003, hi = R.zw + R.xy - 0.0003;
   for (int i = 0; i < min(uTaps[0], TAPS); i++) {
     vec2 d = DISC[i];
-    s += shadowTap(q.xy + vec2(d.x * cs.x - d.y * cs.y, d.x * cs.y + d.y * cs.x) * r, q.z, R);
+    s += textureLod(tShadow, vec3(clamp(c + d.x * u + d.y * v, lo, hi), q.z), 0.0);
   }
   return s / float(min(uTaps[0], TAPS));
 }
@@ -176,7 +181,8 @@ float stillShadow(vec3 q, vec3 m, float size, vec4 R, vec2 cs) {
 }
 vec2 shadowTurn() { float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return vec2(cos(a), sin(a)); }
 ${KEYAT}
-float keyVis(int k, vec3 p, vec3 n, vec3 L) {
+// (cars: whose shadow may fall here, a bit each)
+float keyVis(int k, vec3 p, vec3 n, vec3 L, int cars) {
   vec4 S = uKeyS[k];
   // (off the surface by a texel or so, more the flatter the light strikes: no acne on a lit floor)
   float sn = sqrt(max(1.0 - dot(n, L) * dot(n, L), 0.0));
@@ -188,12 +194,14 @@ float keyVis(int k, vec3 p, vec3 n, vec3 L) {
   float s = stillShadow(q.xyz - vec3(0.0, 0.0, 0.03 * m.z), m, S.w, uStillR[k], turn);
   if (s <= 0.0) return 0.0;
   if (uLooseR[k].x > 0.0) s *= textureLod(tShadow, vec3(q.xy * uLooseR[k].xy + uLooseR[k].zw, q.z - 0.06 * m.z), 0.0);
+  if (cars == 0) return s;
   // the cars, each in its own window
   vec4 qc = uKeyM[k] * vec4(p + n * 0.025, 1.0);
   qc.xyz /= qc.w;
   // (found first and filtered after, two at most: a compiler that unrolls both loops has half the work)
   ivec2 hit = ivec2(-1);
   for (int i = 0; i < 4; i++) {
+    if ((cars >> i & 1) == 0) continue;
     vec4 T = uCarT[i * 2 + k];
     vec2 c = abs((qc.xy - T.xy) * T.zw);
     if (T.z > 0.0 && max(c.x, c.y) < 0.5) hit = ivec2(i, hit.x);
@@ -208,33 +216,48 @@ float keyVis(int k, vec3 p, vec3 n, vec3 L) {
   }
   return s;
 }
-vec3 lampShade(vec3 irr, vec3 p, vec3 n, vec3 kd, float kl, float exposure) {
-  vec3 cut = vec3(0.0);
+// The lamps' maps here, the last two of those the point lies in: which (+ 1, 4 bits) and how much is in the way (12), in
+// 16 bits each
+uint lampTaps(vec3 p, vec3 n, int near) {
+  uint o = 0u;
+  if (near == 0) return o;
   ivec2 hit = ivec2(-1);
   for (int i = 0; i < 8; i++) {
-    if (uLampP[i].w <= 0.0) continue;
+    if ((near >> i & 1) == 0 || uLampP[i].w <= 0.0) continue;
     vec4 q = uLampM[i] * vec4(p + n * 0.03, 1.0);
     if (q.w > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < q.w && q.y < q.w) hit = ivec2(i, hit.x);
   }
   for (int h = 0; h < uTaps[2]; h++) {
     int i = h == 0 ? hit.x : hit.y;
     if (i < 0) break;
-    vec4 P = uLampP[i];
     vec4 q = uLampM[i] * vec4(p + n * 0.03, 1.0);
     q.xyz /= q.w;
-    vec3 d = P.xyz - p;
+    vec3 d = uLampP[i].xyz - p;
     float d2 = dot(d, d), dl = sqrt(d2);
-    vec3 L = d / dl;
+    // B.z: map units per metre at 1 m; B.w: depth per metre at 1 m
+    vec4 B = uLampB[i];
+    float r = clamp(max(dl - uCarZ[i], 0.4) * uLampC[i].w / max(uCarZ[i], 1.0), 0.02, ${NARROW.toFixed(2)});
+    float s = discShadow(vec3(q.xy, q.z - 0.03 * B.w / d2), vec2(B.z / dl * r), uCarW[i], shadowTurn());
+    if (s < 1.0) o |= (uint(i + 1) << 12 | uint((1.0 - s) * 4095.0)) << (16 * h);
+  }
+  return o;
+}
+vec3 lampShade(vec3 irr, uint taps, vec3 p, vec3 n, vec3 kd, float kl, float exposure) {
+  vec3 cut = vec3(0.0);
+  for (int h = 0; h < uTaps[2]; h++) {
+    uint t = (taps >> (16 * h)) & 65535u;
+    if (t == 0u) continue;
+    int i = int(t >> 12) - 1;
+    vec4 P = uLampP[i];
+    vec3 d = P.xyz - p;
+    float d2 = dot(d, d);
+    vec3 L = d * inversesqrt(d2);
     float e = exposure * max(dot(n, L), 0.0) / d2;
     vec4 A = uLampA[i], B = uLampB[i];
     if (B.y > 0.0) { float t = clamp((dot(-L, A.xyz) - A.w) * B.x, 0.0, 1.0); e *= B.y * t * t * (3.0 - 2.0 * t); }
     // (a spot whose light comes from elsewhere has a wall between it and this lamp)
     e *= smoothstep(-0.1, 0.45, dot(kd, L)) * smoothstep(0.05, 0.3, kl);
-    if (e <= 0.0) continue;
-    // B.z: map units per metre at 1 m; B.w: depth per metre at 1 m
-    float r = clamp(max(dl - uCarZ[i], 0.4) * uLampC[i].w / max(uCarZ[i], 1.0), 0.02, ${NARROW.toFixed(2)});
-    float s = discShadow(vec3(q.xy, q.z - 0.03 * B.w / d2), vec2(B.z / dl * r), uCarW[i], shadowTurn());
-    cut += min(uLampC[i].rgb * e, irr * 0.85) * (1.0 - s) * P.w;
+    cut += min(uLampC[i].rgb * e, irr * 0.85) * (float(t & 4095u) / 4095.0) * P.w;
   }
   return max(irr - cut, irr * 0.12);
 }
@@ -370,6 +393,8 @@ export class Shadows {
   /** World -> clip of each key. */
   private keyVP = m4s(2);
   private arena: Arena | null = null;
+  /** Where the cars' shadows can fall, for the shaders (null: no arena). */
+  private grid: LightGrid | null = null;
 
   constructor(
     private gl: THREE.WebGLRenderer,
@@ -379,6 +404,20 @@ export class Shadows {
     this.still.matrixWorldAutoUpdate = false;
     this.solid.matrixWorldAutoUpdate = false;
     this.still.overrideMaterial = this.solid.overrideMaterial = this.stillMat;
+  }
+
+  private plains: THREE.BufferGeometry[] = [];
+  /** `g` by its places alone (cull.ts placesOf): a map needs a fifth of the vertices the picture does. */
+  private plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
+    const at = placesOf(g);
+    if (!at) return g;
+    const p = new THREE.BufferGeometry();
+    p.setAttribute("position", g.attributes.position);
+    p.setIndex(new THREE.BufferAttribute(at, 1));
+    p.boundingBox = g.boundingBox;
+    p.boundingSphere = g.boundingSphere;
+    this.plains.push(p);
+    return p;
   }
 
   get on(): boolean {
@@ -392,9 +431,16 @@ export class Shadows {
   setArena(arena: Arena, mesh: THREE.Mesh, extra: THREE.Mesh[], level: Level, baked: boolean, day = false): void {
     const def: ArenaDef = arena.def;
     this.arena = arena;
+    this.grid = (mesh.userData.grid as LightGrid | undefined) ?? null;
     this.level = level;
     this.still.clear();
     this.solid.clear();
+    for (const g of this.plains) {
+      // (its places are another geometry's: only the index is its own)
+      g.deleteAttribute("position");
+      g.dispose();
+    }
+    this.plains = [];
     for (const r of [...SHADOW_U.uHeadR.value, ...SHADOW_U.uBlastR.value, ...this.blasts]) r.set(0, 0, 0, 0);
     this.slots.forEach((s) => ((s.lamp = null), (s.k = 0)));
     SHADOW_U.uLampP.value.forEach((p) => (p.w = 0));
@@ -405,12 +451,13 @@ export class Shadows {
     this.keyed = day && baked;
     if (!level && !this.keyed) return this.free();
     const add = (g: THREE.BufferGeometry, side?: THREE.Object3D) => {
-      const m = new THREE.Mesh(g);
+      const m = new THREE.Mesh(this.plain(g));
       m.matrixAutoUpdate = m.frustumCulled = false;
       if (side) m.matrixWorld.copy(side.matrixWorld);
       this.still.add(m);
       const tris = (g.index?.count ?? g.attributes.position.count) / 3;
-      if (level && g !== roof && (!side || tris < PLAIN)) this.solid.add(m.clone());
+      // (leaves let headlights and blasts through)
+      if (level && g !== roof && (!side || (tris < PLAIN && !side.userData.leaves))) this.solid.add(m.clone());
     };
     const roof = blockersOf(def);
     add(mesh.geometry);
@@ -681,6 +728,7 @@ export class Shadows {
       else R[i].set(0, 0, 0, 0);
     };
     const nk = this.keys.length;
+    this.grid?.beginShades();
     for (let k = 0; k < 2; k++) {
       clip(LOOSE * 2 + k, k < nk ? this.rects.loose[k] : null);
       if (k < nk) T[LOOSE * 2 + k].copy(this.keyVP[k]);
@@ -699,6 +747,7 @@ export class Shadows {
         } else this.carLamp(id, show ? v.root.position : null, reach * Math.max(1, big), dt, T[id], clip);
       }
     }
+    this.grid?.end();
     this.frame++;
     this.casters.use(this.mats);
     this.casters.instances(2);
@@ -737,6 +786,7 @@ export class Shadows {
       h = (2 * r * S.y) / q.w;
     U.uCarT.value[id].set(x * 0.5 + 0.5, y * 0.5 + 0.5, 1 / w, 1 / h);
     T.set(1 / w, 0, 0, -x / w, 0, 1 / h, 0, -y / h, 0, 0, 1, 0, 0, 0, 0, 1).multiply(this.keyVP[k]);
+    this.grid?.shade(KEY_BIT + (id >> 1), this.keyVP[k], x, y, w, h, p, r * 2);
     clip(id, this.rects!.car[id]);
   }
 
@@ -771,6 +821,7 @@ export class Shadows {
     const x = (Math.abs(z.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).cross(z).normalize();
     const view = new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z).setPosition(l.pos).invert();
     T.makePerspective(-t * near, t * near, t * near, -t * near, near, far).multiply(view);
+    this.grid?.shade(LAMP_BIT + id, T, 0, 0, 1, 1, p, r * 2);
     clip(id, this.rects!.car[id]);
     U.uLampM.value[id].multiplyMatrices(BIAS, T);
     U.uCarZ.value[id] = d;

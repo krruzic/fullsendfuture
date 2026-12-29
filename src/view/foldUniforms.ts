@@ -37,19 +37,22 @@ export function foldUniforms(
       "vec4 noTex(vec2 a) { return vec4(0.0); }\nvec4 noTex(vec2 a, float b) { return vec4(0.0); }\n" +
       "vec4 noTex(vec2 a, vec2 b, vec2 c) { return vec4(0.0); }\n" +
       src
-        .replace(new RegExp(`uniform\\s+sampler2D\\s+(${N})\\s*;`, "g"), "")
+        .replace(new RegExp(`uniform\\s+(?:mediump\\s+)?sampler2D\\s+(${N})\\s*;`, "g"), "")
         .replace(new RegExp(`(texture2D|textureLod|textureGrad)\\((${N}),\\s*`, "g"), "noTex(");
   }
-  return src.replace(/uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;/g, (all, type: string, name: string, n?: string) => {
-    const u = uniforms[name];
-    if (!u || dynamic.has(name)) return all;
-    if (!n) {
-      const l = literal(type, u.value);
-      return l === null ? all : `const ${type} ${name} = ${l};`;
-    }
-    const v = u.value as unknown[];
-    if (v.length < Number(n)) throw new Error(`${name}: ${v.length} values for ${n}`);
-    const ls = v.slice(0, Number(n)).map((x) => literal(type, x));
-    return ls.includes(null) ? all : `const ${type} ${name}[${n}] = ${type}[${n}](${ls.join(", ")});`;
-  });
+  return src.replace(
+    /uniform\s+(mediump\s+)?(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;/g,
+    (all, p = "", type: string, name: string, n?: string) => {
+      const u = uniforms[name];
+      if (!u || dynamic.has(name)) return all;
+      if (!n) {
+        const l = literal(type, u.value);
+        return l === null ? all : `const ${p}${type} ${name} = ${l};`;
+      }
+      const v = u.value as unknown[];
+      if (v.length < Number(n)) throw new Error(`${name}: ${v.length} values for ${n}`);
+      const ls = v.slice(0, Number(n)).map((x) => literal(type, x));
+      return ls.includes(null) ? all : `const ${p}${type} ${name}[${n}] = ${type}[${n}](${ls.join(", ")});`;
+    },
+  );
 }

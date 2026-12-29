@@ -27,7 +27,9 @@ import { physicsTests } from "./physics.ts";
 import { flipTests } from "./flips.ts";
 import { bowlTests } from "./bowl.ts";
 import { touchTests } from "./touch.ts";
+import { padTests } from "./pads.ts";
 import { carlightTests } from "./carlights.ts";
+import { announcerTests } from "./announcer.ts";
 import { timed, wanted } from "./select.ts";
 
 let failed = 0,
@@ -823,7 +825,7 @@ test("blasts shove and tumble the cars near them", () => {
   place(w, 0, 0, 0);
   place(w, 1, 0, 30, 180);
   steps(w, 30);
-  w.cars[1].hp = 1000;
+  w.cars[1].shieldUntil = w.time + 10; // (a rocket's direct hit wrecks a car without one)
   const b = w.cars[1].body;
   fireOnce(w, 0);
   let n = 0;
@@ -1015,7 +1017,9 @@ physicsTests(test, ok);
 flipTests(test, ok);
 bowlTests(test, ok);
 touchTests(test, ok, eq);
+padTests(test, ok, eq);
 carlightTests(test, ok);
+announcerTests(test, ok, eq);
 import { gearboxTests } from "./gearbox.ts";
 gearboxTests(test, ok, eq);
 import { balanceTests } from "./balance.ts";

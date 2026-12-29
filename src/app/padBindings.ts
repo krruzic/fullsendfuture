@@ -1,6 +1,8 @@
 // The default pad bindings per family (no DOM: the tests read them), in kindling's canonical buttons, which are
-// positions (south / east / west / north), not labels. Gameplay: Rush-like on a GameCube pad (A gas, B brake, Z
-// wings, R fire, L powerslide; manual shifts on the d-pad and C-stick, Rush N64's C-down). Menus: the button PRINTED A confirms and the one printed B goes back on every pad:
+// positions (south / east / west / north), not labels. Driving goes by position,
+// the same on every pad: the triggers are gas and brake, west fires, south is wings, east slides, north looks back.
+// A GameCube pad has it too (B fires, A wings, X slides, Y looks back, R gas, L brake), with Z to drop the weapon
+// (its only shoulder; the NSO pad's ZL does it as well). Manual shifts: the d-pad and the right stick / C-stick. Menus: the button PRINTED A confirms and the one printed B goes back on every pad:
 // south / east on Xbox and PlayStation (A / B, cross / circle), east / south on Switch-layout pads (Switch Pro,
 // Switch 2 Pro, Joy-Con and the third-party Switch pads, whose A is on the right), A (south) / B (west) on a
 // GameCube pad; Start confirms too (src/ui/frontend.ts). A touchscreen (family `touch`, src/app/touch.ts) has the
@@ -13,7 +15,8 @@ export const PAD_BINDINGS: FamilyDefaults<Action> = {
   default: {
     gas: ["rt"],
     brake: ["lt"],
-    fire: ["rb", "west"],
+    // (the first is the one the prompts show)
+    fire: ["west", "rb"],
     wings: ["south"],
     slide: ["east"],
     look: ["north"],
@@ -33,15 +36,10 @@ export const PAD_BINDINGS: FamilyDefaults<Action> = {
   },
   // Nintendo layout (canonical south = the button printed B, east = A): the menus confirm on A, back on B
   switch: { ok: ["east"], back: ["south"] },
-  // GameCube (canonical: A south, B west, X east, Y north, Z rb, L lt, R rt): Rush's own layout.
+  // GameCube (canonical: A south, B west, X east, Y north, Z rb, L lt, R rt, the NSO pad's ZL lb)
   gc: {
-    gas: ["south"],
-    brake: ["west"],
-    wings: ["rb"],
-    fire: ["rt"],
-    slide: ["lt"],
-    look: ["east"],
-    drop: ["north"],
+    fire: ["west"],
+    drop: ["rb", "lb"],
     ok: ["south"],
     back: ["west"],
     prev: ["lt"],

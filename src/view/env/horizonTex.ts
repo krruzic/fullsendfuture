@@ -7,6 +7,8 @@ export const HORIZON = {
   pines: { value: null as THREE.Texture | null },
   /** Trees, people and trucks' sides (data/cards.json). */
   cards: { value: null as THREE.Texture | null },
+  /** The Plaza's leaves, bark and border plants (tools/green_tex.py; src/view/trees.ts). */
+  green: { value: null as THREE.Texture | null },
   on: { value: 0 },
 };
 /** The mountains an arena looks out on. */

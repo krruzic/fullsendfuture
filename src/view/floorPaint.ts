@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { dressing } from "./assets.ts";
 import { envFonts } from "./env/kit.ts";
 import { meleePaint } from "./meleePaint.ts";
+import { sheet2d } from "./sheet2d.ts";
 
 export interface FloorPaint {
   tex: THREE.Texture;
@@ -46,7 +47,7 @@ export function floorPaint(name: string): FloorPaint | null {
   tex.anisotropy = 16;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   const paint = () => {
-    const g = cv.getContext("2d")!;
+    const g = sheet2d(cv);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     g.setTransform(W / p.rect[2], 0, 0, H / p.rect[3], (-p.rect[0] * W) / p.rect[2], (-p.rect[1] * H) / p.rect[3]);

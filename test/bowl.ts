@@ -15,7 +15,7 @@ function world(car: string) {
 }
 const polar = (p: { x: number; z: number }) => Math.hypot(p.x, p.z);
 
-export function hold(car: string, v: number, h: number) {
+export function hold(car: string, v: number, h: number, each?: (w: World) => void) {
   const w = world(car);
   const b = w.cars[0].body;
   b.pos = { x: ATOMIC_BOWL.foot - 6, y: 1, z: 0 };
@@ -44,6 +44,7 @@ export function hold(car: string, v: number, h: number) {
     const e = want - climb;
     const steer = side * Math.sign(e) * Math.min(1, Math.abs(e) * 5) ** 0.5;
     w.step([{ ...IDLE, throttle: sp < v ? 1 : 0, brake: sp > v + 3 ? 0.3 : 0, steer }]);
+    each?.(w);
     if (k > 60 * 6) {
       n++;
       lo = Math.min(lo, b.pos.y);

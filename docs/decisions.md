@@ -2673,3 +2673,67 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   GP, the brass headlamp as THE 10:49's main light, four more. A test holds every livery to a headlight and a tail light.
 - 2026-12-27 Windscreen banners of the specials (Vortex DRIFT MISSILE, Interceptor COMET COCO, Cabbie BOLT-ON BANDIT) are sunstrips cut to
   the pane in the car's zone mask (`sunstrip` in tools/blender/skin_props.py), not flat signs. The vinyl is opaque: props have no blending.
+- 2026-12-27 The launch trailer is built from the repo (tools/trailer/, docs/handoff/trailer.md): shots staged in the running game and an
+  edit in beats, so it can be re-shot when the game's look changes. Score: Eleven Music v2.5 through fal; for the web, not for TV or cinema.
+- 2026-12-27 The announcer is explored, not built (docs/handoff/announcer.md, data/announcer.json): three personas to choose from, voices in
+  runs/announcer/. Whole recorded lines, never spliced; view only, so it cannot desync. ElevenLabs' old stock voices end on 31 December 2026: none used.
+- 2026-12-27 Announcer pace: calls are two to seven words, recorded unpunctuated in runs on Eleven v4 and tightened by tools/audio/pace.py (about 4 words a
+  second; round 1 was 2.7). v4 has no speed setting; v2 has, but goes flat (docs/handoff/announcer.md "Round 2").
+- 2026-12-28 The announcer has a voice (ElevenLabs 9rR45HW0vcBmpCbkc4m9 on Eleven v4), a four-step intensity ladder, a chain every line goes through
+  (tools/announcer/process.sh) and a writing rule from the owner: the wit is timing against the action, never a description (docs/handoff/announcer.md).
+- 2026-12-28 The announcer's system is in, off and hidden until he is voiced (`?announcer`; docs/handoff/announcer-system.md). Lines are recorded whole, once per
+  colour; only a line naming two players is two clips, a shouted name and the call. A set-up is finished by its own second half or not at all.
+- 2026-12-28 The announcer reads the world after each step and never writes to it: online, every machine has its own and they may say different things.
+- 2026-12-28: WATCH 4 CPU CARS on the match card (and `?watch[&arena=plaza&seed=7&kills=5&daytime=night&...]`): a normal
+  battle with four views, four HUDs and the saved video settings, the CPU in every car. One press of any pad's or the
+  keyboard's button opens the pause menu (Quit, Restart, Options). No tag's stats count. `?players=4&watch` stays the
+  tools' bare version without the front end.
+- 2026-12-28 Pairing (docs/handoff/pads.md): a Switch 2 Pro / NSO GameCube pad on a cable is silent until woken over WebUSB, and this game only ever
+  asked for WebHID, so a pad connected and did nothing. P in the menus and a paused match opens the USB list, P again (or Shift+P) the HID one.
+- 2026-12-28 Switch 2 Pro: R 4, ZR 5, L 12, ZL 13 (SDL's driver, and the published report table). Kindling has each pair swapped, from a mislabelled measurement
+  in grudge, whose own bindings hide it. The game reads the raw bits (src/app/pads.ts), so it stays right when Kindling is corrected.
+- 2026-12-28 Every pad's L / R go through src/app/pads.ts: click or travel, rest and top learnt per pad. Kindling's own reading drops an analog trigger held still for
+  10 s, which let go of the gas on a long straight.
+- 2026-12-28 Remaps are saved per controller (they lasted until the page closed) and never change the menus' buttons.
+- 2026-12-28 Car select: B held for 0.8 s goes back to the match card for everyone (a tap still unreadies / leaves the seat, on letting go); with nobody joined one
+  press does. Esc on a keyboard nobody plays on no longer joins it there. The loading card has the same hold; on the results B goes to the way out, B again takes it.
+- 2026-12-28 Driving is by position on every pad (the owner): west fires, south wings, east slides, north looks back, the triggers gas and brake. That ends Rush's own
+  layout on GameCube pads (A gas, B brake, Z wings): R gas, L brake, B fire, A wings, X slide, Y look back, Z drop. Prompts show the face button for fire, RB / R still does it.
+- 2026-12-28 The Couchbox ident before the title (index.html, inline; the logo and jingle are grudge's): the couch drives in, skids, dives on its brakes and
+  parks in its box; the network's orange slab hands over at 2.6 s, gone by 2.9 s. Once a visit, any press skips it, loading goes on underneath. Not shown
+  under automation or with a query in the URL; `?splash` always shows it.
+- 2026-12-28 Rockets are the homing sniper (owner): a direct hit does the plasma bolt's damage by the same function (`boltDamage`; was 50, two hits), splash
+  unchanged (50 to 15, a near miss never kills a fresh car), turn 0.9 -> 1.03 rad/s, still 3 a pickup against plasma's 5. A sim change: old and new builds desync online.
+- 2026-12-28 One AudioContext for the page, made in index.html before the game's script (src/app/audio/page.ts): the ident had its own, and the game's was only made by a
+  press after its script had loaded, so a press on the ident was lost. Any gesture resumes it, always; a pad-only player is told PRESS ANY KEY OR CLICK FOR SOUND.
+- 2026-12-28 Road Kill's PULSE station has designed signage (owner; src/view/gasStation.ts): the mark is a disc cut by a heartbeat with a drawn wordmark, on
+  the canopy's fascia, the road sign, the pumps, the columns, the shop and the catwalk board. The road sign keeps the old pole board's collision, so the four
+  prices stand two by two at its size and the services go on the post. View only, all procedural, no re-bake; strengths `GLOW.station*`.
+- 2026-12-28 The announcer never drops below full voice (the owner): three levels, driving / high / peak, nothing quieter. Lines go to the voice without punctuation inside them, which is what makes him fast
+  and takes the breaths out; the booth chain gates the rest (docs/handoff/announcer.md).
+- 2026-12-28 The announcer is in the game with his voice, FULL by default (OPTIONS > AUDIO, the pause menu). Events without a recording are silent; no line twice within 150 s. `pnpm announcer:pack`
+  makes public/voice from the raw takes, so a change to the chain is one command. MP3, because every browser decodes it.
+- 2026-12-28 The announcer's booth chain is clean: no echo, no stretch, one gentle compressor (the owner: "too underwatery"). The trailer's lines have a shape (control, A, two lifts, one peak) instead of one level,
+  and never count features (docs/handoff/announcer.md).
+- 2026-12-28: `tools/perf3400.ts` measures frames on the owner's test machine (docs/perf-rig.md): the same battle frame for frame
+  (`Game.every`), the render scale pinned at 0.625, where HIGH settles there. The map of the frame: docs/handoff/perf3-map.md.
+- 2026-12-28 The scene is 11+11+10 bits a pixel instead of half floats (caps.packed, src/view/packed.ts); "this is a car" is a second R8 picture of the same target, materials write it as before. Colours are rounded by chance,
+  because cards cut each layer down and faint haze lost its blue. All views cleared at once. docs/handoff/perf3-A.md.
+- 2026-12-28 The announcer: in a line of two parts only one is loud (the owner). The owner may perform the lines himself: a local page records them (`pnpm announcer:record`), ElevenLabs' voice changer puts them in the
+  announcer's voice (`pnpm announcer:convert`). docs/handoff/announcer.md.
+- 2026-12-28 The day, the probes and the surroundings cost less (docs/handoff/perf3-C.md; merged by the owner's decision before the test machine could measure it): equal vertices are sent once (src/view/weld.ts) and
+  the depth passes go by places alone; glows of lamps that are out leave the scene; clouds are drawn over 120 frames, carried on at their middle's height; reflections are taken again in small pieces.
+- 2026-12-28 The arena's and the cars' shaders on few registers: shadow maps and occlusion are read first, colours are 16 bits a number (`mediump`; normals, roughness and places are not), and
+  what lights or shadows a spot comes from the light grid, the cars' shadows too. A new value kept from top to bottom costs pixels in flight. Merged on the owner's word before the test machine had measured it: docs/handoff/perf3-B.md.
+- 2026-12-28 The announcer is written in plain North American broadcast English (the owner: no Britishisms, nothing cringy); 76 lines rewritten, listed in docs/handoff/announcer.md. The owner may change any wording as he records; subtitles
+  follow each recording, never ahead of it.
+- 2026-12-28 The trailer has a second cut with the commentator (v2: a title fight, shots built for his lines); v1 is kept frozen (tools/trailer/v1,
+  runs/trailer/v1). The voice is clips on a list, so the owner's own recordings can replace the AI's without cutting again.
+- 2026-12-28 The Plaza is planted (docs/handoff/plazagreen.md): lawns between the deck's lines, a tree-lined verge round the walls, medians on the parking rows, panels at the deck's corners. Grass drives as the paving
+  does (the owner: "not to make it harder to navigate"). Lawns on the ground follow the site's own lines, never "where nothing drives": the first plan did that and the owner threw it out. Trunks are solid: old and new builds
+  desync online.
+- 2026-12-28 The page's own work a frame is about halved (perf3-D; to be timed on the 3400G): uniform tables sent when they change, three.js edited as it is
+  bundled (vite.three.ts), the scene as a list. Everything a battle can show is compiled behind the loading card (tools/lateshaders.ts checks it).
+  The render scale finds its size in the first second. Merged by the owner's decision before the 3400G could measure it.
+- 2026-12-28 The largest 2D canvases (HIRISE's signs, Melee's floor) are painted by the processor: on the graphics card HIRISE's took 1.2 GB for a
+  moment, which cost some browsers the page's WebGL context. Its peak while loading fell from 5.5 to 3.6 GB (whole card, OpenGL).

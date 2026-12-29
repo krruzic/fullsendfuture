@@ -194,7 +194,7 @@
         { "value": "sonic", "label": "SONIC", "desc": "5 blasts that throw everyone round you, walls or no walls." },
         { "value": "mine", "label": "MINES", "desc": "3 mines, out of the back bumper." },
         { "value": "plasma", "label": "PLASMA", "desc": "5 bolts, each one a kill unless there's a shield in the way." },
-        { "value": "rocket", "label": "ROCKETS", "desc": "3 big slow rockets, two to a car. They steer a little." },
+        { "value": "rocket", "label": "ROCKETS", "desc": "3 big slow rockets, one to a car. They steer a little." },
         { "value": "ram", "label": "RAM", "desc": "5 hits. Close in at 32 mph or more and it's a kill." }
       ],
       "label": "WEAPONS IN THE ARENA",
@@ -344,7 +344,7 @@
       "type": "bool",
       "default": false,
       "label": "HOMING EVERYTHING",
-      "desc": "Pea shots and plasma curve onto a target, and rockets turn twice as hard. Grenades still go where they like.",
+      "desc": "Pea shots and plasma curve onto a target, and rockets turn much harder. Grenades still go where they like.",
       "live": true
     },
     {

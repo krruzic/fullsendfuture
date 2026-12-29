@@ -33,8 +33,15 @@ let gameEnv: THREE.Texture | null = null;
 
 type U = Record<string, THREE.IUniform>;
 
+/** three.js's reads of the environment, the one for diffuse light only where that is used (the battle's cars get theirs from
+ * the arena: a dear read, times nothing). */
+const ENV_READS = THREE.ShaderChunk.lights_fragment_maps.replace(
+  "iblIrradiance += getIBLIrradiance(",
+  "if (uEnvDiff > 0.0) iblIrradiance += getIBLIrradiance(",
+);
+if (!ENV_READS.includes("uEnvDiff")) throw new Error("three.js changed lights_fragment_maps: src/view/carPaint.ts");
 /** The reflections, as bright as the car's place is. */
-const ENV_LIGHT = `#include <lights_fragment_maps>
+const ENV_LIGHT = `${ENV_READS}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envK = mix(1.0, clamp(0.45 + 1.4 * max(uLocal.r, max(uLocal.g, uLocal.b)), 0.45, 1.4), uEnvLocal);
           radiance *= envK;
@@ -73,6 +80,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
   m.onBeforeCompile = (sh, gl) => {
     carMask(sh, gl);
     Object.assign(sh.uniforms, u);
+    if (u.uDbg?.value > 0) sh.fragmentShader = `#define CAR_CODES\n${sh.fragmentShader}`;
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -98,7 +106,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         varying vec3 vLP;
         varying vec3 vLN;
         varying vec3 vGN;
-        uniform sampler2D uMask, uLiv;
+        uniform mediump sampler2D uMask, uLiv;
         uniform vec3 uZ1, uZ2, uZ3, uLivCol, uLivInk, uLivKeep, uBoxMin, uBoxMax, uLocal, uRim, uMetal, uToward;
         uniform vec2 uLivAt[5], uLivSize;
         uniform vec3 uLivMore;
@@ -107,23 +115,23 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         uniform vec2 uGlassY;
         uniform vec4 uLensA[${LAMPS}], uLensB[${LAMPS}], uLensG[${LAMPS}], uLensK;
         uniform vec3 uLensC;
-        vec3 lampGlow;
-        float lens;
-        vec3 shard; // (a wreck's window: which piece, x y, and how near a crack)
+        mediump vec3 lampGlow;
+        mediump float lens;
+        mediump vec3 shard; // (a wreck's window: which piece, x y, and how near a crack)
         float flakeHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`,
       )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-        vec3 zm = texture2D(uMask, vMapUv).rgb;
+        mediump vec3 zm = texture2D(uMask, vMapUv).rgb;
         // the windows (tools/blender/car_glass.py): what all three zones share is the distance to a pane's edge
         float pane = min(zm.r, min(zm.g, zm.b));
         float paneW = clamp(fwidth(pane), 0.03, 0.4);
-        float glass = smoothstep(0.5 - paneW, 0.5 + paneW, pane), seal = smoothstep(0.04, 0.2, pane) * (1.0 - glass);
+        mediump float glass = smoothstep(0.5 - paneW, 0.5 + paneW, pane), seal = smoothstep(0.04, 0.2, pane) * (1.0 - glass);
         zm = max(zm - pane, 0.0) / max(1.0 - pane, 0.05);
-        float paintW = min(1.0, zm.r + zm.g + zm.b);
-        vec3 zw = zm / max(1e-3, zm.r + zm.g + zm.b);
-        vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
+        mediump float paintW = min(1.0, zm.r + zm.g + zm.b);
+        mediump vec3 zw = zm / max(1e-3, zm.r + zm.g + zm.b);
+        mediump vec3 paint = zw.r * uZ1 + zw.g * uZ2 + zw.b * uZ3;
         // (the models' texture keeps traces of its green mock-up at some arches: under a special they are paint)
         if (uLivOn > 1.5) paintW = max(paintW, smoothstep(0.006, 0.03, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)));
         // (and of its purple on the Apex's side pods)
@@ -132,7 +140,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
         // the lamps (data/carlights.json): each lens a rounded box on the nose or the tail
         lens = 0.0;
         lampGlow = vec3(0.0);
-        vec3 lensCol = vec3(0.0);
+        mediump vec3 lensCol = vec3(0.0);
         float lpx = max(length(fwidth(vLP)), 0.0005);
         float flatZ = normalize(cross(dFdx(vLP), dFdy(vLP))).z;
         for (int i = 0; i < ${LAMPS}; i++) {
@@ -185,9 +193,9 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
           lens = max(lens, in1);
         }
         paintW *= 1.0 - lens;
-        float metW = dot(zw, uMetal);
-        float livA = 0.0;
-        float livLit = 0.0;
+        mediump float metW = dot(zw, uMetal);
+        mediump float livA = 0.0;
+        mediump float livLit = 0.0;
         if (uLivOn > 0.5) {
           // the sheet of square-on views (src/view/liveries.ts): the one this surface faces
           vec3 n = normalize(vLN);
@@ -201,7 +209,7 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
           else { q = vec2(hi.x, hi.y); at = uLivAt[4]; }
           // (mips from the surface's own size in metres: a jump between views is no edge)
           float mpp = max(length(dFdx(vLP)), length(dFdy(vLP)));
-          vec4 lv = textureLod(uLiv, (at + q) / uLivSize, log2(max(1.0, mpp * float(textureSize(uLiv, 0).x) / uLivSize.x)) - 0.4);
+          mediump vec4 lv = textureLod(uLiv, (at + q) / uLivSize, log2(max(1.0, mpp * float(textureSize(uLiv, 0).x) / uLivSize.x)) - 0.4);
           if (uLivOn > 1.5) {
             paint = lv.rgb;
             livA = 1.0;
@@ -302,15 +310,31 @@ export function bodyMaterial(map: THREE.Texture, u: U): THREE.MeshPhysicalMateri
       .replace(
         "#include <fog_fragment>",
         `#include <fog_fragment>
+        #ifdef CAR_CODES
         if (uDbg > 2.5) gl_FragColor = vec4(uDbg > 3.5 ? vec3(metW, paintW, livA) : diffuseColor.rgb * 4.0, 1.0);
         else if (uDbg > 0.5) {
           vec3 code = paintW < 0.5 ? vec3(-1.0) : livA > 0.5 ? vec3(0.0, 1.0, 1.0)
             : zm.r >= max(zm.g, zm.b) ? vec3(1.0, 0.0, 1.0) : zm.g >= zm.b ? vec3(1.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
           gl_FragColor = vec4(code.r < 0.0 ? vec3(0.0) : (uDbg > 1.5 ? 1.0 - code : code) * 0.8, 1.0);
-        }`,
+        }
+        #endif`,
       );
   };
-  m.customProgramCacheKey = () => "carpaint";
+  // (the zones as flat colours, for tools: a shader of their own, or every car's pixel carries what they show)
+  const dbg = u.uDbg;
+  if (dbg) {
+    let v = dbg.value as number;
+    Object.defineProperty(dbg, "value", {
+      get: () => v,
+      set: (x: number) => {
+        if (x > 0 !== v > 0) m.needsUpdate = true;
+        v = x;
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  }
+  m.customProgramCacheKey = () => (u.uDbg?.value > 0 ? "carpaint codes" : "carpaint");
   return m;
 }
 
@@ -404,14 +428,22 @@ function panel(w: number, h: number, mat: THREE.Material, pos: number[], look: n
 }
 
 const targets = new WeakMap<THREE.Texture, THREE.WebGLRenderTarget>();
-function bake(gl: THREE.WebGLRenderer, scene: THREE.Scene, blur: number): THREE.Texture | null {
+const filters = new WeakMap<THREE.WebGLRenderer, THREE.PMREMGenerator>();
+const rooms = new WeakMap<THREE.WebGLRenderer, THREE.Scene>();
+function bake(gl: THREE.WebGLRenderer, scene: THREE.Scene, blur: number, keep = false): THREE.Texture | null {
   // (three.js filters it in half floats; no reflections then, the lights alone)
   if (!capsOf(gl.getContext() as WebGL2RenderingContext).float) return null;
-  const pm = new THREE.PMREMGenerator(gl);
+  const pm = keep ? (filters.get(gl) ?? new THREE.PMREMGenerator(gl)) : new THREE.PMREMGenerator(gl);
   const rt = pm.fromScene(scene, blur);
-  pm.dispose();
+  // (the studio's is asked for again after every battle: its shaders stay, its working picture goes)
+  if (keep) {
+    filters.set(gl, pm);
+    (pm as unknown as { _pingPongRenderTarget: THREE.WebGLRenderTarget | null })._pingPongRenderTarget?.dispose();
+  } else pm.dispose();
+  const done = keep ? rooms.get(gl) : scene;
+  if (keep) rooms.set(gl, scene);
   targets.set(rt.texture, rt);
-  scene.traverse((o) => {
+  done?.traverse((o) => {
     const m = o as THREE.Mesh;
     m.geometry?.dispose();
     (m.material as THREE.Material | undefined)?.dispose();
@@ -462,7 +494,7 @@ export function studioEnv(gl: THREE.WebGLRenderer, accent: string): THREE.Textur
   s.add(panel(10, 2.2, emissive("#e8ecf4", 1.4), [0, 1.5, 14]));
   s.add(panel(22, 0.7, emissive(accent, 1.4), [0, 0.5, -13]));
   s.add(panel(0.8, 5, emissive(accent, 0.6), [-11, 1.5, -8]));
-  const tex = bake(gl, s, 0.02);
+  const tex = bake(gl, s, 0.02, true);
   if (last?.tex) targets.get(last.tex)?.dispose();
   studioCache.set(id, { accent, tex });
   return tex;

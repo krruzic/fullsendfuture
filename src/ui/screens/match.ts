@@ -25,10 +25,13 @@ import {
   TEAMS,
   WEAPON_NAMES,
   goalText,
+  botSetup,
   matchParams,
+  watchParams,
   type PlayerSetup,
 } from "../setup.ts";
 import { setWorldLevel, uiSound } from "../sfx.ts";
+import { HoldBack, HoldHint } from "../holdBack.ts";
 import { MPH, THING_NAMES } from "../names.ts";
 import { pickTip } from "../tips.ts";
 import { parseRules } from "../../sim/rules.ts";
@@ -88,12 +91,26 @@ export class MatchScreen implements Screen {
     fe.segment(null);
     fe.ticker.show(false);
     fe.game.hud.canvas.style.visibility = "visible";
-    fe.game.hud.names = fe.tags.names(fe.game.players, fe.game.world.cars.length);
-    fe.input.joining = false;
+    fe.game.hud.names = fe.tags.names(fe.game.humans, fe.game.world.cars.length);
+    // (nobody has a seat in a battle to watch: whoever presses a button gets one: update())
+    fe.input.joining = fe.game.humans === 0;
+    this.seated = this.joined();
     setWorldLevel(1);
   }
 
-  update(): void {}
+  private seated: number[] = [];
+  private joined(): number[] {
+    return this.fe.input.players.flatMap((p, i) => (p.connected ? [i] : []));
+  }
+
+  /** A battle to watch: the press that takes a seat opens the pause menu, there is nothing else to press it for. */
+  update(): void {
+    if (this.fe.game.humans) return;
+    const now = this.joined();
+    const fresh = now.find((i) => !this.seated.includes(i));
+    this.seated = now;
+    if (fresh !== undefined && !this.fe.game.world.over) this.fe.openPause(fresh);
+  }
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -119,8 +136,12 @@ export class LoadingScreen implements Screen {
   /** The battle can't start: the card says so and any button leaves. */
   private failed = false;
   private failEl = h("div", "lfail");
+  private hold = new HoldBack();
+  private holdHint = new HoldHint("lback");
   private players: PlayerSetup[] = [];
   private seed = 1;
+  /** Four CPU cars, a view each. */
+  private watch = false;
 
   constructor(private fe: FrontEnd) {
     this.el.append(
@@ -132,6 +153,7 @@ export class LoadingScreen implements Screen {
       this.plan,
       h("div", "foot", h("div", "bar", h("i")), this.tip),
       this.failEl,
+      this.holdHint.el,
     );
     this.failEl.addEventListener("click", () => fe.tap({ confirm: true }));
   }
@@ -139,7 +161,13 @@ export class LoadingScreen implements Screen {
   /** arg: the players' setups in seat order (the car select's joined seats). */
   enter(arg?: unknown): void {
     const fe = this.fe;
-    this.players = (arg as PlayerSetup[] | undefined) ?? (fe.screens.match as MatchScreen).players;
+    this.seed = Math.floor(Math.random() * 1e6);
+    this.watch = fe.watching && !fe.online.active;
+    if (this.watch) {
+      this.seed = Number(fe.watchUrl?.get("seed") ?? this.seed) || 0;
+      fe.tags.lineup = [];
+      this.players = [0, 1, 2, 3].map((i) => botSetup(i, this.seed));
+    } else this.players = (arg as PlayerSetup[] | undefined) ?? (fe.screens.match as MatchScreen).players;
     // the seated devices move down to seats 0..n-1 so car i is seat i (online: the room maps seats to cars)
     let k = 0;
     for (let s = 0; s < 4 && !fe.online.active; s++)
@@ -153,7 +181,6 @@ export class LoadingScreen implements Screen {
     fe.game.hud.canvas.style.visibility = "hidden";
     const r = fe.save.rules;
     fe.playing = fe.online.active ? (fe.online.matchParams()?.get("arena") ?? "") : fe.nextArena();
-    this.seed = Math.floor(Math.random() * 1e6);
     this.hour();
     const acc = fe.arenaAccent(fe.playing);
     fe.setAccent(acc);
@@ -177,7 +204,7 @@ export class LoadingScreen implements Screen {
         h(
           "div",
           { class: "d", style: `--c:${r.teams ? TEAMS[p.team].css : PCOL[i]}` },
-          h("b", "", fe.tags.name(i) ?? `P${i + 1}`),
+          h("b", "", this.watch ? `CPU ${i + 1}` : (fe.tags.name(i) ?? `P${i + 1}`)),
           h("span", "", carDef(p.car)?.name ?? p.car),
         ),
       ),
@@ -201,18 +228,34 @@ export class LoadingScreen implements Screen {
     this.plan.replaceChildren(planEl(ARENA_IDS.indexOf(fe.playing), "var(--ink)"));
     for (const b of this.drivers.querySelectorAll<HTMLElement>(".d b, .d span")) fitText(b, b.matches("b") ? 52 : 30);
     const p = this.params();
-    this.tip.textContent = p ? pickTip(fe.playing, parseRules(p).rules) : "";
+    const rules = p ? parseRules(p).rules : null;
+    this.tip.textContent = rules ? pickTip(fe.playing, rules) : "";
+    if (p && rules)
+      fe.game.announce("open", {
+        arena: fe.playing,
+        hour: PLANS[fe.playing]
+          ? partOf(matchHour(fe.playing, rules.daytime as DayRule, Number(p.get("seed")), 0))
+          : undefined,
+        mode: rules.mode,
+        rules:
+          rules.lava || rules.shrink || rules.bomb || rules.meteors !== "off" || rules.mineField || rules.roulette > 0,
+        teams: rules.teams,
+      });
     this.t = 0;
     this.ready = false;
     this.started = false;
     this.failed = false;
     this.failEl.classList.remove("on");
+    this.hold.clear();
+    this.holdHint.draw(fe, 0, this.outTo());
     this.visit++;
   }
 
   /** What the battle is made from: the room's, or our own. */
   private params(): URLSearchParams | null {
     const fe = this.fe;
+    if (this.watch)
+      return watchParams({ ...fe.save.rules, arena: fe.playing }, fe.save.cheats, this.seed, fe.watchUrl ?? undefined);
     return fe.online.active
       ? fe.online.matchParams()
       : matchParams(this.players, { ...fe.save.rules, arena: fe.playing }, fe.save.cheats, this.seed);
@@ -264,7 +307,11 @@ export class LoadingScreen implements Screen {
     g.mode = "idle";
     // the CPU drivers' nav grid now, not on the battle's first frame
     if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
-    await settled(g.arenaLoaded, 8000, "the arena's last pieces");
+    const cars = g.world.cars.map((_, i) => setupOf(fe, i)).filter((c) => !!c);
+    await Promise.all([
+      settled(g.arenaLoaded, 8000, "the arena's last pieces"),
+      settled(fe.cars3d.warm(cars, fe.arenaAccent(fe.playing)), 3000, "the results' stage"),
+    ]);
     if (wanted()) this.ready = true;
   }
 
@@ -282,6 +329,20 @@ export class LoadingScreen implements Screen {
     this.failEl.classList.add("on");
   }
 
+  private outTo(): string {
+    return this.fe.online.isGuest ? "Leave the room" : "Back";
+  }
+
+  /** B held: out of the loading, to where the battle was set up. */
+  private backOut(): void {
+    const fe = this.fe;
+    uiSound("count");
+    this.visit++;
+    if (fe.online.isGuest) fe.online.leave("YOU LEFT THE ROOM");
+    else if (this.watch) fe.go("setup", "rules");
+    else fe.go("cars");
+  }
+
   private wayOut(): string {
     if (this.fe.game.renderer.lost) return "reload the game (the graphics driver was reset)";
     return this.fe.online.isGuest ? "leave the room" : "back to the car select";
@@ -296,6 +357,9 @@ export class LoadingScreen implements Screen {
       else fe.go("cars");
       return;
     }
+    if (n.back) this.hold.press(0);
+    if (this.hold.frame(dt, () => fe.input.deviceList().some((d) => d.state.held.back)).done) return this.backOut();
+    this.holdHint.draw(fe, this.hold.progress(), this.outTo());
     this.t += dt;
     if (fe.game.renderer.lost) return this.fail("the WebGL context was lost");
     if (this.t > GIVE_UP) return this.fail(`nothing after ${GIVE_UP} s`);
@@ -305,7 +369,7 @@ export class LoadingScreen implements Screen {
       const visit = this.visit;
       this.build().catch((e: unknown) => visit === this.visit && fe.current === "loading" && this.fail(e));
     }
-    if (!this.ready || this.t <= 1.6) return;
+    if (!this.ready || this.t <= 1.6 || this.hold.active) return;
     try {
       if (!fe.online.mayStart()) return;
       this.ready = false;
@@ -329,6 +393,24 @@ interface Line {
   kills: number;
   deaths: number;
   acc: number;
+}
+
+/** A car's setup (players' from the match, CPU cars' from the params the battle ran on). */
+function setupOf(fe: FrontEnd, i: number): PlayerSetup | null {
+  const w = fe.game.world;
+  const m = fe.screens.match as MatchScreen;
+  if (m.players[i]) return m.players[i];
+  const p = new URLSearchParams(fe.game.params);
+  const field = (k: string) => p.get(k)?.split(",")[i];
+  if (!w.cars[i]) return null;
+  return {
+    car: w.cars[i].model,
+    parts: { engine: "stock", trans: "auto", tyres: "stock", frame: "stock" },
+    zones: (field("paint")?.split("-") ?? ["red", "black", "gunmetal"]) as [string, string, string],
+    livery: field("livery") === "none" ? null : (field("livery") ?? null),
+    rim: field("rims") ?? "star-chrome",
+    team: w.cars[i].team,
+  };
 }
 
 export class ResultsScreen implements Screen {
@@ -402,7 +484,7 @@ export class ResultsScreen implements Screen {
     );
     this.lines = lines;
     const top = lines[0];
-    const humans = fe.game.players;
+    const humans = fe.game.humans;
     const who = (car: number) =>
       car < humans ? (fe.tags.name(car) ?? `Player ${car + 1}`) : `CPU ${car - humans + 1}`;
     const col = (l: Line) => (teams ? TEAMS[l.team % 4].css : PCOL[l.car % 4]);
@@ -456,7 +538,7 @@ export class ResultsScreen implements Screen {
         ? tile("Longest glide", `${gl[0].toFixed(1)} S`, who(gl[1]), PCOL[gl[1] % 4])
         : tile("Wheels lost", String(m.wheels), "Tonight", "#8a8f9c"),
     );
-    this.winSetup = this.setupOf(top.car);
+    this.winSetup = setupOf(this.fe, top.car);
     fe.idle();
     fe.backdrop("studio");
     fe.setAccent(fe.arenaAccent(fe.playing));
@@ -490,7 +572,7 @@ export class ResultsScreen implements Screen {
     const w = fe.game.world;
     const teams = w.T.rules.teams;
     const n = lines.length;
-    const short = (car: number) => fe.tags.label(car, fe.game.players);
+    const short = (car: number) => fe.tags.label(car, fe.game.humans);
     const paint = (l: Line) => `--c:${col(l)};--ct:${onColor(col(l))}`;
     const got = (k: Line, v: Line) => log?.grid[k.car][v.car] ?? 0;
     // (a strip per team only when a team has more than one car)
@@ -592,28 +674,20 @@ export class ResultsScreen implements Screen {
     return carDef(this.fe.game.world.cars[car]?.model ?? "")?.name ?? "";
   }
 
-  /** A car's setup (players' from the match, CPU cars' from the params the battle ran on). */
-  private setupOf(i: number): PlayerSetup | null {
-    const w = this.fe.game.world;
-    const m = this.fe.screens.match as MatchScreen;
-    if (m.players[i]) return m.players[i];
-    const p = new URLSearchParams(this.fe.game.params);
-    const field = (k: string) => p.get(k)?.split(",")[i];
-    if (!w.cars[i]) return null;
-    return {
-      car: w.cars[i].model,
-      parts: { engine: "stock", trans: "auto", tyres: "stock", frame: "stock" },
-      zones: (field("paint")?.split("-") ?? ["red", "black", "gunmetal"]) as [string, string, string],
-      livery: field("livery") === "none" ? null : (field("livery") ?? null),
-      rim: field("rims") ?? "star-chrome",
-      team: w.cars[i].team,
-    };
-  }
-
   update(dt: number, n: Nav): void {
     this.t += dt;
     this.yaw += dt * 0.4;
-    if (this.t > 0.8) this.menu.input({ dx: 0, dy: n.dx || n.dy, confirm: n.confirm });
+    if (this.t > 0.8) {
+      // B: the way out, the last row; again, it is taken
+      const last = this.menu.cur.items.length - 1;
+      const out = n.back && this.menu.index === last;
+      if (n.back && !out) {
+        uiSound("back");
+        this.menu.index = last;
+        this.menu.render();
+      } else this.menu.input({ dx: 0, dy: n.dx || n.dy, confirm: n.confirm || out });
+      if (this.fe.current !== "results") return;
+    }
     this.fe.cars3d.draw(
       this.stage,
       "hero",

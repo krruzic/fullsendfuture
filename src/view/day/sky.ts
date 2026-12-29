@@ -147,7 +147,10 @@ void main() {
 /** Cloud heights (m), and the radius their shell bends down to the horizon on. */
 const LOW = 1500,
   THICK = 1100,
-  BEND = 5e5;
+  BEND = 5e5,
+  /** The height a finished map's clouds are carried on at: the middle of what one sees of them, not their foot. Measured
+   * against maps drawn for the moment: a third to a half less error than at LOW. */
+  CARRY = LOW / 0.8;
 const cloudFrag = /* glsl */ `${RAW}
 #define THICK ${THICK.toFixed(1)}
 varying vec2 vUv;
@@ -156,17 +159,19 @@ uniform sampler2D tNoise; uniform sampler3D tBlock; uniform vec3 light; uniform 
 float shell(float y, float h) { float b = ${BEND.toExponential(1)} * y, k = 2.0 * ${BEND.toExponential(1)} * h + h * h; return k / (b + sqrt(b * b + k)); }
 // how much cloud at p (metres; z01: 0 at the foot of the layer, 1 at its top)
 float dens(vec2 p, float z, float lod) {
-  vec4 n = textureLod(tNoise, p / 15000.0, lod);
-  float broad = textureLod(tNoise, p / 71000.0 + 0.3, 0.0).a;
-  float d = n.r * 0.95 + (broad - 0.5) * 0.6 + 0.07 - (1.0 - cover);
+  // (every read is made only where the ones before it leave a chance of a cloud: two in three are not)
   // (flat below, heaped above: the thickest parts stand the tallest)
-  d -= z * z * 0.42 + 0.1 * smoothstep(0.12, 0.0, z);
+  float d = textureLod(tNoise, p / 15000.0, lod).r * 0.95 + 0.07 - (1.0 - cover) - z * z * 0.42 - 0.1 * smoothstep(0.12, 0.0, z);
+  if (d <= -0.3) return 0.0;
+  d += (textureLod(tNoise, p / 71000.0 + 0.3, 0.0).a - 0.5) * 0.6;
   if (d <= 0.0) return 0.0;
   vec3 q = vec3(p.x, z * THICK, p.y);
   float near = 1.0 - 0.2 * lod;
   float e = mix(0.55, textureLod(tBlock, q / 2300.0 + vec3(0.0, turn, 0.0), 0.0).r, min(near + 0.25, 1.0));
+  d -= (1.0 - e) * 0.42 * (0.5 + 0.7 * z);
+  if (d <= 0.0) return 0.0;
   float e2 = mix(0.5, textureLod(tBlock, q / 610.0 + vec3(0.3, turn * 3.0, 0.7), 0.0).r, max(near, 0.0));
-  d -= (1.0 - e) * 0.42 * (0.5 + 0.7 * z) + (1.0 - e2) * 0.12;
+  d -= (1.0 - e2) * 0.12;
   return clamp(d * 3.4, 0.0, 1.0);
 }
 // (sixteen starting points in blocks of four by four: the dome reads whole blocks, and the steps are gone)
@@ -349,7 +354,7 @@ export class SkyDome {
     private every: number,
   ) {
     this.axis = { p: path };
-    this.strips = size > 1000 ? 80 : size > 600 ? 60 : 40;
+    this.strips = size > 1000 ? 120 : size > 600 ? 90 : 60;
     const old = gl.getRenderTarget();
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
@@ -510,6 +515,23 @@ export class SkyDome {
     gl.autoClear = auto;
   }
 
+  private airWas: number[] = [];
+  /** Whether the panorama would look different now from when it was last drawn: by a level of the picture (1 / 256 of any of
+   * its parts), or the sun a tenth of a degree on (a texel of it is 1.4). */
+  private stirred(): boolean {
+    const now: number[] = [];
+    for (const k of ["sun", "day", "dusk", "haze", "sig", "zen", "hor", "glow", "city", "mist"]) {
+      const v = this.airMat.uniforms[k].value as number | THREE.Vector3;
+      if (typeof v === "number") now.push(v);
+      else now.push(v.x, v.y, v.z);
+    }
+    const was = this.airWas;
+    if (was.length && now.every((v, i) => Math.abs(v - was[i]) <= (i < 3 ? 0.0017 : Math.abs(was[i]) / 256)))
+      return false;
+    this.airWas = now;
+    return true;
+  }
+
   private col(u: Record<string, THREE.IUniform>, k: string, c: THREE.Color): void {
     (u[k].value as THREE.Vector3).set(c.r, c.g, c.b);
   }
@@ -532,7 +554,7 @@ export class SkyDome {
       this.col(A, "city", O.city);
       const mist = this.th.sky?.haze;
       this.col(A, "mist", new THREE.Color(mist?.color ?? "#000000").convertSRGBToLinear().multiplyScalar(S.sig));
-      this.draw(this.airMat, this.air);
+      if (this.stirred() || whole) this.draw(this.airMat, this.air);
     }
     const wind = new THREE.Vector2(WIND[0] * time, WIND[1] * time);
     const begin = () => {
@@ -564,10 +586,10 @@ export class SkyDome {
     D.tC1.value = b.rt.texture;
     D.blend.value = this.at / this.strips;
     D.carry.value.set(
-      (wind.x - a.wind.x) / LOW,
-      (wind.y - a.wind.y) / LOW,
-      (wind.x - b.wind.x) / LOW,
-      (wind.y - b.wind.y) / LOW,
+      (wind.x - a.wind.x) / CARRY,
+      (wind.y - a.wind.y) / CARRY,
+      (wind.x - b.wind.x) / CARRY,
+      (wind.y - b.wind.y) / CARRY,
     );
     D.level.value = S.skyLevel;
     D.time.value = time;

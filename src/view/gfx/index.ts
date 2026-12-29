@@ -31,7 +31,8 @@ export class SceneGfx {
 
   /** The arena is in the scene and its meshes in the culler: those within it are solid to the passes. `baked`: its light
    * map is the one without the key; `day`: which follows the hour (src/view/day). */
-  setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean, day = false): void {
+  /** `cast`: meshes that only throw shade (src/view/trees.ts). */
+  setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean, day = false, cast: THREE.Mesh[] = []): void {
     this.screen.setLevel(GFX);
     this.screen.clear();
     const B = mesh.geometry.boundingBox!;
@@ -47,12 +48,31 @@ export class SceneGfx {
       });
     cull.leave();
     if (this.screen.on) for (const m of [mesh, ...dressing]) cull.join(m, this.screen.solid(m));
-    this.shadows.setArena(arena, mesh, dressing, GFX.shadows, baked, day);
+    this.shadows.setArena(arena, mesh, [...dressing, ...cast], GFX.shadows, baked, day);
   }
 
   /** What the frame about to be drawn shows (the game's own objects, before their matrices are worked out). */
   stage(world: World, cars: CarViews, fx: THREE.Object3D, dt: number): void {
     this.now = this.shadows.on || this.screen.on ? { world, cars, fx, dt } : null;
+  }
+
+  /** One small thing in each of the materials the stand-ins are drawn with, to compile them by. */
+  samples(): THREE.Scene {
+    const s = new THREE.Scene(),
+      g = new THREE.PlaneGeometry();
+    for (const [plain, instanced, wheels, rigs] of [this.shadows["mats"], this.screen["carMats"]])
+      s.add(
+        new THREE.Mesh(g, plain),
+        new THREE.InstancedMesh(g, instanced, 1),
+        new THREE.Mesh(g, wheels),
+        new THREE.Mesh(g, rigs),
+      );
+    // (some of the dressing has no normals: other shaders, as three.js sees it)
+    const bare = new THREE.PlaneGeometry();
+    bare.deleteAttribute("normal");
+    for (const m of [...this.screen.mats, this.shadows["stillMat"]])
+      s.add(new THREE.Mesh(g, m), new THREE.Mesh(bare, m));
+    return s;
   }
 
   /** Before the frame's first view: matrices up to date, `scene` still the last frame's picture,

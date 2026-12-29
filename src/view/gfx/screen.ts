@@ -315,6 +315,13 @@ export class ScreenPasses {
     });
   }
 
+  /** What its passes draw with, at the level that is set. */
+  get mats(): THREE.ShaderMaterial[] {
+    if (!this.on) return [];
+    const { ao, refl } = this;
+    return [this.solidMat, ...(ao ? [ao, this.aoBlur] : []), ...(refl ? [refl, this.reflBlur] : [])];
+  }
+
   get on(): boolean {
     return this.level.ao > 0 || this.level.refl > 0;
   }

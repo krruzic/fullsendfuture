@@ -12,6 +12,7 @@ import { loadGlb } from "./assets.ts";
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning, WeaponKind } from "../sim/tuning.ts";
 import { Surface } from "../sim/collide.ts";
+import { onGrass } from "../sim/arenas/plazaGreen.ts";
 import { Sprites, hx, setFxAmbient, setFxTime } from "./fx/sprites.ts";
 import { THEMES } from "./themes.ts";
 import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
@@ -377,6 +378,7 @@ export class Fx {
         for (let k = 0; k < 4; k++) {
           const o = g.scene.clone(true);
           o.visible = false;
+          o.userData.idle = true;
           this.root.add(o);
           this.debrisPool.push(o);
         }
@@ -418,6 +420,9 @@ export class Fx {
   /** Ground under a point: y (and the normal / surface in gHit), or null. */
   private gN = { x: 0, y: 1, z: 0 };
   private gSurf: Surface = Surface.Road;
+  private get lawns(): boolean {
+    return this.world.arena.def.name === "plaza";
+  }
   private ground(x: number, y: number, z: number, range = 30): number | null {
     ro.x = x;
     ro.y = y + 0.5;
@@ -957,6 +962,12 @@ export class Fx {
     this.live.flush();
     this.skids.flush();
     this.trails.flush();
+  }
+
+  /** Everything drawn with a model that has come: before the shaders are compiled (Game.warm), not at its first use. */
+  ready(): void {
+    this.rounds.ready();
+    this.mines.useModel();
   }
 
   /** Per player: the low-health red rim pulse (0..1) for the grade's flash. */
@@ -1563,6 +1574,25 @@ export class Fx {
           return;
         }
         hot.live = false;
+        // on the Plaza's lawns: blades and a little earth thrown up (only to be seen: the grip is the paving's)
+        const turf = this.lawns && speed > 6 && onGrass(px, py, pz);
+        if (turf && rnd() < dt * Math.min(7, speed * 0.25))
+          S.burst(
+            FX.chips,
+            1,
+            px,
+            py + 0.08,
+            pz,
+            -b.vel.x * 0.1,
+            1,
+            -b.vel.z * 0.1,
+            0.8,
+            py,
+            b.vel.x * 0.35,
+            1,
+            b.vel.z * 0.35,
+            tint2.copy(hx(rnd() < 0.75 ? "#5c8a34" : "#5a4630")),
+          );
         const slip = wh.slip;
         const sliding = slip > 4.5 || (wh.sliding && speed > 6);
         if (!sliding || wh.surface === Surface.Pad) {
@@ -1572,14 +1602,14 @@ export class Fx {
         const ice = wh.surface === Surface.Ice;
         const dirt = wh.surface === Surface.Dirt;
         const k01 = Math.min(1, (slip - 3) / 10);
-        const markCol = ice ? "#dfeeff" : dirt ? "#2a1e14" : "#0b0b0c";
+        const markCol = ice ? "#dfeeff" : dirt || turf ? "#2a1e14" : "#0b0b0c";
         const markA = ice ? 0.35 : dirt ? 0.6 : 0.5 + 0.35 * k01;
         this.skids.extend(skid, px, py, pz, 0.32, 0.32, markCol, markA, 28, 0, 0, true, rx, ry, rz, 0.25);
         c.tyreAcc[k] += dt * (ice ? 24 : 7 + 18 * k01);
         while (c.tyreAcc[k] >= 1) {
           c.tyreAcc[k] -= 1;
           if (ice) G.burst(FX.iceSpray, 2, px, py + 0.1, pz, -b.vel.x, 3, -b.vel.z, 0.8, py, b.vel.x, b.vel.y, b.vel.z);
-          else if (dirt)
+          else if (dirt || turf)
             S.burst(
               FX.dust,
               1,

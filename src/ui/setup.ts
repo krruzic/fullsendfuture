@@ -178,6 +178,11 @@ export interface Settings {
   master: number;
   sfx: number;
   music: number;
+  /** The announcer (src/app/announcer; `commentary` in the save: the hidden option's old key said off): how much he says, how loud, and
+   * his words on screen. */
+  commentary: AnnouncerMode;
+  voice: number;
+  subtitles: boolean;
   /** Touch controls (src/app/touchMap.ts): the separate GAS / BRAKE buttons, gas held by itself, mirrored, button size
    * and opacity in steps 0..10, and the first battle's hints already done (bits, src/app/touch.ts COACH). */
   touchClassic: boolean;
@@ -259,6 +264,9 @@ export function defaultSave(): Save {
       master: 0.8,
       sfx: 0.8,
       music: 0.6,
+      commentary: "full",
+      voice: 0.9,
+      subtitles: false,
       touchClassic: false,
       touchAutoGas: false,
       touchLefty: false,
@@ -351,6 +359,9 @@ export function cleanSave(raw: unknown): Save {
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
     music: pick(rs.music, isNum(0, 1), d.settings.music),
+    commentary: pick(rs.commentary, isIn(ANNOUNCER_MODES.map((m) => m.id)), d.settings.commentary),
+    voice: pick(rs.voice, isNum(0, 1), d.settings.voice),
+    subtitles: pick(rs.subtitles, isBool, d.settings.subtitles),
     touchClassic: pick(rs.touchClassic, isBool, false),
     touchAutoGas: pick(rs.touchAutoGas, isBool, false),
     touchLefty: pick(rs.touchLefty, isBool, false),
@@ -384,6 +395,19 @@ export function writeSave(store: KeyStore | null, save: Save): void {
     // private mode / full storage: the menus work without saving
   }
 }
+
+/** The ANNOUNCER option. */
+export const ANNOUNCER_MODES = [
+  { id: "off", name: "OFF" },
+  { id: "key", name: "KEY MOMENTS" },
+  { id: "full", name: "FULL" },
+] as const;
+export type AnnouncerMode = (typeof ANNOUNCER_MODES)[number]["id"];
+export const announcerName = (id: AnnouncerMode): string => ANNOUNCER_MODES.find((m) => m.id === id)!.name;
+export const announcerStep = (id: AnnouncerMode, dx: number): AnnouncerMode => {
+  const i = ANNOUNCER_MODES.findIndex((m) => m.id === id);
+  return ANNOUNCER_MODES[Math.max(0, Math.min(ANNOUNCER_MODES.length - 1, i + dx))].id;
+};
 
 /** The SHOW FPS option, by level. */
 export const FPS_MODES = ["OFF", "FPS", "FPS + TIME"] as const;
@@ -555,6 +579,21 @@ export function matchParams(players: PlayerSetup[], rules: Rules, cheats: Cheats
   for (const [k, v] of Object.entries(rules.mutators ?? {}))
     if (!RESERVED.has(k)) p.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
   p.set("seed", String(seed));
+  return p;
+}
+
+/** The params of a battle to watch: four CPU cars, a view each, everything else as four players' own; `extra` (the
+ * URL's) goes over the saved rules. */
+export function watchParams(rules: Rules, cheats: Cheats, seed: number, extra?: URLSearchParams): URLSearchParams {
+  const p = matchParams(
+    [0, 1, 2, 3].map((i) => botSetup(i, seed)),
+    rules,
+    cheats,
+    seed,
+  );
+  p.set("botskill", String(BOT_SKILL[rules.botSkill]?.skill ?? 0.7));
+  p.set("watch", "1");
+  extra?.forEach((v, k) => p.set(k, v));
   return p;
 }
 

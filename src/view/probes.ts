@@ -6,6 +6,7 @@
 // stand where they are in a polished floor. The cube of the probe with the largest box (the open arena,
 // not a room in it) also becomes the cars' environment.
 import * as THREE from "three";
+import type { Culler } from "./cull.ts";
 
 /** p: where the cube is taken; box: the space it stands for [x0, y0, z0, x1, y1, z1]. */
 export interface Probe {
@@ -112,6 +113,30 @@ void main() {
 const copyFrag = `uniform sampler2D tFrom; uniform float k; uniform int row; void main() { gl_FragColor = vec4(texelFetch(tFrom, ivec2(gl_FragCoord.xy) - ivec2(0, row), 0).rgb, k); }`;
 /** Frames in which a probe taken again takes the old one's place. */
 const FADE = 40;
+/** The culler's views the probes' faces have (0..3 are the players'). */
+const VIEWS = 8;
+
+/** What THREE.PMREMGenerator does in one call, 8 ms of it on integrated graphics: here in pieces. */
+interface Pmrem {
+  _lodMeshes: THREE.Mesh[];
+  _sizeLods: number[];
+  _ggxMaterial: THREE.ShaderMaterial;
+  _pingPongRenderTarget: THREE.WebGLRenderTarget;
+  _lodMax: number;
+  _cubeSize: number;
+  _textureToCubeUV(from: THREE.Texture, to: THREE.WebGLRenderTarget): void;
+}
+/** The pieces: [level, part, of how many], some 10,000 texels each; the last ones are small and go together. */
+const CAR_PIECES: [number, number, number][][] = [
+  [[0, 0, 1]],
+  ...Array.from({ length: 10 }, (_, i): [number, number, number][] => [[1, i, 10]]),
+  ...Array.from({ length: 3 }, (_, i): [number, number, number][] => [[2, i, 3]]),
+  [
+    [3, 0, 1],
+    [4, 0, 1],
+  ],
+  [5, 6, 7, 8, 9, 10].map((l): [number, number, number] => [l, 0, 1]),
+];
 
 /** Takes the probes: all at once when an arena has loaded, and again a piece at a time (`step`) where the light changes. */
 export class ProbeCam {
@@ -132,17 +157,24 @@ export class ProbeCam {
   fading: { i: number; left: number; mean: number } | null = null;
   private px = new Uint16Array(TILE * TILE * 4);
   private at = 0;
+  /** The next piece of the cars' reflection. */
+  private carAt = 0;
+  private eye = new THREE.PerspectiveCamera(90, 1, 0.4, 2400);
+  /** Numbers on their way back from the card. */
+  private asked: { buffer: WebGLBuffer; sync: WebGLSync; frames: number; i: number } | null = null;
   /** The probe the cars reflect. */
   private open = 0;
   private gone = false;
 
-  /** `hide`: what must not show in a reflection (cars, effects, pickups). */
+  /** `hide`: what must not show in a reflection (cars, effects, pickups). `cull`: for probes that are taken again: what a
+   * face sees of the still scene is worked out once. */
   constructor(
     private gl: THREE.WebGLRenderer,
     private scene: THREE.Scene,
     private sky: THREE.Object3D,
     private probes: Probe[],
     private hide: THREE.Object3D[],
+    private cull: Culler | null = null,
   ) {
     this.cube = new THREE.WebGLCubeRenderTarget(256, {
       type: THREE.HalfFloatType,
@@ -206,6 +238,11 @@ export class ProbeCam {
     for (let i = 0; i < this.set.n * ProbeCam.PIECES; i++) this.step(true);
   }
 
+  /** The next piece is a small one (not a drawing of the scene). */
+  get light(): boolean {
+    return this.at % ProbeCam.PIECES > 5;
+  }
+
   /** The next piece. `now`: its mean read at once (else when the card has it). */
   step(now = false): void {
     const { gl } = this;
@@ -218,7 +255,15 @@ export class ProbeCam {
     else if (k === 6) {
       if (i === this.open) {
         gl.autoClear = false;
-        this.carNext = this.pm.fromCubemap(this.cube.texture, this.carNext);
+        if (now || !this.carNext) {
+          this.carNext = this.pm.fromCubemap(this.cube.texture, this.carNext);
+          this.carAt = 0;
+        } else {
+          for (const [l, part, of] of CAR_PIECES[this.carAt]) this.carPiece(this.carNext, l, part, of);
+          this.carAt = (this.carAt + 1) % CAR_PIECES.length;
+          // (as many calls as it has pieces)
+          if (this.carAt) this.at = i * ProbeCam.PIECES + k;
+        }
         // (the first time: its twin, to be seen)
         this.carRt ??= this.pm.fromCubemap(this.cube.texture);
         this.set.car = this.carRt.texture;
@@ -231,29 +276,93 @@ export class ProbeCam {
       gl.setRenderTarget(this.next);
       gl.render(this.fs, this.ortho);
     } else {
-      const mean = () => {
-        const { px } = this;
-        let sum = 0;
-        for (let q = 0; q < px.length; q += 64)
-          sum +=
-            0.3 * THREE.DataUtils.fromHalfFloat(px[q]) +
-            0.5 * THREE.DataUtils.fromHalfFloat(px[q + 1]) +
-            0.2 * THREE.DataUtils.fromHalfFloat(px[q + 2]);
-        this.fading = { i, left: now ? 1 : FADE, mean: Math.max(0.005, sum / (px.length / 64)) };
-      };
       const at = [(LEVELS - 1) * TILE, 0, TILE, TILE] as const;
       if (now) {
         gl.readRenderTargetPixels(this.next, ...at, this.px);
-        mean();
+        this.mean(i, 1);
         this.fade();
-      } else
-        void gl
-          .readRenderTargetPixelsAsync(this.next, ...at, this.px)
-          .then(() => !this.gone && mean())
-          .catch(() => undefined);
+      } else this.ask(i, at);
     }
     gl.setRenderTarget(target);
     gl.autoClear = clear;
+  }
+
+  /** Part of one level of the cars' reflection (PMREMGenerator._applyGGXFilter, within a scissor). */
+  private carPiece(to: THREE.WebGLRenderTarget, level: number, part: number, of: number): void {
+    const { gl } = this,
+      P = this.pm as unknown as Pmrem;
+    if (!level) {
+      P._textureToCubeUV(this.cube.texture, to);
+      return;
+    }
+    const mesh = P._lodMeshes[level],
+      last = P._lodMeshes.length - 1,
+      a = level / last,
+      b = (level - 1) / last;
+    const U = P._ggxMaterial.uniforms,
+      size = P._sizeLods[level],
+      x = 3 * size * Math.max(0, level - P._lodMax + 4),
+      y = 4 * (P._cubeSize - size),
+      y0 = Math.floor((2 * size * part) / of),
+      y1 = Math.floor((2 * size * (part + 1)) / of);
+    mesh.material = P._ggxMaterial;
+    const draw = (from: THREE.WebGLRenderTarget, into: THREE.WebGLRenderTarget, rough: number, mip: number) => {
+      U.envMap.value = from.texture;
+      U.roughness.value = rough;
+      U.mipInt.value = P._lodMax - mip;
+      into.viewport.set(x, y, 3 * size, 2 * size);
+      into.scissor.set(x, y + y0, 3 * size, y1 - y0);
+      into.scissorTest = true;
+      gl.setRenderTarget(into);
+      gl.render(mesh, this.ortho);
+    };
+    draw(to, P._pingPongRenderTarget, Math.sqrt(a * a - b * b) * a * 1.25, level - 1);
+    draw(P._pingPongRenderTarget, to, 0, level);
+  }
+
+  /** What was read of probe `i` is in: its light level, and its fading in. */
+  private mean(i: number, left: number): void {
+    const { px } = this;
+    let sum = 0;
+    for (let q = 0; q < px.length; q += 64)
+      sum +=
+        0.3 * THREE.DataUtils.fromHalfFloat(px[q]) +
+        0.5 * THREE.DataUtils.fromHalfFloat(px[q + 1]) +
+        0.2 * THREE.DataUtils.fromHalfFloat(px[q + 2]);
+    this.fading = { i, left, mean: Math.max(0.005, sum / (px.length / 64)) };
+  }
+
+  /** Asks for pixels of the probe just taken. three.js's own way asks the card every 4 ms whether they are there, and each
+   * time the main thread waits until the card has done all it was given: poll() looks once a frame, and never waits. */
+  private ask(i: number, at: readonly [number, number, number, number]): void {
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    this.forget();
+    this.gl.setRenderTarget(this.next);
+    const buffer = c.createBuffer()!;
+    c.bindBuffer(c.PIXEL_PACK_BUFFER, buffer);
+    c.bufferData(c.PIXEL_PACK_BUFFER, this.px.byteLength, c.STREAM_READ);
+    c.readPixels(...at, c.RGBA, c.HALF_FLOAT, 0);
+    c.bindBuffer(c.PIXEL_PACK_BUFFER, null);
+    this.asked = { buffer, sync: c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)!, frames: 0, i };
+  }
+  private forget(): void {
+    if (!this.asked) return;
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    c.deleteBuffer(this.asked.buffer);
+    c.deleteSync(this.asked.sync);
+    this.asked = null;
+  }
+  /** Every frame: takes in what was asked for, once it is there. */
+  poll(): void {
+    const A = this.asked;
+    if (!A || ++A.frames < 4) return;
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    if (c.getSyncParameter(A.sync, c.SYNC_STATUS) !== c.SIGNALED) return;
+    c.bindBuffer(c.PIXEL_PACK_BUFFER, A.buffer);
+    c.getBufferSubData(c.PIXEL_PACK_BUFFER, 0, this.px);
+    c.bindBuffer(c.PIXEL_PACK_BUFFER, null);
+    this.forget();
+    this.mean(A.i, FADE);
   }
 
   /** Every frame: a little more of the probe that was last taken. False: nothing to do. */
@@ -277,9 +386,17 @@ export class ProbeCam {
     over(this.next, this.atlas);
     this.copy.uniforms.row.value = 0;
     if (F.i === this.open && this.carNext && this.carRt) {
-      this.carRt.viewport.set(0, 0, this.carRt.width, this.carRt.height);
+      // (a quarter of it a frame, each in a quarter of the steps: it is ten times the arena's; past the widest levels
+      // the sheet is empty)
+      const { width: w, height: h } = this.carRt,
+        q = h / 4;
       this.carRt.scissorTest = false;
-      over(this.carNext, this.carRt);
+      for (let b = 0; b < 4; b++) {
+        if (F.left > 1 && b !== (F.left - 1) % 4) continue;
+        this.copy.uniforms.k.value = 1 / (Math.floor((F.left - 1) / 4) + 1);
+        this.carRt.viewport.set(0, b * q, b < 2 ? w : w / 2, q);
+        over(this.carNext, this.carRt);
+      }
     }
     this.tri.material = this.mat;
     gl.setRenderTarget(target);
@@ -306,8 +423,13 @@ export class ProbeCam {
     cam.updateMatrixWorld(true);
     // (its smaller copies are made with the last face)
     this.cube.texture.generateMipmaps = k === 5;
+    const eye = cam.children[k] as THREE.PerspectiveCamera;
+    // (three.js looks through a cube's faces upside down; the pyramid is the same)
+    this.eye.matrixWorld.copy(eye.matrixWorld);
+    this.cull?.view(VIEWS + i * 6 + k, this.eye);
     gl.setRenderTarget(this.cube, k);
-    gl.render(this.scene, cam.children[k] as THREE.PerspectiveCamera);
+    gl.render(this.scene, eye);
+    this.cull?.end();
     this.cube.texture.generateMipmaps = true;
     sky.position.copy(this.home);
     sky.updateMatrixWorld(true);
@@ -316,6 +438,7 @@ export class ProbeCam {
 
   /** It will not be taken again: only the pictures stay. */
   done(): void {
+    this.forget();
     this.cube.dispose();
     this.mat.dispose();
     this.copy.dispose();

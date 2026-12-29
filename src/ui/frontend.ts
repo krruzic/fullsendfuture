@@ -9,6 +9,7 @@
 // By touch (a phone; src/app/touch.ts): every row, tab, key and chip takes a tap, a BACK slab sits over the ticker's
 // lead, a swipe is the d-pad (left / right steps a value, up / down moves), prompts say TAP; a tap anywhere seats
 // the touch player. The stage keeps inside the safe area (notch, home bar).
+import { pageAudio, soundBlocked } from "../app/audio/page.ts";
 import "./fe.css";
 import { MenuNavigator, keyLabel, type Glyph } from "@kindling/input";
 import type { Game } from "../app/game.ts";
@@ -91,8 +92,14 @@ export class FrontEnd {
   readonly ticker = new Ticker();
   private wipeEl = h("div", "wipe", h("i"), h("i"));
   private toastEl = h("div", "toast ml");
+  /** No sound for want of a key or a click (a pad's button is no gesture to most browsers): src/app/audio/page.ts. */
+  private muteEl = h("div", "mutechip", h("i"), h("span", "", "Press any key or click for sound"));
+  private muteFor = 0;
   /** Touch: the BACK slab over the ticker's lead. */
   private backEl = h("div", "tback", h("b", "", "‹ Back"));
+  /** A finger is on the BACK slab; and it has been for longer than a tap (its click is not one then). */
+  backDown = false;
+  backHeldLong = false;
   /** Touch: flat bars over the safe-area margins (the notch, the home bar) beside the stage. */
   private bars = [h("i", "safebar"), h("i", "safebar"), h("i", "safebar")];
   /** Menu input from taps and swipes, given to the screens on the next frame (as the touch seat's and everyone's). */
@@ -137,13 +144,23 @@ export class FrontEnd {
     const store = typeof localStorage === "undefined" ? null : localStorage;
     const fresh = !store?.getItem(SAVE_KEY);
     this.save = loadSave(store);
+    this.save.settings.commentary = game.announcerAsked ?? this.save.settings.commentary;
     // a phone's first visit: the MOBILE preset (the options can change it)
     if (fresh && handheld()) Object.assign(this.save.settings, { quality: "mobile", ...passesOf("mobile") });
     this.tags = new TagSession(typeof localStorage === "undefined" ? null : localStorage);
     this.stage.append(this.bug.el, this.live.el, this.ticker.el, this.backEl, this.wipeEl, this.toastEl);
-    this.backEl.addEventListener("click", () => this.tap({ back: true }));
+    this.backEl.addEventListener("click", () => {
+      if (!this.backHeldLong) this.tap({ back: true });
+    });
+    this.backEl.addEventListener("pointerdown", () => {
+      this.backDown = true;
+      this.backHeldLong = false;
+    });
+    for (const k of ["pointerup", "pointercancel", "pointerleave"])
+      this.backEl.addEventListener(k, () => (this.backDown = false));
+    this.backEl.addEventListener("contextmenu", (e) => e.preventDefault());
     this.swipes();
-    this.root.append(this.studio, this.shade, ...this.bars, this.stage, this.stage0);
+    this.root.append(this.studio, this.shade, ...this.bars, this.stage, this.stage0, this.muteEl);
     document.body.append(this.root);
     const fit = () => {
       // (a phone: the stage stays inside the safe area; the backdrop behind it still fills the screen)
@@ -157,6 +174,8 @@ export class FrontEnd {
       // the stage fills the viewport: 1920 x 1080 design px at 16:9, wider (ultrawide) or taller (16:10) otherwise;
       // layouts anchor to its edges, so full-bleed backgrounds always reach the screen's edges
       this.stage.style.zoom = String(k);
+      this.muteEl.style.zoom = String(k);
+      this.muteEl.style.top = `${sa.t / k}px`;
       this.stage.style.left = `${sa.l / k}px`;
       this.stage.style.top = `${sa.t / k}px`;
       this.stage.style.width = `${w / k}px`;
@@ -209,7 +228,7 @@ export class FrontEnd {
     game.onPause = (seat) => this.openPause(seat);
     game.menuUp = () => !!this.overlay;
     game.onOver = (w: World) => {
-      safe(() => this.tags.over(w, game.players, this.playing))();
+      safe(() => this.tags.over(w, game.humans, this.playing))();
       this.go("results");
     };
     game.onStep = safe((w: World, ev: readonly GameEvent[]) => this.kills.step(w, ev));
@@ -221,18 +240,39 @@ export class FrontEnd {
       this.mouseAt = performance.now();
       this.root.classList.remove("hide-cursor");
     });
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "KeyP" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !this.pairKey) return;
+      e.preventDefault();
+      // (straight from the event: the browser's list only opens on a key or a click)
+      game.controls.pairing.press(performance.now() / 1000, e.shiftKey ? "find" : undefined);
+    });
     // (nobody is seated by a press on the boot splash)
     game.controls.input.joining = false;
     this.setAccent(SIGNAL);
     (window as unknown as { fe: FrontEnd }).fe = this;
   }
 
-  /** After the game has started (models loaded): the first screen. */
-  async boot(first: ScreenName = "title", arg?: unknown): Promise<void> {
+  /** After the game has started (models loaded): the first screen, once `after` is through too. */
+  async boot(first: ScreenName = "title", arg?: unknown, after?: Promise<void>): Promise<void> {
     await this.attract();
+    await after;
     this.go(first, arg, false);
     this.booted = true;
   }
+
+  /** The next battle is one to watch: four CPU cars, a view each (the setup's WATCH row, `?watch`). */
+  watching = false;
+  /** What the URL asked of it (`?watch&arena=plaza&seed=7&kills=5...`). */
+  watchUrl: URLSearchParams | null = null;
+
+  /** `?watch`: straight to that battle, on the saved settings. */
+  bootWatch(url: URLSearchParams): void {
+    this.watchUrl = url;
+    this.watching = true;
+    this.go("loading", undefined, false);
+    this.booted = true;
+  }
+
   /** The first screen is up: until then input goes nowhere. */
   private booted = false;
 
@@ -255,7 +295,8 @@ export class FrontEnd {
 
   /** The arena the next battle runs in: the stage picked, or RANDOM's roll (not the one just played). */
   nextArena(): string {
-    const pick = this.save.rules.arena;
+    const asked = this.watching ? (this.watchUrl?.get("arena") ?? "") : "";
+    const pick = ARENA_IDS.includes(asked) ? asked : this.save.rules.arena;
     return pick === RANDOM ? rollArena(this.playingArena) : pick;
   }
 
@@ -386,6 +427,8 @@ export class FrontEnd {
       (this.screens.setup as SetupScreen).warm();
     }
     this.current = name;
+    // (he finishes his sentence on the way into a battle and out of it, not into the other menus)
+    if (!["cars", "loading", "match", "results"].includes(name)) this.game.announcer?.stop();
     this.nav.reset();
     this.seatNav.reset();
     to.el.classList.remove("out");
@@ -421,6 +464,11 @@ export class FrontEnd {
     this.wipeEl.classList.remove("go");
     void this.wipeEl.offsetWidth;
     this.wipeEl.classList.add("go");
+  }
+
+  /** How far a held BACK has got, on the slab (0: not held). */
+  holdBar(progress: number): void {
+    this.backEl.style.setProperty("--hold", progress.toFixed(3));
   }
 
   toast(text: string, secs = 2.4): void {
@@ -478,6 +526,18 @@ export class FrontEnd {
       if (Math.abs(dx) > far && Math.abs(dx) > Math.abs(dy) * 1.5) this.tap({ dx: dx < 0 ? 1 : -1 });
       else if (Math.abs(dy) > far && Math.abs(dy) > Math.abs(dx) * 1.5) this.tap({ dy: dy < 0 ? 1 : -1 });
     });
+  }
+
+  /** Whether P pairs a pad now: in the menus and a paused match, not while something is typed or remapped. */
+  private get pairKey(): boolean {
+    if (!this.booted || this.phone || this.input.session || this.input.keyboard.typing) return false;
+    if ((this.screens.online as OnlineScreen).typing) return false;
+    return this.overlay === "pause" || (this.current !== "match" && this.current !== "loading");
+  }
+
+  /** Whether to say so on the hint bars. */
+  get pairable(): boolean {
+    return !this.phone && !this.touchLive && this.game.controls.pairing.support === "yes";
   }
 
   /** Prompt glyph for an action on the device used last (or a seat's). */
@@ -540,10 +600,19 @@ export class FrontEnd {
     const each = this.seatNav.readEach(this.input.players, now);
     // (Escape is the left keyboard half's pause and its back: in the menus it goes back)
     const nav: Nav = { ...merged, each, start: !!merged.pressed.pause && !merged.back };
+    this.soundPrompt(dt, merged);
     if (!this.booted) {
       this.tapped = null;
       return;
     }
+    const pairing = this.game.controls.pairing;
+    if (pairing.waiting && nav.back) {
+      pairing.cancel();
+      this.toastUntil = 1;
+      nav.back = false;
+      for (const e of each) e.back = false;
+    }
+    if (pairing.update(now)) this.toast(pairing.message, pairing.busy ? 60 : 7);
     // taps and swipes: the touch seat's input, and everyone's
     const tp = this.tapped;
     this.tapped = null;
@@ -579,6 +648,22 @@ export class FrontEnd {
     }
   }
 
+  /** The sound's own prompt, over every screen but the battle itself; any pad button tries to start it (Chromium lets
+   * a standard pad's button count as a gesture, others once the page has had one). */
+  private soundPrompt(dt: number, n: { pressed: Partial<Record<Action, boolean>> }): void {
+    const s = this.save.settings;
+    const blocked = soundBlocked();
+    if (blocked && Object.values(n.pressed).some(Boolean)) pageAudio().wake();
+    this.muteFor = blocked ? this.muteFor + dt : 0;
+    const on =
+      this.booted &&
+      this.muteFor > 0.5 &&
+      s.master * Math.max(s.sfx, s.music) > 0 &&
+      !this.touchLive &&
+      (this.current !== "match" || !!this.overlay);
+    if (this.muteEl.classList.contains("on") !== on) this.muteEl.classList.toggle("on", on);
+  }
+
   // ── settings ──
 
   persist(): void {
@@ -600,7 +685,8 @@ export class FrontEnd {
         this.persist();
       };
     }
-    setLevels({ master: s.master, sfx: s.sfx, music: s.music });
+    setLevels({ master: s.master, sfx: s.sfx, music: s.music, voice: s.voice });
+    this.game.setAnnouncer(s.commentary, s.subtitles);
   }
 
   setFullscreen(on: boolean): void {

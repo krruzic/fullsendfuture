@@ -6,15 +6,15 @@
 //            game's own typeface; multiplied in (dst x paint), so it sits in the baked light
 //   stamps   painted ground detail from the arena's sheet C (tools/roadkill_tex.py): wind-blown dirt, gravel and
 //            weeds along the foot of every building and the perimeter wall, storm drains; drawn dst x 2 x stamp
-//   signs    lettering from our fonts (env/kit.ts labels): PULSE on the canopy's fascia, the price sign on the
-//            pole board beside the station, the sponsor board on the catwalk
+//   signs    the PULSE station's signage (gasStation.ts)
 import * as THREE from "three";
 import { dressing } from "./assets.ts";
 import { RAW } from "./caps.ts";
 import { loadImage } from "./images.ts";
 import bsUrl from "../../assets/fonts/BigShouldersDisplay.woff2?url";
 import type { Arena } from "../sim/arena.ts";
-import { FONTS, labels, type Air, type Label, type V3 } from "./env/kit.ts";
+import type { Air, V3 } from "./env/kit.ts";
+import { makeGasStation } from "./gasStation.ts";
 import { makeRoadkillAir } from "./roadkillAir.ts";
 
 const CELLS = 4;
@@ -494,94 +494,7 @@ export function makeRoadkillDress(arena: Arena, fog: THREE.Color, fogDensity: nu
 
   // ── signs ──
   const air: Air = { fog: fog.toArray() as V3, haze: fog.toArray() as V3, density: fogDensity };
-  const pink = "#ff2e9a";
-  const word =
-    (text: string, fg: string, bg: string | null, weight = 800, pad = 0.12) =>
-    (g: CanvasRenderingContext2D, w: number, h: number) => {
-      if (bg) {
-        g.fillStyle = bg;
-        g.fillRect(0, 0, w, h);
-      }
-      g.fillStyle = fg;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.font = `${weight} ${h * (1 - pad * 2)}px ${FONTS.display}`;
-      const tw = g.measureText(text).width;
-      g.save();
-      g.translate(w / 2, h / 2 + h * 0.04);
-      g.scale(Math.min(1, (w * 0.9) / tw), 1);
-      g.fillText(text, 0, 0);
-      g.restore();
-    };
-  const prices = (g: CanvasRenderingContext2D, w: number, h: number) => {
-    g.fillStyle = "#0c0a10";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = pink;
-    g.fillRect(0, 0, w, h * 0.3);
-    g.fillStyle = "#fff";
-    g.textBaseline = "middle";
-    g.textAlign = "center";
-    g.font = `900 ${h * 0.25}px ${FONTS.display}`;
-    g.fillText("PULSE", w / 2, h * 0.165);
-    const rows: [string, string, string][] = [
-      ["REGULAR", "2.04", "#f4f0e6"],
-      ["SUPER", "2.29", "#f4f0e6"],
-      ["HYPER 49", "2.49", "#ffd23a"],
-    ];
-    rows.forEach(([name, price, col], i) => {
-      const y = h * (0.42 + i * 0.2);
-      g.fillStyle = "#b8b2c0";
-      g.textAlign = "left";
-      g.font = `700 ${h * 0.11}px ${FONTS.body}`;
-      g.fillText(name, w * 0.06, y);
-      g.fillStyle = col;
-      g.textAlign = "right";
-      g.font = `800 ${h * 0.19}px ${FONTS.display}`;
-      g.fillText(price, w * 0.9, y);
-      g.font = `800 ${h * 0.09}px ${FONTS.display}`;
-      g.fillText("9", w * 0.95, y - h * 0.045);
-    });
-  };
-  const ad = (g: CanvasRenderingContext2D, w: number, h: number) => {
-    g.fillStyle = pink;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#14060e";
-    g.beginPath();
-    g.moveTo(w * 0.58, 0);
-    g.lineTo(w, 0);
-    g.lineTo(w, h);
-    g.lineTo(w * 0.46, h);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "#fff";
-    g.textBaseline = "middle";
-    g.textAlign = "left";
-    g.font = `900 ${h * 0.62}px ${FONTS.display}`;
-    g.fillText("PULSE", w * 0.04, h * 0.44);
-    g.font = `800 ${h * 0.13}px ${FONTS.body}`;
-    g.fillText("FUEL STATIONS", w * 0.05, h * 0.86);
-    g.textAlign = "right";
-    g.font = `800 ${h * 0.24}px ${FONTS.display}`;
-    g.fillText("FILL UP.", w * 0.96, h * 0.34);
-    g.fillStyle = "#ffd23a";
-    g.fillText("LIGHT UP.", w * 0.96, h * 0.64);
-  };
-  const dim: V3 = [0.5, 0.42, 0.44];
-  const s45 = Math.SQRT1_2;
-  const list: Label[] = [
-    // the canopy's fascia (box x -55..-25, z 31..49, y 6.0..6.8)
-    { p: [-40, 6.06, 30.99], yaw: 180, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
-    { p: [-40, 6.06, 49.01], yaw: 0, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
-    { p: [-55.01, 6.06, 40], yaw: 270, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
-    { p: [-24.99, 6.06, 40], yaw: 90, w: 6.2, h: 0.68, draw: word("PULSE", "#fff", pink), lit: dim, emit: 1.3 },
-    // the pole board beside the station (billboardTower(10, 8, 4) at -56, 60, turned 45): its face and its back
-    { p: [-56, 10, 60], yaw: 225, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
-    { p: [-56 + 0.66 * s45, 10, 60 + 0.66 * s45], yaw: 45, w: 8, h: 4, draw: prices, lit: dim, emit: 1.5 },
-    // the catwalk's board (box 14 x 6 x 0.4 at 18, 22, 59.2)
-    { p: [18, 19, 58.99], yaw: 180, w: 14, h: 6, draw: ad, lit: dim, emit: 1.4 },
-    { p: [18, 19, 59.41], yaw: 0, w: 14, h: 6, draw: ad, lit: dim, emit: 1.4 },
-  ];
-  root.add(labels(list, air));
+  root.add(makeGasStation(air));
   // the sunset in the dust: shafts between the piers, lamp cones
   const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
   const lite =

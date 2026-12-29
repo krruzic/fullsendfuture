@@ -31,6 +31,9 @@ engine worklet ── engines (trim) ─┐
   sound caps and minimum gaps in `limits` (gatling 5 at once 30 ms apart, hits 4, booms 4, car booms 3...); the
   continuous sounds are pools that never allocate: 4 engines, 4 squeals, 4 scrapes, 4 winds, 4 rockets in flight.
 
+- **The announcer** (docs/handoff/announcer-system.md; on by default): his own `voice` bus into the mix. `sfx` and `music` pass through a bed each that steps back
+  while he talks (`underSfx`, `underMusic`) and is at unity otherwise.
+
 ## Split screen (decided)
 
 **One combined mix with one listener per view.** Each sound plays once, at the level of the view that hears it

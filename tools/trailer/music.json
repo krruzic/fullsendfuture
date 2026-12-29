@@ -1,0 +1,198 @@
+[
+ {
+  "out": "runs/gen/audio/trailer/lyria.0.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Instrumental trailer score for the live television opening of a futuristic car-combat championship. Electronic breakbeat rock: punchy huge drums, distorted analog bass riff, gritty guitar chugs, bold brass-like synth stabs playing a short memorable four-note hook. Strict 150 BPM, 4/4, E minor, modern loud wide mix. No vocals, no speech. Exactly 66 seconds long.\n[0:00-0:09.6] Intro: tense broadcast signal-lock, one low bass note ticking in eighth notes, radio static, filtered hats; snare build and riser over the last bars, then one beat of silence.\n[0:09.6-0:22.4] DROP: a massive hit on the downbeat, full drums and bass riff at once, the brass hook every two bars.\n[0:22.4-0:35.2] Groove: swaggering, syncopated stop-start stabs, a clear accent on every bar, drum fill at the end.\n[0:35.2-0:41.6] Breakdown: drums out, half-time, wide pad and sub bass, heartbeat kick, long riser and accelerating snare roll.\n[0:41.6-0:54.4] FINAL DROP: the biggest section, double-time breakbeats, bass, guitar and brass hook together, relentless; the last bar is machine-gun stop hits.\n[0:54.4-1:00] Ending: one huge final hit on the downbeat and its long reverberating tail to silence. No fade-out before it."
+  },
+  "purpose": "trailer: score candidate (Lyria 3.5, take 0)"
+ },
+ {
+  "out": "runs/gen/audio/trailer/lyria.1.mp3",
+  "model": "google/lyria-3.5",
+  "input": {
+   "prompt": "Instrumental trailer score for the live television opening of a futuristic car-combat championship. Electronic breakbeat rock: punchy huge drums, distorted analog bass riff, gritty guitar chugs, bold brass-like synth stabs playing a short memorable four-note hook. Strict 150 BPM, 4/4, E minor, modern loud wide mix. No vocals, no speech. Exactly 66 seconds long.\n[0:00-0:09.6] Intro: tense broadcast signal-lock, one low bass note ticking in eighth notes, radio static, filtered hats; snare build and riser over the last bars, then one beat of silence.\n[0:09.6-0:22.4] DROP: a massive hit on the downbeat, full drums and bass riff at once, the brass hook every two bars.\n[0:22.4-0:35.2] Groove: swaggering, syncopated stop-start stabs, a clear accent on every bar, drum fill at the end.\n[0:35.2-0:41.6] Breakdown: drums out, half-time, wide pad and sub bass, heartbeat kick, long riser and accelerating snare roll.\n[0:41.6-0:54.4] FINAL DROP: the biggest section, double-time breakbeats, bass, guitar and brass hook together, relentless; the last bar is machine-gun stop hits.\n[0:54.4-1:00] Ending: one huge final hit on the downbeat and its long reverberating tail to silence. No fade-out before it."
+  },
+  "purpose": "trailer: score candidate (Lyria 3.5, take 1)"
+ },
+ {
+  "out": "runs/gen/audio/trailer/eleven.0.mp3",
+  "model": "elevenlabs/music/v2.5",
+  "input": {
+   "composition_plan": {
+    "chunks": [
+     {
+      "text": "[Intro]\n{tense signal-lock pulse, a single low bass note ticking in eighth notes, radio static, filtered hats}\n{snare build and riser over the last two bars, one beat of silence before the drop}",
+      "duration_ms": 9600,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "tense countdown intro, sparse, dark, filtered, building"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     },
+     {
+      "text": "[Drop]\n{massive downbeat hit, full drums and bass riff enter at once}\n{bold four-note brass stab hook every two bars}",
+      "duration_ms": 12800,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "explosive drop, triumphant sports-opening hook, full energy"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     },
+     {
+      "text": "[Groove]\n{drums and bass drive on, hook answers with syncopated stabs, clear accent on every bar}\n{drum fill at the end}",
+      "duration_ms": 12800,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "funky swaggering groove, tight stop-start accents, call and response"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     },
+     {
+      "text": "[Breakdown]\n{drums drop out, half-time, wide sustained synth pad, sub bass, heartbeat kick}\n{long riser and accelerating snare roll in the last two bars}",
+      "duration_ms": 6400,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "half-time breakdown, suspended, floating, then riser"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     },
+     {
+      "text": "[Final Drop]\n{biggest section: double-time breakbeats, bass riff, guitar and brass hook together, relentless}\n{last bar: machine-gun stop hits}",
+      "duration_ms": 12800,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "maximum energy climax, faster drum pattern, hook at its biggest"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     },
+     {
+      "text": "[Ending]\n{one huge final unison hit on the downbeat, long reverberating tail to silence}",
+      "duration_ms": 5600,
+      "positive_styles": [
+       "energetic electronic breakbeat rock",
+       "live motorsport television broadcast opening theme",
+       "150 BPM, 4/4, strict grid",
+       "E minor",
+       "punchy live-sounding drums with huge snare",
+       "distorted analog bass riff",
+       "brass-like synth stabs",
+       "gritty electric guitar chugs",
+       "wide modern cinematic mix",
+       "instrumental",
+       "single final hit then only the decaying tail, no drums after the hit"
+      ],
+      "negative_styles": [
+       "vocals",
+       "singing",
+       "speech",
+       "fade out",
+       "tempo change",
+       "orchestral ballad",
+       "lo-fi",
+       "dubstep wobble"
+      ],
+      "context_adherence": "medium"
+     }
+    ]
+   },
+   "output_format": "mp3_48000_320"
+  },
+  "purpose": "trailer: score candidate (Eleven Music v2.5, 60 s)"
+ }
+]

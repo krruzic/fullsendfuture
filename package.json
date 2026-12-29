@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5230 --strictPort --host",
-    "build": "tsc --noEmit -p . && vite build",
+    "build": "pnpm glyphs && tsc --noEmit -p . && vite build",
     "typecheck": "tsc --noEmit -p .",
     "test": "node --experimental-transform-types --no-warnings tools/testpar.ts",
     "check": "node --experimental-transform-types --no-warnings tools/check.ts",
@@ -18,6 +18,7 @@
     "announcer:convert": "node --experimental-transform-types --no-warnings tools/announcer/convert.ts",
     "announcer:pack": "node --experimental-transform-types --no-warnings tools/announcer/pack.ts",
     "textures": "python3 tools/textures.py",
+    "glyphs": "node --experimental-transform-types --no-warnings tools/venueglyphs.ts",
     "bake": "node --experimental-transform-types --no-warnings tools/bake.ts",
     "soak": "node --experimental-transform-types --no-warnings tools/soak.ts",
     "serve": "node --experimental-transform-types --no-warnings tools/server.ts",

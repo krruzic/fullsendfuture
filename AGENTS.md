@@ -72,6 +72,8 @@ marathons, bakes and the queue behind them.
 - Menus (src/ui, docs/menus-reference.md): `node --experimental-transform-types tools/uishots.ts [1080|4k]` screenshots
   every screen into runs/ui/ (dev server running); the art kit is rebuilt from runs/gen/ui sheets by
   `python3 tools/uikit.py`; `python3 tools/uisquint.py` is the 25% legibility sheet; `?menu=cars` opens a screen.
+- Venue map (src/ui/venueMap.ts): its glyphs are drawn from the arenas; `pnpm glyphs` after an arena geometry change. Its streets
+  are OpenStreetMap's: `python3 tools/venuemap/mapdata.py --raw=<scratch folder> --out=assets/map` (SOURCES.md).
 - Mobile (touch controls, src/app/touch.ts + touchMap.ts + touchStick.ts + mobile.ts; `tools/touchfeel.ts` compares the stick's rules with a scripted thumb; `?touch` tries them with a mouse, `?safe=l,t,r,b`
   fakes a notch): `node --experimental-transform-types tools/mobile.ts [flow|online|perf|all] [--device=iphone14|pixel7|se]`
   drives the menus and a battle by touch events in Chromium's device emulation with the layout checks (runs/mobile/);

@@ -183,6 +183,7 @@ const CREDITS: [string, string[]][] = [
   ["Made with", ["three.js, TypeScript, Vite", "Kindling: input, audio, sim tools"]],
   ["Cars", ["Greybox to Tripo meshes in Blender", "Paint zones, liveries and rims in code"]],
   ["Arenas", ["Nine battle arenas from a modular kit", "Painted textures, light baked in Cycles"]],
+  ["Map", ["Streets © OpenStreetMap contributors (ODbL)", "Contours: OGL – Canada, U.S. Geological Survey"]],
   ["Sound", ["Effects: ElevenLabs sound effects", "Music: Stable Audio 3 (Stability AI)", "Engines synthesised"]],
   [
     "Type",

@@ -151,7 +151,7 @@ export class LoadingScreen implements Screen {
 
   constructor(private fe: FrontEnd) {
     this.el.append(
-      h("div", "k", "Coming up"),
+      h("div", "k", "Coming up · live from Calgary"),
       this.num,
       h("div", "words", this.name, this.sub, this.when, this.muts),
       this.drivers,

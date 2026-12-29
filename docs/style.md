@@ -138,6 +138,12 @@ corners, away from the car; everything transient slides in and out like a lower-
 - **Layout**: a 1920 x 1080 stage zoomed to the screen (CSS zoom: text and lines are laid out at the final size, so
   crisp at 4K). Squint test: every label reads at 25% of a 1080p screenshot (`UIOUT=ui2 node --experimental-
   transform-types tools/uishots.ts 1080`, `python3 tools/uisquint.py 1080 ui2`).
+- **The venue map** (src/ui/venueMap.ts, venueSheets.ts, venues.ts): the right of the arena card's panel, beside the ink band with
+  its number, name, line and chips. Calgary's real streets as a flat drawing tilted 16 degrees: the arena's colour as the ground,
+  black roads by weight (freeways, arterials, streets, homes at half strength), cream rivers, contours for Tundra. The chosen arena's
+  plan is the only plan on the screen at that size; others in the frame are thin outlines. Changing arena slides the map in
+  0.4 to 0.7 s, backing off for the far ones; the ground's colour fades on the way. No buildings, no labels but the arenas' own.
+  A phone has none. The plans are drawn from the arenas: `pnpm glyphs` after an arena change (test/venuemap.ts says when).
 - **On a phone** (src/ui/phone.css; decisions.md "Phone front end"): the same language re-flowed in real CSS px, not
   the zoomed stage: a 48 px header (BACK, the FSF square, the segment), lists that scroll with a finger, the primary
   action a full-width slab in the accent pinned to the bottom, chips (hairline box, white slab when chosen) for

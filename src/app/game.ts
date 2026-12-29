@@ -157,6 +157,8 @@ export class Game {
   renderer = new Renderer(document.body);
   controls = new Controls();
   sound = new Sound();
+  /** (before `feel`: with reduced motion it stills them as it is made) */
+  cams: ChaseCam[] = [];
   /** Rumble, camera kicks and held pictures for what happens to the cars on this screen. */
   readonly feel = new Feel(this, this.controls.rumble);
   hud: Hud;
@@ -165,7 +167,6 @@ export class Game {
   private ooze: OozeView | null = null;
   /** The match rules from the params (only the given ones; the World fills in the rest). */
   rules: Partial<Rules> = {};
-  cams: ChaseCam[] = [];
   /** The cars between their last two ticks, for every view (no 60 Hz stepping on faster screens). */
   poses = new Poses();
   carViews!: CarViews;

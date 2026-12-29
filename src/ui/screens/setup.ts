@@ -3,7 +3,8 @@
 // a running order down the left (up / down or LB / RB, or a click), the chosen one orbiting in the venue window (CPU
 // cars fighting in it: pre-rendered loops, public/ui2/arenas from tools/arenaloops.ts, because building an arena live
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
-// field with its huge number, name, line and facts; A confirms the stage, B goes back to the rundown. STEP 2, set the
+// field with its huge number, name, line and facts (not on a phone: those on an ink band, and beside it the venue map,
+// src/ui/venueMap.ts: the city's streets in the arena's colour, sliding from arena to arena); A confirms the stage, B goes back to the rundown. STEP 2, set the
 // rules: the match card slides in for that arena (named in its header, locked): FIRST TO, NEGATIVE POINTS, TEAMS,
 // RULEBOOK (every rule and mutator with presets, weapons and wheel loss among them: src/ui/screens/rulebook.ts), CPU
 // CARS and their skill, then PICK CARS. With `?watchmenu` in the URL (kept for the tab's session) also WATCH 4 CPU CARS:
@@ -14,7 +15,7 @@
 import type { FrontEnd } from "../frontend.ts";
 import { BATTLE_ARENAS } from "../../sim/arenas/battle.ts";
 import { ARENA_ACCENT, planEl, sponsorItems } from "../broadcast.ts";
-import { fitText, glyphEl, h } from "../dom.ts";
+import { fitText, glyphEl, h, ui } from "../dom.ts";
 import { ListMenu, type Item } from "../list.ts";
 import { formatValue, stepEntry, type Book } from "../mutators.ts";
 import type { Nav, Screen } from "../screen.ts";
@@ -23,6 +24,7 @@ import { arenaFacts } from "../arenaCard.ts";
 import { HintBar, type Hint } from "../hints.ts";
 import { SetupFlow } from "../setupFlow.ts";
 import { uiSound } from "../sfx.ts";
+import { VenueMap } from "../venueMap.ts";
 import { Rulebook, makeBook, rulesSummary } from "./rulebook.ts";
 
 /** `?watchmenu`: WATCH 4 CPU CARS is on the match card, until the tab closes. */
@@ -44,12 +46,10 @@ export class SetupScreen implements Screen {
   private venues: HTMLDivElement[] = [];
   private win = h("div", "window");
   private field = h("div", "field blk");
-  private sweep = h("div", "sweep");
   private num = h("div", "num deco");
   private name = h("div", "name");
   private line = h("div", "line ml");
   private facts = h("div", "facts");
-  private plan = h("div", "bigplan");
   /** The card's last row, kept under the list so a phone always shows it. */
   private go: HTMLElement;
   private goPad = h("span", "gp");
@@ -68,6 +68,7 @@ export class SetupScreen implements Screen {
   private reels: HTMLImageElement[][] = [];
   private shuffleT = 0;
   private shuffleN = 0;
+  private map = ui.phone ? null : new VenueMap();
   private shown = "";
   private goKey = "";
 
@@ -140,7 +141,7 @@ export class SetupScreen implements Screen {
         { class: "v", style: `--k:${ARENA_ACCENT[id]}` },
         h("span", "n", stageNo(id)),
         h("span", "t", ARENA_INFO[id].name),
-        id === RANDOM ? h("span", "qm", "?") : planEl(i),
+        id === RANDOM ? h("span", "qm", "?") : ui.phone ? planEl(i) : null,
       );
       v.addEventListener("click", () => {
         if (this.flow.step === "rules") this.toStage();
@@ -188,7 +189,12 @@ export class SetupScreen implements Screen {
     this.step1.addEventListener("click", () => this.forward());
     this.rulebook = new Rulebook(fe, this.book, () => this.menu.render());
     this.rulebook.onClose = () => this.venueTicker();
-    this.field.append(this.sweep, this.num, h("div", "words", this.name, this.line, this.facts), this.plan);
+    const kick = ui.phone ? null : h("div", "kick", h("i", "", "Tonight's arena"), h("b", "", "Calgary"));
+    this.field.append(
+      ...(this.map ? [this.map.el] : []),
+      this.num,
+      h("div", "words", kick, this.name, this.line, this.facts),
+    );
     this.el.append(
       this.win,
       h("div", "side blk", h("div", "hd", this.sideK, this.sideT), list),
@@ -260,7 +266,8 @@ export class SetupScreen implements Screen {
     const guest = this.fe.online.isGuest;
     this.el.classList.toggle("rules", rules);
     this.el.classList.toggle("stage", !rules);
-    this.fe.segment("SEG 02", rules ? "SET THE RULES" : "PICK THE ARENA");
+    // (a phone has no map to say where we are)
+    this.fe.segment(ui.phone ? "SEG 02 · CALGARY" : "SEG 02", rules ? "SET THE RULES" : "PICK THE ARENA");
     this.el.classList.toggle("guest", guest);
     this.sideK.textContent = rules
       ? "Step 1 / 2 · locked in"
@@ -291,19 +298,11 @@ export class SetupScreen implements Screen {
       const acc = fe.arenaAccent(id);
       fe.setAccent(acc);
       this.el.style.setProperty("--acc", acc);
-      if (!first) {
-        this.sweep.style.background = acc;
-        this.sweep.classList.remove("go");
-        void this.sweep.offsetWidth;
-        this.sweep.classList.add("go");
-      }
+      this.map?.set(id, first);
       this.num.textContent = stageNo(id);
       this.name.textContent = info.name;
-      fitText(this.name, 150);
+      fitText(this.name, 96);
       this.line.textContent = info.line;
-      this.plan.replaceChildren(
-        ...(random ? ARENA_IDS.map((_, k) => planEl(k, "var(--ink)")) : [planEl(i, "var(--ink)")]),
-      );
       for (const el of [this.num, this.name]) {
         el.classList.remove("in");
         void el.offsetWidth;
@@ -376,6 +375,7 @@ export class SetupScreen implements Screen {
 
   update(dt: number, n: Nav): void {
     const fe = this.fe;
+    this.map?.update(fe.zoom);
     if (this.shown === RANDOM && (this.shuffleT += dt) > 0.24) {
       this.shuffleT = 0;
       this.flick();

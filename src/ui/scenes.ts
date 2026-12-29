@@ -297,7 +297,7 @@ export class Scenes {
       h(
         "div",
         "tx",
-        h("div", "kk", "Live from"),
+        h("div", "kk", "Live from Calgary"),
         name,
         h(
           "div",

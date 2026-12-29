@@ -2802,3 +2802,22 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   luma is measured and lifted to 76 of 255, by 1.4 stops at the most, so a night arena does not sit dim beside Tundra.
 - Hours: Stadium 18:39, Melee 9:00, Tundra 16:18, Atomic 18:39, Downtown 17:36, Plaza 5:18, Road Kill 6:33, HIRISE 18:42.
 - The hero's four cars wear no shield: two of the four views were a blue bubble.
+
+## The venue map (2026-12-29)
+
+- The nine arenas share a world: Calgary (the owner's pick, after Rush 2049's map of San Francisco). It is a layer behind the arena
+  select's list, not a new layout; src/ui/venueMap.ts, docs/style.md "The venue map".
+- Glyphs come from the arenas' collision geometry (tools/lib/venueglyph.ts), are committed, and a test fails when an arena moves on.
+- No taps on the map: the list's rows lie over six of the nine venues, so a tap there would pick another arena.
+
+## The venue map is a street map (2026-12-29)
+
+- The first one, lines behind the list, is gone (the owner: hard to make out, cluttered). Now: real streets in the card's lower panel, the
+  owner's pick of six (B3 a little further out, with B2's residential streets). No 3D city: he wants to see the streets.
+- Streets are OpenStreetMap's (ODbL: credit on the map and in the credits, the baked file stays open), baked by
+  `python3 tools/venuemap/mapdata.py --raw=<scratch> --out=assets/map`; raw answers are never committed.
+- The streets are drawn once, in a worker, onto five see-through sheets of black and cream; the ground is one colour under them, so a slide
+  is a few blits and the colour fade costs nothing. Redrawing the lines each frame would be thousands of paths.
+- The loading card says "live from Calgary" in words: its inset would need the map's file on the way into every battle.
+- With the system's reduced motion on, the map cuts instead of sliding and RANDOM stands still. (The game did not start at all with it on:
+  Feel stilled the cameras before Game had made their list. Fixed.)

@@ -3,6 +3,7 @@
    fight, and the phone screens start from a clean slate (phone.css resets the desktop rules inside a screen). */
 @layer fe;
 @import "./menu.css" layer(fe);
+@import "./venueMap.css" layer(fe);
 @import "./tags.css" layer(fe);
 @import "./online.css" layer(fe);
 @import "./scenes.css" layer(fe);

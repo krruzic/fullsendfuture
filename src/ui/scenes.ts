@@ -139,6 +139,7 @@ export class Scenes {
     if (!this.fe.online.active) g.after = this.after;
     this.last = this.fe.playing;
     this.phase = "battle";
+    g.sound.finale = this.wanted;
     g.scene = null;
     g.tape = this.wanted ? this.tape.reset() : null;
     if (this.ticks > 0) this.intro(this.ticks / 60);
@@ -149,6 +150,7 @@ export class Scenes {
   stop(): void {
     const g = this.fe.game;
     this.phase = "off";
+    g.sound.finale = false;
     this.fe.online.skipping = false;
     g.scene = g.tape = null;
     if (g.announcer) g.announcer.later = null;
@@ -226,6 +228,7 @@ export class Scenes {
       this.shot = replayCam(tape, tape.final!, this.fe.game.world.arena.world, s.from);
       this.heroAt = REPLAY + s.secs;
     } else if (this.room() > HERO_ALONE + 1.5) this.heroAt = HERO_ALONE;
+    if (this.heroAt === Infinity) this.fe.game.sound.sting();
   }
 
   private heroDue(t: number): void {
@@ -422,6 +425,7 @@ export class Scenes {
       w = g.world;
     this.phase = "hero";
     this.heroAt = t;
+    g.sound.sting();
     const car = this.champion();
     const teams = w.T.rules.teams;
     const far = teams ? 8.6 : 6.6,

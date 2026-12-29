@@ -49,6 +49,17 @@ import type { Parts } from "./parts.ts";
 import { PICKUP_WEAPONS, type PowerKind, type Tuning, type WeaponKind } from "./tuning.ts";
 import { Surface } from "./collide.ts";
 import { Mutators, type Hazard, type MatchState } from "./mutators.ts";
+import {
+  boxTouches,
+  trackBusy,
+  trackUnder,
+  trainBox,
+  trainNow,
+  trainsNear,
+  warningOn,
+  type TrainAt,
+  type Warning,
+} from "./trains.ts";
 import { resolveRules, type Rules } from "./rules.ts";
 
 export interface Command extends DriveInput {
@@ -315,8 +326,12 @@ export type GameEvent =
   | { type: "shift"; car: number; gear: number; up: boolean; clean: boolean }
   | { type: "fence"; car: number; speed: number; pos: V3 }
   | { type: "rule"; what: RuleWhat; car: number; text: string; pos?: V3 }
+  /** A train (src/sim/trains.ts): out of its tunnel, standing, pulling away, gone. */
+  | { type: "train"; what: "in" | "stand" | "go" | "out"; track: number; express: boolean }
   | { type: "win"; team: number };
 
+/** How far (m) a train is still solid inside the tunnels' mouths. */
+const TUNNEL = 12;
 const HIT_RADIUS = 1.7;
 const CAR_SPHERES = [1.25, 0, -1.25];
 const CAR_SPHERE_R = 1.0;
@@ -526,6 +541,7 @@ export class World {
       const sh = shiftGear(car.T.car, car.T.gearbox, car.body, !!cmd.shiftUp, !!cmd.shiftDown);
       if (sh) this.emit({ type: "shift", car: car.id, ...sh });
     }
+    this.placeTrain();
     for (let s = 0; s < sub; s++) {
       this.stepLifts(h);
       for (const car of this.cars) {
@@ -551,6 +567,7 @@ export class World {
       if (b.boostT > 0 && !wasBoost[i]) this.emit({ type: "boost", car: car.id });
       this.wreckRules(car);
     });
+    this.trains();
     this.cars.forEach((car) => this.weapons(car, cmds[car.id] ?? IDLE));
     this.updateShots();
     this.updateMines();
@@ -643,6 +660,76 @@ export class World {
             Math.abs(mine.pos.y - y0 - 0.12) < 0.3
           )
             mine.pos.y += dy;
+    }
+  }
+
+  // ── trains ──
+
+  /** The train between the platforms, by the clock (null: none, or an arena without). */
+  trainAt(time = this.time): TrainAt | null {
+    const D = this.spec.arena.trains;
+    return D ? trainNow(D, this.spec.tuning.train, this.spec.seed, time) : null;
+  }
+
+  /** What is due on a track (src/sim/trains.ts Warning): the boards, the signals, the PA. */
+  trainWarning(track: number, time = this.time): Warning {
+    return warningOn(this.spec.arena.trains!, this.spec.tuning.train, this.spec.seed, time, track);
+  }
+
+  /** Whether the straight way from a to b crosses a track with a train on it now or within `secs`. */
+  trackBusy(a: V3, b: V3, secs: number): boolean {
+    const D = this.spec.arena.trains;
+    if (!D) return false;
+    return D.tracks.some(
+      (t, i) =>
+        (a.x - t.x) * (b.x - t.x) < 0 && trackBusy(D, this.spec.tuning.train, this.spec.seed, this.time, i, secs),
+    );
+  }
+
+  /** The train as a body in the world for this tick: rays stop at it. */
+  private placeTrain(): void {
+    const D = this.spec.arena.trains;
+    if (!D) return;
+    const at = this.trainAt();
+    const b = at && trainBox(D, at, TUNNEL);
+    this.arena.world.boxes = b ? [b] : [];
+  }
+
+  /** The third rail and the train: a car in a bed, or one that touches a train anywhere, is wrecked; no shield helps. The
+   * kill is the last attacker's if there was one (KNOCKOUTS). */
+  private trains(): void {
+    const D = this.spec.arena.trains;
+    if (!D) return;
+    const T = this.spec.tuning.train;
+    const before = this.time - this.simDt;
+    for (const r of trainsNear(D, T, this.spec.seed, before, this.simDt))
+      for (const [what, t] of [
+        ["in", r.in],
+        ["stand", r.express ? -1 : r.stand],
+        ["go", r.express ? -1 : r.go],
+        ["out", r.out],
+      ] as const)
+        if (t > before && t <= this.time) this.emit({ type: "train", what, track: r.track, express: r.express });
+    this.placeTrain();
+    if (this.over) return;
+    const train = this.arena.world.boxes[0];
+    for (const car of this.cars) {
+      if (!car.alive) continue;
+      const p = car.body.pos;
+      if (train) {
+        const f = fwdOf(car.body.q);
+        // (the ends of the body, its middle, and round them)
+        const half = car.T.car.length / 2 - 0.75;
+        if (
+          [half, half / 2, 0, -half / 2, -half].some((o) =>
+            boxTouches(train, p.x + f.x * o, p.y + f.y * o, p.z + f.z * o, 0.85),
+          )
+        ) {
+          this.kill(car, car.id, "train");
+          continue;
+        }
+      }
+      if (p.y < D.killY && trackUnder(D, p.x, p.z) >= 0) this.kill(car, car.id, "rail");
     }
   }
 

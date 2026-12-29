@@ -14,6 +14,8 @@ import type { V3 } from "./math.ts";
 const CELL = 3;
 /** m/s a driver's approach (~20 m/s) adds to a boost ramp's launch speed (tuning boost.ramp.carry). */
 const RAMP_CARRY = 4;
+/** m/s at the lip a driver wants for a jump over a track (13 clears it). */
+const JUMP_AT = 14;
 const CLEAR_UP = 2.2;
 const SLOPE = 0.75;
 const MAX_DROP = 26;
@@ -73,7 +75,14 @@ export class NavGrid {
   /** Ramp / kicker tops that launch the car somewhere (their uphill direction): wing routes start here. */
   readonly lips: { node: number; dir: V3 }[] = [];
   /** Boost ramps: the foot and lip centres, the arrows' direction, the node the launch comes down on. */
-  readonly ramps: { foot: V3; lip: V3; dir: V3; land: number }[] = [];
+  readonly ramps: {
+    foot: V3;
+    lip: V3;
+    dir: V3;
+    land: number;
+    /** A plain kicker over a track (CollisionWorld.jumps): the speed (m/s) it takes at the lip. */
+    speed?: number;
+  }[] = [];
   /** Jumps over a pit, by lip node: where to, and the speed (m/s) it takes off the lip to get there. */
   readonly leaps = new Map<number, { to: number; v: number }[]>();
   /** Per node: the boost ramp whose launch edge starts there (-1: none). */
@@ -132,6 +141,8 @@ export class NavGrid {
           // (no node on a boost ramp's wedge: a car beside it would be taken for one on it)
           if (hit.surface === Surface.Launch && hit.normal.y < 0.95) continue;
           const fy = hit.point.y;
+          // (the bottom of a track bed: nobody drives there)
+          if (world.pits.length && !world.down({ x: px, y: fy + 0.05, z: pz }, 0.1)) continue;
           // headroom, and not inside a solid (the first thing above is a face seen from behind)
           const above = world.raycast({ x: px, y: fy + 0.15, z: pz }, UP, 120, true);
           if (above && (above.t < CLEAR_UP || above.normal.y > 0)) continue;
@@ -143,7 +154,7 @@ export class NavGrid {
           // (beside a pit: nothing at all under a spot 4 m off)
           const pit = PROBES.some(([ox, oz]) => {
             const o = { x: px + ox, y: fy + 0.8, z: pz + oz };
-            return world.clear({ x: px, y: fy + 0.8, z: pz }, o) && !world.raycast(o, DOWN, 12);
+            return world.clear({ x: px, y: fy + 0.8, z: pz }, o) && !world.down(o, 12);
           });
           const ooze =
             world.ooze &&
@@ -226,7 +237,7 @@ export class NavGrid {
                 const a0 = { x: this.x[a], y: this.y[a] + 0.8, z: this.z[a] };
                 const a1 = { x: this.x[drop], y: this.y[a] + 0.8, z: this.z[drop] };
                 // and open above the landing (not a floor under a deck this one is part of)
-                const fall = world.raycast(a1, DOWN, a1.y - this.y[drop] + 1);
+                const fall = world.down(a1, a1.y - this.y[drop] + 1);
                 if (world.clear(a0, a1) && fall && Math.abs(fall.point.y - this.y[drop]) < 0.5)
                   (from.push(a),
                     to.push(drop),
@@ -264,6 +275,8 @@ export class NavGrid {
                 if (fd > CELL * 1.5) {
                   // over a pit: only with speed in hand, and worth going round for
                   const pit = this.overPit(a, b);
+                  // (a track is crossed by the jumps made for it, below)
+                  if (pit && world.pits.length) continue;
                   if (pit) this.leaps.set(a, [...(this.leaps.get(a) ?? []), { to: b, v: v * 1.15 }]);
                   (from.push(a), to.push(b), cost.push(fd * 1.2 + 6 + v * 0.2 + (pit ? 45 : 0)));
                 }
@@ -325,6 +338,8 @@ export class NavGrid {
         }
         p = np;
       }
+      // (the Station's rotunda: what it comes down beside stands in the way of that cell's own node)
+      if (land >= 0 && world.pits.length && Math.abs(this.y[land] - p.y) > 4) land = this.level(p);
       if (land < 0) continue;
       const id = this.ramps.length;
       this.ramps.push({ foot, lip, dir, land });
@@ -338,6 +353,39 @@ export class NavGrid {
         this.rampOf[a] = id;
         const fd = dm.hypot(this.x[land] - this.x[a], this.z[land] - this.z[a]);
         (from.push(a), to.push(land), cost.push(fd * 0.35 + 2));
+      }
+    }
+    // the jumps over a track: as a boost ramp, but the driver has to bring the speed
+    for (const j of world.jumps) {
+      const rise = dm.hypot(j.lip.x - j.foot.x, j.lip.z - j.foot.z);
+      const sin = (j.lip.y - j.foot.y) / rise + 0.1;
+      let p = { x: j.lip.x, y: j.lip.y + 0.6, z: j.lip.z };
+      let vel = { x: j.dir.x * JUMP_AT, y: sin * JUMP_AT, z: j.dir.z * JUMP_AT };
+      let land = -1;
+      for (let k = 0; k < 60 && land < 0; k++) {
+        const np = { x: p.x + vel.x * 0.05, y: p.y + vel.y * 0.05, z: p.z + vel.z * 0.05 };
+        vel = { x: vel.x, y: vel.y - 11.8 * 0.05, z: vel.z };
+        const d = { x: np.x - p.x, y: np.y - p.y, z: np.z - p.z };
+        const l = dm.hypot(d.x, d.y, d.z);
+        const hit = world.raycast(p, { x: d.x / l, y: d.y / l, z: d.z / l }, l);
+        if (hit) {
+          land = this.nearest(hit.point, 1, 1);
+          break;
+        }
+        p = np;
+      }
+      if (land < 0) continue;
+      const id = this.ramps.length;
+      this.ramps.push({ foot: j.foot, lip: j.lip, dir: j.dir, land, speed: JUMP_AT });
+      const src = new Set<number>();
+      for (const back of [2, 5, 8, 11, 14]) {
+        const n = this.nearest({ x: j.foot.x - j.dir.x * back, y: 0.5, z: j.foot.z - j.dir.z * back }, 1.6, 0);
+        if (n >= 0 && this.drivable(this.pos(n), j.foot, 0.8, 0.5, 1.2)) src.add(n);
+      }
+      for (const a of src) {
+        this.rampOf[a] = id;
+        const fd = dm.hypot(this.x[land] - this.x[a], this.z[land] - this.z[a]);
+        (from.push(a), to.push(land), cost.push(fd * 0.4 + 2));
       }
     }
     const csr = (key: number[], other: number[]): [Int32Array, Int32Array, Float32Array] => {
@@ -358,13 +406,25 @@ export class NavGrid {
     [this.rStart, this.rFrom, this.rCost] = csr(to, from);
   }
 
+  /** The nearest node on the floor just under p (-1: none within three cells). */
+  private level(p: V3): number {
+    let best = -1,
+      bestD = 3.2 * CELL;
+    for (let i = 0; i < this.count; i++) {
+      if (this.y[i] > p.y || this.y[i] < p.y - 4) continue;
+      const d = dm.hypot(this.x[i] - p.x, this.z[i] - p.z);
+      if (d < bestD) [best, bestD] = [i, d];
+    }
+    return best;
+  }
+
   /** Nothing under some of the straight line from a to b. */
   private overPit(a: number, b: number): boolean {
     const top = Math.max(this.y[a], this.y[b]) + 1;
     for (let t = 0.1; t < 0.95; t += 0.1) {
       const x = this.x[a] + (this.x[b] - this.x[a]) * t,
         z = this.z[a] + (this.z[b] - this.z[a]) * t;
-      if (!this.world.raycast({ x, y: top, z }, DOWN, 12 + Math.abs(this.y[a] - this.y[b]))) return true;
+      if (!this.world.down({ x, y: top, z }, 12 + Math.abs(this.y[a] - this.y[b]))) return true;
     }
     return false;
   }
@@ -377,7 +437,7 @@ export class NavGrid {
     for (const d of [4, 8, 12, 16]) {
       const o = { x: this.x[b] + (dx / l) * d, y: this.y[b] + 1, z: this.z[b] + (dz / l) * d };
       if (!this.world.clear({ x: this.x[b], y: this.y[b] + 1, z: this.z[b] }, o)) return false;
-      if (!this.world.raycast(o, DOWN, 12)) return true;
+      if (!this.world.down(o, 12)) return true;
     }
     return false;
   }
@@ -426,7 +486,7 @@ export class NavGrid {
     for (let i = 1; i < n; i++) {
       const t = i / n;
       const top = Math.max(a.y, b.y) + 1.2;
-      const hit = this.world.raycast({ x: a.x + (b.x - a.x) * t, y: top, z: a.z + (b.z - a.z) * t }, DOWN, 3.5);
+      const hit = this.world.down({ x: a.x + (b.x - a.x) * t, y: top, z: a.z + (b.z - a.z) * t }, 3.5);
       if (!hit || hit.normal.y < 0.6 || Math.abs(hit.point.y - prev) > maxStep) return false;
       prev = hit.point.y;
     }
@@ -445,7 +505,7 @@ export class NavGrid {
         y = Math.max(a.y, b.y) + 0.5,
         z = a.z + (b.z - a.z) * t;
       for (const s of [-1, 1])
-        if (!this.world.raycast({ x: x + px * s, y, z: z + pz * s }, DOWN, Math.abs(a.y - b.y) + 1.5)) return false;
+        if (!this.world.down({ x: x + px * s, y, z: z + pz * s }, Math.abs(a.y - b.y) + 1.5)) return false;
     }
     return true;
   }

@@ -4,12 +4,12 @@
 // Usage: node --experimental-transform-types tools/lighthints.ts [arena ...]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { buildArena } from "../src/sim/arena.ts";
-import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { arenaTable } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import { drawnTris } from "../src/view/coplanar.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "../src/view/lightmapUV.ts";
 
-const ARENAS = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS = arenaTable({ test: TEST_ARENA });
 const FILE = "data/lightmaps.json";
 const hints = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf8")) as Record<string, unknown>) : {};
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ARENAS);

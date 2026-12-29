@@ -169,7 +169,7 @@ export class Room {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.pic, 0);
     this.over = tex(false, gl.CLAMP_TO_EDGE);
     // (mirrored: a picture on the move has no edge)
-    for (let i = 0; i < 4; i++) this.tex.push({ t: tex(false, gl.MIRRORED_REPEAT), key: "", aspect: 16 / 9 });
+    for (let i = 0; i < 5; i++) this.tex.push({ t: tex(false, gl.MIRRORED_REPEAT), key: "", aspect: 16 / 9 });
     gl.bindVertexArray(gl.createVertexArray());
   }
   load(): Promise<void> {
@@ -218,7 +218,7 @@ export class Room {
     look.layers.forEach((l, i) => {
       const m = maps[i];
       if (!m) return;
-      const slot = this.tex.find((x) => x.key === l.key) ?? this.tex[i % 4];
+      const slot = this.tex.find((x) => x.key === l.key) ?? this.tex[i % 5];
       gl.bindTexture(gl.TEXTURE_2D, slot.t);
       if (slot.key !== l.key) {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

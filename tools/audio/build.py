@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the shipped audio from the generated candidates (runs/gen/audio, gitignored) and records what was picked.
-  python3 tools/audio/build.py [sfx] [music]
+  python3 tools/audio/build.py [sfx] [music [track ...]]
 sfx:   the picked variants (PICKS, best first, from the listening notes in docs/audio.md) -> trimmed (silence off the
        front, a short fade on the tail), loops made seamless (end cross-faded into the start), loudness-normalised
        (one-shots: loudest 400 ms at SFX_PEAK_LUFS; loops: integrated at LOOP_LUFS), peaks limited to -1 dBFS,
@@ -47,11 +47,12 @@ UI_SHAPE = {
 # to bars here; a fixed pair skips the search (a seam that reviewed better than the search's pick)
 MUSIC = {
     "menu": ("menu.sa3.1.wav", 15.0, 108.0),
-    "battle1": ("battle1.sa3.3.wav", 28.0, 115.0),
-    "battle2": ("battle2.sa3.3.wav", 14.0, 97.0, (13.88363, 97.36229)),
     "battle3": ("battle3.sa3.2.wav", 14.0, 104.0),
-    "battle4": ("battle4.sa3.0.wav", 12.0, 102.0),
+    "dnb": ("dnb.sa3.2.wav", 17.0, 126.0),
+    "bigbeat": ("bigbeat.sa3.6.wav", 15.0, 126.0),
+    "electro": ("electro.sa3.1.wav", 27.0, 128.0),
 }
+LEAD = 2
 STINGS = ["results.sa3.4.wav", "results.sa3.5.wav"]
 
 
@@ -167,12 +168,16 @@ def beat_grid(a, sr, bpm_guess):
     return bpm, phase + int(np.argmax(scores)) * beat
 
 
-def build_music():
-    meta = {}
+def build_music(only=()):
+    """`only`: these tracks, the rest and the stings left as they are."""
+    path = os.path.join(ROOT, "data/music.json")
+    meta = {k: v for k, v in json.load(open(path)).items() if k in MUSIC} if only else {}
     for name, (src, ls, le, *fixed) in MUSIC.items():
+        if only and name not in only:
+            continue
         st = load(os.path.join(GEN, "music", src), 44100, mono=False).astype(np.float64)
         mono = st.mean(axis=1)
-        guess = {"menu": 128, "battle1": 174, "battle2": 138, "battle3": 137, "battle4": 174}[name]
+        guess = {"menu": 128, "battle3": 137, "dnb": 172, "bigbeat": 130, "electro": 146}[name]
         from analyze import tempo
         bpm0 = tempo(mono.astype(np.float32), 44100)
         if abs(bpm0 - guess) > 4 and abs(bpm0 * 2 - guess) > 4:
@@ -218,7 +223,10 @@ def build_music():
         xf = int(0.025 * 44100)
         t = np.linspace(0, 1, xf)[:, None]
         st[e0 - xf:e0] = st[e0 - xf:e0] * (1 - t) + st[s0 - xf:s0] * t
-        st = st[:e0 + int(0.05 * 44100)]
+        # a battle is on from its first second: only LEAD bars before the loop
+        cut = 0 if name == "menu" else max(0, s0 - int(LEAD * bar * 44100))
+        st = st[cut:e0 + int(0.05 * 44100)]
+        s0, e0 = s0 - cut, e0 - cut
         lufs = loudness_np(st)
         st *= 10 ** ((MUSIC_LUFS - lufs) / 20)
         st = limit(st)
@@ -227,7 +235,7 @@ def build_music():
         meta[name] = {"loopStart": round(s0 / 44100, 5), "loopEnd": round(e0 / 44100, 5), "bpm": round(bpm, 2),
                       "bars": nb, "seamMatch": round(float(sim), 3), "source": src}
         print(name, meta[name])
-    for n, src in enumerate(STINGS):
+    for n, src in enumerate(() if only else STINGS):
         st = load(os.path.join(GEN, "music", src), 44100, mono=False).astype(np.float64)
         mono = st.mean(axis=1)
         a = trim(mono, 44100)
@@ -268,4 +276,4 @@ if __name__ == "__main__":
     if "sfx" in what:
         build_sfx()
     if "music" in what:
-        build_music()
+        build_music([w for w in what if w in MUSIC])

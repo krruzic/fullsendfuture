@@ -102,6 +102,8 @@ const FORCED: Record<string, string> = {
   bomb: "BOMB",
   chain: "CHAIN",
   ooze: "INTO THE OOZE",
+  train: "UNDER A TRAIN",
+  rail: "ONTO THE TRACK",
 };
 
 const CORNERS = [

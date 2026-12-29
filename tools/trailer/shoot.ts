@@ -2,7 +2,7 @@
 // Every shot is a page of its own on this tree's capture server, ULTRA, at --size (more than the film's 1920 x 1080: the edit
 // punches in and shakes). --jobs browsers side by side, each a slot of the queue.
 // Usage: node --experimental-transform-types tools/trailer/shoot.ts [id|prefix*|all ...] [--peek=12] [--jobs=2]
-//        [--size=2304x1296] [--out=runs/trailer/takes] [--missing] (only shots with no take yet)
+//        [--size=2304x1296] [--cut=v2|v1] [--out=runs/trailer/<cut>/takes] [--missing] (only shots with no take yet)
 // --peek=n: every n-th frame, small, one sample, and one sheet of them all: <out>/../peek/<id>.jpg
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -10,12 +10,15 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { captureUrl, launchBrowser } from "../lib/capture.ts";
-import { SHOTS } from "./shots.ts";
+import type { Shot } from "./shots.ts";
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const cut = opt("cut", "v2");
+const list = cut === "v1" ? "v1/shots.ts" : "shots.ts";
+const { SHOTS } = (await import(`./${list}`)) as { SHOTS: Record<string, Shot> };
 const peek = Number(opt("peek", "0"));
-const home = opt("out", "runs/trailer/v2/takes");
+const home = opt("out", `runs/trailer/${cut}/takes`);
 const out = peek ? join(dirname(home), "peek") : home;
 const [W, H] = opt("size", peek ? "640x360" : "2304x1296")
   .split("x")
@@ -101,7 +104,7 @@ await Promise.all(
         await page.evaluate("window.rb.arenaLoaded");
         await page.waitForLoadState("networkidle");
         const r = (await page.evaluate(
-          `import("/tools/trailer/director.ts").then((d) => d.shootShot(${JSON.stringify({ id, post, peek: peek || undefined })}))`,
+          `import("/tools/trailer/director.ts").then((d) => d.shootShot(${JSON.stringify({ id, post, list: `/tools/trailer/${list}`, peek: peek || undefined })}))`,
         )) as { frames: number };
         if (peek) {
           const n = readdirSync(dir).filter((f) => f.endsWith(".jpg")).length;

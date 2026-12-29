@@ -43,6 +43,17 @@ export interface Contact {
 
 const Y_MARGIN = 1e-3;
 
+export interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+}
+const DOWN = { x: 0, y: -1, z: 0 };
+const inBox = (b: Box, p: V3) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1;
+
 export class CollisionWorld {
   /** 9 floats per triangle (a, b, c). */
   readonly verts: Float64Array;
@@ -63,6 +74,13 @@ export class CollisionWorld {
   private cells: Int32Array[];
   private stamp: Uint32Array;
   private stampNo = 0;
+  /** Solid boxes that come and go (the Station's train), set every step: rays stop at them (shots, sight, the camera). A
+   * car never leans on one: touching it is the end of the car (World.trains). */
+  boxes: Box[] = [];
+  /** Deadly beds with a floor (the Station's tracks): to a driver that floor is no floor (`down`). */
+  pits: Box[] = [];
+  /** The jumps made over them, for the drivers: the foot's and the lip's middle, and the way they throw (unit, x and z). */
+  jumps: { foot: V3; lip: V3; dir: V3 }[] = [];
   /** Rest heights of the movers' vertices (3 per triangle from dynFrom) and their vertical speed per triangle. */
   private restY: Float64Array;
   private dynVy: Float64Array;
@@ -246,6 +264,10 @@ export class CollisionWorld {
       if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) break;
     }
     void tEnter;
+    if (this.boxes.length) {
+      const b = this.rayBoxes(o, d, best);
+      if (b) return b;
+    }
     if (bestI < 0) return null;
     return {
       t: best,
@@ -255,6 +277,48 @@ export class CollisionWorld {
       surface: this.surfaces[bestI] as Surface,
       ...(bestI >= this.dynFrom ? { vy: this.dynVy[bestI - this.dynFrom] } : null),
     };
+  }
+
+  /** Nearest of `boxes` on the ray before maxT (from outside: a ray that starts in one leaves it freely). */
+  private rayBoxes(o: V3, d: V3, maxT: number): Hit | null {
+    let out: Hit | null = null;
+    for (const b of this.boxes) {
+      let t0 = 0,
+        t1 = maxT,
+        axis = -1;
+      const lo = [b.x0, b.y0, b.z0],
+        hi = [b.x1, b.y1, b.z1],
+        p = [o.x, o.y, o.z],
+        v = [d.x, d.y, d.z];
+      for (let k = 0; k < 3 && t0 <= t1; k++) {
+        if (Math.abs(v[k]) < 1e-12) {
+          if (p[k] < lo[k] || p[k] > hi[k]) t1 = -1;
+          continue;
+        }
+        const a = ((v[k] > 0 ? lo[k] : hi[k]) - p[k]) / v[k],
+          c = ((v[k] > 0 ? hi[k] : lo[k]) - p[k]) / v[k];
+        if (a > t0) [t0, axis] = [a, k];
+        t1 = Math.min(t1, c);
+      }
+      if (axis < 0 || t0 > t1 || t0 >= maxT) continue;
+      maxT = t0;
+      const s = (k: number) => (axis === k ? (v[k] > 0 ? -1 : 1) : 0);
+      out = {
+        t: t0,
+        point: { x: o.x + d.x * t0, y: o.y + d.y * t0, z: o.z + d.z * t0 },
+        normal: { x: s(0), y: s(1), z: s(2) },
+        tri: -1,
+        surface: Surface.Wall,
+      };
+    }
+    return out;
+  }
+
+  /** The floor under a point, as a driver sees it: none over a deadly bed. */
+  down(o: V3, maxT: number): Hit | null {
+    const h = this.raycast(o, DOWN, maxT);
+    if (h && this.pits.length && this.pits.some((b) => inBox(b, h.point))) return null;
+    return h;
   }
 
   /** Is the segment a -> b clear of geometry? */

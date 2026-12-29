@@ -1,4 +1,4 @@
-// VERSION 1 OF THE TRAILER, FROZEN (render.ts --cut=v1; its takes: runs/trailer/v1). Do not edit: version 2 is one folder up.
+// THE TRAILER WITHOUT A VOICE (render.ts --cut=v1; runs/trailer/v1): its own copy, so that version 2, one folder up, can go its own way.
 // The trailer's shots: where, who, what they do, where the camera is. Runs in the page (director.ts) and is read by
 // shoot.ts. `drive` steers the cars and `cam` places the camera at every step; t is film time, T the battle's (they part
 // in slow motion). Names: c_ cold open, t_ title, s_ venues (stages), r_ roster, g_ gags, w_ weapons, m_ modes, z_ stinger.
@@ -298,9 +298,9 @@ const lamps = (
   bright: 0.4,
   setup: (c) => {
     c.away(1, 2, 3);
-    c.put(0, LANE[lane], s, 0, 0);
+    c.put(0, LANE[lane], s, 0, 2.5);
   },
-  drive: (c) => c.cmd(0, { brake: 1 }),
+  drive: (c) => c.hold(0, LANE[lane], 0, 2.5),
   cam: (c) => {
     const k = c.t / 1.6;
     const p = c.by(0, a[0] + (a[1] - a[0]) * k, 0.18, 3.7 - 0.35 * k);
@@ -365,7 +365,7 @@ export const SHOTS: Record<string, Shot> = {
     subs: 6,
     bright: 0.05,
     setup: (c) => [-6, -2, 2, 6].forEach((o, i) => c.put(i, LANE.stadium, 32 + Math.abs(o) * 0.5, o, 0)),
-    drive: (c) => [0, 1, 2, 3].forEach((i) => c.cmd(i, { brake: 1 })),
+    drive: (c) => [0, 1, 2, 3].forEach((i) => c.cmd(i, { handbrake: true })),
     cam: (c) => {
       const k = c.ease(-0.5, 4.4);
       return {
@@ -474,28 +474,25 @@ export const SHOTS: Record<string, Shot> = {
     drive: "bank",
     v: 36,
   }),
+  // (over the lawn, under the vines)
   s_plaza: chase({
     arena: "plaza",
     lane: L(-52, 5, -22, 90),
     list: ["glider:special", "monarch:special4", "sandstorm:special2", "cabbie:special4"],
-    hour: 5.5,
+    hour: 16.9,
     weapon: "pea",
     secs: 3.2,
-    v: 30,
+    v: 26,
     grid: [
-      [22, 2],
-      [12, -2.5],
-      [3, 3],
-      [-6, -1],
+      [2, 2],
+      [13, -2],
+      [23, 2],
+      [33, -1],
     ],
     fire: () => false,
-    pre: 0.35,
-    bright: 0.6,
-    cam: (c) => ({
-      pos: plus(xyz(14 + c.t * 5, 5.75 + c.t * 0.5, -13.5), hand(c, 1)),
-      look: c.damp("l", c.by(1, 0, 1.6, 0), 9),
-      fov: 52,
-    }),
+    pre: 0.6,
+    bright: 0.35,
+    cam: (c) => ({ pos: plus(xyz(18.5 + c.t * 2.5, 6.1, -36), hand(c, 1)), look: [38, 6.5, -14], fov: 54 }),
   }),
   s_melee: flight({
     arena: "melee",
@@ -514,7 +511,7 @@ export const SHOTS: Record<string, Shot> = {
     car: "hauler:special2",
     pre: 1.6,
     ring: [55, 10, 8, 9],
-    up: [-0.6, 1.2],
+    up: [-2.4, 0],
     fov: 62,
     bright: 1,
   }),
@@ -546,7 +543,7 @@ export const SHOTS: Record<string, Shot> = {
     arena: "stadium",
     q: cars("vortex:special4", "brawler:special3", "glider:special3", "inferno:special2"),
     secs: 5.4,
-    hour: 18.6,
+    hour: 19,
     pre: 0.75,
     subs: 7,
     bright: 0.6,
@@ -565,7 +562,7 @@ export const SHOTS: Record<string, Shot> = {
       const p = c.at(0);
       const k = c.ease(0, 5);
       return {
-        pos: plus({ x: 9.5 - 6 * k, y: p.y + 0.3 - 1.8 * k, z: p.z + 9 - 5 * k }, hand(c, 0.4)),
+        pos: plus({ x: 6.5 - 4.2 * k, y: p.y - 0.5 - 1.1 * k, z: p.z + 9.5 - 4 * k }, hand(c, 0.4)),
         look: [p.x, p.y + 0.4, p.z + 1],
         fov: 46,
         roll: -4 + 8 * k,
@@ -588,7 +585,7 @@ export const SHOTS: Record<string, Shot> = {
       const B = c.w.match.bomb;
       if (B) ((B.car = 0), (B.fuseAt = c.w.time + 4.2));
     },
-    drive: (c) => c.cmd(0, { brake: 1 }),
+    drive: (c) => c.cmd(0, { handbrake: true }),
     cam: (c) => {
       const k = c.ease(0, 3.6);
       return { pos: c.round(0, 28 - 20 * k, 6.4 - 2.6 * k, 0.9 + 0.5 * k), look: c.by(0, 0, 0.75, 0.2), fov: 36 };

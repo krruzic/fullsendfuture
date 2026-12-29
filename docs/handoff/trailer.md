@@ -1,7 +1,17 @@
 # The launch trailer (tools/trailer/)
 
-Two cuts. **v2** (2026-12-28, 1:29) has the commentator and is described here first. **v1** (2026-12-27, 1:02) has no voice, is as the owner
-saw it ("The trailer is really good"), and is frozen: films, takes and work in runs/trailer/v1 (films read-only), code in `tools/trailer/v1/`.
+Two cuts. **v1** (1:02, no voice, with two 17.8 s cut-downs; `tools/trailer/v1/`, its own copy of the shot list, edit, graphics and sound) and
+**v2** (1:29, the commentator; one folder up), described first. Rig and render script are shared. Films: runs/trailer/v1 and v2.
+
+**Both were shot again on 2026-12-29** in the game of e8f9df0; the films before that, their takes and work files are in `old-2026-12-27/` and
+`old-2026-12-28/` beside them. Edits, timings, music and voice are unchanged. What had to change:
+
+- Plaza is staged anew: over the lawn, under the vines, four cars past the armillary (the old camera looked along an empty deck).
+- The hoop run is at night, seen from lower, so the stands and a video screen are behind the car (the screen says THROUGH THE HOOP! by itself).
+- Cars that wait stand on the handbrake: the brake alone backs them away now. Idle cars go to the spawns farthest from the shot
+  (`Ctx.park`), after they turned up in the background. The Dungeon's camera is lower: beams were in the way.
+- The four-way split slides in over the shot before it, not over black. A few shots came down in brightness.
+- `director.ts` sends its staged events through `Game.show`, and steps the ooze: anything new that Game.step or Game.advance updates must be there too.
 
 ## v2: a title fight
 
@@ -47,9 +57,9 @@ About 20 seconds of voice in 89. Dropped from the earlier set: "No chance / Fair
 
     node --experimental-transform-types tools/trailer/render.ts --all --master --small     # v2 from nothing
     node --experimental-transform-types tools/trailer/render.ts --voice=owner --mix --small # v2, new voice, same picture
-    node --experimental-transform-types tools/trailer/render.ts --cut=v1                   # v1 again, into runs/trailer/v1/rebuild
+    node --experimental-transform-types tools/trailer/render.ts --cut=v1 --all --master --small   # v1 and its cut-downs from nothing
 
-`--small`: under 50 MB, 1080p, 30 frames (each the mean of two), x264 two-pass. v2 49.0 MB at 4.2 Mbit/s, v1 49.4 MB at 6.1. What gives is grain and
+`--small`: `<film>-under50mb-1080p30.mp4`: 1080p, 30 frames (each the mean of two), x264 two-pass veryslow, AAC 160k; `--fps=60` for 60. What gives is grain and
 fine ground texture in the static and the fireballs. Stems (`stems/`: music, effects, voice) add up to the mix before its limiter.
 
 ---

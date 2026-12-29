@@ -14,7 +14,7 @@
 // work), delete the copies after.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
-import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { arenaTable } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import type { ArenaDef } from "../src/sim/arena.ts";
 import { Bot as NewBot } from "../src/sim/bot.ts";
@@ -26,7 +26,7 @@ import { defaultTuning } from "../src/sim/tuning.ts";
 import { IDLE, World, type Command } from "../src/sim/world.ts";
 import { heavy } from "./lib/queue.ts";
 
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 const flags = process.argv.slice(2).filter((a) => a.startsWith("--"));
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const which = args[0] && args[0] !== "all" ? [args[0]] : Object.keys(ARENAS);

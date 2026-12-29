@@ -1,0 +1,225 @@
+// The Station (src/sim/arenas/station.ts) and its trains (src/sim/trains.ts): the timetable follows from the clock and the
+// seed, never a train on both tracks, a standing train shuts its jumps; a car in a track bed or touched by a train is
+// wrecked, shield or not, and whoever knocked it there has the kill; shots stop at a train; nobody comes back on a
+// track or facing one close by; two worlds with the same commands stay the same; the arena is on no list.
+import { BATTLE_ARENAS, HIDDEN_ARENAS } from "../src/sim/arenas/battle.ts";
+import { BOOSTS, HALL, JUMPS, jumpAt, PN, STATION_TRAINS as D } from "../src/sim/arenas/station.ts";
+import { Bot } from "../src/sim/bot.ts";
+import { newCarBody } from "../src/sim/car.ts";
+import { qYaw, v3 } from "../src/sim/math.ts";
+import { navFor } from "../src/sim/nav.ts";
+import { worldSections } from "../src/sim/netcode.ts";
+import { respawnPoints } from "../src/sim/respawn.ts";
+import { runAt, trainNow, trainRun, trainsNear, warningOn } from "../src/sim/trains.ts";
+import { defaultTuning } from "../src/sim/tuning.ts";
+import { IDLE, World } from "../src/sim/world.ts";
+import { ARENA_IDS } from "../src/ui/setup.ts";
+
+type T = (name: string, f: () => void) => void;
+type Ok = (c: unknown, msg: string) => void;
+type Eq = (a: unknown, b: unknown, msg: string) => void;
+
+const TUNE = defaultTuning();
+const P = TUNE.train;
+const mk = (seed = 3, first?: number) => {
+  const tuning = defaultTuning();
+  if (first !== undefined) tuning.train.first = first;
+  const w = new World({ arena: BATTLE_ARENAS.station, players: [{ team: 0 }, { team: 1 }], seed, tuning });
+  // (the other one out of the way, on the hall's floor)
+  put(w, 1, 40, HALL + 1, 60);
+  return w;
+};
+const put = (w: World, id: number, x: number, y: number, z: number, yaw = 0) => {
+  const c = w.cars[id];
+  c.body = newCarBody(c.T, v3(x, y, z), qYaw(yaw));
+  c.safeUntil = 0;
+};
+const until = (w: World, t: number, each?: () => void) => {
+  while (w.time < t) {
+    w.step([IDLE, IDLE]);
+    each?.();
+  }
+};
+
+export function stationTests(test: T, ok: Ok, eq: Eq): void {
+  test("station: the timetable: turns, 22 s apart, never two trains", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      let was = trainRun(D, P, seed, 0);
+      ok(!was.express, "the first one stops");
+      ok(was.in - P.warnBoard > 1, "the first one is called from its start");
+      for (let n = 1; n < 40; n++) {
+        const r = trainRun(D, P, seed, n);
+        ok(r.track !== was.track, `seed ${seed}: arrival ${n} on the same track`);
+        ok(Math.abs(r.in - was.in - P.every) <= 2 * P.jitter + 1e-9, `seed ${seed}: ${r.in - was.in} s apart`);
+        ok(r.in > was.out + 1, `seed ${seed}: ${n} comes ${r.in - was.out} s after the last one left`);
+        was = r;
+      }
+      // the same questions asked in another order give the same answers
+      eq(
+        JSON.stringify(trainRun(D, P, seed, 7)),
+        JSON.stringify(trainsNear(D, P, seed, trainRun(D, P, seed, 7).in, 0)[0]),
+        "asked by time",
+      );
+    }
+    ok(
+      JSON.stringify(trainRun(D, P, 1, 3)) !== JSON.stringify(trainRun(D, P, 2, 3)),
+      "another seed, another timetable",
+    );
+  });
+
+  test("station: a train moves without a jump and stands where it shuts the jumps", () => {
+    for (const n of [0, 1, 2, 3, 4, 5, 6]) {
+      const r = trainRun(D, P, 1, n);
+      let last = runAt(D, P, r, r.in - 1).s;
+      for (let t = r.in - 1 + 1 / 60; t < r.out; t += 1 / 60) {
+        const a = runAt(D, P, r, t);
+        ok(a.s >= last - 1e-9 && a.s - last < 0.7, `arrival ${n}: ${last} to ${a.s}`);
+        last = a.s;
+      }
+      ok(Math.abs(runAt(D, P, r, r.in).s + PN) < 0.02, "the nose is at the tunnel's mouth");
+      ok(Math.abs(last - D.length - PN) < 1, "the tail is gone at the end");
+      if (r.express) continue;
+      const S = D.tracks[r.track];
+      const [a, b] = [S.dir * S.stop, S.dir * (S.stop - D.length)].sort((p, q) => p - q);
+      for (const j of JUMPS.filter((j) => Math.sign(-j.e) === Math.sign(S.x))) {
+        const { lip, dir } = jumpAt(j);
+        const z = lip[1] + ((-S.x - lip[0]) / dir[0]) * dir[1];
+        ok(z > a + 1.5 && z < b - 1.5, `the train (${a} to ${b}) covers the jump at ${z}`);
+      }
+    }
+  });
+
+  test("station: the warnings come in order", () => {
+    const r = trainRun(D, P, 5, 2);
+    const at = (d: number) => warningOn(D, P, 5, r.in - d, r.track).level;
+    eq(
+      [P.warnBoard + 0.5, P.warnBoard - 0.5, P.warnChime - 0.5, P.warnRed - 0.5, P.warnHorn - 0.5, -0.5].map(at).join(),
+      "0,1,2,3,4,5",
+      "levels",
+    );
+  });
+
+  test("station: a car in a track bed is wrecked, whoever knocked it there has the kill", () => {
+    for (const s of [1, -1]) {
+      const w = mk();
+      put(w, 0, 42 * s, 1.2, 10);
+      until(w, 1);
+      ok(!w.cars[0].alive, "dead");
+      eq(w.cars[1].kills, 0, "nobody's kill");
+    }
+    const w = mk();
+    put(w, 0, 42, 1.2, 10);
+    w.markHit(w.cars[0], 1, "ram");
+    until(w, 1);
+    eq(w.cars[1].kills, 1, "the pusher's kill");
+    const safe = mk();
+    put(safe, 0, 42, 3.4, 10);
+    safe.cars[0].body.vel = v3(24, 4, 0);
+    until(safe, 1);
+    ok(safe.cars[0].alive, "over it in the air is no harm");
+  });
+
+  test("station: a train wrecks what it touches, roof too, shield or not; the pusher has the kill", () => {
+    const seed = 3;
+    const r = trainRun(D, P, seed, 0);
+    const S = D.tracks[r.track];
+    const drop = (x: number, y: number, vx: number, vy: number, before = 0) => {
+      const w = mk(seed);
+      until(w, r.stand + 0.5, () => put(w, 0, 0, 1.2, 60));
+      put(w, 0, x, y, -20, Math.PI / 2);
+      w.cars[0].body.vel = v3(vx, vy, 0);
+      w.cars[0].shieldUntil = 1e9;
+      if (before) w.markHit(w.cars[0], 1, "sonic");
+      let how = "";
+      until(w, r.stand + 1.4, () => {
+        for (const e of w.events) if (e.type === "kill") how = e.forced ?? e.weapon;
+      });
+      return { w, how };
+    };
+    eq(drop(S.x, 5, 0, 0).how, "train", "dropped on its roof");
+    const side = drop(S.x - 8, 1.5, 22, 1);
+    eq(side.how, "train", "jumped into its side");
+    eq(side.w.cars[1].kills, 0, "his own doing");
+    eq(drop(S.x - 8, 1.5, 22, 1, 1).w.cars[1].kills, 1, "knocked into it");
+    ok(drop(0, 1.2, 0, 0).how === "", "a car on the platform is left alone");
+  });
+
+  test("station: shots stop at a train, and pass when it is gone", () => {
+    const w = mk(3);
+    const r = trainRun(D, P, 3, 0),
+      S = D.tracks[r.track];
+    const ray = () => w.arena.world.raycast(v3(S.x - 6, 1.2, 0), v3(1, 0, 0), 12);
+    until(w, r.in - 1, () => put(w, 0, 0, 1.2, 60));
+    ok(!ray(), "an empty track is open");
+    until(w, r.stand + 1, () => put(w, 0, 0, 1.2, 60));
+    ok(Math.abs((ray()?.t ?? 0) - (6 - D.half)) < 1e-6, "its side is there");
+    until(w, r.out + 0.5, () => put(w, 0, 0, 1.2, 60));
+    ok(!ray(), "gone");
+  });
+
+  test("station: nobody starts or comes back on a track, or facing one close by", () => {
+    const def = BATTLE_ARENAS.station;
+    const pts = respawnPoints(def);
+    eq(pts.length, 16, "places");
+    for (const s of pts) {
+      const [x, y, z] = s.p;
+      if (y > 4) continue;
+      const a = (s.yaw * Math.PI) / 180;
+      for (const t of D.tracks) {
+        ok(Math.abs(x - t.x) > t.half + 4, `${s.p}: on a track`);
+        const d = (Math.sign(t.x - x) * (Math.abs(t.x - x) - t.half)) / Math.sin(a);
+        ok(!(d > 0 && d < 28 && Math.abs(z + d * Math.cos(a)) < PN), `${s.p}: ${d} m to a track`);
+      }
+    }
+  });
+
+  test("station: the drivers' graph has the jumps, the boost ramps and every pickup, and no floor in the beds", () => {
+    const w = mk();
+    const def = BATTLE_ARENAS.station;
+    const nav = navFor(w.arena.world, def.size, []);
+    eq(nav.ramps.length, BOOSTS.length + JUMPS.length, "launch edges");
+    for (let i = 0; i < nav.count; i++)
+      ok(
+        !(nav.y[i] < 0.1 && D.tracks.some((t) => Math.abs(nav.x[i] - t.x) < t.half)),
+        `a node in a bed at ${nav.z[i]}`,
+      );
+    const from = nav.nearest(v3(...def.spawns[4].p));
+    for (const p of [...def.weapons.map((q) => q.p), ...def.powerSpots]) {
+      const to = nav.nearest(v3(...p), 1.6, 1);
+      ok(to >= 0 && isFinite(nav.field(to)[from]), `a way to ${p}`);
+    }
+  });
+
+  test("station: two worlds with the same drivers stay the same through three trains", () => {
+    const run = () => {
+      const w = new World({
+        arena: BATTLE_ARENAS.station,
+        players: [0, 1, 2, 3].map((team) => ({ team })),
+        seed: 11,
+        tuning: defaultTuning(),
+      });
+      const bots = w.cars.map((c) => new Bot(c.id, w, 5));
+      const hashes: string[] = [];
+      const calls: string[] = [];
+      for (let i = 0; i < 70 * 60; i++) {
+        w.step(bots.map((b) => b.command(w)));
+        for (const e of w.events) if (e.type === "train") calls.push(`${e.what}${e.track}@${w.tick}`);
+        if (i % 600 === 0) hashes.push(JSON.stringify(worldSections(w)));
+      }
+      return { hashes: hashes.join("|"), calls };
+    };
+    const a = run(),
+      b = run();
+    eq(a.hashes, b.hashes, "hashes");
+    eq(a.calls.join(), b.calls.join(), "the trains' events");
+    ok(a.calls.length >= 8, `events: ${a.calls}`);
+  });
+
+  test("station: no train at the other arenas; the arena is on no list", () => {
+    const w = new World({ arena: BATTLE_ARENAS.melee, players: [{ team: 0 }], seed: 1, tuning: TUNE });
+    ok(w.trainAt() === null && !w.arena.world.pits.length, "none");
+    ok("station" in HIDDEN_ARENAS && !Object.keys(BATTLE_ARENAS).includes("station"), "hidden");
+    ok(!ARENA_IDS.includes("station"), "not in the menus");
+    ok(!trainNow(D, P, 1, 0), "none at the start");
+  });
+}

@@ -364,5 +364,214 @@
    "negative_prompt": "orchestral, cinematic trailer, vocals, speech, lo-fi, muddy"
   },
   "purpose": "audio: music results sting candidate 5 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, fast crisp rolling breakbeats with a hard snare, round reese bass line that moves, a short memorable bright synth riff that keeps coming back, quick stabs, exhilarating and heroic, televised motorsport, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4903,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 0 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, fast crisp rolling breakbeats with a hard snare, round reese bass line that moves, a short memorable bright synth riff that keeps coming back, quick stabs, exhilarating and heroic, televised motorsport, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4920,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, fast crisp rolling breakbeats with a hard snare, round reese bass line that moves, a short memorable bright synth riff that keeps coming back, quick stabs, exhilarating and heroic, televised motorsport, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4937,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, fast crisp rolling breakbeats with a hard snare, round reese bass line that moves, a short memorable bright synth riff that keeps coming back, quick stabs, exhilarating and heroic, televised motorsport, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4954,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat rock, 130 BPM, D minor, heavy live funk breakbeat drums, fat overdriven bass guitar riff, short gritty electric guitar hook with rests between phrases, turntable-style stabs, tambourine, swaggering and cheeky, stunt show, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4907,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 0 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat rock, 130 BPM, D minor, heavy live funk breakbeat drums, fat overdriven bass guitar riff, short gritty electric guitar hook with rests between phrases, turntable-style stabs, tambourine, swaggering and cheeky, stunt show, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4924,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat rock, 130 BPM, D minor, heavy live funk breakbeat drums, fat overdriven bass guitar riff, short gritty electric guitar hook with rests between phrases, turntable-style stabs, tambourine, swaggering and cheeky, stunt show, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4941,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat rock, 130 BPM, D minor, heavy live funk breakbeat drums, fat overdriven bass guitar riff, short gritty electric guitar hook with rests between phrases, turntable-style stabs, tambourine, swaggering and cheeky, stunt show, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4958,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/electro.sa3.0.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental dark electro breaks, 146 BPM, C sharp minor, tight syncopated electro drum machine beat with sharp claps, menacing sequenced analog bass arpeggio, cold metallic synth motif, tense and mechanical, night race, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4907,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: electro candidate 0 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/electro.sa3.1.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental dark electro breaks, 146 BPM, C sharp minor, tight syncopated electro drum machine beat with sharp claps, menacing sequenced analog bass arpeggio, cold metallic synth motif, tense and mechanical, night race, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4924,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: electro candidate 1 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/electro.sa3.2.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental dark electro breaks, 146 BPM, C sharp minor, tight syncopated electro drum machine beat with sharp claps, menacing sequenced analog bass arpeggio, cold metallic synth motif, tense and mechanical, night race, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4941,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: electro candidate 2 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/electro.sa3.3.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental dark electro breaks, 146 BPM, C sharp minor, tight syncopated electro drum machine beat with sharp claps, menacing sequenced analog bass arpeggio, cold metallic synth motif, tense and mechanical, night race, late-90s arcade racing game soundtrack brought up to date, clean modern punchy mix with open space in the middle, constant driving energy from the first bar to the last, steady groove, purely instrumental",
+   "duration": 136,
+   "seed": 4958,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: electro candidate 3 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.4.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, punchy two-step breakbeat, growling moving reese bass riff, short heroic synth lead hook with rests, televised motorsport, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, synths and drums only",
+   "duration": 136,
+   "seed": 7155,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 4 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.5.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, punchy two-step breakbeat, growling moving reese bass riff, short heroic synth lead hook with rests, televised motorsport, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, synths and drums only",
+   "duration": 136,
+   "seed": 7168,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 5 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.6.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, punchy two-step breakbeat, growling moving reese bass riff, short heroic synth lead hook with rests, televised motorsport, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, synths and drums only",
+   "duration": 136,
+   "seed": 7181,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 6 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/dnb.sa3.7.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental drum and bass, 172 BPM, E minor, punchy two-step breakbeat, growling moving reese bass riff, short heroic synth lead hook with rests, televised motorsport, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, synths and drums only",
+   "duration": 136,
+   "seed": 7194,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: dnb candidate 7 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.4.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat, 130 BPM, D minor, stomping funk breakbeat, dirty fuzz bass guitar riff, short gritty guitar stabs with rests, cowbell, swaggering stunt show, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, guitar, bass and drums only",
+   "duration": 136,
+   "seed": 7159,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 4 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.5.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat, 130 BPM, D minor, stomping funk breakbeat, dirty fuzz bass guitar riff, short gritty guitar stabs with rests, cowbell, swaggering stunt show, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, guitar, bass and drums only",
+   "duration": 136,
+   "seed": 7172,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 5 (Stable Audio 3 medium)"
+ },
+ {
+  "out": "runs/gen/audio/music/bigbeat.sa3.6.wav",
+  "model": "fal-ai/stable-audio-3/medium/text-to-audio",
+  "input": {
+   "prompt": "Instrumental big beat, 130 BPM, D minor, stomping funk breakbeat, dirty fuzz bass guitar riff, short gritty guitar stabs with rests, cowbell, swaggering stunt show, very strong tight kick drum and hard cracking snare up front, bass that cuts through, sparse arrangement with open space in the middle, no pads, clean dynamic mix, late-90s arcade racing game soundtrack brought up to date, constant driving energy from the first bar to the last, purely instrumental, guitar, bass and drums only",
+   "duration": 136,
+   "seed": 7185,
+   "output_format": "wav"
+  },
+  "purpose": "battlemusic: bigbeat candidate 6 (Stable Audio 3 medium)"
  }
 ]

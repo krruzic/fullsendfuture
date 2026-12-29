@@ -24,7 +24,7 @@ import { FixedLoop } from "@kindling/core";
 import { PerfOverlay, RenderStats } from "@kindling/three";
 import type { Hearing } from "@kindling/audio";
 import { TEST_ARENA } from "../sim/arenas/test.ts";
-import { BATTLE_ARENAS } from "../sim/arenas/battle.ts";
+import { arenaTable } from "../sim/arenas/battle.ts";
 import type { ArenaDef } from "../sim/arena.ts";
 import { defaultTuning, TUNING, type WeaponKind } from "../sim/tuning.ts";
 import { IDLE, World, type Command, type GameEvent } from "../sim/world.ts";
@@ -64,6 +64,7 @@ import { RulesHud } from "./rulesHud.ts";
 import { Fx } from "../view/fx.ts";
 import { groundLight } from "../view/fx/wheels.ts";
 import { OozeView } from "../view/ooze.ts";
+import { TrainView } from "../view/trains.ts";
 import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
 import { Controls, CONTROLS_HELP } from "./controls.ts";
 import { Feel } from "./feel.ts";
@@ -109,7 +110,7 @@ export interface Scene {
   view(poses: readonly Pose[]): { cam: THREE.PerspectiveCamera; car: number };
 }
 
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 /** Pictures a second on the Stadium's video screens, by quality preset (LOW and MOBILE: the score alone). */
 const SCREEN_FEED: Record<string, number> = { medium: 4, high: 6, ultra: 8 };
 /** How far the edge lamps' models are drawn, by quality preset. */
@@ -167,6 +168,7 @@ export class Game {
   rulesHud = new RulesHud();
   rulesView: RulesView | null = null;
   private ooze: OozeView | null = null;
+  private trains: TrainView | null = null;
   /** The match rules from the params (only the given ones; the World fills in the rest). */
   rules: Partial<Rules> = {};
   /** The cars between their last two ticks, for every view (no 60 Hz stepping on faster screens). */
@@ -407,6 +409,7 @@ export class Game {
       this.marks?.root,
       this.trees?.root,
       this.ooze?.root,
+      this.trains?.root,
       this.parked?.root,
     ];
     this.renderer.rehearse(
@@ -607,7 +610,13 @@ export class Game {
       await settled(this.warm(), 10000, "the warm-up");
       if (!mine()) return;
       this.rehearse();
-      const hide = [this.carViews.root, this.fx.root, this.rulesView!.root, ...(this.ooze ? [this.ooze.root] : [])];
+      const hide = [
+        this.carViews.root,
+        this.fx.root,
+        this.rulesView!.root,
+        ...(this.ooze ? [this.ooze.root] : []),
+        ...(this.trains ? [this.trains.root] : []),
+      ];
       // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
       am.lights([], [], []);
       const set = this.renderer.probes(arena.size, hide);
@@ -626,6 +635,11 @@ export class Game {
     yield;
     this.rulesView = new RulesView(this.world, this.fx.systems);
     this.rulesView.attach(this.carViews);
+    this.trains = arena.trains ? new TrainView(this.world) : null;
+    if (this.trains) {
+      this.trains.root.userData.match = true;
+      scene.add(this.trains.root);
+    }
     this.ooze = arena.ooze
       ? new OozeView(this.world, arena.ooze, am, this.carViews, this.fx.spray.light, this.quality)
       : null;
@@ -852,6 +866,7 @@ export class Game {
     this.carViews.sync(w, w.time, dt, this.poses.at(w, 1));
     this.rulesView?.update(w.time, dt, unit, this.carViews);
     this.fx.update(dt, w.time);
+    this.trains?.update(w.time);
     this.ooze?.update(dt, w.time, unit, this.day, this.fx.spray.density);
     this.props?.userData.crowd?.update(w);
     this.lightStill(w, dt || 1);
@@ -1033,6 +1048,7 @@ export class Game {
     this.carViews.hour = { unit: this.renderer.unit, lamps: this.day?.S.lamps ?? 1 };
     this.carViews.sync(w, w.time, dt, poses);
     this.rulesView?.update(w.time, dt, this.renderer.unit, this.carViews);
+    this.trains?.update(now);
     this.shot = null;
     if (scene) {
       const v = scene.view(poses);

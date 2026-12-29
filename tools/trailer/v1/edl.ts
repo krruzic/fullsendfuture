@@ -1,4 +1,4 @@
-// VERSION 1 OF THE TRAILER, FROZEN (render.ts --cut=v1; its takes: runs/trailer/v1). Do not edit: version 2 is one folder up.
+// THE TRAILER WITHOUT A VOICE (render.ts --cut=v1; runs/trailer/v1): its own copy, so that version 2, one folder up, can go its own way.
 // The edit decision list. A film is a list of cuts on the score's beats (150 BPM: a beat is 24 frames), each a take from
 // shots.ts, the moment it starts at (or the thing in it that must land on a beat, found in the take's log), how it comes in,
 // and where it stops dead on a hit; and what the graphics do when. render.ts makes the picture of it, sound.py its sound
@@ -294,6 +294,8 @@ function picture(
       }),
     );
   }
+  // (the quarters slide in over the shot before, not over black)
+  if (c.quads && i > 0 && n < 30) layers.unshift(still(all[i - 1], all[i - 1].len - 1));
   return { layers, post, slab };
 }
 
@@ -364,13 +366,13 @@ export function trailer(logs: Logs, W = 1920, H = 1080): Film {
     { at: V, take: "s_hirise", in: 1.35, by: "whipR" },
     { at: V + 4, take: "s_roadkill", in: 1.35, by: "whipL" },
     { at: V + 8, take: "s_atomic", in: 0.5, by: "slab", brand: "hypergrip" },
-    { at: V + 12, take: "s_plaza", in: 1.25, by: "whipL" },
+    { at: V + 12, take: "s_plaza", gain: 1.12, in: 1.1, by: "whipL" },
     { at: V + 16, take: "s_melee", in: 1.4, by: "zoom" },
     { at: V + 20, take: "s_dungeon", in: 1.5, by: "slab", brand: "novacola" },
     ...roll,
     { at: T.wall, take: null },
-    { at: T.parade, take: "g_parade1", in: 0.12, by: "whipR", zoom: [1, 1.03] },
-    { at: T.parade + 5, take: "g_parade2", in: 0.1, by: "cut", zoom: [1.03, 1.06] },
+    { at: T.parade, take: "g_parade1", in: 0.12, by: "whipR", zoom: [1, 1.03], gain: 0.84 },
+    { at: T.parade + 5, take: "g_parade2", in: 0.1, by: "cut", zoom: [1.03, 1.06], gain: 0.84 },
     // the hang
     { at: T.hang, take: "m_hoop", in: 2.2, by: "flash", zoom: [1.0, 1.06] },
     { at: T.bomb, take: "m_bomb", on: ["explode", 8], by: "cut", zoom: [1.0, 1.12], stop: [[8, 4]], gain: 0.8 },
@@ -378,7 +380,7 @@ export function trailer(logs: Logs, W = 1920, H = 1080): Film {
     { at: A + 0.5, take: "w_gatling2", in: 0.3, by: "punch" },
     { at: A + 2.5, take: "w_rocket", on: ["kill", 4], by: "whipU", stop: [[4, 5]] },
     { at: A + 6.5, take: "m_gun", on: ["kill", 0.35], by: "cut", zoom: [1, 1], still: true },
-    { at: A + 8, take: "w_missile", on: ["kill", 1], by: "whipL", stop: [[1, 5]] },
+    { at: A + 8, take: "w_missile", on: ["kill", 1], by: "whipL", stop: [[1, 5]], gain: 0.85 },
     { at: A + 10.5, take: "w_sonic", on: ["sonic", 0.5], by: "zoom" },
     { at: A + 13, take: "w_mine", on: ["kill", 1.5], by: "slab", brand: "bumperguard", stop: [[1.5, 5]] },
     { at: A + 16, take: "w_ram", on: ["kill", 1], by: "whipR", stop: [[1, 6]] },
@@ -538,7 +540,7 @@ export function short(logs: Logs, W = 1920, H = 1080): Film {
     { at: 22.5, take: "w_sonic", on: ["sonic", 0.4], by: "whipR" },
     ...(H > W
       ? ([
-          { at: 24, take: "w_missile", on: ["kill", 1], by: "whipL", stop: [[1, 6]] },
+          { at: 24, take: "w_missile", on: ["kill", 1], by: "whipL", stop: [[1, 6]], gain: 0.85 },
           { at: 25.75, take: "w_grenade", on: ["explode", 0.75], by: "zoom" },
         ] as Cut[])
       : ([

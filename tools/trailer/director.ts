@@ -3,7 +3,7 @@
 // really simulated), several of them are rendered and averaged in linear light (motion blur; with `lens`, the camera moves
 // over an aperture too: depth of field), and the frames are posted to shoot.ts as JPEGs with a log of what happened when.
 import * as THREE from "three";
-import { SHOTS, type Shot } from "./shots.ts";
+import type { Shot } from "./shots.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -104,13 +104,22 @@ export class Ctx {
     c.nextFire = 0;
     rb.override[i] = { ...IDLE };
   }
-  /** Out of the picture, asleep. */
+  /** Out of the picture, asleep: where, `park` says once everybody else is in place. */
+  private asleep: number[] = [];
   away(...ids: number[]): void {
-    for (const i of ids) {
-      const s = this.w.spec.arena.spawns[i + 3].p;
-      this.put(i, { x: s[0], y: s[1] - 1.2, z: s[2], yaw: 0 }, 0, 0);
-      rb.override[i] = { ...IDLE, brake: 1, handbrake: true };
-    }
+    this.asleep = ids;
+  }
+  /** The sleepers, on the spawns farthest from the first car. */
+  park(): void {
+    const at = this.at(0);
+    const far = this.w.spec.arena.spawns
+      .map((x: Any) => x.p as P3)
+      .sort((a: P3, b: P3) => Math.hypot(b[0] - at.x, b[2] - at.z) - Math.hypot(a[0] - at.x, a[2] - at.z));
+    this.asleep.forEach((i, k) => {
+      this.put(i, { x: far[k][0], y: far[k][1] - 1.2, z: far[k][2], yaw: 0 }, 0, 0);
+      // (the brake would back it away)
+      rb.override[i] = { ...IDLE, handbrake: true };
+    });
   }
   arm(i: number, weapon: string, ammo = 99): void {
     const c = this.car(i);
@@ -179,8 +188,7 @@ export class Ctx {
   /** A pyrotechnic of the game's own, with nobody in it. */
   boom(p: THREE.Vector3, kind = "rocket", radius = 7): void {
     const e = { type: "explode", pos: { x: p.x, y: p.y, z: p.z }, radius, kind };
-    rb.fx.handle([e]);
-    rb.lighting?.handle([e], this.w.time);
+    rb.show([e]);
     log.push({ ...e, f: frame });
   }
   /** Wrecks a car from the script, with all that the battle's own wrecks set off (its step clears what came before it). */
@@ -191,8 +199,7 @@ export class Ctx {
     w.kill(w.cars[i], by, weapon);
     const ev = w.events;
     w.events = [];
-    rb.fx.handle(ev);
-    rb.lighting?.handle(ev, w.time);
+    rb.show(ev);
     rb.onEvents?.(w, ev);
   }
   once(key: string, when: boolean, f: () => void): void {
@@ -229,6 +236,7 @@ function step(h: number, c: Ctx | null, camera: boolean): void {
   if (!camera) return;
   const v = rb.views(h);
   rb.fx.update(h, w.time, v[0]?.cam);
+  rb.ooze?.update(h, w.time, rb.renderer.unit, rb.day, rb.fx.spray.density);
   for (let i = 0; i < 4; i++) rb.hud.hurt[i] = Math.max(0, rb.hud.hurt[i] - h * 1.6);
 }
 
@@ -338,11 +346,14 @@ class Film {
 export interface Order {
   id: string;
   post: string;
+  /** The shot list it is in (a cut's own shots.ts). */
+  list: string;
   /** Only every n-th frame, one sample each: a look at the shot. */
   peek?: number;
 }
 
 export async function shootShot(o: Order): Promise<{ frames: number; log: number }> {
+  const { SHOTS } = (await import(/* @vite-ignore */ o.list)) as { SHOTS: Record<string, Shot> };
   const shot = SHOTS[o.id];
   if (!shot) throw new Error(`no shot ${o.id}`);
   const raf = window.requestAnimationFrame;
@@ -442,6 +453,7 @@ export async function shootShot(o: Order): Promise<{ frames: number; log: number
   while (w.time < skip) step(1 / 60 / N, null, w.time > skip - 1.5);
   ctx.dt = 1 / 60 / N;
   shot.setup?.(ctx);
+  ctx.park();
   // it is already going when the film starts
   const pre = shot.pre ?? 0.4;
   for (let k = 0; k < Math.round(pre * 60); k++) {

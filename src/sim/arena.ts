@@ -5,9 +5,10 @@
 // detail), `ghost` ones collide but aren't drawn (simple proxies under rich deco). Faces steeper than ~60 degrees
 // are walls (no grip, wall sparks).
 import * as dm from "./dmath.ts";
-import { CollisionWorld, Surface } from "./collide.ts";
+import { type Box, CollisionWorld, Surface } from "./collide.ts";
 import { add, norm, qAxisAngle, qMul, qYaw, rot, type Quat, type V3 } from "./math.ts";
 import type { OozePool } from "./arenas/ooze.ts";
+import type { TrainsDef } from "./trains.ts";
 import type { PowerKind, WeaponKind } from "./tuning.ts";
 
 /** Render material per face (the arena shader's looks; docs/style.md, data/textures.json). */
@@ -222,6 +223,8 @@ export interface ArenaDef {
   storeys?: number[];
   /** Moving platforms (src/sim/world.ts steps them; their collision is the prims with `mover: id`). */
   lifts?: LiftDef[];
+  /** Tracks with trains on them (src/sim/trains.ts): the Station's. */
+  trains?: TrainsDef;
   size: number;
 }
 
@@ -1106,9 +1109,31 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
   return { col, deco, dynFrom, movers };
 }
 
+/** The track beds as boxes (CollisionWorld.pits): what lies in them is no floor. */
+const bedsOf = (t: TrainsDef): Box[] =>
+  t.tracks.map((D) => ({
+    x0: D.x - D.half - 0.01,
+    x1: D.x + D.half + 0.01,
+    y0: t.y0 - 2,
+    y1: t.killY,
+    z0: -D.z - 40,
+    z1: D.z + 40,
+  }));
+
 export function buildArena(def: ArenaDef): Arena {
   const { col, dynFrom, movers } = buildTris(def, true);
   let all: Tri[] | null = null;
+  const world = new CollisionWorld(col, 4, dynFrom, def.rink, !!def.ooze);
+  if (def.trains) {
+    world.pits = bedsOf(def.trains);
+    world.jumps = def.trains.jumps.map((j) => {
+      const [fx, fy, fz] = j.foot,
+        [lx, ly, lz] = j.lip;
+      const l = dm.hypot(lx - fx, lz - fz);
+      const dir = { x: (lx - fx) / l, y: 0, z: (lz - fz) / l };
+      return { foot: { x: fx, y: fy, z: fz }, lip: { x: lx, y: ly, z: lz }, dir };
+    });
+  }
   return {
     def,
     col,
@@ -1121,7 +1146,7 @@ export function buildArena(def: ArenaDef): Arena {
       return all;
     },
     nCol: col.length,
-    world: new CollisionWorld(col, 4, dynFrom, def.rink, !!def.ooze),
+    world,
     movers,
   };
 }

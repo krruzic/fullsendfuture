@@ -1,13 +1,14 @@
 // A trailer from its takes: picture (compose.ts, in a browser on the graphics card), sound (sound.py), files. Two cuts:
 //   --cut=v2  (the default) with the commentator: tools/trailer/*, out in runs/trailer/v2/
-//   --cut=v1  the first one, no voice, frozen: tools/trailer/v1/*, its takes in runs/trailer/v1/ (the films there are the
-//             originals and read-only; a rebuild goes to runs/trailer/v1/rebuild/)
+//   --cut=v1  the first one, no voice: tools/trailer/v1/*, out in runs/trailer/v1/, with its two cut-downs
+// Both were shot again on 2026-12-29; the films before that are in old-2026-12-27/ and old-2026-12-28/ beside them.
 // runs/ is the main tree's, from any worktree.
 // Usage: node --experimental-transform-types tools/trailer/render.ts [--cut=v2] [films: v2 trailer; v1 trailer short tall]
-//        [--voice=owner] (the owner's clips from runs/announcer/owner/trailer where there are any, else tools/trailer/voice)
+//        [--voice=owner] (the owner's clips from runs/announcer/owner/trailer where there are any, else tools/trailer/voice;
+//        or a folder of clips)
 //        [--mix] (only the sound again, under the picture there is: what a swapped clip needs)  [--master] (ProRes 422 too)
-//        [--small] (also <film>-small.mp4, under 50 MB)  [--small=only] [--sheet] (one frame a cut, the lines marked)
-//        [--stills=1.5,12.2] (seconds)  [--from=0 --to=20] (a piece: work/piece.mkv)  [--all] (v2: shoot what is missing first)
+//        [--small] (also <film>-under50mb-1080p30.mp4)  [--small=only] [--sheet] (one frame a cut, the lines marked)
+//        [--stills=1.5,12.2] (seconds)  [--from=0 --to=20] (a piece: work/piece.mkv)  [--all] (shoot what is missing first)
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -24,15 +25,14 @@ const RUNS = join(dirname(git.trim()), "runs");
 const v1 = opt("cut", "v2") === "v1";
 const code = v1 ? "tools/trailer/v1" : "tools/trailer";
 const home = resolve(opt("home", join(RUNS, "trailer", v1 ? "v1" : "v2"))),
-  outDir = v1 ? join(home, "rebuild") : home,
-  work = join(outDir, "work");
+  work = join(home, "work");
 mkdirSync(work, { recursive: true });
 const { FILMS, WALL } = (await import(v1 ? "./v1/edl.ts" : "./edl.ts")) as {
   FILMS: Record<string, (logs: Logs) => Film>;
   WALL: string[];
 };
 const VOICES = [
-  ...(opt("voice") === "owner" ? [join(RUNS, "announcer/owner/trailer")] : []),
+  ...(opt("voice") ? [opt("voice") === "owner" ? join(RUNS, "announcer/owner/trailer") : resolve(opt("voice"))] : []),
   resolve("tools/trailer/voice"),
 ].join(",");
 const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { stdio: "inherit" });
@@ -41,10 +41,18 @@ const COLOR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc"
 const X264 = ["-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", ...COLOR];
 const FAST = ["-movflags", "+faststart"];
 
-if (has("all") && !v1) {
+if (has("all")) {
+  const shoot = [...NODE, "tools/trailer/shoot.ts", `--cut=${v1 ? "v1" : "v2"}`, "--missing"];
   if (!existsSync(join(home, "liveries/apex-1.png")))
     run("node", [...NODE, "tools/trailer/liveries.ts", `--out=${home}/liveries`]);
-  run("node", [...NODE, "tools/trailer/shoot.ts", "all", "--missing", `--out=${home}/takes`]);
+  run("node", [...shoot, "all", `--out=${home}/takes`]);
+  // (upright: what the cut-downs use)
+  if (v1) {
+    const edl = readFileSync(`${code}/edl.ts`, "utf8");
+    const used = edl.slice(edl.indexOf("export function short")).matchAll(/take: "(\w+)"/g);
+    const ids = [...new Set([...used].map((m) => m[1]))];
+    run("node", [...shoot, ...ids, "--size=1188x2112", `--out=${home}/takes-tall`]);
+  }
 }
 
 function logsOf(dir: string): Logs {
@@ -62,7 +70,7 @@ function small(name: string, picture: string, sound: string, frames: number): vo
     audio = 160,
     fps = Number(opt("fps", "30"));
   // (the sound 1.7 dB down: AAC at this rate puts its peaks over the top otherwise. 30 frames: each the mean of two, never of two sides of a cut)
-  const file = join(outDir, `${name}-small.mp4`);
+  const file = join(home, `${name}-under50mb-1080p${fps}.mp4`);
   let kbps = Math.floor((LIMIT * 0.975 * 8) / (frames / 60) / 1000) - audio;
   for (;;) {
     const v = [
@@ -234,14 +242,14 @@ for (const name of names.length ? names : Object.keys(FILMS)) {
         const say = lines().find((l) => f / 60 >= l.start && f / 60 < l.end);
         return `${join(work, `still-${film.name}-${String(f).padStart(5, "0")}.jpg`)}=${tc}  ${cut.take ?? "graphics"}${say ? `|“${words[say.clip] ?? say.clip}”` : ""}`;
       });
-      const sheet = join(outDir, `${film.name}-sheet.jpg`);
+      const sheet = join(home, `${film.name}-sheet.jpg`);
       run("python3", ["tools/trailer/sheet.py", sheet, tall ? "10" : "6", tall ? "270" : "480", ...cells]);
       continue;
     }
     if (stills || opt("to")) continue;
   }
   sound();
-  const film0 = join(outDir, `${film.name}.mp4`);
+  const film0 = join(home, `${film.name}.mp4`);
   const both = ["-y", "-v", "error", "-i", at(".mkv"), "-i", at(".wav"), "-map", "0:v", "-map", "1:a"];
   // (only the sound is new: the picture is not encoded again)
   const old = has("mix") && existsSync(film0);
@@ -255,14 +263,14 @@ for (const name of names.length ? names : Object.keys(FILMS)) {
   ]);
   run("mv", [tmp, film0]);
   if (!v1) {
-    mkdirSync(join(outDir, "stems"), { recursive: true });
+    mkdirSync(join(home, "stems"), { recursive: true });
     for (const k of ["music", "effects", "voice"])
-      copyFileSync(at(`-${k}.wav`), join(outDir, "stems", `${film.name}-${k}.wav`));
+      copyFileSync(at(`-${k}.wav`), join(home, "stems", `${film.name}-${k}.wav`));
   }
   if (has("master"))
     run("ffmpeg", [
       ...[...both, "-c:v", "prores_ks", "-profile:v", "2", "-pix_fmt", "yuv422p10le", "-vendor", "apl0", ...COLOR],
-      ...["-c:a", "pcm_s24le", join(outDir, `${film.name}-master.mov`)],
+      ...["-c:a", "pcm_s24le", join(home, `${film.name}-master.mov`)],
     ]);
   if (has("small")) small(film.name, at(".mkv"), at(".wav"), film.frames);
   console.log(film0);

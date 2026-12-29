@@ -25,7 +25,7 @@ interface AudioHooks {
 }
 
 let sound: (Sound & AudioHooks) | null = null;
-let levels = { master: 0.8, sfx: 0.8, music: 0.6, ambience: 0.8, voice: 0.9 };
+let levels = { master: 0.8, sfx: 0.8, music: 0.8, ambience: 0.8, voice: 0.9 };
 let world = 1;
 
 export function bindSound(s: Sound): void {

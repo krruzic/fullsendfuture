@@ -1,4 +1,4 @@
-// VERSION 1 OF THE TRAILER, FROZEN (render.ts --cut=v1; its takes: runs/trailer/v1). Do not edit: version 2 is one folder up.
+// THE TRAILER WITHOUT A VOICE (render.ts --cut=v1; runs/trailer/v1): its own copy, so that version 2, one folder up, can go its own way.
 // The engines under a film's pictures: the game's own engine synth (src/app/audio/engineDsp.ts) driven by what the car did in
 // the take (log.json `drive`), slow motion included, as one mono track: <film>-engines.wav. Usage: engines.ts <plan.json> <takes>
 import { readFileSync, writeFileSync } from "node:fs";

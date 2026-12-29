@@ -1,4 +1,4 @@
-// VERSION 1 OF THE TRAILER, FROZEN (render.ts --cut=v1; its takes: runs/trailer/v1). Do not edit: version 2 is one folder up.
+// THE TRAILER WITHOUT A VOICE (render.ts --cut=v1; runs/trailer/v1): its own copy, so that version 2, one folder up, can go its own way.
 // The trailer's graphics package, drawn on a canvas over the picture in the network's own type and colours (docs/style.md
 // "Brand", "Menus"): the ident, the bug, the ON AIR clock, venue slates, the drivers' tower, the livery wall, the results
 // feed, the logo out of timing bars, the end card. Everything is a function of the film's frame. W x H is the film's size:

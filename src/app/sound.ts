@@ -1,7 +1,8 @@
 // Sound (@kindling/audio + our own pieces, docs/audio.md). Sim events -> one-shots placed per split-screen view;
 // continuous sounds per car (synth engine in an AudioWorklet, tyre squeal, wall scrape), per view (wind, the wing
 // glide) and per missile in flight, all pooled and updated every frame without allocating; music per screen with
-// bar-accurate loops, ducking under big moments and the results sting; the UI sound API the menus call.
+// bar-accurate loops (a battle's is one of a pool, by chance), stepping back a little for one thing at a time, and the
+// results sting; the UI sound API the menus call.
 // Each sound also goes into the space its source is in (audio/space.ts); what the arena itself sounds like is
 // audio/ambience.ts, on its own bus.
 // Mix: buses sfx (engines under it) / ambience / music / ui -> mix -> a brickwall limiter -> speakers. Split screen: one
@@ -43,8 +44,8 @@ const PROFILES = AUDIO.engines as unknown as Record<string, EngineProfile>;
 const CAR_ENGINE = AUDIO.cars as Record<string, string>;
 const MIX = AUDIO.mix;
 const GAIN = AUDIO.gain as Record<string, number>;
-/** Battle track per arena (theme name). */
-const ARENA_TRACK = AUDIO.arenaTrack as Record<string, string>;
+/** The battle tracks: one a match, by chance (`?music=<name>`: always that one). */
+const POOL = AUDIO.battleMusic;
 
 /** Menus' sound names (src/ui/sfx.ts) -> [sample, gain, rate]. */
 const UI: Record<string, [string, number, number]> = {
@@ -220,10 +221,19 @@ export class Sound {
   private musicManual = false;
   private player: MusicPlayer | null = null;
   private playerTrack: string | null = null;
-  private battleTrack = "battle1";
-  private won = false;
+  private battleTrack = POOL[0];
+  /** The battle track heard last: the next match gets another. */
+  private heard = "";
+  private stung = false;
+  /** The winner's picture is coming (src/ui/scenes.ts): the sting waits for it, the track goes on under the replay. */
+  finale = false;
+  private backTo = 1;
+  private dipTill = 0;
+  private dipNext = 0;
   private armed = new Set<number>();
   private limiter: DynamicsCompressorNode | null = null;
+  /** The effects as they reach the mix (tools). */
+  effects: GainNode | null = null;
   private meterNode: AnalyserNode | null = null;
   private meterBuf: Float32Array<ArrayBuffer> | null = null;
   private matchWorld: World | null = null;
@@ -272,9 +282,35 @@ export class Sound {
     if (!ctx || on === this.low) return;
     this.low = on;
     const tc = on ? 0.05 : 0.2;
-    this.audio.bus("musicBed").gain.setTargetAtTime(on ? MIX.underMusic : 1, ctx.currentTime, tc);
+    this.stepBack();
     this.audio.bus("sfxBed").gain.setTargetAtTime(on ? MIX.underSfx : 1, ctx.currentTime, tc);
     this.audio.bus("ambienceBed").gain.setTargetAtTime(on ? MIX.underAmbience : 1, ctx.currentTime, tc);
+  }
+
+  /** How far back the music stands: for the announcer or for a big blow, whichever asks for more, never both on top of
+   * each other. */
+  private stepBack(): void {
+    const now = this.audio.now;
+    const to = Math.min(this.low ? MIX.underMusic : 1, now < this.dipTill ? MIX.dipMusic : 1);
+    if (to === this.backTo || !this.audio.ctx) return;
+    this.audio.bus("musicBed").gain.setTargetAtTime(to, now, to < this.backTo ? 0.04 : 0.22);
+    this.backTo = to;
+  }
+
+  /** A big blow: the music gives way for a moment, and not again for the next few seconds. */
+  private dip(): void {
+    const now = this.audio.now;
+    if (now < this.dipNext) return;
+    this.dipTill = now + 0.18;
+    this.dipNext = now + MIX.dipGap;
+    this.stepBack();
+  }
+
+  /** The results sting, once a match. */
+  sting(): void {
+    if (this.stung) return;
+    this.stung = true;
+    this.audio.play("sting", MIX.sting, { bus: "music", priority: true, jitter: 0 });
   }
 
   /** The Stadium's crowd reacts (kills, the hoop and the win it sees for itself: audio/crowd.ts). `k`: how big, 0..1. */
@@ -284,13 +320,15 @@ export class Sound {
 
   // ── Match ──
 
-  /** A new world: engine profiles per car, the arena's battle track. */
+  /** A new world: engine profiles per car, a battle track. */
   startMatch(world: World, arena: string): void {
     this.matchWorld = world;
     this.arena = arena;
     this.spaces?.set(arena);
-    this.battleTrack = ARENA_TRACK[arena] ?? "battle1";
-    this.won = false;
+    const rest = POOL.filter((t) => t !== this.heard);
+    const asked = new URLSearchParams(location.search).get("music") ?? "";
+    this.battleTrack = POOL.includes(asked) ? asked : rest[Math.floor(Math.random() * rest.length)];
+    this.stung = false;
     this.armed.clear();
     this.cars = world.cars.map((c) => ({
       profile: PROFILES[CAR_ENGINE[c.model] ?? CAR_ENGINE.base] ?? null,
@@ -334,6 +372,19 @@ export class Sound {
     mix.disconnect();
     mix.connect(lim).connect(pre).connect(clip).connect(post).connect(ctx.destination);
     this.limiter = lim;
+    // the effects hold their own peaks: a pile-up must not pull the music and the voice down with it at the limiter
+    const hold = ctx.createDynamicsCompressor();
+    hold.threshold.value = MIX.holdDb;
+    hold.knee.value = 0;
+    hold.ratio.value = 12;
+    hold.attack.value = 0.003;
+    hold.release.value = 0.12;
+    // (a DynamicsCompressor turns itself up by 0.6 of what it would take off full scale: undone here)
+    const even = (this.effects = ctx.createGain());
+    even.gain.value = 10 ** ((0.6 * MIX.holdDb * (1 - 1 / 12)) / 20);
+    const bed = this.audio.bus("sfxBed");
+    bed.disconnect();
+    bed.connect(hold).connect(even).connect(mix);
     this.meterNode = ctx.createAnalyser();
     this.meterNode.fftSize = 2048;
     this.meterBuf = new Float32Array(2048);
@@ -456,11 +507,10 @@ export class Sound {
         case "explode":
           if (e.kind === "car") {
             this.one("bigboom", 1, this.at(h, e.pos), 1, 3);
-            this.audio.duck(["music"], MIX.duckBig, { attack: 0.03, hold: 0.45, release: 0.7 });
+            this.dip();
             this.audio.duck(["engines"], 0.6, { attack: 0.02, hold: 0.3, release: 0.5 });
           } else {
             this.one("boom", Math.min(1, 0.6 + e.radius / 15), this.at(h, e.pos), 1, 2);
-            this.audio.duck(["music"], MIX.duckSmall, { attack: 0.03, hold: 0.25, release: 0.5 });
           }
           break;
         case "impact":
@@ -518,7 +568,6 @@ export class Sound {
           break;
         case "sonic":
           this.one("sonic", 1, this.at(h, e.pos, e.owner), 1, 3);
-          this.audio.duck(["music"], MIX.duckSmall, { attack: 0.02, hold: 0.3, release: 0.5 });
           break;
         case "boost":
           this.one("boost", 1, this.at(h, world.cars[e.car].body.pos, e.car), 1, 1);
@@ -537,10 +586,7 @@ export class Sound {
           break;
         }
         case "win":
-          if (!this.won) {
-            this.won = true;
-            this.audio.play("sting", 1, { bus: "music", priority: true, jitter: 0 });
-          }
+          if (!this.finale) this.sting();
           break;
       }
     }
@@ -554,7 +600,7 @@ export class Sound {
     if (what === "kill") return this.one("clank", 0.9, where, 0.7, 3);
     this.one("boom", what === "wreck" ? 1 : 0.8, where, 0.5, 3);
     this.dull[car] = a.now + (what === "wreck" ? 0.6 : 0.35);
-    a.duck(["music"], 0.35, { attack: 0.01, hold: what === "wreck" ? 0.5 : 0.2, release: 0.5 });
+    this.dip();
     a.duck(["engines"], 0.4, { attack: 0.01, hold: 0.15, release: 0.4 });
   }
   /** Till when each car's engine is heard through a blow. */
@@ -564,7 +610,7 @@ export class Sound {
   quiet(): void {
     this.audio.frame();
     this.wire();
-    this.updateMusic(this.musicManual ? this.musicWant : null, false);
+    this.updateMusic(this.musicManual ? this.musicWant : null, 1);
     this.ambience?.stop();
     if (!this.audio.ready) return;
     for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
@@ -578,8 +624,7 @@ export class Sound {
     a.frame();
     this.wire();
     if (!a.ready || !this.wired) {
-      const battle = mode === "match" && !world.over;
-      this.updateMusic(this.musicManual ? this.musicWant : battle ? this.battleTrack : null, paused);
+      this.battleMusic(world, mode, paused);
       return;
     }
     const h = hearing;
@@ -717,8 +762,17 @@ export class Sound {
         this.armed.add(m.id);
         this.one("minebeep", 1, this.at(h, m.pos, m.owner), 1, 1);
       }
-    const battle = mode === "match" && !world.over;
-    this.updateMusic(this.musicManual ? this.musicWant : battle ? this.battleTrack : null, paused);
+    this.battleMusic(world, mode, paused);
+  }
+
+  /** The battle's track from the opening to the win, and on, lower, under the replay till the winner's sting. */
+  private battleMusic(world: World, mode: string, paused: boolean): void {
+    const on = mode === "match" && (!world.over || (this.finale && !this.stung));
+    if (on && !this.musicManual) this.heard = this.battleTrack;
+    this.updateMusic(
+      this.musicManual ? this.musicWant : on ? this.battleTrack : null,
+      paused ? 0.45 : world.over && !this.musicManual ? MIX.replayMusic : 1,
+    );
   }
 
   /** Doppler for a car against the nearest view (its own view hears no shift). */
@@ -746,12 +800,25 @@ export class Sound {
   private loadTrack(url: string): Promise<AudioBuffer> {
     if (this.track?.url !== url) {
       const ctx = this.audio.ctx!;
-      this.track = { url, buf: fetch(url).then(async (r) => ctx.decodeAudioData(await r.arrayBuffer())) };
+      const get = async (tries: number): Promise<AudioBuffer> => {
+        try {
+          return await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        } catch (e) {
+          if (tries < 2) {
+            await new Promise((r) => setTimeout(r, 2000));
+            return get(tries + 1);
+          }
+          console.warn("no music:", e);
+          throw e;
+        }
+      };
+      this.track = { url, buf: get(0) };
     }
     return this.track.buf;
   }
 
-  private updateMusic(want: string | null, paused: boolean): void {
+  private updateMusic(want: string | null, level: number): void {
+    this.stepBack();
     if (want !== this.playerTrack) {
       this.player?.stop(1.2);
       this.player = null;
@@ -762,7 +829,14 @@ export class Sound {
       if (want && url)
         this.player = new MusicPlayer(
           this.audio,
-          { [want]: { url, loopStart: meta?.loopStart, loopEnd: meta?.loopEnd } },
+          {
+            [want]: {
+              url,
+              loopStart: meta?.loopStart,
+              loopEnd: meta?.loopEnd,
+              gain: want === "menu" ? MIX.menuMusic : 1,
+            },
+          },
           { prefetch: false, fade: 1.2, load: (u) => this.loadTrack(u) },
         );
     }
@@ -770,7 +844,7 @@ export class Sound {
     const url = want ? trackUrl(want) : undefined;
     if (url && this.audio.ctx && !this.audio.ready) void this.loadTrack(url).catch(() => undefined);
     if (this.player) {
-      this.player.set(this.playerTrack, paused ? 0.45 : 1);
+      this.player.set(this.playerTrack, level);
       this.player.update();
     }
   }

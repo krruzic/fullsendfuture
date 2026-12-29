@@ -166,6 +166,10 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(cleanSave({ players: [{ livery: "special2" }] }).players[0].livery, "special2", "the second special is kept");
     eq(cleanSave({ players: [{ livery: "special9" }] }).players[0].livery, d.players[0].livery, "unknown -> default");
     eq(bad.rules.arena, "melee", "arena kept");
+    const music = (o: object) => cleanSave({ settings: o as never }).settings.music;
+    eq(music({ music: 0.6 }), d.settings.music, "MUSIC at the old default comes up with the new one");
+    eq(music({ music: 0.4 }), 0.4, "MUSIC somebody chose is kept");
+    eq(music({ music: 0.6, mix: d.settings.mix }), 0.6, "and so is 6 once it is a choice");
     eq(bad.rules.kills, 10, "points must be a whole number 0..99");
     eq(bad.rules.neg, true, "neg kept");
     eq(bad.rules.weapons.join(), "missile", "unknown weapons dropped");

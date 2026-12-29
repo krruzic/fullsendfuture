@@ -9,7 +9,7 @@
 //   pnpm soak rules [preset|all] [arena|mix] [secs=150]   4 bots play each rules preset (data/rules.json): kills by
 //        cause, rule events, who won and when, broken states (NaN, cars lost under the world, a match that never
 //        ends with a limit set), the mode's own numbers (tags, hill points, bombs, lava / ring / meteor kills)
-import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { arenaTable, BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import type { ArenaDef } from "../src/sim/arena.ts";
 import { Bot } from "../src/sim/bot.ts";
@@ -22,7 +22,7 @@ import { IDLE, World, type Command } from "../src/sim/world.ts";
 import { PRESETS, preset } from "../src/sim/rules.ts";
 import { heavy } from "./lib/queue.ts";
 
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 const args = process.argv.slice(2);
 const mode = args[0] === "wings" || args[0] === "perf" || args[0] === "rules" ? args[0] : "fight";
 const rest = mode === "fight" ? args : args.slice(1);

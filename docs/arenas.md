@@ -681,3 +681,25 @@ dead, a quarter warm), level-colour washes on the corkscrew block, warm lobby sp
 the corkscrew, pole lamps + moon + sky on the roof; `denoise` in data/lights.json (a gaussian over the atlas: ~250
 small lamps under low ceilings left sampling noise that read as static) and bake levels kept high with `exposure`
 0.33 (RGBM steps showed at low levels).
+
+## 10. STATION: the terminal (in the making: hidden)
+
+`?arena=station`; on no list until the owner approves it (`HIDDEN_ARENAS` in src/sim/arenas/battle.ts: a named lookup finds it, a walk
+over all arenas does not). It is STATION wherever the game names it; the signs inside it say MERIDIAN TERMINAL. Plan and
+state of the build: docs/handoff/station.md. src/sim/arenas/station.ts is written in the plan's directions (e east, n north; the game's
+x is -e).
+
+- **The concourse** (140 x 150 m, floor at 8 m): a 346 m loop, 12-13 s a lap; six tall windows in each long wall. Four boost ramps
+  onto the catwalk behind the departures board (rocket), the ticket ledge (plasma), the window sill and the rotunda's roof
+  (power-ups). Missile on the mezzanine, gatling on the loop.
+- **The platforms** (floor at 0, 6.4 m under the beams): an island between two tracks, a side platform beyond each. Three jumps a
+  track, two of them out to the island and one back; the grand loop takes four of the six (424 m, 21 s).
+- **Between them**: two stairs 14 m wide (hollow at the top: sonic and a power-up under them), two ramps 10 m wide, two light wells.
+- **The track beds** kill at any time (`TrainsDef.killY`): their floor stops shots, but is no floor to the drivers' graph
+  (`CollisionWorld.pits`); the jumps over them are handed to it (`jumps`).
+- **The trains** (src/sim/trains.ts, tuning `train`): worked out from the match clock and seed, no state. One every 22 s, the tracks taking
+  turns. Most brake, stand 4 s and leave (16.7 s in all); 3 in 10 run through. A standing train shuts all three jumps. Touching one
+  anywhere is the end; the kill is the last attacker's (KNOCKOUTS). `World.trainWarning` has the warnings for boards, lamps and the PA.
+
+`tools/stationlines.ts` drives every line with every car, `tools/stationbots.ts` counts what the CPU drivers do there, test/station.ts keeps
+the rules, `tools/stationshots.ts` takes the pictures.

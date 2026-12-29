@@ -21,6 +21,8 @@ const ARENA_CAUSE: Record<string, string> = {
   bomb: "the bomb",
   chain: "chain blasts",
   ooze: "the ooze",
+  train: "the trains",
+  rail: "the tracks",
 };
 
 export class KillLog {

@@ -26,8 +26,8 @@ engine worklet ── engines (trim) ─┐
 - **Volumes.** The options screen sets the `sfx`, `ui` and `music` buses (`src/ui/sfx.ts`: master x effects,
   master x music; squared taper). `Sound.setVolumes({ master, sfx, music })` does the same for anyone else. Until
   the menus run (dev URLs), the buses start at the menus' defaults so a dev match sounds like a real one.
-- **Ducking.** A car explosion dips the music to 45% and the engines to 60% for about half a second; weapon
-  explosions and the sonic blast dip the music to 75%. Pause holds the music at 45% and silences the world.
+- **Ducking.** A car explosion dips the engines to 60% for about half a second; the music: see "Music". Pause holds the music at 45% and
+  silences the world.
 - **Voice limits.** 40 sample voices, priority stealing (kill confirm, explosions and pickups beat gunfire); per
   sound caps and minimum gaps in `limits` (gatling 5 at once 30 ms apart, hits 4, booms 4, car booms 3...); the
   continuous sounds are pools that never allocate: 4 engines, 4 squeals, 4 scrapes, 4 winds, 4 rockets in flight.
@@ -139,17 +139,18 @@ were near silent, squeals warbled, the first pickups / repairs lacked their chim
 
 ## Music
 
-Stable Audio 3 medium through fal (prompts in `tools/audio/music.json`), instrumental: menu (124 bpm big-beat
-electro-breaks), battle1 (174 bpm techstep DnB), battle2 (138 bpm big beat / acid breaks), battle3 (138 bpm hard
-acid techno), battle4 (171 bpm melodic DnB with trance leads), two results stings. Lyria 3.5 takes were made too
-and lost on review: festival EDM / brostep with vocal chops, nothing like Rush. Each track: intro once, then a
-bar-accurate loop (tempo and downbeat from onsets, the loop end where band energies 2 s either side best match
-the start, sample-exact by cross-correlation, a 25 ms crossfade baked before the loop end). Seams reviewed: 7-9 /
-10 (battle2's searched seam was worse than an earlier pick, so it's pinned in `MUSIC`).
+Stable Audio 3 medium through fal (prompts in `tools/audio/music.json`), instrumental: menu (124 bpm big-beat electro-breaks), two results
+stings, and the battle pool (`battleMusic` in data/audio.json): dnb (172 bpm), bigbeat (130, fuzz bass guitar), electro (146, dark breaks), battle3
+(138, acid techno). Each: two bars, then a bar-accurate loop (tempo and downbeat from onsets, the loop end where band energies 2 s either side
+best match the start, sample-exact by cross-correlation, a 25 ms crossfade baked in). docs/handoff/battlemusic.md has how they were chosen.
 
-Which plays: the menus' `music("menu")`; `music(null)` lets the game decide: the arena's battle track
-(`arenaTrack`) during a match, the sting on the win, silence after. Each track is decoded only when wanted and
-dropped when it changes (about 35 MB of PCM per track).
+Which plays: the menus' `music("menu")`; `music(null)` lets the game decide: one of the pool by chance, never the one heard last
+(`?music=<name>` pins one). It runs from the opening to the win, goes on lower under the replay, and gives way to the sting at the winner's
+picture (at the win itself where there are no scenes). Fetched and decoded only when wanted, dropped when it changes (about 35 MB of PCM).
+
+**Where it stands in the mix.** One gain (`musicBed`, `Sound.stepBack`) steps back for one thing at a time, never two multiplied: 4 dB while the
+announcer talks, 4.4 dB for a fifth of a second under a car explosion or a big blow, at most every 2.5 s. Weapon blasts leave it alone. The
+effects have a compressor of their own (`holdDb`) before the mix, so a pile-up doesn't pull the music down at the limiter.
 
 ## Rebuilding
 
@@ -164,7 +165,7 @@ dropped when it changes (about 35 MB of PCM per track).
 
 1. Engines, per car (`?players=1&cars=brawler`, ...): does each read as its class; shifts, lift-off pops, the
    limiter in the air; idle level (maybe too quiet: `gainNow` in engineDsp.ts).
-2. Music vs effects at default options (`mix.music`), and the four battle tracks' loop seams (menu ~1:52,
-   battle1 ~1:45, battle2 ~1:37, battle3 ~1:49, battle4 ~1:47).
+2. Music vs effects at default options (`mix.music`), and the loop seams (menu ~1:52, dnb ~1:32, bigbeat ~1:40,
+   electro ~1:22, battle3 ~1:41).
 3. Gatling and pea spam in 4 players (limits), explosion ducking depth, low-health beep annoyance.
 4. Squeal (the weakest sample): synth it in the worklet if it grates.

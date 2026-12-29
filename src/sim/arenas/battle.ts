@@ -4,6 +4,7 @@
 import { atomicCore, bridgeSteel } from "./atomicCore.ts";
 import { ATOMIC_OOZE, oozeFilm } from "./ooze.ts";
 import { RESPAWNS } from "./respawns.ts";
+import { station } from "./station.ts";
 import { STATUE, TREE } from "./models/downtown.ts";
 import * as dm from "../dmath.ts";
 import { Mat, boostPad, profile, type ArenaDef, type Prim } from "../arena.ts";
@@ -2786,3 +2787,20 @@ export const BATTLE_ARENAS: Record<string, ArenaDef> = {
   hirise: hirise(),
 };
 for (const def of Object.values(BATTLE_ARENAS)) def.respawns = RESPAWNS[def.name];
+
+/**
+ * Arenas in the making (the Station): played by name (`?arena=station`, any tool given the name), but on no list: not in
+ * the menus, RANDOM, the records, nor what walks over "all" arenas. Built when first asked for.
+ */
+export const HIDDEN_ARENAS: Record<string, () => ArenaDef> = { station };
+for (const [name, make] of Object.entries(HIDDEN_ARENAS)) {
+  let def: ArenaDef | null = null;
+  Object.defineProperty(BATTLE_ARENAS, name, { enumerable: false, get: () => (def ??= make()) });
+}
+/** With `test` and the hidden ones reachable: for tools that take an arena by name. */
+export function arenaTable(more: Record<string, ArenaDef> = {}): Record<string, ArenaDef> {
+  const t = { ...more, ...BATTLE_ARENAS };
+  for (const name of Object.keys(HIDDEN_ARENAS))
+    Object.defineProperty(t, name, { enumerable: false, get: () => BATTLE_ARENAS[name] });
+  return t;
+}

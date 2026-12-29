@@ -15,7 +15,7 @@ import { ruleDef, sameValue, type Rules } from "./rules.ts";
 import { leaves, PICKUP_WEAPONS, sameLeaves, type Tuning, type WeaponKind } from "./tuning.ts";
 import type { Car, Pickup, Shot, World } from "./world.ts";
 
-export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain" | "ooze";
+export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain" | "ooze" | "train" | "rail";
 
 export interface MatchState {
   /** Seconds left on the clock (Infinity: no clock). */

@@ -1162,6 +1162,8 @@ import { hitboxTests } from "./hitbox.ts";
 hitboxTests(test, ok);
 import { liftTests } from "./lift.ts";
 liftTests(test, ok);
+import { stationTests } from "./station.ts";
+stationTests(test, ok, eq);
 import { perfTests } from "./perf.ts";
 perfTests(test, ok, eq);
 

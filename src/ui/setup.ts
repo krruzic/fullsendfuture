@@ -189,6 +189,8 @@ export interface Settings {
   master: number;
   sfx: number;
   music: number;
+  /** Which mix the volumes were set in (MIX_NOW). */
+  mix: number;
   ambience: number;
   /** The announcer (src/app/announcer; `commentary` in the save: the hidden option's old key said off): how much he says, how loud, and
    * his words on screen. */
@@ -278,7 +280,8 @@ export function defaultSave(): Save {
       intro: "on",
       master: 0.8,
       sfx: 0.8,
-      music: 0.6,
+      music: 0.8,
+      mix: MIX_NOW,
       ambience: 0.8,
       commentary: "full",
       voice: 0.9,
@@ -297,6 +300,9 @@ const pick = <T>(v: unknown, ok: (x: unknown) => boolean, d: T): T => (ok(v) ? (
 const isIn = (list: readonly unknown[]) => (x: unknown) => list.includes(x);
 const isNum = (lo: number, hi: number) => (x: unknown) => typeof x === "number" && x >= lo && x <= hi;
 const isBool = (x: unknown) => typeof x === "boolean";
+
+/** 2: battle music raised, its default 6 -> 8. */
+export const MIX_NOW = 2;
 
 /** A save from anything (JSON of any age): every field checked, bad ones replaced by the default. */
 export function cleanSave(raw: unknown): Save {
@@ -377,7 +383,9 @@ export function cleanSave(raw: unknown): Save {
     intro: pick(rs.intro, isIn(INTRO_MODES.map((m) => m.id)), "on"),
     master: pick(rs.master, isNum(0, 1), d.settings.master),
     sfx: pick(rs.sfx, isNum(0, 1), d.settings.sfx),
-    music: pick(rs.music, isNum(0, 1), d.settings.music),
+    // (MUSIC left at the old default comes up with the new one, once)
+    music: rs.mix !== MIX_NOW && rs.music === 0.6 ? d.settings.music : pick(rs.music, isNum(0, 1), d.settings.music),
+    mix: MIX_NOW,
     ambience: pick(rs.ambience, isNum(0, 1), d.settings.ambience),
     commentary: pick(rs.commentary, isIn(ANNOUNCER_MODES.map((m) => m.id)), d.settings.commentary),
     voice: pick(rs.voice, isNum(0, 1), d.settings.voice),

@@ -1796,3 +1796,73 @@
 | 2026-12-29T09:50 | google/nano-banana-3/edit | 4K | $0.1404 | tundra2: height of roofing |
 | 2026-12-29T09:51 | google/nano-banana-3/edit | 4K | $0.1405 | tundra2: height of snow |
 | 2026-12-29T09:51 | google/nano-banana-3/edit | 4K | $0.1405 | tundra2: height of ice |
+| 2026-12-29T22:33 | google/nano-banana-3/edit | 2K | $0.0704 | station: concept 01-concourse-golden |
+| 2026-12-29T22:33 | google/nano-banana-3/edit | 2K | $0.0710 | station: concept 09-platforms-grime |
+| 2026-12-29T22:33 | google/nano-banana-3/edit | 2K | $0.0680 | station: concept 15-train-design |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0704 | station: concept 01-concourse-golden |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0686 | station: concept 07-boost-sill |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0693 | station: concept 04-mezzanine-shops |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0695 | station: concept 05-ramp-down |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0694 | station: concept 06-alcove-board |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0685 | station: concept 02-concourse-night |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0718 | station: concept 01-concourse-golden |
+| 2026-12-29T22:34 | google/nano-banana-3/edit | 2K | $0.0704 | station: concept 03-ticket-booths |
+| 2026-12-29T22:35 | google/nano-banana-3/edit | 2K | $0.0699 | station: concept 12-train-through |
+| 2026-12-29T22:35 | google/nano-banana-3/edit | 2K | $0.0694 | station: concept 14-look-up |
+| 2026-12-29T22:35 | google/nano-banana-3/edit | 2K | $0.0693 | station: concept 13-kicker-jump |
+| 2026-12-29T22:35 | google/nano-banana-3/edit | 2K | $0.0697 | station: concept 11-tunnel-headlights |
+| 2026-12-29T22:35 | google/nano-banana-3/edit | 2K | $0.0673 | station: concept 10-platforms-night |
+| 2026-12-29T22:36 | google/nano-banana-3/edit | 2K | $0.0707 | station: concept 12-train-through |
+| 2026-12-29T22:36 | google/nano-banana-3/edit | 2K | $0.0706 | station: concept 05-ramp-down |
+| 2026-12-29T22:36 | google/nano-banana-3/edit | 2K | $0.0708 | station: concept 04-mezzanine-shops |
+| 2026-12-29T22:36 | google/nano-banana-3/edit | 2K | $0.0703 | station: concept 11-tunnel-headlights |
+| 2026-12-29T22:36 | google/nano-banana-3/edit | 2K | $0.0673 | station: concept 02-concourse-night |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 0 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 0 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: electro candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: electro candidate 0 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: electro candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T22:58 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: electro candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0991 | battlemusic: judge cands.wav |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle2 candidate (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle1 candidate (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music menu candidate (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle3 candidate (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 9s | $0.0376 | audio: music results sting candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 9s | $0.0376 | audio: music results sting candidate 0 (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 9s | $0.0376 | audio: music results sting candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle4 candidate (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music menu candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:01 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music menu candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music menu candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle1 candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle1 candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle2 candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle2 candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle1 candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle3 candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle3 candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle2 candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle3 candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle4 candidate 1 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle4 candidate 2 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 7s | $0.0376 | audio: music results sting candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 120s | $0.0376 | audio: music battle4 candidate 3 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 7s | $0.0376 | audio: music results sting candidate 4 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 7s | $0.0376 | audio: music results sting candidate 5 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 4 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 5 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 6 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: dnb candidate 7 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 4 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 5 (Stable Audio 3 medium) |
+| 2026-12-29T23:02 | fal-ai/stable-audio-3/medium/text-to-audio | 136s | $0.0376 | battlemusic: bigbeat candidate 6 (Stable Audio 3 medium) |
+| 2026-12-29T23:05 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0482 | battlemusic: judge c2.wav |
+| 2026-12-29T23:10 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0406 | battlemusic: judge fin.wav |
+| 2026-12-29T23:14 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0287 | battlemusic: judge ab.wav |

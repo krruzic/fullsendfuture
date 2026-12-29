@@ -1,4 +1,4 @@
-// VERSION 1 OF THE TRAILER, FROZEN (render.ts --cut=v1; its takes: runs/trailer/v1). Do not edit: version 2 is one folder up.
+// THE TRAILER WITHOUT A VOICE (render.ts --cut=v1; runs/trailer/v1): its own copy, so that version 2, one folder up, can go its own way.
 // The cutting room, in the page (tools/trailer/render.ts loads it): puts one frame of a film (edl.ts) together on the
 // graphics card. First the picture: one or two takes, moved, blurred along the way they move, split into panels, frozen
 // into two inks on a hit. Then everything over it: lens streaks off the lamps, light leaks, the graphics (gfx.ts), and the
@@ -170,7 +170,7 @@ export class Room {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.pic, 0);
     this.over = tex(false, gl.CLAMP_TO_EDGE);
     // (mirrored: a picture on the move has no edge)
-    for (let i = 0; i < 4; i++) this.tex.push({ t: tex(false, gl.MIRRORED_REPEAT), key: "", aspect: 16 / 9 });
+    for (let i = 0; i < 5; i++) this.tex.push({ t: tex(false, gl.MIRRORED_REPEAT), key: "", aspect: 16 / 9 });
     gl.bindVertexArray(gl.createVertexArray());
   }
   load(): Promise<void> {
@@ -219,7 +219,7 @@ export class Room {
     look.layers.forEach((l, i) => {
       const m = maps[i];
       if (!m) return;
-      const slot = this.tex.find((x) => x.key === l.key) ?? this.tex[i % 4];
+      const slot = this.tex.find((x) => x.key === l.key) ?? this.tex[i % 5];
       gl.bindTexture(gl.TEXTURE_2D, slot.t);
       if (slot.key !== l.key) {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

@@ -5,7 +5,7 @@
 // Usage: node --experimental-transform-types tools/rehash.ts [arena ...|all]
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildArena, type ArenaDef } from "../src/sim/arena.ts";
-import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { arenaTable } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import { arenaHash, type LmTri } from "../src/view/lightmapUV.ts";
 
@@ -23,7 +23,7 @@ function legacyHash(tris: LmTri[], layout: number): string {
   return (h >>> 0).toString(16).padStart(8, "0") + "-" + tris.length;
 }
 
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 const names = process.argv.slice(2).filter((a) => a !== "all");
 for (const name of names.length ? names : Object.keys(ARENAS)) {
   const file = `public/light/${name}.json`;

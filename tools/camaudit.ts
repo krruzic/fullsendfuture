@@ -34,13 +34,13 @@ await heavy(`camaudit ${process.argv.slice(2).join(" ")}`);
 // --snap: the sim and arenas from runs/camera/snap (a fixed copy, e.g. `git archive HEAD src/sim data`), so before /
 // after runs compare the camera alone while the arenas change under them
 const SIM = args.includes("--snap") ? "../runs/camera/snap/src/sim" : "../src/sim";
-const { BATTLE_ARENAS } = (await import(`${SIM}/arenas/battle.ts`)) as typeof import("../src/sim/arenas/battle.ts");
+const { arenaTable } = (await import(`${SIM}/arenas/battle.ts`)) as typeof import("../src/sim/arenas/battle.ts");
 const { TEST_ARENA } = (await import(`${SIM}/arenas/test.ts`)) as typeof import("../src/sim/arenas/test.ts");
 const { Bot } = (await import(`${SIM}/bot.ts`)) as typeof import("../src/sim/bot.ts");
 const { CAR_IDS } = (await import(`${SIM}/cars.ts`)) as typeof import("../src/sim/cars.ts");
 const { defaultTuning } = (await import(`${SIM}/tuning.ts`)) as typeof import("../src/sim/tuning.ts");
 const { World } = (await import(`${SIM}/world.ts`)) as typeof import("../src/sim/world.ts");
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 const flag = (k: string) => args.find((a) => a.startsWith(`--${k}`))?.split("=")[1];
 const pos = args.filter((a) => !a.startsWith("--"));
 const which = pos[0] && pos[0] !== "all" ? pos[0].split(",") : Object.keys(ARENAS);

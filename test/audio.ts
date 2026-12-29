@@ -119,6 +119,7 @@ export function audioTests(test: T, ok: Ok): void {
       ok(tracks.includes(`${name}.ogg`), `${name}.ogg missing`);
       ok(t.loopStart >= 0 && t.loopEnd - t.loopStart > 30, `${name}: loop ${t.loopStart}-${t.loopEnd}`);
     }
-    for (const a of Object.values(audio.arenaTrack)) ok(a in music, `arena track ${a} has no loop points`);
+    for (const a of audio.battleMusic) ok(a in music, `battle track ${a} has no loop points`);
+    ok(audio.battleMusic.length > 1, "nothing else to play in a rematch");
   });
 }

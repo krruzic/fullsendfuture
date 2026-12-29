@@ -165,7 +165,8 @@ function openEdges(arena: Arena): Spot[] {
         // (a rail, a kerb or a wall on the edge already shows it; something close overhead: not a floor)
         if (W.raycast({ x: inside.x, y: Math.max(y, nav.y[node]) + 0.45, z: inside.z }, { x: ox, y: 0, z: oz }, 3.3))
           continue;
-        if (W.raycast({ x: x - ox * 0.4, y: y + 0.1, z: z - oz * 0.4 }, UP, 1.6)) continue;
+        // (two-sided at the Station: its beams' tops lie inside the hall's floor)
+        if (W.raycast({ x: x - ox * 0.4, y: y + 0.1, z: z - oz * 0.4 }, UP, 1.6, !!arena.def.trains)) continue;
         const below = W.raycast({ x: x + ox * 0.6, y, z: z + oz * 0.6 }, DOWN, 80);
         const pit = !below || (kill !== undefined && below.point.y < kill + 1);
         // (a beacon where a floor ends over a shaft or a long way down; not on a wall's or a rail's top, nor all round

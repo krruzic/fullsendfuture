@@ -15,7 +15,7 @@ import { cpus, homedir } from "node:os";
 import { join } from "node:path";
 import { heavy } from "./lib/queue.ts";
 import { Mat, buildArena, type ArenaDef } from "../src/sim/arena.ts";
-import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
+import { arenaTable } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "../src/view/lightmapUV.ts";
 import { drawnTris } from "../src/view/coplanar.ts";
@@ -24,7 +24,7 @@ import lights from "../data/lights.json" with { type: "json" };
 import { shopBays } from "../src/view/shopBays.ts";
 import { allDay, bounceAt, PLANS, type LampLike } from "../src/view/day/plan.ts";
 
-const ARENAS: Record<string, ArenaDef> = { test: TEST_ARENA, ...BATTLE_ARENAS };
+const ARENAS: Record<string, ArenaDef> = arenaTable({ test: TEST_ARENA });
 import { MATS, matOf, skinOf, type Skin } from "../src/view/matNames.ts";
 type MatMap = { top?: string; side?: string; under?: string; base?: string; baseH?: number };
 /** Bake presets (docs/decisions.md "Bake speed"). */

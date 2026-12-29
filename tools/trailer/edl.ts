@@ -303,6 +303,8 @@ function picture(
       }),
     );
   }
+  // (the quarters slide in over the shot before, not over black)
+  if (c.quads && i > 0 && n < 30) layers.unshift(still(all[i - 1], all[i - 1].len - 1));
   return { layers, post, slab };
 }
 
@@ -399,7 +401,7 @@ export function trailer(logs: Logs, W = 1920, H = 1080): Film {
     { at: V, take: "s_hirise", in: 1.35, by: "whipR" },
     { at: V + 4, take: "s_roadkill", in: 1.35, by: "whipL" },
     { at: V + 8, take: "s_atomic", in: 0.5, by: "slab", brand: "hypergrip" },
-    { at: V + 12, take: "s_plaza", in: 1.25, by: "whipL" },
+    { at: V + 12, take: "s_plaza", gain: 1.12, in: 1.1, by: "whipL" },
     { at: V + 16, take: "s_melee", in: 1.4, by: "zoom" },
     { at: V + 20, take: "s_dungeon", in: 1.5, by: "slab", brand: "novacola" },
     // "Good clean racing, this." "MOSTLY!"
@@ -415,13 +417,13 @@ export function trailer(logs: Logs, W = 1920, H = 1080): Film {
     { at: T.jump + 5, take: "j_wide", in: 0.25, by: "cut", zoom: [1.0, 1.08] },
     { at: T.jump + 10, take: "j_land", on: ["touch", 3], by: "cut", zoom: [1.0, 1.05] },
     // "Loads of time. Loads of"
-    { at: T.bomb, take: "b_bomb", on: ["explode", 12], by: "cut", zoom: [1.0, 1.1], stop: [[12, 4]], gain: 0.85 },
+    { at: T.bomb, take: "b_bomb", on: ["explode", 12], by: "cut", zoom: [1.0, 1.1], stop: [[12, 4]], gain: 0.7 },
     // highlights
     { at: A + 0.5, take: "w_gatling2", in: 0.3, by: "punch" },
     { at: A + 2.5, take: "w_rocket", on: ["kill", 4], by: "whipU", stop: [[4, 5]] },
     { at: A + 6.5, take: "m_gun", on: ["kill", 0.35], by: "cut", zoom: [1, 1], still: true },
     { at: A + 8, take: "w_sonic", on: ["sonic", 0.5], by: "zoom" },
-    { at: A + 10.5, take: "w_missile", on: ["kill", 0.8], by: "whipL", stop: [[0.8, 4]] },
+    { at: A + 10.5, take: "w_missile", on: ["kill", 0.8], by: "whipL", stop: [[0.8, 4]], gain: 0.85 },
     // "WATCH OUT FOR" "Mines."
     { at: A + 12.5, take: "n_drop", in: 0.3, by: "whipR", zoom: [1.0, 1.05] },
     { at: T.mine - 3.9, take: "n_bear", on: ["kill", 3.9], by: "cut", zoom: [1.0, 1.12] },
@@ -440,7 +442,7 @@ export function trailer(logs: Logs, W = 1920, H = 1080): Film {
     { at: T.duel + 11.5, take: "u_pip", in: 0.9, by: "cut", zoom: [1.25, 1.32] },
     { at: T.duel + 13, take: "u_champ", in: 1.3, by: "cut", zoom: [1.6, 1.7], off: [0, 0.08] },
     { at: T.duel + 13.75, take: "u_pip", in: 1.3, by: "cut", zoom: [1.6, 1.7], off: [0, 0.05] },
-    { at: T.hit - 1.5, take: "u_hit", on: ["kill", 1.5], by: "cut", zoom: [1.0, 1.0], stop: [[1.5, 6]] },
+    { at: T.hit - 1.5, take: "u_hit", on: ["kill", 1.5], by: "cut", zoom: [1.0, 1.0], stop: [[1.5, 6]], gain: 0.8 },
     // "Full Send Future. Same again Saturday."
     { at: T.end, take: "s_hirise2", in: 0, speed: 0.6, zoom: [1.25, 1.4], gain: 0.2 },
     { at: T.back, take: "z_van", on: ["kill", 4.6], by: "glitch", zoom: [1, 1], gain: 1.25 },

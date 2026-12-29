@@ -2825,3 +2825,8 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
   stay live, a wreck's camera swings out round it, a heavy hit shoves and blurs. Never the whole view: that shows the steering late. Five ways stay behind `?hitfx` (F8): docs/handoff/feel2.md.
 - 2026-12-29 The replay of the winning kill goes on for 2 s after the hit (the owner: "it cuts off as soon as the car dies"): slow through the blast, then back to full speed with the wreck. After a win by a kill the battle runs on
   9 s, not 7, online by the match's settings; skipped, a rematch is as quick as before.
+- 2026-12-29 Battle music you can notice (docs/handoff/battlemusic.md): it played but was ducked twice over and crushed at the limiter. One step back at a time now, the effects hold their own peaks, MUSIC defaults to 8. Three new tracks
+  and battle3 make a pool, one a match by chance, never the same twice running; battle1, 2 and 4 are gone. The sting comes with the winner's picture.
+- 2026-12-29 Station, phase 1 (hidden arena, `?arena=station`): the trains keep no state, they are worked out from the clock and the seed, so there is nothing to desync. A train is one moving box that rays stop at, not collision triangles: nobody may
+  stand on it (owner: no riding), so a car needs no contact with it, only an end. The track bed has a floor for shots that the CPU drivers' graph is told to ignore. The nine arenas' sims hash the same as before.
+- 2026-12-29 Both trailers shot again in the current game (docs/handoff/trailer.md): same edits, music and voice; the earlier films are kept beside them.

@@ -26,6 +26,8 @@ export const THING_NAMES: Record<string, string> = {
   bomb: "HOT POTATO",
   chain: "CHAIN REACTION",
   ooze: "THE OOZE",
+  train: "THE TRAIN",
+  rail: "THIRD RAIL",
 };
 
 /** Teams, in team order. */

@@ -281,7 +281,7 @@ export class Bot {
     let fly = 0;
     for (let d = Math.min(3, far); ; d = Math.min(far, d + 3)) {
       const o = { x: b.pos.x + ux * d, y: y + 2.4, z: b.pos.z + uz * d };
-      const hit = w.arena.world.raycast(o, DOWN, 14.4);
+      const hit = w.arena.world.down(o, 14.4);
       if (!hit || (!drops && hit.point.y < y - 2.5)) return d - 1.5 - fly;
       // (off a drop it means to take, it flies on a way before it can brake again)
       if (v > 0 && hit.point.y < y - 2.5) {
@@ -486,7 +486,7 @@ export class Bot {
     const step = Math.min(max, 2.5);
     for (let d = step; d <= (this.direct ? max : step); d += 2.5) {
       const edge = { x: b.pos.x + dx * (ext + d), y: b.pos.y + 0.5, z: b.pos.z + dz * (ext + d) };
-      if (w.arena.world.raycast(edge, DOWN, 12)) continue;
+      if (w.arena.world.down(edge, 12)) continue;
       best = Math.min(best, d - 1);
       break;
     }
@@ -982,14 +982,30 @@ export class Bot {
         const s = (b.pos.x - R.foot.x) * R.dir.x + (b.pos.z - R.foot.z) * R.dir.z;
         const lat = (b.pos.x - R.foot.x) * R.dir.z - (b.pos.z - R.foot.z) * R.dir.x;
         // (beside the wedge or past its foot off the strip: not on its way; the ordinary aim brings it round)
-        if (s > -3 && Math.abs(lat) > 1.5) break;
+        // (a jump over a track is as wide as three cars)
+        const wide = R.speed ? 2 : 0;
+        if (s > -3 && Math.abs(lat) > 1.5 + wide) break;
         const f = fwdOf(b.q);
         const facing = f.x * R.dir.x + f.z * R.dir.z;
-        const lined = Math.abs(lat) < 1 + 0.3 * Math.max(0, -s) && facing > 0.8;
+        // a jump over a track: with the speed for it by the lip, and no train there before it is across; else another plan
+        const up = R.speed ? dm.hypot(R.lip.x - R.foot.x, R.lip.z - R.foot.z) : 0;
+        const pace = R.speed ? dot(b.vel, R.dir) : 0;
+        const fast = !R.speed || pace * pace + 18 * Math.max(0, up - s) > R.speed * R.speed;
+        if (R.speed && s > -20 && w.trackBusy(R.foot, nav.pos(R.land), 1.3 + Math.max(0, up - s) / Math.max(9, pace))) {
+          if (this.rampGo !== r || pace * pace < 40 * (up - s)) {
+            this.rampGo = -1;
+            this.banned.set(g.node, w.time + 5);
+            this.decideAt = 0;
+            break;
+          }
+        }
+        const lined =
+          fast && Math.abs(lat) < (R.speed ? 2 : 1) + 0.3 * Math.max(0, -s) && facing > (R.speed ? 0.9 : 0.8);
         // (committed while it stays in the funnel: a knock that puts it beside the wedge calls it off)
-        if (this.rampGo === r && Math.abs(lat) > 1.5 + 0.3 * Math.max(0, -s)) this.rampGo = -1;
+        if (this.rampGo === r && Math.abs(lat) > 1.5 + wide + 0.3 * Math.max(0, -s)) this.rampGo = -1;
         if (lined || this.rampGo === r) {
           if (lined && s > -14) this.rampGo = r;
+          if (R.speed && this.rampGo === r) this.runTick = this.leapTick = w.tick;
           const on = clamp(s + Math.max(7, len(b.vel) * 0.4), -6, 16);
           return { x: R.foot.x + R.dir.x * on, y: R.foot.y, z: R.foot.z + R.dir.z * on };
         }

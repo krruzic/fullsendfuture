@@ -124,7 +124,8 @@ export function surroundTests(test: T, ok: Ok): void {
           }
       });
       ok(n === 0, `${n} vertices inside the air fence`);
-      ok(draws <= 16, `${draws} draws`);
+      // (the Station: its shops' rooms are a draw of their own, src/view/interiors.ts, instead of 19 thousand triangles)
+      ok(draws <= (name === "station" ? 17 : 16), `${draws} draws`);
       ok(unseen <= 22, `${unseen} draws outside the battle's view`);
       const b = makeSurround(def, th)!;
       let sum2 = 0;

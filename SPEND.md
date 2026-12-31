@@ -1994,3 +1994,11 @@
 | 2026-12-30T23:01 | google/nano-banana-3/edit | 4K | $0.1480 | HUD weapon glyphs: sheet 2, bolder |
 | 2026-12-30T23:09 | google/nano-banana-3/edit | 2K | $0.0692 | HUD weapon glyphs: pea shooter at 45 degrees, 1 |
 | 2026-12-30T23:09 | google/nano-banana-3/edit | 2K | $0.0697 | HUD weapon glyphs: pea shooter at 45 degrees, 2 |
+| 2026-12-31T04:34 | google/nano-banana-3/edit | 4K | $0.1439 | interiors: Downtown's rooms, furniture alone |
+| 2026-12-31T04:34 | google/nano-banana-3/edit | 4K | $0.1472 | interiors: Downtown's rooms, emptied |
+| 2026-12-31T04:34 | google/nano-banana-3/edit | 4K | $0.1448 | interiors: Station's shops and four upstairs rooms |
+| 2026-12-31T04:34 | google/nano-banana-3/edit | 4K | $0.1473 | interiors: Station's rooms, furniture alone |
+| 2026-12-31T04:34 | google/nano-banana-3/edit | 4K | $0.1482 | interiors: Station's rooms, emptied |
+| 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1462 | interiors: QUIK 24, flats, lofts, offices, a lobby |
+| 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1452 | interiors: sheet c, furniture alone |
+| 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1474 | interiors: sheet c, emptied |

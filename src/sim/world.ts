@@ -61,6 +61,7 @@ import {
   type Warning,
 } from "./trains.ts";
 import { resolveRules, type Rules } from "./rules.ts";
+import { dashStep, dashTick, dashTune, follows, newDash, type Dash } from "./dash.ts";
 
 export interface Command extends DriveInput {
   fire: boolean;
@@ -69,6 +70,8 @@ export interface Command extends DriveInput {
   /** Manual gearbox: shift up / down (pressed this tick; src/sim/gearbox.ts). */
   shiftUp?: boolean;
   shiftDown?: boolean;
+  /** The boost (pressed this tick; only with the BOOST rule: src/sim/dash.ts). */
+  boost?: boolean;
 }
 
 export const IDLE: Command = {
@@ -143,6 +146,8 @@ export interface Car {
   upsideT: number;
   stuckT: number;
   firing: boolean;
+  /** Its boost (null: a battle without the BOOST rule). */
+  dash: Dash | null;
 }
 
 export interface Shot {
@@ -162,6 +167,8 @@ export interface Shot {
   blind: number;
   /** A falling rock (METEORS; owner -1). */
   meteor?: boolean;
+  /** A boost got a car out of this missile's sights: it goes on looking (`missileLoses`). */
+  slipped?: boolean;
 }
 
 /** The RPG launcher's next round (docs/weapons.md): 0 = none on the tube (just fired, or empty), 1 = loaded; a
@@ -318,6 +325,8 @@ export type GameEvent =
   | { type: "wings"; car: number; open: boolean }
   /** Wings opened for the first time in a flight: the short push (car.wingBoostT). */
   | { type: "wingboost"; car: number; pos: V3 }
+  /** The boost went off: which way (flat, unit). */
+  | { type: "dash"; car: number; pos: V3; x: number; z: number; air: boolean }
   | { type: "wheelOff"; car: number; wheel: number; pos: V3 }
   | { type: "mine"; pos: V3; owner: number }
   | { type: "disarm"; car: number; pos: V3 }
@@ -339,6 +348,15 @@ const CAR_SPHERES = [1.25, 0, -1.25];
 const CAR_SPHERE_R = 1.0;
 /** Room a mine leaving the dropper keeps to a wall behind the tail (m). */
 const MINE_ROOM = 0.3;
+
+/** Further out (m) and faster (m/s, rad/s), all added up, than any car can be. */
+const NOWHERE = 1e4;
+const size = (p: V3): number => Math.abs(p.x) + Math.abs(p.y) + Math.abs(p.z);
+/** Every number of a car's motion is one, and a possible one. */
+function sound(car: Car): boolean {
+  const { pos, vel, w, q } = car.body;
+  return size(pos) + size(vel) + size(w) + size(q) + Math.abs(q.w) < NOWHERE && !Number.isNaN(car.hp);
+}
 
 export class World {
   /** The tuning in force this tick (spec.tuning with the rules applied; spec.tuning itself when they change nothing). */
@@ -441,6 +459,7 @@ export class World {
         upsideT: 0,
         stuckT: 0,
         firing: false,
+        dash: this.rules.boost ? newDash() : null,
       };
       this.arm(car);
       this.cars.push(car);
@@ -540,15 +559,20 @@ export class World {
       if (sh) this.emit({ type: "shift", car: car.id, ...sh });
     }
     this.placeTrain();
+    const from = this.cars.map((c) => ({ ...c.body.pos }));
+    const tunes = this.dashes(cmds);
     for (let s = 0; s < sub; s++) {
       this.stepLifts(h);
       for (const car of this.cars) {
         if (!car.alive) continue;
         const cmd = cmds[car.id] ?? IDLE;
-        stepCar(car.body, this.over ? { ...cmd, throttle: cmd.throttle * 0.3 } : cmd, this.arena.world, car.T, h);
+        const inp = this.over ? { ...cmd, throttle: cmd.throttle * 0.3 } : cmd;
+        if (car.dash) dashStep(car.dash, car.body, inp, this.arena.world, tunes?.[car.id] ?? car.T, h);
+        else stepCar(car.body, inp, this.arena.world, car.T, h);
         this.fenceCar(car);
       }
       this.carCollisions();
+      for (const car of this.cars) if (car.alive && !sound(car)) this.lose(car, from[car.id]);
     }
     this.time += this.simDt;
     this.tick++;
@@ -578,6 +602,19 @@ export class World {
       const t = this.mods.winner();
       if (t !== null) this.win(t);
     }
+  }
+
+  /** The boosts' tick (BOOST): their timers go on while a car is wrecked. The cars' tunings for it, null without the rule. */
+  private dashes(cmds: readonly Command[]): Tuning[] | null {
+    if (!this.cars[0]?.dash) return null;
+    return this.cars.map((car) => {
+      const d = car.dash!;
+      const cmd = car.alive && !this.over ? (cmds[car.id] ?? IDLE) : IDLE;
+      if (!car.alive) d.t = d.after = d.find = d.want = 0;
+      if (dashTick(d, car.body, cmd, car.T, this.simDt))
+        this.emit({ type: "dash", car: car.id, pos: { ...car.body.pos }, x: d.x, z: d.z, air: d.air });
+      return dashTune(d, car.body, car.T);
+    });
   }
 
   /**
@@ -758,6 +795,13 @@ export class World {
 
   // ── wrecks ──
 
+  /** A car whose numbers have come apart (`sound`) is wrecked where it last was, and comes back as any wreck does. */
+  private lose(car: Car, at: V3): void {
+    const place = size(at) < NOWHERE ? at : v3(...this.spec.arena.spawns[0].p);
+    car.body = newCarBody(car.T, place, qYaw(0));
+    this.kill(car, car.id, "wreck");
+  }
+
   private wreckRules(car: Car): void {
     const b = car.body;
     const c = car.T.car;
@@ -778,7 +822,7 @@ export class World {
   // ── damage ──
 
   damage(target: Car, amount: number, by: number, weapon: DamageKind, pos: V3): void {
-    if (!target.alive || amount <= 0 || this.time < target.safeUntil) return;
+    if (!target.alive || !(amount > 0) || this.time < target.safeUntil) return;
     const src = this.cars[by];
     if (src && src.id === target.id && weapon !== "crash") return;
     if (src && src.id !== target.id && !this.mods.attack(src, target)) return;
@@ -934,6 +978,7 @@ export class World {
       car.invisUntil = 0;
       car.safeUntil = this.time + this.T.rules.spawnShield;
       car.oozeUntil = 0;
+      if (car.dash) car.dash.charge = 1;
       car.upsideT = 0;
       car.stuckT = 0;
       car.lastHitBy = -1;
@@ -1376,13 +1421,13 @@ export class World {
         const t = this.cars[s.target];
         if (t && t.alive && !this.invisible(t) && s.kind === "missile" && this.missileLoses(s, t)) {
           // behind cover too long, or turned inside it: the lock is gone for good (-2: no re-lock)
-          s.target = -2;
+          s.target = s.slipped ? -1 : -2;
         } else if (t && t.alive && !this.invisible(t)) {
           let want = sub(t.body.pos, s.pos);
           // the slow rocket steers for where its target will be
           if (s.kind === "rocket")
             want = addScaled(want, t.body.vel, (len(want) / Math.max(1, len(s.vel))) * W.rocket.lead);
-          s.vel = rotateToward(s.vel, want, rate * dt);
+          s.vel = rotateToward(s.vel, want, rate * follows(t.dash, this.T) * dt);
         } else if (s.kind === "missile" && age > 0.3 && s.target !== -2) {
           // lost its target: lock on to whatever is ahead
           s.target = this.target(this.cars[s.owner], s.pos, norm(s.vel), W.missile.relockDeg)?.id ?? -1;
@@ -1428,7 +1473,11 @@ export class World {
     const d = sub(t.body.pos, s.pos);
     const l = len(d);
     const v = len(s.vel);
-    if (l > 1e-6 && v > 1e-6 && dot(d, s.vel) < dm.cos((M.breakDeg * Math.PI) / 180) * l * v) return true;
+    if (l > 1e-6 && v > 1e-6 && dot(d, s.vel) < dm.cos((M.breakDeg * Math.PI) / 180) * l * v) {
+      // (slipped by a boost: it comes round after the car for a while, and then takes whoever is ahead)
+      if (!t.dash || t.dash.find <= 0) return true;
+      s.slipped = true;
+    }
     s.blind = this.arena.world.clear(s.pos, t.body.pos) ? 0 : s.blind + this.simDt;
     return s.blind > M.blindTime;
   }

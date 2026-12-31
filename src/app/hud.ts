@@ -46,6 +46,8 @@ const TXT = 6.1;
 const SHIELD = "#7fc0ff";
 const GREEN = "#3ddc84";
 const AMBER = "#ffb020";
+/** The boost is ready (as its fire: src/view/fx.ts). */
+const BOOST = "#ff8a30";
 /** The shift light's colour per cue (bog: the down-shift hint). */
 const CUE_COL: Record<Cue, string> = {
   off: "",
@@ -56,6 +58,8 @@ const CUE_COL: Record<Cue, string> = {
   bog: SHIELD,
 };
 const TACH = 12;
+/** Seconds the card of a driver without lives stays up. */
+const OUT_FOR = 5;
 /** How high the tach's ramp is at its end (units). */
 const RAMP = 3.4;
 /** Seconds a line of the kill feed stays. */
@@ -144,10 +148,12 @@ export class Hud {
   private shiftAt: { t: number; clean: boolean }[] = [0, 1, 2, 3].map(() => ({ t: -9, clean: false }));
   private calls: Call[][] = [[], [], [], []];
   private hurtFrom: { t: number; x: number; z: number }[][] = [[], [], [], []];
-  private killedBy: { by: number; weapon: string; forced?: string }[] = [];
+  private killedBy: { t: number; by: number; weapon: string; forced?: string }[] = [];
   private scoreAt: { s: number; t: number }[] = [0, 1, 2, 3].map(() => ({ s: 0, t: -9 }));
   /** Gun Game: each car's last step on the ladder: when, and up or down. */
   private gunAt: { t: number; up: boolean }[] = [];
+  /** Each car's boost: ready or not when last looked at, and since when. */
+  private readyAt: { full: boolean; t: number }[] = [];
   private world: World | null = null;
   private v = new THREE.Vector3();
   private f = new THREE.Vector3();
@@ -253,12 +259,13 @@ export class Hud {
       this.shiftAt = [0, 1, 2, 3].map(() => ({ t: -9, clean: false }));
       this.overT = undefined;
       this.gunAt = [];
+      this.readyAt = [];
     }
     const t = world.time;
     for (const e of events) {
       if (e.type === "kill") {
         this.feed.push({ t, killer: e.killer, victim: e.victim, weapon: e.weapon, forced: e.forced });
-        this.killedBy[e.victim] = { by: e.killer, weapon: e.weapon, forced: e.forced };
+        this.killedBy[e.victim] = { t, by: e.killer, weapon: e.weapon, forced: e.forced };
         if (e.killer >= 0 && e.killer !== e.victim) {
           this.killMark[e.killer] = { t, ...world.cars[e.victim].body.pos };
           this.call(
@@ -275,7 +282,7 @@ export class Hud {
       if (e.type === "shift" && e.up && e.car < 4) this.shiftAt[e.car] = { t, clean: e.clean };
       // (the ooze's ticks are the view's own green pulse: src/view/ooze.ts)
       if (e.type === "hit" && e.car < 4 && e.weapon !== "ooze") {
-        this.hurt[e.car] = Math.min(1, this.hurt[e.car] + e.dmg / 60);
+        this.hurt[e.car] = Math.min(1, this.hurt[e.car] + (e.dmg || 0) / 60);
         const src = e.by >= 0 && e.by !== e.car ? world.cars[e.by].body.pos : e.pos;
         const h = this.hurtFrom[e.car];
         h.push({ t, x: src.x, z: src.z });
@@ -376,9 +383,9 @@ export class Hud {
       g.beginPath();
       g.rect(r.x, r.y, r.w, r.h);
       g.clip();
-      // straps go under the scorebug when it sits over this view's top centre
+      // straps go under the scorebug when it sits over this view's top centre (not where the views meet at its foot)
       const live = info?.extras.length ? k0 * 8.4 : 0;
-      const under = bug && r.y < bugBottom && r.x < bx && r.x + r.w > bx ? bugBottom + live : 0;
+      const under = bug && by < r.y + r.h / 2 && r.y < bugBottom && r.x < bx && r.x + r.w > bx ? bugBottom + live : 0;
       this.vi = i;
       this.box("view", r.x, r.y, r.w, r.h);
       this.view(world, views[i], r, unit(r), n, W, rules, under);
@@ -683,6 +690,7 @@ export class Hud {
     blit(g, plate, px, py);
     this.box("plate", px, py, plate.w, plate.h);
     this.health(world, id, k, px, py, plate.meta![0], plate.meta![1]);
+    if (car.dash) this.charge(world, id, k, px + plate.meta![0], py + plate.h, plate.meta![1]);
     // (touch: under the plate, on its outer edge; the lower-third goes beside it)
     const gw = tl ? this.gaugeSprite(k, isManual(car.T.car)).w + Math.ceil(k * 0.6) : 0;
     if (tl) this.gauge(world, id, k, left ? px : px + plate.w, py + plate.h + Math.ceil(k * 0.6), !left);
@@ -865,6 +873,29 @@ export class Hud {
         g.fillRect(x0 + whole * (sw + sg), y0, sw * f, bh);
       }
     }
+  }
+
+  /** The boost, along the foot of the plate under the health: it fills, flashes once as it is ready and then stays lit. */
+  private charge(world: World, id: number, k: number, x: number, bottom: number, w: number): void {
+    const g = this.g;
+    const c = world.cars[id].dash!.charge;
+    const t = world.time;
+    const at = (this.readyAt[id] ??= { full: c >= 1, t: -9 });
+    if (c >= 1 !== at.full) [at.full, at.t] = [c >= 1, c >= 1 ? t : -9];
+    const h = Math.max(3, Math.round(k * 1.2)),
+      y = bottom - h;
+    g.fillStyle = "rgba(242,239,232,0.13)";
+    g.fillRect(x, y, w, h);
+    const age = t - at.t;
+    g.fillStyle = c < 1 ? "rgba(242,239,232,0.62)" : age < 0.12 ? PAPER : BOOST;
+    g.fillRect(x, y, w * c, h);
+    if (c < 1 || age > 0.5) return;
+    g.strokeStyle = BOOST;
+    g.globalAlpha = 1 - age / 0.5;
+    g.lineWidth = Math.max(2, k * 0.6);
+    const grow = easeOut(age / 0.5) * k * 1.6;
+    g.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2);
+    g.globalAlpha = 1;
   }
 
   /** The gauge's still parts (slab, MPH, empty tach slots); meta = [speed right x, tile x, tile w, tach x0, x1]. The
@@ -1182,7 +1213,11 @@ export class Hud {
   private wreckedFor(world: World, id: number): number {
     const car = world.cars[id];
     if (!car || car.alive || world.over) return 0;
-    return easeOut((world.time - this.cardAfter[id] - (car.respawnAt - world.T.rules.respawnDelay)) / 0.25);
+    const since = (at: number) => world.time - this.cardAfter[id] - at;
+    if (Number.isFinite(car.respawnAt)) return easeOut(since(car.respawnAt - world.T.rules.respawnDelay) / 0.25);
+    // (out of lives it never comes back: the card says so and goes, the strap stays)
+    const age = since(this.killedBy[id]?.t ?? -Infinity);
+    return inOut(age, OUT_FOR, 0.25, 0.4);
   }
 
   /** The WRECKED card: who did it (their shape and name) over WRECKED, with what at the left (its picture; in words after

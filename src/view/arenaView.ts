@@ -24,7 +24,6 @@ import {
   SKINS,
   SLOTS,
   loadShops,
-  ROOMS,
   SHOPS,
   texName,
   texTable,
@@ -113,7 +112,6 @@ uniform vec2 uBlendK[${SLOTS}]; uniform vec4 uBlend[${SLOTS}]; // a second (and 
 uniform vec4 uPave[${SLOTS}]; // bomb 4 (pavers): tile w, h (m), bond (row shift; < 0 random), joint (m); bomb 3 (hex): cell (repeats), turn, snap
 uniform float uAge[${SLOTS}]; uniform vec4 uAgeDeck[2]; uniform vec2 uAgeY; uniform vec3 uAgeLane[6]; uniform vec4 uAgeJoint; // weathered by its place (textures.json age)
 uniform mediump sampler2D sShop; uniform vec4 uShop; uniform float shopOn;
-uniform mediump sampler2D sRoom; uniform float roomOn; uniform vec4 uRoom; // pier, sill, head (m), depth (m)
 uniform mediump vec3 uAwnA[16]; uniform mediump vec3 uAwnB[16];
 uniform vec4 uGnd; uniform vec4 uGndY; // facades: the ground against walls without a base band (textures.json facade.ground)
 uniform vec2 uBlock; uniform vec4 uFac; // facades: bays fitted to the shop bays below, shortest storey (m), exact storeys, parapet panels
@@ -384,31 +382,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
     vec2 fuv = (o + clamp(t, 0.002, 0.998)) / uShop.z;
     A = textureGrad(sShop, fuv, gx / uShop.z, gy / uShop.z) * shopOn;
     N = vec3(0.5, 0.5, mix(0.6, 0.15, A.a));
-    // the room behind the glass (tools/shoprooms.py: a one-point-perspective box room per shop, alpha = the front's
-    // glass): interior mapping, so the fittings sit metres behind the frames and slide against them as you pass
-    float gl = roomOn > 0.5 ? textureGrad(sRoom, fuv, gx / uShop.z, gy / uShop.z).a : 0.0;
-    if (gl > 0.02) {
-      vec3 wn = normalize(vN);
-      vec3 rdw = normalize(vPos - cameraPosition);
-      vec2 tw = normalize(vec2(-wn.z, wn.x));
-      vec4 win = vec4(uRoom.x / cw, uRoom.y / chv, 1.0 - uRoom.x / cw, uRoom.z / chv); // x0, y0, x1, y1 in the cell
-      vec2 sz = vec2((win.z - win.x) * cw, (win.w - win.y) * chv);
-      vec2 p = (vec2(f.x, f.y) - win.xy) / (win.zw - win.xy);
-      vec3 rd = vec3(-(rdw.x * tw.x + rdw.z * tw.y) / sz.x, rdw.y / sz.y, max(-dot(rdw, wn), 1e-4) / uRoom.w);
-      vec2 rxy = mix(rd.xy, vec2(1e-5), lessThan(abs(rd.xy), vec2(1e-5)));
-      vec2 tx = (step(0.0, rxy) - p) / rxy;
-      float tt = min(min(tx.x, tx.y), 1.0 / rd.z);
-      vec3 hit = vec3(p, 0.0) + rd * tt;
-      vec2 ruv = 0.5 + (hit.xy - 0.5) / (1.0 + clamp(hit.z, 0.0, 1.0));
-      ruv = clamp(vec2(ruv.x, 1.0 - ruv.y), 0.004, 0.996);
-      float sh = 1.0 / (1.0 + clamp(hit.z, 0.0, 1.0));
-      vec3 room = textureGrad(sRoom, (o + ruv) / uShop.z, gx * sh / uShop.z, gy * sh / uShop.z).rgb;
-      // the glass: a little street light and sky in it, more at a glancing angle
-      float fr = pow(1.0 - max(-dot(rdw, wn), 0.0), 3.0);
-      room = mix(room, skyHor * 0.6 + vec3(0.02), 0.06 + 0.5 * fr);
-      A = vec4(mix(A.rgb, room, gl), mix(A.a, 0.85 - 0.5 * fr, gl));
-      N = vec3(0.5, 0.5, mix(N.z, 0.08, gl));
-    }
+    // (its windows have rooms: panes in front of this, src/view/interiors.ts; on LOW and MOBILE this is the picture)
   } else if (fract(L) > 0.06) {
     building(floor(L), floor(fract(L) * 16.0 + 0.5) * 0.5, W, id, f, vy, nV, ch, cw, h, t, gx, gy, A, N);
   } else {
@@ -2108,9 +2082,6 @@ export function buildArenaMesh(
     uVar: { value: new Array(SLOTS).fill(0) },
     sShop: SHOPS.tex,
     shopOn: SHOPS.on,
-    sRoom: ROOMS.tex,
-    roomOn: ROOMS.on,
-    uRoom: { value: new THREE.Vector4(0.3, 0.45, 3.35, 4.5) },
     uShop: { value: new THREE.Vector4(6, 5, 4, 16) },
     uBlock: { value: new THREE.Vector2(0, 0) },
     uFac: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -2416,7 +2387,7 @@ export function buildArenaMesh(
       u.uGroundK.value.set(gm.layer, gm.relief);
       u.uGroundC.value = gm.packed;
     }
-    const shops = usesShops(name) ? loadShops(gl, t.atlas.x > 0) : null;
+    const shops = usesShops(name) ? loadShops(gl) : null;
     u.uGrow.value = t.grow;
     u.uLamp.value = t.lamp;
     // (phones keep the dry street: the mirror costs a texture read on every floor pixel)
@@ -2601,7 +2572,6 @@ export function buildArenaMesh(
     // (samplers of what this arena does not have: WebGL only promises 16, and the passes need two)
     const none = [
       ["sShop", u.shopOn.value > 0],
-      ["sRoom", u.roomOn.value > 0],
       ["tPaint", u.paintOn.value > 0],
       ["tLawn", u.lawnOn.value > 0 || u.inlayOn.value > 0],
       ["tSeam", u.seamOn.value > 0],

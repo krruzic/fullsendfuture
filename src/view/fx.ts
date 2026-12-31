@@ -32,6 +32,8 @@ import { noiseTexture } from "./noise.ts";
 
 /** A pickup beam's height (m). */
 const BEAM_H = 34;
+/** The boost on a button. */
+const DASH = "#ff8a30";
 /** The halo's radius up close (m). */
 const HALO_R = 1.9;
 
@@ -930,6 +932,51 @@ export class Fx {
           }
           break;
         }
+        case "dash": {
+          // the boost: a ring and fire thrown back the way it came from
+          const b = w.cars[e.car].body;
+          const x = b.pos.x - e.x * 1.9,
+            z = b.pos.z - e.z * 1.9;
+          tint.copy(hx(DASH));
+          G.burst(
+            FX.boostSpark,
+            26,
+            x,
+            b.pos.y - 0.1,
+            z,
+            -e.x * 14,
+            0,
+            -e.z * 14,
+            1.5,
+            -1e5,
+            b.vel.x * 0.5,
+            0,
+            b.vel.z * 0.5,
+            tint,
+          );
+          this.pools.plane(FX.shockGround, x, b.pos.y, z, e.x, 0, e.z, 1.1, tint);
+          const gy = e.air ? null : this.ground(b.pos.x, b.pos.y, b.pos.z, 3);
+          if (gy !== null) {
+            this.pools.plane(FX.lightPool, x, gy, z, this.gN.x, this.gN.y, this.gN.z, 7, tint, 0.8);
+            this.smoke.burst(
+              FX.dust,
+              6,
+              x,
+              gy + 0.3,
+              z,
+              -e.x * 5,
+              1,
+              -e.z * 5,
+              0.8,
+              gy,
+              0,
+              0,
+              0,
+              tint2.copy(hx("#6a6a70")),
+            );
+          }
+          break;
+        }
         case "boost": {
           const b = w.cars[e.car].body;
           tint.copy(hx("#7aff4a"));
@@ -1766,8 +1813,9 @@ export class Fx {
           else S.burst(FX.tyreSmoke, 1, px, py + 0.35, pz, 0, 1, 0, 0.7 + k01 * 0.5, py, b.vel.x, b.vel.y, b.vel.z);
         }
       });
-      // boost: green streaks off the rear corners
-      if (b.boostT > 0 && speed > 3) {
+      // boost: green streaks off the rear corners; the one on a button, orange
+      const dash = !!car.dash && car.dash.after > 0;
+      if (dash || (b.boostT > 0 && speed > 3)) {
         for (let s = 0; s < 2; s++) {
           v.set(s ? 0.8 : -0.8, -0.1, -2.0).applyQuaternion(q);
           this.trails.extend(
@@ -1777,7 +1825,7 @@ export class Fx {
             b.pos.z + v.z,
             0.3,
             0.3,
-            tint.copy(hx("#7aff4a")).multiplyScalar(3),
+            tint.copy(hx(dash ? DASH : "#7aff4a")).multiplyScalar(3),
             0.9,
             0.35,
             -0.6,
@@ -1799,6 +1847,7 @@ export class Fx {
             b.vel.x,
             b.vel.y,
             b.vel.z,
+            dash ? tint.copy(hx(DASH)) : undefined,
           );
       } else c.boost[0].live = c.boost[1].live = false;
       // wings: wingtip vortices while gliding

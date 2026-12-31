@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 import type { Herd } from "../herds.ts";
 import { ENV_GLSL, envL, envUniforms, type EnvLayer } from "./envTex.ts";
+import { INSIDE, ROOM_GLSL, roomCount, roomOf } from "../interiors.ts";
 import { airUniforms, FOG_GLSL, HASH_GLSL, type Air, type V3 } from "./kit.ts";
 
 export interface Bay {
@@ -95,6 +96,8 @@ export function bays(
   a: Air,
   own: { sky: V3; ground: V3; sun: V3; key: V3; foot: number },
   lite: boolean,
+  /** The rooms are pictures (src/view/interiors.ts), one to a bay. */
+  rooms = false,
 ): THREE.Mesh {
   const g = new THREE.InstancedBufferGeometry();
   const S = shape(lite);
@@ -129,8 +132,13 @@ export function bays(
   g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
   g.boundingSphere.radius += 5;
   const v3 = (v: V3) => ({ value: new THREE.Vector3(...v) });
+  const up = ["living", "kitchen", "bedroom", "office", "dining", "study", "oldkitchen"].map((n) =>
+    roomOf("station", n),
+  );
   const m = new THREE.ShaderMaterial({
+    defines: rooms ? { ROOMS: "" } : {},
     uniforms: {
+      ...(rooms ? { inShell: INSIDE.station.shell, inCards: INSIDE.station.cards } : {}),
       ...airUniforms(a),
       ...DAY_U,
       ...envUniforms(),
@@ -157,6 +165,10 @@ export function bays(
       ${DAY_GLSL}
       ${DAY_ON_GLSL}
       ${ENV_GLSL}
+      #ifdef ROOMS
+      ${ROOM_GLSL}
+      const vec3 UP[${up.length}] = vec3[${up.length}](${up.map((r) => `vec3(${r.layer}.0, ${r.at.map((z) => z.toFixed(3)).join(", ")})`).join(", ")});
+      #endif
       uniform vec3 ownSky; uniform vec3 ownGround; uniform vec3 ownSun; uniform vec3 ownKey; uniform float foot;
       varying vec3 vW; varying vec3 vN; varying vec2 vL; flat varying float vPart; flat varying vec4 vC; flat varying vec3 vT; flat varying vec4 vS; flat varying vec3 vR;
       void main() {
@@ -174,6 +186,15 @@ export function bays(
         if (part == 3) {
           // the room: two bays wide, the ray carried on to whichever of its sides it meets
           float seed = vS.z;
+          #ifdef ROOMS
+          // (one bay, one room: a picture of it, src/view/interiors.ts)
+          float dice = h11(seed * 1.37 + 5.0);
+          float lit = step(h11(seed * 0.73 + 1.0), 0.5) * dyLamp.y;
+          vec3 tone = mix(vec3(1.0, 0.8, 0.55), vec3(0.95, 0.97, 1.0), step(0.72, h11(seed * 2.9)));
+          vec3 size = vec3(vS.x, vS.y - 0.25, 4.6);
+          vec3 room = roomSee(vL / size.xy, vec3(dot(v, vR), v.y, max(-dot(v, n), 0.03)) / size, vec4(UP[int(dice * ${up.length - 0.01})], step(0.5, fract(dice * 17.0))), ${roomCount("station")}.0)
+            * (tone * lit * 2.6 + zen * 0.45);
+          #else
           vec2 id = vec2(floor(seed * 0.5), 0.0);
           float side = seed - id.x * 2.0;
           float lit = step(h21(vec2(id.x, 3.0)), 0.5) * dyLamp.y;
@@ -211,6 +232,7 @@ export function bays(
           }
           float fall = 1.0 / (1.0 + 0.09 * dot(h - vec3(rw * 0.5, ch, deep * 0.5), h - vec3(rw * 0.5, ch, deep * 0.5)));
           vec3 room = see * (tone * lit * 2.1 * fall + zen * 0.22 * exp(-h.z * 0.45));
+          #endif
           // a blind part of the way down, a curtain at each side
           float bl = step(0.62, h11(seed * 1.7)) * step(vS.y - 0.55 - (vS.y - 1.5) * (0.15 + 0.55 * h11(seed * 2.3)), vL.y);
           float cu = step(0.4, h11(seed * 3.1)) * step(vS.x * 0.5 - 0.78 - 0.34 - 0.06 * sin(vL.y * 2.0 + seed), abs(vL.x - vS.x * 0.5));

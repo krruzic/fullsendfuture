@@ -45,6 +45,7 @@ export const NOTES = {
   sonic: note(4, 380, 0.9, 0.4, "fall", { lt: 0.6, rt: 0.6, phone: 45 }),
   boost: note(4, 420, 0.55, 0.5, "swell", { rt: 0.8, phone: 35 }),
   launch: note(4, 520, 0.8, 0.6, "swell", { lt: 0.4, rt: 0.9, phone: 45 }),
+  dash: note(5, 230, 0.8, 0.7, "hit", { lt: 0.4, rt: 0.6, phone: 35 }),
   shield: note(4, 90, 0.15, 0.5, "hit", { phone: 10 }),
   ooze: note(4, 70, 0.2, 0.5, "flat", { phone: 12 }),
   blast: note(3, 260, 0.7, 0.2, "fall"),

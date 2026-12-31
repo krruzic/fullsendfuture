@@ -5,6 +5,7 @@
 import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { BOOSTS, HALL, JUMPS, jumpAt, PN, STATION_TRAINS as D } from "../src/sim/arenas/station.ts";
 import { flickerAt, SETS } from "../src/view/stationFlicker.ts";
+import { ChaseCam } from "../src/view/camera.ts";
 import { Bot } from "../src/sim/bot.ts";
 import { newCarBody } from "../src/sim/car.ts";
 import { qYaw, v3 } from "../src/sim/math.ts";
@@ -237,6 +238,57 @@ export function stationTests(test: T, ok: Ok, eq: Eq): void {
         `set ${set}: more than three changes in a second`,
       );
     }
+  });
+
+  test("station: over a train a car takes the light of the arena under it, and is wrecked by touching it", () => {
+    const w = mk();
+    const r = trainRun(D, P, 3, 0),
+      S = D.tracks[r.track];
+    until(w, r.stand + 0.5, () => put(w, 0, 0, 1.2, 60));
+    const at = v3(S.x, D.y1 + 2, S.dir * (S.stop - 10));
+    const W = w.arena.world;
+    eq(W.raycast(at, v3(0, -1, 0), 30)?.tri, -1, "a ray meets the train, which is no triangle");
+    const bed = W.ground(at, 30);
+    ok(bed && bed.tri >= 0 && bed.point.y < D.y0 + 1, `the bed: ${bed?.tri} at ${bed?.point.y}`);
+    W.boxes = [];
+    const bare = W.raycast(at, v3(0, -1, 0), 30)!;
+    eq(bed!.tri, bare.tri, "the same as with no train there");
+  });
+
+  test("station: driven into, under and onto trains for minutes, cars and cameras stay sound", () => {
+    const w = mk(5);
+    const cams = w.cars.map(() => new ChaseCam(w.T));
+    for (const c of cams) c.cam.aspect = 32 / 9;
+    let hits = 0;
+    for (let k = 0; k < 150 * 60; k++) {
+      const a = w.trainAt();
+      if (a && k % 40 === 0)
+        for (const c of w.cars) {
+          if (!c.alive) continue;
+          const S = D.tracks[a.run.track],
+            n = k / 40 + c.id * 3;
+          const side = n % 2 ? 1 : -1;
+          put(w, c.id, S.x + side * (n % 5), 1.2 + (n % 7), S.dir * (a.s - (n % 11) * 4), side * (n % 3));
+          c.body.vel = v3(-side * 20, (n % 4) - 2, (n % 3) * 15);
+        }
+      w.step([IDLE, IDLE]);
+      hits += w.events.filter((e) => e.type === "kill" && e.weapon === "train").length;
+      w.cars.forEach((c, i) => {
+        cams[i].update(c, w.dt, false, w.arena.world, w.time);
+        const { position: p, quaternion: q, fov } = cams[i].cam;
+        const all = [c.body.pos, c.body.vel, c.body.w].map((v) => v.x + v.y + v.z);
+        ok(
+          [...all, p.x + p.y + p.z, q.x + q.y + q.z + q.w, fov].every(Number.isFinite),
+          `car ${i} or its camera at ${w.time.toFixed(2)} s`,
+        );
+      });
+    }
+    ok(hits > 30, `trains hit ${hits}`);
+    until(w, w.time + 6);
+    ok(
+      w.cars.every((c) => c.alive),
+      "everybody came back",
+    );
   });
 
   test("station: no train at the other arenas; the arena is on the lists", () => {

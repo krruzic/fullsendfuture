@@ -92,11 +92,12 @@ export const GLOW = {
   bombHalo: 0.5,
   /** The owner's ring on the mines held in the dropper; their lamps wait at half of it. */
   held: 0.5,
-  /** A laid mine's light (fx/mineGlow.ts): its lamp's hot middle, the haze round that, the light on the ground, B's ring,
+  /** A laid mine's light (fx/mineGlow.ts): its lamp's hot middle, the haze round that, the light on the ground, the haze of A's rim, B's ring,
    * C's spike. */
   mineCore: 2.4,
   mineHalo: 0.65,
   minePool: 1.5,
+  mineRim: 2.6,
   mineRing: 0.85,
   mineSpike: 1.6,
 };

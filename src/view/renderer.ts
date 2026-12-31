@@ -14,6 +14,7 @@ import { prof } from "./prof.ts";
 import { Pacer } from "./pacer.ts";
 import { Flat } from "./flat.ts";
 import { syncMatrices, UniformsOnce } from "./submit.ts";
+import { listening, pieces } from "./loadSteps.ts";
 import { Culler, INSET } from "./cull.ts";
 import { OwnPath } from "./own.ts";
 import { Post, type AA } from "./post.ts";
@@ -311,7 +312,14 @@ export class Renderer {
     // (the canvas has a colour space of its own, which a shader is made for)
     this.gl.setRenderTarget(null);
     done.push(this.gl.compileAsync(last, cam));
-    await Promise.all(done);
+    // (how many the driver has finished: asked for the loading card's bar alone, and only where asking does not wait)
+    const count = () => {
+      const all = this.gl.info.programs ?? [];
+      pieces("compile", all.filter((p) => (p as unknown as { isReady(): boolean }).isReady()).length, all.length);
+    };
+    const asks = listening() && this.gl.extensions.has("KHR_parallel_shader_compile");
+    const ask = asks ? setInterval(count, 60) : undefined;
+    await Promise.all(done).finally(() => clearInterval(ask));
     aside.dispose();
   }
 
@@ -525,6 +533,7 @@ export class Renderer {
       flash: number;
       level?: number;
       edge?: THREE.Vector4 | null;
+      warn?: THREE.Vector4;
       time?: { enter(): void; leave(): void } | null;
       pulse?: number;
       hit?: THREE.Vector4;
@@ -587,10 +596,11 @@ export class Renderer {
     views.forEach((v, i) => {
       const r = v.rect;
       const y = this.height - r.y - r.h;
-      (U.flash.value as THREE.Vector4[])[i].w = v.flash;
-      (U.pulse.value as THREE.Vector4).setComponent(i, v.pulse ?? 0);
+      // (a number that is none would leave its view black: each has something to fall back on)
+      (U.flash.value as THREE.Vector4[])[i].w = v.flash || 0;
+      (U.pulse.value as THREE.Vector4).setComponent(i, v.pulse || 0);
       const hit = (U.hit.value as THREE.Vector4[])[i];
-      if (v.hit) hit.copy(v.hit);
+      if (v.hit && Number.isFinite(v.hit.x + v.hit.y + v.hit.z + v.hit.w)) hit.copy(v.hit);
       else hit.set(0.5, 0.5, 0, 0);
       own(v, true);
       this.sky.position.copy(v.cam.position);
@@ -634,8 +644,11 @@ export class Renderer {
       own(v, false);
       (U.views.value as THREE.Vector4[])[i].set(r.x / this.width, y / this.height, r.w / this.width, r.h / this.height);
       const edge = (U.edge.value as THREE.Vector4[])[i];
-      if (v.edge) edge.copy(v.edge);
+      if (v.edge && Number.isFinite(v.edge.x + v.edge.y + v.edge.z + v.edge.w)) edge.copy(v.edge);
       else edge.w = 0;
+      const warn = (U.warn.value as THREE.Vector4[])[i];
+      if (v.warn) warn.copy(v.warn);
+      else warn.z = 0;
       const e = v.cam.matrixWorld.elements;
       const ty = 1 / v.cam.projectionMatrix.elements[5],
         tx = 1 / v.cam.projectionMatrix.elements[0];
@@ -645,7 +658,9 @@ export class Renderer {
       (U.camF.value as THREE.Vector3[])[i].set(-e[8], -e[9], -e[10]);
       (U.camFar.value as number[])[i] = v.cam.far;
       const [ref, follow] = this.theme.adapt ?? [0.3, 0.18];
-      const adapt = v.level === undefined ? 1 : Math.min(1.8, Math.max(0.7, Math.pow(ref / (v.level + 0.02), follow)));
+      const adapt = Number.isFinite(v.level)
+        ? Math.min(1.8, Math.max(0.7, Math.pow(ref / (v.level! + 0.02), follow)))
+        : 1;
       (U.expo.value as THREE.Vector4).setComponent(i, this.theme.exposure * adapt);
       prof.mark(VIEW_MARK[i] ?? "view");
     });

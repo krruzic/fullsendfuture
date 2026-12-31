@@ -14,7 +14,9 @@ import { carDef } from "../../sim/cars.ts";
 import { GUN_LADDER } from "../../sim/mutators.ts";
 import { navFor } from "../../sim/nav.ts";
 import { PCOL, planEl, sponsorItems, weaponImg } from "../broadcast.ts";
-import { fitName, fitText, glyphEl, h, onColor } from "../dom.ts";
+import { fitName, fitText, glyphEl, h, onColor, ui } from "../dom.ts";
+import { hasGlyph } from "../../app/weaponGlyphs.ts";
+import { shapeEl } from "./pause.ts";
 import { ListMenu } from "../list.ts";
 import type { Nav, Screen } from "../screen.ts";
 import {
@@ -29,6 +31,7 @@ import {
   matchParams,
   watchParams,
   type PlayerSetup,
+  teamPaint,
 } from "../setup.ts";
 import { setWorldLevel, uiSound } from "../sfx.ts";
 import { HoldBack, HoldHint } from "../holdBack.ts";
@@ -38,6 +41,9 @@ import { parseRules } from "../../sim/rules.ts";
 import { settled } from "../../view/limit.ts";
 import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../../view/day/plan.ts";
 import { ruleList } from "../ruleList.ts";
+import { standings, wonWith, type Line } from "../standings.ts";
+import { LEARNED, LoadBar, LONGEST_FILES, readLearned } from "../loadBar.ts";
+import { listen, step } from "../../view/loadSteps.ts";
 
 /** The battle in progress (who's playing, for rematches) and its numbers for the results. */
 export class MatchScreen implements Screen {
@@ -103,6 +109,11 @@ export class MatchScreen implements Screen {
     this.fe.scenes.stop();
   }
 
+  /** (the battle's first frame fills the loading card's bar) */
+  rendered(): void {
+    (this.fe.screens.loading as LoadingScreen).loaded(true);
+  }
+
   private seated: number[] = [];
   private joined(): number[] {
     return this.fe.input.players.flatMap((p, i) => (p.connected ? [i] : []));
@@ -136,6 +147,11 @@ export class LoadingScreen implements Screen {
   private arms = h("div", "arms");
   private muts = h("div", "muts");
   private plan = h("div", "lplan");
+  private fill = h("i");
+  private bar: LoadBar | null = null;
+  private glide: Animation | null = null;
+  private glided = 0;
+  private files: PerformanceObserver | null = null;
   private t = 0;
   private ready = false;
   private started = false;
@@ -157,7 +173,7 @@ export class LoadingScreen implements Screen {
       this.drivers,
       this.arms,
       this.plan,
-      h("div", "foot", h("div", "bar", h("i")), this.tip),
+      h("div", "foot", h("div", "bar", this.fill), this.tip),
       this.failEl,
       this.holdHint.el,
     );
@@ -248,6 +264,7 @@ export class LoadingScreen implements Screen {
       };
     if (says) fe.game.announce("open", says, !fe.scenes.next(p, says));
     this.t = 0;
+    this.watchLoad();
     this.ready = false;
     this.started = false;
     this.failed = false;
@@ -281,6 +298,74 @@ export class LoadingScreen implements Screen {
     );
   }
 
+  /** The bar goes by what the loading says of itself (src/ui/loadBar.ts). */
+  private watchLoad(): void {
+    // (bytes a ms: the best any big file so far has come at; else what the browser says, which is never more than 10 Mbit)
+    let line = 0;
+    for (const e of performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+      if (e.transferSize > 2e5) line = Math.max(line, e.transferSize / Math.max(1, e.responseEnd - e.responseStart));
+    line ||= ((navigator as { connection?: { downlink?: number } }).connection?.downlink ?? 0) * 110;
+    let kept: string | null = null;
+    try {
+      kept = localStorage.getItem(LEARNED);
+    } catch {
+      // private mode
+    }
+    const bar = (this.bar = new LoadBar(this.fe.playing, readLearned(kept), () => performance.now(), line));
+    this.glideOn();
+    listen({
+      at: (s, tick, part) => {
+        bar.at(s, tick, part);
+        // (now: the next thing may hold the page up)
+        if (performance.now() - this.glided > 60) this.glideOn();
+      },
+    });
+    this.files?.disconnect();
+    try {
+      this.files = new PerformanceObserver((l) => {
+        for (const e of l.getEntries() as PerformanceResourceTiming[]) bar.file(e.encodedBodySize, e.transferSize);
+      });
+      this.files.observe({ type: "resource" });
+    } catch {
+      // (a browser that does not tell: by time alone)
+    }
+  }
+
+  /** Hands the browser the way ahead: it moves the bar by itself, however busy the page is. */
+  private glideOn(): void {
+    const way = this.bar!.ahead(),
+      all = way[way.length - 1].t || 1;
+    this.glided = performance.now();
+    const last = this.glide;
+    this.glide = this.fill.animate(
+      way.map((x) => ({ transform: `scaleX(${x.p.toFixed(4)})`, offset: x.t / all })),
+      { duration: all, fill: "both" },
+    );
+    // (from now, not from whenever the page next gets a frame)
+    this.glide.startTime = this.glided;
+    last?.cancel();
+  }
+
+  /** The battle's first frame is drawn, or the card is left before it. */
+  loaded(there: boolean): void {
+    const bar = this.bar;
+    if (!bar) return;
+    listen(null);
+    this.files?.disconnect();
+    this.bar = this.files = null;
+    if (!there) return;
+    bar.done();
+    this.bar = bar;
+    this.glideOn();
+    this.bar = null;
+    try {
+      localStorage.setItem(LEARNED, JSON.stringify(bar.lesson()));
+    } catch {
+      // private mode
+    }
+    (window as unknown as { loadLog?: unknown }).loadLog = bar.log;
+  }
+
   /** Which visit to the card a build belongs to. */
   private visit = 0;
 
@@ -301,6 +386,7 @@ export class LoadingScreen implements Screen {
     const params = this.params();
     // (the menus' stage held its own copies of the cars all through the battle)
     fe.cars3d.rest();
+    step("shape");
     if (params) await g.prepare(params);
     if (!wanted()) return;
     const make = async () => (online ? (fe.online.buildMatch(), true) : g.configureInSteps(params!, wanted));
@@ -309,20 +395,24 @@ export class LoadingScreen implements Screen {
       return wanted() && make();
     });
     if (!made || !wanted()) return;
+    step("files");
     g.hud.accent = fe.arenaAccent(fe.playing);
     g.mode = "idle";
     // the CPU drivers' nav grid now, not on the battle's first frame
     if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
     const cars = g.world.cars.map((_, i) => setupOf(fe, i)).filter((c) => !!c);
     await Promise.all([
-      settled(g.arenaLoaded, 8000, "the arena's last pieces").then(async () => {
+      settled(g.arenaLoaded, LONGEST_FILES, "the arena's last pieces").then(async () => {
         if (!wanted()) return;
         g.hud.names = fe.tags.names(g.humans, g.world.cars.length);
         await settled(g.tryOut(), 3000, "the try-out");
+        step("stage");
       }),
       settled(fe.cars3d.warm(cars, fe.arenaAccent(fe.playing)), 3000, "the results' stage"),
     ]);
-    if (wanted()) this.ready = true;
+    if (!wanted()) return;
+    step("start");
+    this.ready = true;
   }
 
   private fail(why: unknown): void {
@@ -330,6 +420,7 @@ export class LoadingScreen implements Screen {
     const fe = this.fe;
     this.visit++;
     this.ready = false;
+    this.loaded(false);
     this.failed = true;
     fe.game.mode = "idle";
     this.failEl.replaceChildren(
@@ -348,6 +439,7 @@ export class LoadingScreen implements Screen {
     const fe = this.fe;
     uiSound("count");
     this.visit++;
+    this.loaded(false);
     if (fe.online.isGuest) fe.online.leave("YOU LEFT THE ROOM");
     else if (this.watch) fe.go("setup", "rules");
     else fe.go("cars");
@@ -371,6 +463,10 @@ export class LoadingScreen implements Screen {
     if (this.hold.frame(dt, () => fe.input.deviceList().some((d) => d.state.held.back)).done) return this.backOut();
     this.holdHint.draw(fe, this.hold.progress(), this.outTo());
     this.t += dt;
+    if (this.bar && performance.now() - this.glided > 250) {
+      this.bar.again();
+      this.glideOn();
+    }
     if (fe.game.renderer.lost) return this.fail("the WebGL context was lost");
     if (this.t > GIVE_UP) return this.fail(`nothing after ${GIVE_UP} s`);
     // build on the second frame, once the card is on screen
@@ -395,15 +491,6 @@ export class LoadingScreen implements Screen {
 }
 
 export { PauseScreen } from "./pause.ts";
-
-interface Line {
-  car: number;
-  team: number;
-  score: number;
-  kills: number;
-  deaths: number;
-  acc: number;
-}
 
 /** A car's setup (players' from the match, CPU cars' from the params the battle ran on). */
 function setupOf(fe: FrontEnd, i: number): PlayerSetup | null {
@@ -435,6 +522,12 @@ export class ResultsScreen implements Screen {
   private menu: ListMenu;
   private lines: Line[] = [];
   private winSetup: PlayerSetup | null = null;
+  /** A winning team's cars, the top scorer first, and their drivers' name chips over the picture (empty: a solo win). */
+  private side: PlayerSetup[] = [];
+  private names: HTMLElement[] = [];
+  private nameBox = h("div", "wnames");
+  private placed = "";
+  private drawn = 0;
   private winColor = PCOL[0];
   private t = 0;
   private yaw = 0.5;
@@ -449,18 +542,18 @@ export class ResultsScreen implements Screen {
     this.menu = new ListMenu(
       [
         // (a guest of an online room: the host picks what's next, so only leaving is offered)
-        { label: "Rematch", note: () => "Up next", activate: again("loading"), hidden: () => fe.online?.isGuest },
-        { label: "Change cars", note: () => "Seg 03", activate: again("cars"), hidden: () => fe.online?.isGuest },
-        { label: "Change arena", note: () => "Seg 02", activate: again("setup"), hidden: () => fe.online?.isGuest },
+        { label: "Rematch", activate: again("loading"), hidden: () => fe.online?.isGuest },
+        { label: "Change cars", activate: again("cars"), hidden: () => fe.online?.isGuest },
+        { label: "Change arena", activate: again("setup"), hidden: () => fe.online?.isGuest },
         {
           label: () => (fe.online?.isGuest ? "Leave the room" : fe.online?.active ? "Close the room" : "Main menu"),
-          note: () => (fe.online?.isGuest ? "The host picks next" : "Seg 01"),
+          note: () => (fe.online?.isGuest ? "The host picks next" : ""),
           activate: again("main"),
         },
       ],
       "next",
     );
-    this.hero.append(this.big, this.stage, this.head, this.sum);
+    this.hero.append(this.big, this.stage, this.nameBox, this.head, this.sum);
     this.el.append(
       this.hero,
       h("div", "right", h("div", "k", "Final standings"), h("div", "t", "Who got who"), this.table, this.tiles),
@@ -474,7 +567,7 @@ export class ResultsScreen implements Screen {
     const m = fe.screens.match as MatchScreen;
     const teams = w.T.rules.teams;
     const log = fe.kills.of(w) ? fe.kills : null;
-    const lines: Line[] = w.cars.map((c, i) => ({
+    const cars: Line[] = w.cars.map((c, i) => ({
       car: i,
       team: c.team,
       score: w.mods.shown(c),
@@ -484,16 +577,7 @@ export class ResultsScreen implements Screen {
       acc: m.fired[i] ? m.hits[i] / m.fired[i] : 0,
     }));
     const win = w.over?.team ?? -1;
-    const teamScore = (t: number) => (teams ? w.teamScore(t) : 0);
-    lines.sort(
-      (a, b) =>
-        Number(b.team === win) - Number(a.team === win) ||
-        teamScore(b.team) - teamScore(a.team) ||
-        b.score - a.score ||
-        b.kills - a.kills ||
-        a.deaths - b.deaths,
-    );
-    this.lines = lines;
+    const lines = (this.lines = standings(w, cars));
     const top = lines[0];
     const humans = fe.game.humans;
     const who = (car: number) =>
@@ -508,47 +592,91 @@ export class ResultsScreen implements Screen {
       h("div", "t ml", teams && win >= 0 ? `${TEAMS[win].name} team` : who(top.car), h("br"), "takes it"),
     );
     fitText(this.head.querySelector<HTMLElement>(".t")!, 166, 56);
+    const team = teams && win >= 0 ? lines.filter((l) => l.team === win) : [];
+    const total = (f: (l: Line) => number) => team.reduce((n, l) => n + f(l), 0);
+    const [much, what] = wonWith(w);
     this.sum.replaceChildren(
-      h("span", "", this.carName(top.car)),
-      ...(w.match.gun ? [h("span", "", `${w.match.gun.ladder.length} weapons`)] : []),
-      h("span", "", count(top.kills, "kill")),
-      h("span", "", count(top.deaths, "death")),
-      h("span", "", `${Math.round(top.acc * 100)}% hit`),
+      ...(team.length
+        ? [
+            h("span", "", what === "life left" ? `${much} ${much === 1 ? "life" : "lives"} left` : count(much, what)),
+            h(
+              "span",
+              "",
+              count(
+                total((l) => l.kills),
+                "kill",
+              ),
+            ),
+            h(
+              "span",
+              "",
+              count(
+                total((l) => l.deaths),
+                "death",
+              ),
+            ),
+          ]
+        : [
+            h("span", "", this.carName(top.car)),
+            ...(w.match.gun ? [h("span", "", `${w.match.gun.ladder.length} weapons`)] : []),
+            h("span", "", count(top.kills, "kill")),
+            h("span", "", count(top.deaths, "death")),
+          ]),
     );
+    this.side = team.flatMap((l) => {
+      const p = setupOf(fe, l.car);
+      return p ? [{ ...teamPaint({ ...p, team: l.team }, true), number: String(l.car + 1) }] : [];
+    });
+    this.names = team.map((l) => h("span", "", shapeEl(l.team, this.winColor), who(l.car)));
+    this.nameBox.replaceChildren(...this.names);
+    this.nameBox.style.visibility = "hidden";
+    this.placed = "";
+    this.drawn = -1;
+    this.hero.classList.toggle("side", team.length > 0);
     this.drawTable(lines, log, win, who, col);
     const wk = Object.entries(m.weaponKills).sort((a, b) => b[1] - a[1])[0];
     const gl = m.glide.map((g, i) => [g, i] as const).sort((a, b) => b[0] - a[0])[0];
-    const tile = (k: string, v: string, s: string, c: string, img?: string) =>
+    // (whose an award is: their shape and name on their colour)
+    const by = (car: number) => {
+      const c = col(lines.find((l) => l.car === car)!);
+      const on = onColor(c);
+      return h("span", { class: "by", style: `background:${c};color:${on}` }, shapeEl(w.cars[car].team, on), who(car));
+    };
+    const tile = (k: string, v: string, s: string | Node, c: string, pic: Node | null = null) =>
       h(
         "div",
         { class: "tile", style: `--c:${c}` },
-        img ? weaponImg(img) : null,
+        pic,
         h("i", "", k),
         h("b", "", v),
-        h("span", "", s),
+        typeof s === "string" ? h("span", "", s) : s,
       );
+    const beam = (kind: string) =>
+      (w.T.weapons as unknown as Record<string, { color?: string }>)[kind]?.color ?? "var(--acc)";
+    const flat = (kind: string) =>
+      h("span", {
+        class: "wgl",
+        style: `background:${beam(kind)};-webkit-mask-image:url(icons/glyphs/${kind}.png);mask-image:url(icons/glyphs/${kind}.png)`,
+      });
+    const awardOf = (car: number) => col(lines.find((l) => l.car === car)!);
     this.tiles.replaceChildren(
       wk
         ? tile(
             "Weapon of the night",
             THING_NAMES[wk[0]] ?? wk[0].toUpperCase(),
             count(wk[1], "kill"),
-            "var(--acc)",
-            wk[0] in WEAPON_NAMES ? wk[0] : undefined,
+            beam(wk[0]),
+            hasGlyph(wk[0]) ? flat(wk[0]) : null,
           )
         : tile("Weapon of the night", "None", "Nobody scored", "var(--acc)"),
       m.bigCrash.car >= 0
-        ? tile(
-            "Biggest hit",
-            `${Math.round(m.bigCrash.speed * MPH)} MPH`,
-            who(m.bigCrash.car),
-            PCOL[m.bigCrash.car % 4],
-          )
+        ? tile("Biggest hit", `${Math.round(m.bigCrash.speed * MPH)} MPH`, by(m.bigCrash.car), awardOf(m.bigCrash.car))
         : tile("Biggest hit", "—", "Nobody touched", "#8a8f9c"),
       gl && gl[0] > 0.5
-        ? tile("Longest glide", `${gl[0].toFixed(1)} S`, who(gl[1]), PCOL[gl[1] % 4])
+        ? tile("Longest glide", `${gl[0].toFixed(1)} S`, by(gl[1]), awardOf(gl[1]))
         : tile("Wheels lost", String(m.wheels), "Tonight", "#8a8f9c"),
     );
+    for (const b of this.tiles.querySelectorAll<HTMLElement>(".tile b")) if (!ui.phone) fitText(b, 68, 44);
     this.winSetup = setupOf(this.fe, top.car);
     fe.idle();
     fe.backdrop("studio");
@@ -633,7 +761,7 @@ export class ResultsScreen implements Screen {
           ),
         );
       }
-      const team = teams && !strips ? ` · team ${TEAMS[l.team].name}` : "";
+      const team = teams && !strips ? ` · ${TEAMS[l.team].name}` : "";
       rows.push(
         h(
           "div",
@@ -660,6 +788,8 @@ export class ResultsScreen implements Screen {
             const x = log.arena[v.car];
             return x ? h("span", "kc", h("em", "", String(x))) : h("span", "kc no", "·");
           }),
+          // (a TV has room for it at the end of the row, a phone under the name)
+          h("span", "why", [...log.causes].join(" · ")),
         ),
       );
     this.table.className = `table n${n}${strips ? " strips" : ""}`;
@@ -678,7 +808,8 @@ export class ResultsScreen implements Screen {
       ),
       ...rows,
     );
-    for (const b of this.table.querySelectorAll<HTMLElement>(".vic b, .nem em, .who b")) fitName(b);
+    for (const b of this.table.querySelectorAll<HTMLElement>(".vic b, .nem em, .who b, .who i"))
+      fitName(b, ui.phone ? 0.6 : 0.92);
   }
 
   private carName(car: number): string {
@@ -699,6 +830,7 @@ export class ResultsScreen implements Screen {
       } else this.menu.input({ dx: 0, dy: n.dx || n.dy, confirm: n.confirm || out });
       if (this.fe.current !== "results") return;
     }
+    if (this.side.length) return this.drawSide();
     this.fe.cars3d.draw(
       this.stage,
       "hero",
@@ -709,5 +841,32 @@ export class ResultsScreen implements Screen {
       0,
       "hero",
     );
+  }
+
+  /** The winning team on the floor, each driver's name at their car: behind the front one over the roof, else under it. */
+  private drawSide(): void {
+    // (up to three cars and their reflections, hardly moving: every 1/30 s is plenty)
+    if (this.t - this.drawn < 0.032 && this.t >= this.drawn && this.drawn >= 0) return;
+    const fe = this.fe;
+    const at = fe.cars3d.drawTeam(this.stage, this.side, Math.sin(this.t * 0.5) * 0.1, fe.arenaAccent(fe.playing));
+    if (!at) return;
+    this.drawn = this.t;
+    const W = this.stage.clientWidth,
+      H = this.stage.clientHeight;
+    const key = `${W}x${H}`;
+    if (key === this.placed) return;
+    this.placed = key;
+    const gap = ui.phone ? 2 : 8;
+    this.names.forEach((el, i) => {
+      const a = at[i];
+      if (!a) return;
+      const w = el.offsetWidth,
+        hh = el.offsetHeight;
+      const x = Math.max(gap * 2, Math.min(W - w - gap * 2, a.x * W - w / 2));
+      const y = i === 0 ? Math.min(H - hh - gap, a.bottom * H + gap) : Math.max(0, a.top * H - hh - gap);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    });
+    this.nameBox.style.visibility = "";
   }
 }

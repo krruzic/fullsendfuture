@@ -168,11 +168,16 @@ try {
           // (what is drawn a piece at a time or every few frames stays as the first has it)
           const { reflect } = R,
             { begin } = R.gfx;
-          [null, null, own, null, null, null].forEach((way, k) => {
-            grab(k, control ? null : way, a);
-            R.reflect = () => {};
-            R.gfx.begin = () => {};
-          });
+          grab(0, null, a);
+          R.reflect = () => {};
+          R.gfx.begin = () => {};
+          // (floors mirror the picture before: a mirror in a mirror, the Station's marble, takes a few drawings to come to
+          // rest, whoever draws. Not before it has can one be told from the other)
+          for (let i = 1; i < 12; i++) {
+            grab(i % 2, null, a);
+            if (!diff(bytes[0], bytes[1])[0]) break;
+          }
+          [null, null, own, null, null, null].forEach((way, k) => grab(k, control ? null : way, a));
           R.reflect = reflect;
           R.gfx.begin = begin;
           R.own = own;

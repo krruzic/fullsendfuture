@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { assetUrl, dressing, keep } from "./assets.ts";
 import { twice } from "./limit.ts";
+import { pieces } from "./loadSteps.ts";
 
 export interface ImageOpts {
   srgb?: boolean;
@@ -63,7 +64,11 @@ export async function uploadAll(scene: THREE.Object3D): Promise<void> {
     }
   });
   // (one that will not go up is one missing picture, not a missing battle)
-  for (const t of seen) await upload(t).catch((e: unknown) => console.error("texture not uploaded:", t.name, e));
+  let n = 0;
+  for (const t of seen) {
+    pieces("upload", n++, seen.size);
+    await upload(t).catch((e: unknown) => console.error("texture not uploaded:", t.name, e));
+  }
 }
 
 // (as three's GLTFLoader: where createImageBitmap ignores its options, the <img> way)

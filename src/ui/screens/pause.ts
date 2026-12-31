@@ -69,7 +69,7 @@ const ASK: Partial<Record<PauseRow, string>> = {
 
 /** The player's shape (P1 circle, P2 triangle, P3 square, P4 diamond; src/app/hudKit.ts) as an inline SVG polygon
  * (points, not r / x / width: the phone sheet's reset clears SVG geometry properties). */
-function shapeEl(i: number, color: string): SVGSVGElement {
+export function shapeEl(i: number, color: string): SVGSVGElement {
   const NS = "http://www.w3.org/2000/svg";
   const s = document.createElementNS(NS, "svg");
   s.setAttribute("viewBox", "-10 -10 20 20");
@@ -332,14 +332,20 @@ export class PauseScreen implements Screen {
       : keys
         ? () => h("span", "pz-ks", glyphEl(fe.glyph("left", seat)), glyphEl(fe.glyph("right", seat)))
         : text("Left stick");
-    if (touch && !fe.save.settings.touchClassic) return this.stickRows(manual);
+    const boost = fe.game.world.rules.boost;
+    if (touch && !fe.save.settings.touchClassic) return this.stickRows(manual, boost);
     const rows: Row[] = [
       { label: () => "Gas", value: touch ? text("GAS · right thumb") : g("gas") },
       { label: () => "Brake / reverse", value: touch ? text("BRAKE") : g("brake") },
       { label: () => "Steer", value: steer },
       { label: () => "Fire", value: touch ? text("FIRE") : g("fire") },
-      { label: () => "Wings (hold, in the air)", value: touch ? text("WINGS") : g("wings") },
-      { label: () => "Powerslide", value: touch ? text("SLIDE") : g("slide") },
+      ...(touch || keys
+        ? [
+            { label: () => "Wings (hold, in the air)", value: touch ? text("WINGS") : g("wings") },
+            { label: () => "Powerslide", value: touch ? text("SLIDE") : g("slide") },
+          ]
+        : [{ label: () => "Slide · wings in the air (hold)", value: g("stunt") }]),
+      ...(boost ? [{ label: () => "Boost", value: touch ? text("BOOST") : g("boost") }] : []),
       { label: () => "Look back", value: touch ? text("LOOK") : g("look") },
       { label: () => "Drop weapon", value: touch ? text("DROP") : g("drop") },
     ];
@@ -354,7 +360,7 @@ export class PauseScreen implements Screen {
   }
 
   /** The controls list for the touch layout STICK. */
-  private stickRows(manual: boolean): Row[] {
+  private stickRows(manual: boolean, boost: boolean): Row[] {
     const auto = this.fe.save.settings.touchAutoGas;
     const row = (label: string, t: string): Row => ({ label: () => label, value: () => h("span", "pz-k", t) });
     return [
@@ -362,6 +368,7 @@ export class PauseScreen implements Screen {
       row("Brake / reverse", "Stick back"),
       row("Steer", "Stick left / right"),
       row("Slide · wings in the air", "SLIDE / WINGS"),
+      ...(boost ? [row("Boost", "BOOST")] : []),
       row("Fire", "FIRE"),
       row("Spin round", "Stick back + side"),
       row("Tilt with wings out", "Stick"),

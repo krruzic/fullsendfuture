@@ -380,6 +380,8 @@ export function cleanSave(raw: unknown): Save {
   // (Gun Game was a switch of its own for a build)
   if (rules.mutators.gunGame === true) rules.mutators.mode ??= "gungame";
   delete rules.mutators.gunGame;
+  // (the boost was three to choose from for a day, off otherwise: now it is on until it is switched off)
+  if (typeof rules.mutators.boost !== "boolean") delete rules.mutators.boost;
   const rc = (r.cheats ?? {}) as Partial<Cheats>;
   const cheats: Cheats = {
     bigTyres: pick(rc.bigTyres, isBool, false),
@@ -413,7 +415,7 @@ export function cleanSave(raw: unknown): Save {
     touchLefty: pick(rs.touchLefty, isBool, false),
     touchSize: pick(rs.touchSize, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchSize),
     touchAlpha: pick(rs.touchAlpha, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchAlpha),
-    touchCoach: pick(rs.touchCoach, isIn([0, 1, 2, 3]), 0),
+    touchCoach: pick(rs.touchCoach, isIn([0, 1, 2, 3, 4, 5, 6, 7]), 0),
   };
   return { v: 2, players, rules, cheats, settings };
 }
@@ -644,9 +646,15 @@ export function matchParams(players: PlayerSetup[], rules: Rules, cheats: Cheats
   if (cheats.startWeapon !== "none") p.set("weapon", cheats.startWeapon);
   for (const [k, v] of Object.entries(rules.mutators ?? {}))
     if (!RESERVED.has(k)) p.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+  const asked = tryBoost();
+  if (asked !== null) p.set("boost", asked);
   p.set("seed", String(seed));
   return p;
 }
+
+/** `?boost` (or `?boost=0`) on the game's address goes over the setup's BOOST (online the host's). */
+const tryBoost = (): string | null =>
+  typeof location === "undefined" ? null : new URLSearchParams(location.search).get("boost");
 
 /** The params of a battle to watch: four CPU cars, a view each, everything else as four players' own; `extra` (the
  * URL's) goes over the saved rules. */

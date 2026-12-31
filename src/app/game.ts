@@ -32,7 +32,7 @@ import { defaultTuning, TUNING, type WeaponKind } from "../sim/tuning.ts";
 import { IDLE, World, type Command, type GameEvent } from "../sim/world.ts";
 import { buildArenaMesh, fetchArena, type ArenaMesh } from "../view/arenaView.ts";
 import { prepareArt } from "../view/art.ts";
-import { arenaGeo, prepareArena } from "../view/arenaPrep.ts";
+import { arenaGeo, prepareArena, prepareFiles } from "../view/arenaPrep.ts";
 import { ArenaLighting } from "../view/arenaLights.ts";
 import { EdgeMarks } from "../view/edgeMarks.ts";
 import { ParkedCars } from "../view/parkedCars.ts";
@@ -58,6 +58,7 @@ import { CAR_IDS, carDef } from "../sim/cars.ts";
 import { parseParts } from "../sim/parts.ts";
 import { botAutopilot } from "../sim/bot.ts";
 import { giveNav } from "../sim/nav.ts";
+import { Warning } from "./warning.ts";
 import { parseRules, type Rules } from "../sim/rules.ts";
 import { RulesView } from "../view/rulesView.ts";
 import { loadProps } from "../view/skinProps.ts";
@@ -88,6 +89,7 @@ import { dressed, TEX } from "../view/assets.ts";
 import { uploadAll, uploadsTo } from "../view/images.ts";
 import { loadRounds } from "../view/fx/rounds.ts";
 import { settled } from "../view/limit.ts";
+import { step } from "../view/loadSteps.ts";
 import { DRAWN, drive, rest, stage, strike, TICKS } from "./tryout.ts";
 import { Rewind } from "./rewind.ts";
 import { worldHash } from "../sim/netcode.ts";
@@ -231,6 +233,7 @@ export class Game {
     // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
     this.tuner = new Tuner(T, defaultTuning());
+    this.warning.onSound = (car, near) => this.sound.warn(car, near, this.world, this.hearing());
     switcher(this.feel);
     mineSwitcher();
     if (this.params.has("tune")) this.tuner.toggle(true);
@@ -274,6 +277,7 @@ export class Game {
     const lite = q.id === "mobile" && !new URLSearchParams(location.search).has("fulltex");
     caps.maxTextureSize = lite ? Math.min(1024, this.maxTex) : this.maxTex;
     TEX.lite = lite;
+    TEX.flat = q.id === "mobile" || q.id === "low";
     (RENDER as { maxDpr: number }).maxDpr = q.dpr;
     // (&aa=off|fast|full and &over=1.5: the tools' comparisons)
     const url = new URLSearchParams(location.search);
@@ -379,12 +383,13 @@ export class Game {
     // (what is still loading for the match on screen has no arena to finish any more)
     this.left = this.world ?? null;
     const cars = Array.from({ length: seats(params).field }, (_, i) => this.carFor(i, params));
-    fetchArena(this.arenaDef(params), this.renderer.gl);
-    await Promise.all([
-      settled(this.prepareGeometry(params), 30000, "the arena's geometry"),
-      settled(loadCarModels(cars, this.specialsIn(cars.length, params)), 20000, "the cars' models"),
-      prepareArt(),
-    ]);
+    const def = this.arenaDef(params),
+      shape = this.prepareGeometry(params),
+      models = settled(loadCarModels(cars, this.specialsIn(cars.length, params)), 20000, "the cars' models");
+    // (the textures are nine tenths of it all: on a slow line they would hold up what the battle is built from)
+    const slow = ((navigator as { connection?: { downlink?: number } }).connection?.downlink ?? 99) < 8;
+    void Promise.all([prepareFiles(), slow ? models : null]).then(() => fetchArena(def, this.renderer.gl));
+    await Promise.all([settled(shape, 30000, "the arena's geometry"), models, prepareArt()]);
   }
 
   private left: World | null = null;
@@ -398,7 +403,10 @@ export class Game {
   async configureInSteps(params: URLSearchParams, wanted: () => boolean): Promise<boolean> {
     this.params = params;
     this.applyParams();
+    let n = 0;
+    step("build");
     for (const _ of this.build()) {
+      step("build", ++n);
       await new Promise((r) => setTimeout(r));
       if (!wanted()) return false;
     }
@@ -408,7 +416,9 @@ export class Game {
   /** The first frame's work ahead of it, off the frame: the textures still to upload, one a task, and the shaders,
    * compiled side by side by the driver. Part of `arenaLoaded`; the title also calls it before it shows. */
   async warm(): Promise<void> {
+    step("upload");
     await uploadAll(this.renderer.scene);
+    step("compile");
     await this.renderer.compile();
   }
 
@@ -421,11 +431,14 @@ export class Game {
     if (!ours()) return;
     // (these are kept; a car a task: the card goes on moving)
     const arms = new Set([...w.pickups.map((p) => p.kind), ...w.cars.map((c) => c.weapon), "pea"]);
+    step("arm");
     for (let i = 0; i < w.cars.length; i++) {
       this.carViews.makeReady(i, [...arms]);
+      step("arm", i + 1);
       await new Promise((r) => setTimeout(r));
       if (!ours()) return;
     }
+    step("fight");
     const seed = viewSeed(),
       hash = worldHash(w),
       { roots, still } = this.rewindable;
@@ -690,6 +703,7 @@ export class Game {
       // (the reflections show the finished arena, whatever order its files came in)
       await settled(dressed(), 10000, "the arena's dressing");
       if (!mine()) return;
+      step("finish");
       this.fx.ready();
       this.carViews.ready();
       litTree(this.fx.root);
@@ -703,6 +717,7 @@ export class Game {
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
       await settled(this.warm(), 10000, "the warm-up");
       if (!mine()) return;
+      step("draw");
       this.rehearse();
       const hide = [
         this.carViews.root,
@@ -713,6 +728,7 @@ export class Game {
       ];
       // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
       am.lights([], [], []);
+      step("mirror");
       const set = this.renderer.probes(arena.size, hide);
       am.setProbes(set);
       if (!set) return;
@@ -758,6 +774,7 @@ export class Game {
     for (const c of this.cams) c.ceil = flyCeil(arena.name);
     this.poses = new Poses();
     this.past = new Past(this.carViews, this.fx);
+    this.controls.boost = this.world.rules.boost;
     this.feel.reset();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
     this.announcer?.dress(this.world.cars.map((c) => this.specialOf(c.id) ?? ""));
@@ -952,7 +969,7 @@ export class Game {
 
   /** One tick on the last commands, to the scene alone: no sound, no HUD, no score kept anywhere. */
   stepStill(): void {
-    this.world.step(this.lastCmds.map((c) => ({ ...c, drop: false, shiftUp: false, shiftDown: false })));
+    this.world.step(this.lastCmds.map((c) => ({ ...c, drop: false, shiftUp: false, shiftDown: false, boost: false })));
     this.show(this.world.events);
     this.syncStill(this.world.dt);
   }
@@ -1036,6 +1053,7 @@ export class Game {
     t.mode = match && mine && !menu && !upright ? "play" : "off";
     const c = this.world?.cars[car];
     t.manual = !!c && isManual(c.T.car);
+    t.charge = c?.dash ? c.dash.charge : null;
     t.body = c?.alive ? c.body : null;
     t.accent = this.hud.accent;
     t.update(dt);
@@ -1174,6 +1192,7 @@ export class Game {
         // (over a wreck shown wide the red would hide it)
         flash: Math.max(Math.min(0.55, this.hud.hurt[i] * 0.6), this.fx.lowHealth[i]) * (1 - 0.75 * this.cams[i].wide),
         edge: this.rulesView?.edge(i) ?? this.ooze?.edge(i) ?? null,
+        warn: this.warning.view(w, i, this.cams[i].cam, dt, (this.warns[k] ??= new THREE.Vector4())),
         car: i,
         level: this.lighting?.level(i),
         fade: this.cams[i].fade,
@@ -1184,6 +1203,10 @@ export class Game {
       };
     });
   }
+
+  /** The homing shots on their way to the drivers here (src/app/warning.ts). */
+  private warning = new Warning();
+  private warns: THREE.Vector4[] = [];
 
   private past: Past | null = null;
   /** View i's own moment, while a blast in it is in slow motion. */
@@ -1299,7 +1322,13 @@ export class Game {
     const dt = this.every ?? Math.min(0.1, ms / 1000);
     this.last = from;
     prof.begin();
-    this.controls.poll(now / 1000, this.mode === "match" && !this.paused && !this.menuUp?.());
+    this.controls.poll(now / 1000, this.mode === "match" && !this.paused && !this.menuUp?.() && !this.scene);
+    this.controls.bodies.fill(null);
+    if (this.world)
+      for (const i of this.viewCars) {
+        const c = this.world.cars[i];
+        if (c?.alive) this.controls.bodies[this.padOf(i)] = c.body;
+      }
     for (let i = 0; i < 4; i++)
       if (this.controls.pad(i).pressed.pause) {
         if (!this.onPause) this.paused = !this.paused;

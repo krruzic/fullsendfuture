@@ -116,7 +116,7 @@
       "max": 2
     }
   },
-  "battleMusic": ["dnb", "bigbeat", "electro", "battle3"],
+  "battleMusic": ["dnb", "dnb2", "electro", "electro2", "battle3"],
   "engines": {
     "v8muscle": {
       "_": "Brawler: cross-plane V8 with a blower: lumpy burble, supercharger whine",

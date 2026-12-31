@@ -5,6 +5,9 @@ export const ACTIONS = [
   "fire",
   "wings",
   "slide",
+  // both on one button, as on a phone (src/app/touchMap.ts Context): the pads' own
+  "stunt",
+  "boost",
   "look",
   "drop",
   // manual gearboxes (Rush 2049 N64: R up, C-down down); pads also flick the right stick up / down

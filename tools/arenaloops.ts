@@ -106,7 +106,7 @@ async function record(): Promise<void> {
     const cars = ["vortex", "brawler", "glider", "inferno"].join(",");
     // (no sonic: its blast is a dome that hides half the arena from up here)
     await page.goto(
-      `${RB}/?arena=${id}&players=1&field=4&kills=999&weapons=gatling,grenade,missile,mine,plasma,rocket,ram&seed=29&hour=${HOURS[id] ?? "own"}&quality=ultra&cars=${cars}` +
+      `${RB}/?arena=${id}&players=1&field=4&kills=999&weapons=gatling,grenade,missile,mine,plasma,rocket,ram&seed=29&boost=0&hour=${HOURS[id] ?? "own"}&quality=ultra&cars=${cars}` +
         `&paint=orange-black-gunmetal,blue-white-black,yellow-black-gunmetal,green-white-black`,
     );
     await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {

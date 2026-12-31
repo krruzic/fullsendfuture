@@ -11,7 +11,10 @@ const q = (v: number, lo: number) => {
   return r === 0 ? 0 : r;
 };
 
-/** A command as one non-negative integer (< 2^48). */
+/** One past the largest command without the boost. */
+const BOOST = 2001 * 1001 * 1001 * 2001 * 64;
+
+/** A command as one non-negative integer (< 2^49). */
 export function packCommand(c: Command): number {
   const s = q(c.steer, -1) + 1000;
   const t = q(c.throttle, 0);
@@ -24,11 +27,14 @@ export function packCommand(c: Command): number {
     (c.drop ? 8 : 0) |
     (c.shiftUp ? 16 : 0) |
     (c.shiftDown ? 32 : 0);
-  return (((s * 1001 + t) * 1001 + b) * 2001 + p) * 64 + f;
+  // (the boost over everything else: a battle without it sends what it always did)
+  return (((s * 1001 + t) * 1001 + b) * 2001 + p) * 64 + f + (c.boost ? BOOST : 0);
 }
 
 export function unpackCommand(n: number): Command {
   if (!Number.isSafeInteger(n) || n < 0) return { ...IDLE };
+  const boost = n >= BOOST;
+  if (boost) n -= BOOST;
   const f = n % 64;
   let r = (n - f) / 64;
   const p = r % 2001;
@@ -48,18 +54,20 @@ export function unpackCommand(n: number): Command {
     drop: (f & 8) !== 0,
     shiftUp: (f & 16) !== 0,
     shiftDown: (f & 32) !== 0,
+    boost,
   };
 }
 
 /** Several inputs within one tick -> one: the newest sticks and buttons, a drop / shift pressed in any of them. An
  * empty queue (a slow frame spanning two ticks) holds the last command, without its presses. */
 export function mergeCommands(queue: Command[], last: Command): Command {
-  if (!queue.length) return { ...last, drop: false, shiftUp: false, shiftDown: false };
+  if (!queue.length) return { ...last, drop: false, shiftUp: false, shiftDown: false, boost: false };
   return {
     ...queue[queue.length - 1],
     drop: queue.some((c) => c.drop),
     shiftUp: queue.some((c) => c.shiftUp),
     shiftDown: queue.some((c) => c.shiftDown),
+    boost: queue.some((c) => c.boost),
   };
 }
 
@@ -81,6 +89,7 @@ export function worldSections(w: World): SectionHashes {
           h.f(c.shieldUntil).f(c.invisUntil).f(c.revealUntil).f(c.safeUntil).f(c.oozeUntil).f(c.oozeAt);
           h.f(c.score).i32(c.kills).i32(c.deaths).i32(c.lastHitBy).f(c.lastHitAt).f(c.upsideT).f(c.stuckT);
           h.str(c.model).i32(c.team);
+          if (c.dash) h.value(c.dash);
         }),
       shots: (h) => h.value(w.shots),
       mines: (h) => h.value(w.mines).value(w.waves),

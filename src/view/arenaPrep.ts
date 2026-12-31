@@ -12,6 +12,7 @@ import type { Board } from "./boardSpots.ts";
 import { stadiumFascia } from "./stadium.ts";
 import type { ArenaReply } from "./arenaWorker.ts";
 import { limit } from "./limit.ts";
+import { pieces, step } from "./loadSteps.ts";
 import { surroundBoards } from "./surround.ts";
 import { THEMES, type Theme } from "./themes.ts";
 import { skinList } from "./arenaTextures.ts";
@@ -70,37 +71,49 @@ function keep(def: ArenaDef, geo: ArenaGeo): ArenaGeo {
   return geo;
 }
 
-async function inWorker(q: ArenaGeoInput): Promise<ArenaGeo> {
-  q.files = await Promise.all(
-    drawnFiles(q.def, q.models).map(async (url) => {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${url}: ${r.status}`);
-      return { url, bytes: await r.arrayBuffer() };
-    }),
-  );
+async function inWorker(q: ArenaGeoInput, here: () => void): Promise<ArenaGeo> {
+  // (its script first: on a slow line everything asked for before it is in its way)
   const w = new Worker(new URL("./arenaWorker.ts", import.meta.url), { type: "module" });
-  const answer = new Promise<ArenaGeo>((done, fail) => {
-    w.onmessage = (e: MessageEvent<ArenaReply>) => {
-      if ("geo" in e.data) done(e.data.geo);
-      else fail(new Error(e.data.error));
-    };
-    w.onerror = (e) => fail(new Error(e.message || "the arena worker did not start"));
-    w.onmessageerror = () => fail(new Error("the arena worker's answer did not arrive"));
-    w.postMessage(
-      q,
-      q.files.map((f) => f.bytes),
-    );
-  });
-  return limit(answer, 20000, "the arena worker").finally(() => w.terminate());
+  try {
+    q.files = await Promise.all(
+      drawnFiles(q.def, q.models).map(async (url) => {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`${url}: ${r.status}`);
+        return { url, bytes: await r.arrayBuffer() };
+      }),
+    ).finally(here);
+    const answer = new Promise<ArenaGeo>((done, fail) => {
+      w.onmessage = (e: MessageEvent<ArenaReply>) => {
+        if ("stage" in e.data) step("shape", e.data.stage);
+        else if ("geo" in e.data) done(e.data.geo);
+        else fail(new Error(e.data.error));
+      };
+      w.onerror = (e) => fail(new Error(e.message || "the arena worker did not start"));
+      w.onmessageerror = () => fail(new Error("the arena worker's answer did not arrive"));
+      w.postMessage(
+        q,
+        q.files.map((f) => f.bytes),
+      );
+    });
+    return await limit(answer, 20000, "the arena worker");
+  } finally {
+    w.terminate();
+  }
 }
+
+let filesHere: Promise<void> = Promise.resolve();
+/** Resolves when what the geometry is made from is here: what is big and can wait (the textures) is asked for after it. */
+export const prepareFiles = (): Promise<void> => filesHere;
 
 /** Has the arena's geometry built off the main thread; await it before the match that uses it. */
 export function prepareArena(def: ArenaDef): Promise<void> {
-  if (ready?.def === def) return Promise.resolve();
+  if (ready?.def === def) return (pieces("shape", 1, 1), Promise.resolve());
   if (coming?.def === def) return coming.done;
+  let here = () => {};
+  filesHere = new Promise<void>((r) => (here = r));
   const mine = {
     def,
-    done: inWorker(input(def))
+    done: inWorker(input(def), here)
       .then((geo) => {
         // (a later request, for another arena, wins)
         if (coming === mine) keep(def, geo);

@@ -308,6 +308,12 @@ export class Feel {
           feel("wingboost");
           cam.punch(2);
           break;
+        case "dash":
+          if (e.car !== me) break;
+          feel("dash");
+          cam.punch(4);
+          cam.kick(-e.x, 0, -e.z, 0.16);
+          break;
         case "pickup":
           if (e.car === me) feel(e.kind === "shield" || e.kind === "invis" || e.kind === "repair" ? "power" : "pickup");
           break;

@@ -25,7 +25,9 @@ import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
 import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
 import { adsAtlas } from "./billboards.ts";
 import { STREET_LAMPS } from "../sim/arenas/downtownShops.ts";
-import { shopAt, shopOffset } from "./shopPick.ts";
+import { h21 } from "./shopPick.ts";
+import { downtownWindows } from "./downtownWindows.ts";
+import { Interiors, interiorsOn, PANES, roomOf } from "./interiors.ts";
 
 type V3 = [number, number, number];
 type Shop = {
@@ -111,6 +113,9 @@ function bladeAtlas(): THREE.CanvasTexture {
   );
   return tex;
 }
+/** The small squares some shops have over their windows. */
+const grille = (on: number, w: number, h: number) =>
+  on ? { bars: [Math.max(1, Math.round(w / 0.24)), Math.max(1, Math.round(h / 0.2))] as [number, number] } : {};
 const SHOPLIST = shopsJson.shops as unknown as Shop[];
 const NSHOP = SHOPLIST.length;
 const GRID = Math.ceil(Math.sqrt(NSHOP));
@@ -173,6 +178,8 @@ class Mesh3 {
   }
 }
 
+/** The designed look's sky in the windows. */
+const ROOM_SKY: V3 = [0.3, 0.28, 0.4];
 const FOG = /* glsl */ `
 uniform vec3 fogCol; uniform float fogDensity;
 vec3 fogged(vec3 c, float d) { return mix(c, fogCol, 1.0 - exp(-fogDensity * max(d - 8.0, 0.0))); }
@@ -196,6 +203,7 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
     signs = new Mesh3(),
     blades = new Mesh3(),
     glow = new Mesh3();
+  const rooms = interiorsOn() ? new Interiors("downtown") : null;
   // the street's light on things that are not baked: the dusk from above, the lamps and windows from below
   const SKY: V3 = [0.42, 0.4, 0.56],
     WARM: V3 = [0.95, 0.72, 0.46];
@@ -208,6 +216,22 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
       b.o[1] + y,
       b.o[2] + b.a[2] * x + b.n[2] * out,
     ];
+    if (rooms) {
+      // the shop itself, from pier to pier, its ceiling behind the fascia
+      const room = {
+        o: P(0.3, 0.05, 0),
+        a: b.a,
+        n: b.n,
+        w: b.w - 0.6,
+        h: 4.5,
+        d: 5,
+        ...roomOf("downtown", b.shop),
+        flip: h21(b.o[0] + b.o[1], b.o[2]) < 0.5,
+        lit: 1,
+      };
+      for (const [px0, py0, px1, py1, bars] of PANES[b.shop])
+        rooms.pane(room, px0 * b.w - 0.3, py0 * CELL_H - 0.05, px1 * b.w - 0.3, py1 * CELL_H - 0.05, 0.015, grille(bars, (px1 - px0) * b.w, (py1 - py0) * CELL_H)); // prettier-ignore
+    }
     const panel = lin(s.sign[0]),
       glowC = lin(s.sign[2]);
     // the sign's cell of the atlas (v down)
@@ -512,6 +536,12 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
   glowMesh.matrixAutoUpdate = false;
   glowMesh.renderOrder = 2;
   root.add(glowMesh);
+
+  if (rooms && !rooms.empty)
+    root.add(rooms.mesh({ fog: FOG, fogU, sky: ROOM_SKY, gain: [1.3, 3], gloss: 0.1, reveal: 0.07 }));
+  // (and the street wall's, over the terraces)
+  if (rooms)
+    root.add(downtownWindows().mesh({ fog: FOG, fogU, sky: ROOM_SKY, gain: [0.5, 2.6], gloss: 0.16, reveal: 0.035 }));
 
   const screen = makeScreen(fogU);
   root.add(screen.mesh);

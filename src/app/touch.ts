@@ -3,7 +3,7 @@
 // broadcast style: flat translucent discs with a hairline ring and Big Shoulders labels, white when pressed, the main
 // button ringed in the match's accent; the stick is a ring where the thumb landed and a knob under it (its rim lights
 // with the gas in front and the brake behind). The context button's label and icon follow the car: SLIDE or WINGS.
-// A first battle has two hints (COACH), each gone for good once its control has been used.
+// A first battle has three hints (COACH), each gone for good once its control has been used.
 // One canvas over the game is both the touch surface and the drawing (redrawn only when something changed). It is
 // up only while a battle is being played by touch: in the menus it steps aside and taps reach the DOM (a tap
 // anywhere seats the touch player, like a pad's first press). Haptics through navigator.vibrate where there is one
@@ -28,11 +28,13 @@ import { TOUCH_HANDLE } from "./touchHandle.ts";
 
 export { TOUCH_HANDLE };
 /** The first battle's hints, as bits of what has been done. */
-export const COACH = { drive: 1, button: 2, all: 3 } as const;
+export const COACH = { drive: 1, button: 2, boost: 4, all: 7 } as const;
 /** s of driving that counts as having found the stick. */
 const COACH_DRIVE = 0.5;
 /** CLASSIC: the letters the owner asked for, small over the label. */
 const LETTER: Partial<Record<TouchKey, string>> = { gas: "A", brake: "B", wings: "X" };
+/** The boost is ready. */
+const BOOST = "#ff8a30";
 /** A finger's hit area over a button's drawn radius. */
 const HIT = 1.12;
 
@@ -45,6 +47,8 @@ export class TouchControls {
   mode: "play" | "off" = "off";
   /** The touch seat's car has a manual gearbox (the shift pair shows). */
   manual = false;
+  /** Its boost, 0..1 (null: a battle without: no button for it). */
+  charge: number | null = null;
   /** The touch seat's car (null: none, or a wreck): what the context button does depends on it. */
   body: CarAir | null = null;
   /** The hints already done (COACH); `onCoach` hears of each one as it's done. */
@@ -66,6 +70,7 @@ export class TouchControls {
   private fontsAt = 0;
   private drove = 0;
   private pressed = false;
+  private wasCharge = 0;
 
   constructor() {
     this.pad = new StickPad({
@@ -137,7 +142,7 @@ export class TouchControls {
     const o = this.opts;
     if (play) {
       const s = (this.safe = safeArea());
-      const pk = `${w}x${h}|${s.l},${s.t},${s.r},${s.b}|${o.classic}|${o.lefty}|${o.size}|${this.manual}`;
+      const pk = `${w}x${h}|${s.l},${s.t},${s.r},${s.b}|${o.classic}|${o.lefty}|${o.size}|${this.manual}|${this.charge !== null}`;
       if (pk !== this.planKey || !this.plan) {
         this.planKey = pk;
         if (this.pad.drive === o.classic) {
@@ -145,7 +150,7 @@ export class TouchControls {
           this.drive.reset();
           this.pad.drive = !o.classic;
         }
-        const p = (this.plan = touchPlan(w, h, s, o, this.manual));
+        const p = (this.plan = touchPlan(w, h, s, o, this.manual, this.charge !== null));
         this.pad.setLayout({
           stick: { ...p.stick, mode: "floating", deadzone: 0.1 },
           buttons: p.buttons.map((b) => ({ id: TOUCH_BUTTON[b.key], x: b.x, y: b.y, r: b.r * (b.small ? 1.3 : HIT) })),
@@ -183,12 +188,15 @@ export class TouchControls {
 
   /** Ticks the hints off: the stick once it has driven a moment, the button once it has been used and let go. */
   private coachStep(dt: number): void {
+    const boosted = this.wasCharge === 1 && (this.charge ?? 1) < 1;
+    this.wasCharge = this.charge ?? 0;
     if (this.opts.classic || (this.coach & COACH.all) === COACH.all) return;
     let done = this.coach;
     if (this.pad.stickView().active && (this.opts.autoGas || this.drive.gas > 0)) this.drove += dt;
     if (this.drove > COACH_DRIVE) done |= COACH.drive;
     const used = this.drive.context.slide || this.drive.context.wings;
     if (this.pressed && !used) done |= COACH.button;
+    if (boosted) done |= COACH.boost;
     this.pressed = used;
     if (done === this.coach) return;
     this.coach = done;
@@ -204,7 +212,8 @@ export class TouchControls {
     const gas = ctx ? Math.round(this.drive.gas * 12) / 12 : 0,
       brake = ctx ? Math.round(this.drive.brake * 12) / 12 : 0;
     const state = ctx ? `${ctx.shows}${ctx.slide || ctx.wings}|${gas}|${brake}|${this.coach}` : "";
-    const key = `${state}|${this.planKey}|${heldKey}|${sv.active}|${Math.round(sv.cx)},${Math.round(sv.cy)},${Math.round(sv.x)},${Math.round(sv.y)}|${this.fade.toFixed(2)}|${this.opts.opacity}|${this.opts.autoGas}|${this.drive.carry}|${this.accent}|${this.fontsAt}|${dpr}`;
+    const charge = this.charge === null ? 0 : Math.floor(this.charge * 40) / 40;
+    const key = `${state}|${charge}|${this.planKey}|${heldKey}|${sv.active}|${Math.round(sv.cx)},${Math.round(sv.cy)},${Math.round(sv.x)},${Math.round(sv.y)}|${this.fade.toFixed(2)}|${this.opts.opacity}|${this.opts.autoGas}|${this.drive.carry}|${this.accent}|${this.fontsAt}|${dpr}`;
     if (key === this.key) return;
     this.key = key;
     const c = this.el;
@@ -280,6 +289,15 @@ export class TouchControls {
       g.lineWidth = main ? hair * 2 : hair;
       g.strokeStyle = main || on || lit ? this.accent : b.key === "brake" ? "#ff3b2f" : PAPER;
       g.stroke();
+      if (b.key === "boost") {
+        // its rim fills as it charges
+        g.strokeStyle = charge < 1 ? PAPER : BOOST;
+        g.globalAlpha = Math.min(1, base + (charge < 1 ? 0.1 : 0.4));
+        g.lineWidth = hair * 2.4;
+        g.beginPath();
+        g.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+        g.stroke();
+      }
       g.fillStyle = lit ? INK : PAPER;
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -324,7 +342,7 @@ export class TouchControls {
     }
   }
 
-  /** The first battle's two hints: over the stick's rest, and under the context button. */
+  /** The first battle's hints: over the stick's rest, under the context button and, after that one, beside BOOST. */
   private hints(p: TouchPlan, hair: number): void {
     const g = this.g;
     const px = Math.max(12, Math.min(15, p.unit * 2.6));
@@ -358,14 +376,26 @@ export class TouchControls {
         "center",
       );
     }
+    const go = p.buttons.find((k) => k.key === "boost");
+    if (go && this.coach & COACH.button && !(this.coach & COACH.boost)) {
+      const lefty = this.opts.lefty;
+      card(
+        ["Boost: one short kick", "Its rim fills up again"],
+        lefty ? go.x + go.r + 8 : go.x - go.r - 8,
+        go.y + go.r - two,
+        lefty ? "left" : "right",
+      );
+    }
     const b = p.buttons.find((k) => k.key === "slide");
     const f = p.buttons.find((k) => k.key === "fire");
     if (b && f && !(this.coach & COACH.button)) {
       const lefty = this.opts.lefty;
       const y = Math.min(b.y + b.r + 10, f.y + f.r + 12 - two);
+      const by = go ?? f;
+      const near = by.x + (lefty ? by.r : -by.r);
       card(
         ["This button slides on the ground", "and opens your wings in the air"],
-        lefty ? f.x + f.r + 8 : f.x - f.r - 8,
+        lefty ? near + 8 : near - 8,
         y,
         lefty ? "left" : "right",
       );

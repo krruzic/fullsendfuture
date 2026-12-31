@@ -602,6 +602,11 @@ export class Sound {
           // borrowed: the boost pad's whoosh, a little higher (AUDIO: a wing-thrust sample would be better)
           this.one("boost", 0.8, this.at(h, world.cars[e.car].body.pos, e.car), 1.15, 1);
           break;
+        case "dash":
+          // (borrowed: the pad's whoosh, shorter and sharper for its pitch, on a kick of exhaust)
+          this.one("boost", 1, this.at(h, e.pos, e.car), 1.45, 2);
+          this.one("blowoff", 0.6, this.at(h, e.pos, e.car), 0.8, 1);
+          break;
         case "rule": {
           // Gun Game (borrowed from the menus: AUDIO could give it its own)
           const c = e.car >= 0 ? this.at(h, world.cars[e.car].body.pos, e.car, MINOR) : null;
@@ -616,6 +621,14 @@ export class Sound {
           break;
       }
     }
+  }
+
+  /** A homing shot has a car with a view here in its sights; `near`: it is nearly there. */
+  warn(car: number, near: boolean, world: World, h: Hearing): void {
+    if (!this.audio.ready) return;
+    const where = this.at(h, world.cars[car].body.pos, car, MINOR);
+    if (near) this.one("minebeep", 0.9, where, 1.9, 3);
+    else this.one("lock", 1, where, 1, 3);
   }
 
   /** A big blow to someone with a view here: a thud under its own sound, and everything else held back behind it. */

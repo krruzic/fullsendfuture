@@ -49,8 +49,9 @@ MUSIC = {
     "menu": ("menu.sa3.1.wav", 15.0, 108.0),
     "battle3": ("battle3.sa3.2.wav", 14.0, 104.0),
     "dnb": ("dnb.sa3.2.wav", 17.0, 126.0),
-    "bigbeat": ("bigbeat.sa3.6.wav", 15.0, 126.0),
+    "dnb2": ("dnb.sa3.0.wav", 18.0, 124.0),
     "electro": ("electro.sa3.1.wav", 27.0, 128.0),
+    "electro2": ("electro.sa3.0.wav", 27.0, 128.0),
 }
 LEAD = 2
 STINGS = ["results.sa3.4.wav", "results.sa3.5.wav"]
@@ -177,7 +178,7 @@ def build_music(only=()):
             continue
         st = load(os.path.join(GEN, "music", src), 44100, mono=False).astype(np.float64)
         mono = st.mean(axis=1)
-        guess = {"menu": 128, "battle3": 137, "dnb": 172, "bigbeat": 130, "electro": 146}[name]
+        guess = {"menu": 128, "battle3": 137, "dnb": 172, "dnb2": 172, "electro": 146, "electro2": 146}[name]
         from analyze import tempo
         bpm0 = tempo(mono.astype(np.float32), 44100)
         if abs(bpm0 - guess) > 4 and abs(bpm0 * 2 - guess) > 4:

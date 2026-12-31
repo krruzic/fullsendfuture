@@ -20,10 +20,13 @@ import { LAMP } from "./edgeLamps.ts";
 import { glass, type Spot } from "./edgeMarks.ts";
 import { Paint, paintMesh } from "./paint.ts";
 import { ground, wall } from "./env/facadeTex.ts";
+import { Interiors, interiorsOn, type Room, roomOf, Tone } from "./interiors.ts";
 import * as THREE from "three";
 import type { Theme } from "./themes.ts";
 import LIGHTS from "../../data/lights.json" with { type: "json" };
 import {
+  airUniforms,
+  rng,
   Builder,
   cones,
   envMaterial,
@@ -198,6 +201,73 @@ function caustics(a: Air, time: { value: number }, col: V3): THREE.Mesh {
   return m;
 }
 
+/** The tower's rooms: a lobby all along the ground floor, seven storeys of offices let by the run of bays. */
+function towerRooms(air: Air): THREE.Mesh {
+  const all = new Interiors("plaza");
+  // [the face's left foot as one stands before it, its right, its normal]
+  const faces: [V3, V3, V3, number][] = [
+    [[65, 0, -104.5], [0, 0, 1], [-1, 0, 0], 11],
+    [[65.5, 0, -65], [1, 0, 0], [0, 0, 1], 29],
+  ];
+  const L = 39,
+    // (4 cm off the concrete is the facade)
+    out = 0.055;
+  for (const [o, a, n, seed] of faces) {
+    const R = rng(seed);
+    const at = (x: number, y: number): V3 => [o[0] + a[0] * x, y, o[2] + a[2] * x];
+    // the lobby: seven bays of the sheet's strip, glass and doors in turn
+    const B = 7,
+      w = L / B,
+      y0 = -0.1,
+      h = 4.7;
+    for (let k = 0; k < B; k++) {
+      // (the west face's bays are counted from its other end)
+      const doors = (n[0] ? B - 1 - k : k) % 2 === 1;
+      const r: Room = { o: at(k * w, 0), a, n, w, h: 4.4, d: 6, ...roomOf("plaza", k % 3 === 1 ? "board" : "lobby"), flip: k % 2 === 1, lit: 1, tone: Tone.Warm }; // prettier-ignore
+      if (k % 3 === 1) r.lit = 0.7;
+      const glass = (x0: number, x1: number, v0: number, v1: number) =>
+        all.pane(r, x0 * w, y0 + v0 * h, x1 * w, y0 + v1 * h, out);
+      for (const [x0, x1] of [
+        [0.109, 0.305],
+        [0.32, 0.688],
+        [0.699, 0.895],
+      ]) {
+        glass(x0, x1, 0.523, 0.836);
+        if (!doors || x1 - x0 < 0.3) glass(x0, x1, 0.082, 0.504);
+      }
+      if (doors) (glass(0.344, 0.473, 0.066, 0.46), glass(0.527, 0.652, 0.066, 0.46));
+    }
+    // the offices: tenants take runs of bays; some are in late
+    const N = 13,
+      S = 7,
+      bay = L / N,
+      top = 31.1,
+      sh = (top - 5.05) / S;
+    for (let s = 0; s < S; s++) {
+      const dark = R() < 0.18;
+      for (let k = 0; k < N;) {
+        const run = 1 + Math.floor(R() * 4),
+          lit = !dark && R() < 0.42 ? 0.75 + 0.4 * R() : 0.03,
+          cool = R() < 0.25;
+        for (let j = 0; j < run && k < N; j++, k++) {
+          const name = ["manager", "openplan", "office", "openplan", "meeting", "manager"][Math.floor(R() * 6)];
+          const r: Room = { o: at(k * bay, 5.05 + s * sh), a, n, w: bay, h: sh - 0.35, d: 4.4, ...roomOf("plaza", name), flip: R() < 0.5, lit, tone: cool ? Tone.Cool : Tone.Warm }; // prettier-ignore
+          const b = R();
+          all.pane(r, 0.091 * bay, 0.224 * sh, 0.908 * bay, 0.78 * sh, out, { blind: b < 0.7 ? 0 : (b - 0.6) * 4 });
+        }
+      }
+    }
+  }
+  return all.mesh({
+    fog: `${FOG_GLSL}\nvec3 fogged(vec3 c, float d) { return air(c, d); }`,
+    fogU: airUniforms(air),
+    sky: [0.3, 0.32, 0.42],
+    gain: [0.2, 1.7],
+    gloss: 0.3,
+    reveal: 0.05,
+  });
+}
+
 export function makePlazaDress(
   th: Theme,
   fogDensity: number,
@@ -250,6 +320,9 @@ export function makePlazaDress(
       });
     }
   }
+
+  // ── and rooms behind its glass, pane by pane as the facade's sheets have them ──
+  if (interiorsOn()) root.add(towerRooms(air));
 
   // ── wall packs over the baked wall lamps ──
   for (const [x, y, z] of WALL_LAMPS) {
@@ -513,6 +586,8 @@ export function makePlazaDress(
   const mat = envMaterial(air, time);
   // the tower's rooms: 2700 K like the light they spill (they were the shared mix of warm and cool-white rooms)
   mat.uniforms.hiTint.value.set(1.0, 0.8, 0.58);
+  // (panes with rooms stand before them: what is lit there must not show round their edges)
+  if (interiorsOn()) mat.uniforms.hiGain.value = 0;
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = -1;
   mat.polygonOffsetUnits = -1;

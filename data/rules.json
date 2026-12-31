@@ -572,6 +572,15 @@
       "live": true
     },
     {
+      "id": "boost",
+      "group": "cars",
+      "type": "bool",
+      "default": true,
+      "label": "BOOST",
+      "desc": "One short kick on a button, back in about 20 seconds or with a respawn. In the air it goes where the stick points.",
+      "param": { "": "on" }
+    },
+    {
       "id": "boostPads",
       "group": "physics",
       "type": "enum",
@@ -668,7 +677,7 @@
     {
       "id": "classic",
       "label": "CLASSIC",
-      "desc": "As San Francisco Rush 2049 played it: first to 10, and no wings.",
+      "desc": "First to 10 and no wings, as in San Francisco Rush 2049.",
       "rules": { "wings": "off", "kills": 10 }
     },
     {

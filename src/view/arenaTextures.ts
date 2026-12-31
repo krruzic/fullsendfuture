@@ -12,6 +12,7 @@ import { TEX, keep } from "./assets.ts";
 import { twice } from "./limit.ts";
 import { ENV } from "./env/envTex.ts";
 import { FAC, hasFacades } from "./env/facadeTex.ts";
+import { INSIDE, insideSets } from "./interiors.ts";
 import { HORIZON, ridgeOf } from "./env/horizonTex.ts";
 
 /** var: a facade, cells fitted to each wall face, picking one of `var` consecutive layers per cell (the first is the
@@ -522,10 +523,12 @@ export function loadKtx(gl: THREE.WebGLRenderer, file: string): Promise<THREE.Te
       t.wrapS = t.wrapT = file === "ads.ktx2" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
       if (file.startsWith("ridge")) ((t.wrapS = THREE.MirroredRepeatWrapping), (t.wrapT = THREE.ClampToEdgeWrapping));
       if (file.startsWith("pines") || file.startsWith("cards")) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      if (file.startsWith("rooms_")) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       // (the shopfronts are read at a slant from the street)
       t.anisotropy = file.startsWith("shop") || file === "ads.ktx2" ? 16 : TEX.lite ? 4 : 16;
       // (Tundra's relief is soft: sixteen reads a pixel of it across the whole floor bought nothing to be seen)
       if (/^tundra_(nrm|ground|hall_nrm|roof_n)/.test(file)) t.anisotropy = 4;
+      if (file.startsWith("rooms_")) t.anisotropy = 4;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
       t.needsUpdate = true;
@@ -556,10 +559,6 @@ const load = loadKtx;
 /** The shopfront atlas (tools/shopfronts.py), shared by the arena shader and the surroundings' shops; `on` once
  * loaded. */
 export const SHOPS = { tex: { value: null as THREE.Texture | null }, on: { value: 0 } };
-/** The shops' rooms (tools/shoprooms.py): the same grid as the front atlas, rgb = the room behind the glass as a
- * one-point-perspective box, alpha = where the front is glass. Only arenas whose shop band you drive past load it. */
-export const ROOMS = { tex: { value: null as THREE.Texture | null }, on: { value: 0 } };
-
 /** Per shop (data/shops.json order) its awning's colour and stripe (linear); shops without an awning get a dark
  * steel canopy. */
 export const AWNINGS = (() => {
@@ -582,22 +581,11 @@ export function usesShops(name: string): boolean {
   return !!a && (!!a.shopfronts || Object.values(a.layers).some((l) => l.atlas));
 }
 
-export function loadShops(gl: THREE.WebGLRenderer, rooms = false): Promise<THREE.Texture> {
-  // (off until this load lands: the uniforms may still hold a texture its cache has since dropped)
-  SHOPS.tex.value = ROOMS.tex.value = null;
+export function loadShops(gl: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  // (off until this load lands: the uniform may still hold a texture its cache has since dropped)
+  SHOPS.tex.value = null;
   SHOPS.on.value = 0;
-  ROOMS.on.value = 0;
-  const inside = !rooms
-    ? null
-    : load(gl, "shoprooms.ktx2").then(
-        (t) => {
-          ROOMS.tex.value = t;
-          ROOMS.on.value = 1;
-        },
-        () => undefined,
-      );
-  // (both: once the arena is loaded, its shader is compiled for what there is)
-  return Promise.all([load(gl, "shops.ktx2"), inside]).then(([t]) => {
+  return load(gl, "shops.ktx2").then((t) => {
     SHOPS.tex.value = t;
     SHOPS.on.value = 1;
     return t;
@@ -617,10 +605,16 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   const mine = new Set([`${name}_alb.ktx2`, `${name}_nrm.ktx2`, "shared_alb.ktx2", "shared_nrm.ktx2", "ads.ktx2"]);
   const gm = ARENAS[name]?.groundMap;
   if (gm) mine.add(gm.map);
-  if (usesShops(name)) (mine.add("shops.ktx2"), mine.add("shoprooms.ktx2"));
+  // (the rooms behind its windows)
+  const inside = insideSets(name).flatMap((k) =>
+    (["shell", "cards"] as const).map((part) => ({ to: INSIDE[k][part], file: `rooms_${k}_${part}.ktx2` })),
+  );
+  for (const q of Object.values(INSIDE)) q.shell.value = q.cards.value = null;
+  for (const f of inside) mine.add(f.file);
+  if (usesShops(name)) mine.add("shops.ktx2");
   else {
-    SHOPS.tex.value = ROOMS.tex.value = null;
-    SHOPS.on.value = ROOMS.on.value = 0;
+    SHOPS.tex.value = null;
+    SHOPS.on.value = 0;
   }
   // (the surroundings' shared materials: everywhere but in the vault, which has no outside)
   const outside = name !== "dungeon";
@@ -655,6 +649,7 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
     green ? load(gl, green) : null,
   ]);
   const [ha, hn, hr] = await Promise.all(hall.map((f) => load(gl, f)));
+  await Promise.all(inside.map(async ({ to, file }) => void (to.value = await load(gl, file))));
   HALL.alb.value = ha ?? null;
   HALL.nrm.value = hn ?? null;
   HALL.slope.value = hr ?? null;

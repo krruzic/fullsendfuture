@@ -235,9 +235,37 @@ export class ChaseCam {
 
   /** `pose`: the car's render-frame pose (Poses.at); without one the car's latest tick is used. */
   update(car: Car, dt: number, lookBack: boolean, world: CollisionWorld, time: number, pose?: Pose): void {
+    const p = pose ?? this.raw(car);
+    // (no place to look at: the view stays where it is)
+    if (!Number.isFinite(p.pos.x + p.pos.y + p.pos.z + p.vel.x + p.vel.y + p.vel.z + p.q.x + p.q.y + p.q.z + p.q.w))
+      return;
+    this.place(car, dt, lookBack, world, time, p);
+    if (this.sound) return;
+    this.mend();
+    this.place(car, dt, lookBack, world, time, p);
+  }
+
+  /** Its place, its way and its lens are numbers. */
+  private get sound(): boolean {
+    const { position: o, quaternion: q, fov } = this.cam;
+    return Number.isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w + fov);
+  }
+
+  /** Everything it remembers from frame to frame, forgotten: one number that is none would stay in it for good. */
+  private mend(): void {
+    this.reset();
+    for (const s of [this.yaw, this.elev, this.len, this.pivotY, this.boom, this.lift, this.swing, this.fov]) s.set(0);
+    this.roof.set(99);
+    this.orbit = this.vy = this.wide = 0;
+    this.cam.position.set(0, 0, 0);
+    this.cam.quaternion.identity();
+    this.cam.fov = this.T.camera.fov;
+    this.was.set(0, 0, 0);
+  }
+
+  private place(car: Car, dt: number, lookBack: boolean, world: CollisionWorld, time: number, p: Pose): void {
     const C = this.T.camera;
     const b = car.body;
-    const p = pose ?? this.raw(car);
     const c = car.T.car;
     this.fade = Math.max(0, this.fade - dt / (C.flyFade * 1.6));
     if (car.alive || !car.dest) {

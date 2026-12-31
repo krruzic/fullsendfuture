@@ -10,6 +10,7 @@
 // the big ‹ › halves over the car step its value (a swipe left / right does too, up / down moves the rows); the
 // tag picker and its keyboard open as a large panel over the whole screen.
 // (Y / the name chip)
+// The right stick (the C-stick) turns the driver's own car on its stage, as dragging it does (src/ui/spin.ts).
 // On a phone (ui.phone; src/ui/phone.css `.pcars`) the four columns give way to one driver's garage: the car big on its
 // turntable (drag to turn it, flick or ‹ › for the next car), tabs for CAR / PARTS (the five stat bars, each part's
 // trade-off) / PAINT (big swatches per zone) / LIVERY / RIMS / TAG / TEAM in a scrolling panel, a LOCK IN bar that
@@ -27,8 +28,9 @@ import { fitText, glyphEl, h, swatch, ui } from "../dom.ts";
 import { showValue } from "../list.ts";
 import { HoldBack, HoldHint, TAP_S } from "../holdBack.ts";
 import type { Nav, Screen } from "../screen.ts";
-import { ARENA_INFO, COLOURS, TEAMS, goalText, teamPaint, type PlayerSetup, LIVERY_OPTIONS } from "../setup.ts";
+import { ARENA_INFO, COLOURS, TEAMS, goalText, teamPaint, type PlayerSetup, LIVERY_OPTIONS, RANDOM } from "../setup.ts";
 import { uiSound } from "../sfx.ts";
+import { Spin } from "../spin.ts";
 import { TagEntry } from "../../tags/entry.ts";
 import { TagEntryView, entryPrompts } from "../tagEntry.ts";
 
@@ -65,8 +67,7 @@ interface Col {
   tag: HTMLDivElement;
   entry: TagEntryView | null;
   stats: Stats | null;
-  yaw: number;
-  spinV: number;
+  spin: Spin;
   key: string;
 }
 
@@ -125,8 +126,7 @@ export class CarsScreen implements Screen {
   private proot = h("div", "pcars");
   private ptab = "PARTS";
   private pkey = "";
-  private pyaw = 0.7;
-  private pdrag = false;
+  private pspin = new Spin(0.7, 0.4);
 
   /** The seat this phone shows: the touchscreen's, else the first seat driven on this machine. */
   private mine(): number {
@@ -154,24 +154,26 @@ export class CarsScreen implements Screen {
       this.render();
     });
     // the turntable: a drag turns the car, a quick flick is the next / previous car
-    let at: { id: number; x: number; x0: number; t: number } | null = null;
+    let at: { id: number; x: number; y: number; x0: number; t: number } | null = null;
     const tt = this.ptt;
     tt.addEventListener("pointerdown", (e) => {
-      at = { id: e.pointerId, x: e.clientX, x0: e.clientX, t: performance.now() };
-      this.pdrag = true;
+      at = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, t: performance.now() };
+      this.pspin.grab();
       tt.setPointerCapture?.(e.pointerId);
     });
     tt.addEventListener("pointermove", (e) => {
       if (!at || at.id !== e.pointerId) return;
-      this.pyaw += (e.clientX - at.x) * 0.012;
+      this.pspin.drag(e.clientX - at.x, e.clientY - at.y);
       at.x = e.clientX;
+      at.y = e.clientY;
     });
     const end = (e: PointerEvent) => {
       if (!at || at.id !== e.pointerId) return;
       const dx = e.clientX - at.x0;
-      if (e.type === "pointerup" && performance.now() - at.t < 320 && Math.abs(dx) > 48) this.pcar(dx < 0 ? 1 : -1);
+      const flick = e.type === "pointerup" && performance.now() - at.t < 320 && Math.abs(dx) > 48;
       at = null;
-      this.pdrag = false;
+      this.pspin.drop(!flick);
+      if (flick) this.pcar(dx < 0 ? 1 : -1);
     };
     tt.addEventListener("pointerup", end);
     tt.addEventListener("pointercancel", end);
@@ -286,7 +288,7 @@ export class CarsScreen implements Screen {
         chips(
           ...CAR_IDS.map((id) =>
             chip(carDef(id)?.name ?? id, id === s.car, () => {
-              this.cols[i].spinV = 7;
+              this.pspin.twirl(7);
               this.pick((p) => (p.car = id));
             }),
           ),
@@ -428,6 +430,8 @@ export class CarsScreen implements Screen {
     const join = h("div", "join");
     const tag = h("div", "tagname");
     tag.addEventListener("click", () => this.openTags(i));
+    const spin = new Spin(0.6 + i * 1.3, 0.45);
+    this.dragged(tt, i, spin);
     const nudge = (dx: number) =>
       h("div", { class: `nudge ${dx < 0 ? "l" : "r"}`, onclick: () => this.nudge(i, dx) }, dx < 0 ? "‹" : "›");
     const el = h(
@@ -475,10 +479,31 @@ export class CarsScreen implements Screen {
       tag,
       entry: null,
       stats: null,
-      yaw: 0.6 + i * 1.3,
-      spinV: 0,
+      spin,
       key: "",
     };
+  }
+
+  /** A mouse turns the car it grabs (a finger's swipes are the menus': the phone has a stage of its own). */
+  private dragged(tt: HTMLCanvasElement, seat: number, spin: Spin): void {
+    let at: { x: number; y: number } | null = null;
+    tt.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button || !this.state.seats[seat].joined || this.fe.online.remoteSeat(seat))
+        return;
+      at = { x: e.clientX, y: e.clientY };
+      spin.grab();
+      tt.setPointerCapture?.(e.pointerId);
+    });
+    tt.addEventListener("pointermove", (e) => {
+      if (!at) return;
+      spin.drag(e.clientX - at.x, e.clientY - at.y);
+      at = { x: e.clientX, y: e.clientY };
+    });
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const)
+      tt.addEventListener(t, () => {
+        if (at) spin.drop();
+        at = null;
+      });
   }
 
   private value(seat: number, row: Row): string | Node {
@@ -579,7 +604,7 @@ export class CarsScreen implements Screen {
       uiSound("change");
       const c = this.cols[seat];
       c.stats = before;
-      if (this.state.row(seat) === "car") c.spinV = 7 * dx;
+      if (this.state.row(seat) === "car") (ui.phone ? this.pspin : c.spin).twirl(7 * dx);
     }
   }
 
@@ -693,6 +718,9 @@ export class CarsScreen implements Screen {
       "Rims and rubber by Vulcore",
       ...sponsorItems(5, 2),
     ]);
+    // (the arena is known by now: its geometry is worked out while they choose, and not on the loading card)
+    const { arena } = fe.save.rules;
+    if (arena !== RANDOM && !fe.online.active) void fe.game.prepareGeometry(new URLSearchParams({ arena }));
     fe.input.joining = true;
     fe.cars3d.setTyres(fe.save.cheats.bigTyres ? 1.5 : 1);
     this.state = new CarSelectState(fe.save.players, fe.save.rules.teams);
@@ -708,7 +736,11 @@ export class CarsScreen implements Screen {
         this.state.join(i);
         this.seatJoined(i);
       }
-    this.cols.forEach((c, i) => this.buildRows(c, i));
+    this.cols.forEach((c, i) => {
+      c.spin.reset();
+      this.buildRows(c, i);
+    });
+    this.pspin.reset();
     this.lastCount = -1;
     this.pkey = "";
     this.hold.clear();
@@ -980,27 +1012,52 @@ export class CarsScreen implements Screen {
     }
   }
 
+  /** Seat `i` has a pad of its own on this machine. */
+  private padOf(i: number) {
+    const p = this.fe.input.players[i];
+    const own = p?.connected && !this.fe.online.remoteSeat(i) && p.family !== "keyboard" && p.family !== "touch";
+    return own ? p : null;
+  }
+
+  /** Seat `i`'s right stick (GameCube: the C-stick), as its car's turntable reads it. */
+  private stick(i: number): [number, number] {
+    const p = this.padOf(i);
+    return p ? [p.cX, p.cY] : [0, 0];
+  }
+
   private draw3d(dt: number): void {
     const st = this.state;
     const acc = this.fe.arenaAccent();
     if (ui.phone) {
       const i = this.mine();
       const seat = i >= 0 ? st.seats[i] : null;
-      const c = this.cols[Math.max(0, i)];
-      c.spinV *= Math.exp(-dt * 3);
-      if (!this.pdrag) this.pyaw += dt * (0.4 + c.spinV);
+      this.pspin.step(dt, ...this.stick(i));
       const setup = seat ? { ...teamPaint(seat.setup, st.teams), number: String(Math.max(0, i) + 1) } : null;
       const team = seat && st.teams ? TEAMS[seat.setup.team].css : undefined;
-      this.fe.cars3d.draw(this.ptt, "phone", setup, this.pyaw, PCOL[Math.max(0, i)], acc, seat ? 0 : 1, "column", team);
+      const { yaw, tilt, lean } = this.pspin;
+      this.fe.cars3d.draw(
+        this.ptt,
+        "phone",
+        setup,
+        yaw,
+        PCOL[Math.max(0, i)],
+        acc,
+        seat ? 0 : 1,
+        "column",
+        team,
+        tilt,
+        lean,
+      );
       return;
     }
     this.cols.forEach((c, i) => {
       const seat = st.seats[i];
-      c.spinV *= Math.exp(-dt * 3);
-      c.yaw += dt * (0.45 + c.spinV);
+      if (!seat.joined) c.spin.reset();
+      c.spin.step(dt, ...(seat.joined ? this.stick(i) : []));
       const setup = seat.joined ? { ...teamPaint(seat.setup, st.teams), number: String(i + 1) } : null;
       const team = seat.joined && st.teams ? TEAMS[seat.setup.team].css : undefined;
-      this.fe.cars3d.draw(c.tt, `seat${i}`, setup, c.yaw, PCOL[i], acc, seat.joined ? 0 : 1, "column", team);
+      const { yaw, tilt, lean } = c.spin;
+      this.fe.cars3d.draw(c.tt, `seat${i}`, setup, yaw, PCOL[i], acc, seat.joined ? 0 : 1, "column", team, tilt, lean);
     });
   }
 }

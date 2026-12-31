@@ -34,6 +34,7 @@ export function stage(w: World, n: number): void {
   const slot = Math.floor(n / EACH);
   for (const c of cars) {
     c.safeUntil = 0;
+    if (c.dash) c.dash.charge = 1;
     if (!c.alive) c.respawnAt = Math.min(c.respawnAt, w.time + 0.1);
     if (n % EACH || !c.alive) continue;
     c.weapon = KINDS[(slot + c.id * 2) % KINDS.length];
@@ -74,6 +75,7 @@ export function rest(w: World, n: number): GameEvent[] {
     { type: "land", car, speed: 9 },
     { type: "wings", car, open: slot % 2 === 0 },
     { type: "wingboost", car, pos },
+    { type: "dash", car, pos, x: 0, z: 1, air: slot % 2 === 0 },
     { type: "wheelOff", car, wheel: slot % 4, pos },
     { type: "disarm", car, pos },
     { type: "fizzle", owner: car, pos },
@@ -81,4 +83,10 @@ export function rest(w: World, n: number): GameEvent[] {
   ];
 }
 
-export const drive = (c: Command, n: number): Command => ({ ...c, fire: true, throttle: 1, wings: n % 20 > 10 });
+export const drive = (c: Command, n: number): Command => ({
+  ...c,
+  fire: true,
+  throttle: 1,
+  wings: n % 20 > 10,
+  boost: n % 20 === 4,
+});

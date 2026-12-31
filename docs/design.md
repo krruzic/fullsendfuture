@@ -53,25 +53,25 @@ Town, Minefield, Ice Capades, Floor Is Lava. CPU drivers play every one of them.
 
 ## Weapons (Rush's, from the manual and FAQ; numbers in data/tuning.json)
 
-| weapon | colour | ammo | behaviour |
-| --- | --- | --- | --- |
-| Pea shooter | - | unlimited | default; slow refire; 10 hits kill |
-| Gatling gun | yellow | 100 | rapid; slight tracking; ~5 hits kill |
-| Grenade launcher | green | 20 | lobbed; bounces off floor and walls up to 5 times; explodes near a car or on its fuse; 2 hits kill |
-| Battering ram | black | 5 uses | passive: ram a car faster than it's going (closing speed over 11 m/s) and it explodes; slower hits do double crash damage |
-| Guided missile | cyan | 3 | slowish, homes in (turn rate), one hit kills, blocked by walls |
-| Sonic blaster | white | 5 | a shock wave round you, through walls: point blank kills, damage falls off to 32 m; flips and barrel-rolls cars (with negative points that costs them a point if they wreck) |
-| Land mine | red | 3 | dropped behind; arms in 0.8 s; an enemy driving over it is destroyed; your own car disarms it (no ammo back) |
-| Plasma cannon | orange | 20 | fast straight shots (the FAQ: "extremely quick"; the brief said slowish: tunable), 2 hits kill |
-| Rocket launcher | blue | 20 | unguided, a little faster than the missile, 2 s refire, splash, 2 hits kill |
+| weapon           | colour | ammo      | behaviour                                                                                                                                                                    |
+| ---------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pea shooter      | -      | unlimited | default; slow refire; 10 hits kill                                                                                                                                           |
+| Gatling gun      | yellow | 100       | rapid; slight tracking; ~5 hits kill                                                                                                                                         |
+| Grenade launcher | green  | 20        | lobbed; bounces off floor and walls up to 5 times; explodes near a car or on its fuse; 2 hits kill                                                                           |
+| Battering ram    | black  | 5 uses    | passive: ram a car faster than it's going (closing speed over 11 m/s) and it explodes; slower hits do double crash damage                                                    |
+| Guided missile   | cyan   | 3         | slowish, homes in (turn rate), one hit kills, blocked by walls                                                                                                               |
+| Sonic blaster    | white  | 5         | a shock wave round you, through walls: point blank kills, damage falls off to 32 m; flips and barrel-rolls cars (with negative points that costs them a point if they wreck) |
+| Land mine        | red    | 3         | dropped behind; arms in 0.8 s; an enemy driving over it is destroyed; your own car disarms it (no ammo back)                                                                 |
+| Plasma cannon    | orange | 20        | fast straight shots (the FAQ: "extremely quick"; the brief said slowish: tunable), 2 hits kill                                                                               |
+| Rocket launcher  | blue   | 20        | unguided, a little faster than the missile, 2 s refire, splash, 2 hits kill                                                                                                  |
 
 Power-ups (one of each in the match; taken, one is gone for everybody, then up on another random spot: the repair after 5-15 s,
 the shield and the invisibility after 90-150 s, as in Rush):
 
-| power-up | effect |
-| --- | --- |
-| Repair (red wrench) | full health; starts in the arena's signature jump |
-| Shield (blue) | 30 s, damage x0.25 |
+| power-up                 | effect                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| Repair (red wrench)      | full health; starts in the arena's signature jump                                       |
+| Shield (blue)            | 30 s, damage x0.25                                                                      |
 | Invisibility (white eye) | 30 s, unseen by the others (no lock-on, no player arrow); firing shows you for a moment |
 
 ## Cars, parts, paint (for the car select, later)
@@ -139,15 +139,16 @@ tagged human isn't recorded.
 
 Pads drive by position: the same button in the same place on every one. Menus go by label (A confirms, B backs).
 
-| | GameCube (adapter, NSO) | Xbox (Switch Pro and Pro 2; PlayStation) | Keyboard 1 | Keyboard 2 |
-| --- | --- | --- | --- | --- |
-| gas | R (analog) | RT (ZR; R2), analog where it is | W | Up |
-| brake / reverse | L (analog) | LT (ZL; L2) | S | Down |
-| steer; pitch / roll with wings | stick | left stick | A D (W S pitch) | arrows |
-| wings (hold, in the air) | A | A (B; cross) | Space | Right Shift |
-| fire | B | X or RB (Y or R; square or R1) | F / J | . |
-| powerslide | X | B (A; circle) | Left Shift | / |
-| look back | Y | Y (X; triangle) | E | , |
-| drop weapon | Z (NSO: ZL too) | LB (L; L1) | R | ; |
-| shift up / down (manual box) | C-stick up / down, d-pad | right stick flick up / down, d-pad | Q / Z | ' / L (Num 8 / 2) |
-| pause | Start | Menu (+; Options) | Esc | Enter |
+|                                                     | GameCube (adapter, NSO)  | Xbox (Switch Pro and Pro 2; PlayStation) | Keyboard 1      | Keyboard 2        |
+| --------------------------------------------------- | ------------------------ | ---------------------------------------- | --------------- | ----------------- |
+| gas                                                 | R (analog)               | RT (ZR; R2), analog where it is          | W               | Up                |
+| brake / reverse                                     | L (analog)               | LT (ZL; L2)                              | S               | Down              |
+| steer; pitch / roll with wings                      | stick                    | left stick                               | A D (W S pitch) | arrows            |
+| boost                                               | A                        | A (B; cross)                             | C               | M                 |
+| wings (hold, in the air)                            | X                        | B (A; circle)                            | Space           | Right Shift       |
+| fire                                                | B                        | X or RB (Y or R; square or R1)           | F / J           | .                 |
+| powerslide (the same button on pads: on the ground) | X                        | B (A; circle)                            | Left Shift      | /                 |
+| look back                                           | Y                        | Y (X; triangle)                          | E               | ,                 |
+| drop weapon                                         | Z (NSO: ZL too)          | LB (L; L1)                               | R               | ;                 |
+| shift up / down (manual box)                        | C-stick up / down, d-pad | right stick flick up / down, d-pad       | Q / Z           | ' / L (Num 8 / 2) |
+| pause                                               | Start                    | Menu (+; Options)                        | Esc             | Enter             |

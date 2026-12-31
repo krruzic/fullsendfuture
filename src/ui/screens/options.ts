@@ -36,18 +36,23 @@ import { PadLive, triggerNews } from "../padLive.ts";
 
 type Section = "VIDEO" | "AUDIO" | "CONTROLS" | "TOUCH";
 const SECTIONS: Section[] = ["VIDEO", "AUDIO", "CONTROLS", ...(touchCapable() ? (["TOUCH"] as const) : [])];
-const DRIVE: [Action, string][] = [
+/** `on`: only a keyboard has it, or only a pad. */
+const DRIVE: [Action, string, ("keys" | "pads")?][] = [
   ["gas", "GAS"],
   ["brake", "BRAKE / REVERSE"],
   ["fire", "FIRE"],
-  ["wings", "WINGS"],
-  ["slide", "POWERSLIDE"],
+  ["boost", "BOOST"],
+  ["stunt", "SLIDE / WINGS", "pads"],
+  ["wings", "WINGS", "keys"],
+  ["slide", "POWERSLIDE", "keys"],
   ["look", "LOOK BACK"],
   ["drop", "DROP WEAPON"],
   ["shiftUp", "SHIFT UP (MANUAL)"],
   ["shiftDown", "SHIFT DOWN (MANUAL)"],
   ["pause", "PAUSE"],
 ];
+
+const driveOf = (family: string) => DRIVE.filter(([, , on]) => !on || (on === "keys") === (family === "keyboard"));
 
 const QUALITY_HELP: Record<string, string> = {
   mobile: "Small textures, and fewer pixels whenever the frame rate drops.",
@@ -340,7 +345,7 @@ export class OptionsScreen implements Screen {
     if (!d) return;
     const s = this.fe.input.startRemap(
       d.handle,
-      DRIVE.map(([a]) => a),
+      driveOf(d.family).map(([a]) => a),
     );
     if (!s) this.fe.toast("CAN'T REMAP THAT DEVICE");
   }
@@ -469,7 +474,7 @@ export class OptionsScreen implements Screen {
             ]
           : [
               "Stick: one thumb drives",
-              "Left thumb anywhere on the left: forward is gas, back is brake and reverse, sideways steers. On the right, FIRE, and one button that slides on the ground and opens your wings in the air.",
+              "Left thumb anywhere on the left: forward is gas, back is brake and reverse, sideways steers. On the right, FIRE, one button that slides on the ground and opens your wings in the air, and BOOST.",
             ];
       default:
         return [
@@ -531,7 +536,7 @@ export class OptionsScreen implements Screen {
       return;
     }
     this.binds.append(h("div", "b lay", h("span", "", "Layout"), h("b", "", FAMILY_NAME[d.family] ?? d.family)));
-    for (const [a, label] of DRIVE) {
+    for (const [a, label] of driveOf(d.family)) {
       const waiting = s?.active && s.device === d.handle && s.action === a;
       const g = fe.input.glyph(a, { device: d.handle, mode: "physical" });
       this.binds.append(

@@ -234,7 +234,8 @@ export async function loadLightmap(
       mix: L?.mix ?? null,
       flick: L?.flick ?? null,
       lightAt(p, out, dirOut) {
-        const hit = arena.world.raycast({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 30);
+        // (over a train: the light of the bed under it, a train has none baked)
+        const hit = arena.world.ground({ x: p.x, y: p.y + 0.5, z: p.z }, 30);
         if (!hit) return null;
         // the drawn face there: the hit one, or (z-fighting fixed: src/view/coplanar.ts) the one that shows it
         const bary = (t: number) => {

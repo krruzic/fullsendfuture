@@ -21,6 +21,8 @@
 //            on a goal it can't get closer to
 //   air      wings out, nose held at a shallow glide, banks toward the goal
 //   weapons  fires when a round would hit (src/sim/botAim.ts), after a reaction time set by the skill
+//   boost    (the BOOST rule) `boost`: away from a homing shot, at a moment and as often as its skill allows; out of a flight
+//            that ends in a pit; to get going again with the way ahead free
 //   rules    (src/sim/mutators.ts) Tag: IT runs, the rest chase IT; Juggernaut: everyone hunts it; hot potato: the
 //            carrier hunts, the others keep away from it; King of the Hill: go to the zone and fight in it; lava:
 //            get to high ground before it rises; the ring: stay inside; rams (EVERYONE'S A RAM): hunt harder;
@@ -30,7 +32,9 @@
 import * as dm from "./dmath.ts";
 import { Mulberry32 } from "@kindling/core";
 import { fwdOf, leftOf, upOf, wheelsDown } from "./car.ts";
+import { dashKick, dashWay } from "./dash.ts";
 import { botShift } from "./gearbox.ts";
+import { incoming } from "./incoming.ts";
 import { clamp, dist, dot, len, sub, type V3 } from "./math.ts";
 import { leadPoint, mineSpot, roundSpeed, shotAt } from "./botAim.ts";
 import { RUNS } from "./botHints.ts";
@@ -227,8 +231,103 @@ export class Bot {
   command(w: World): Command {
     const cmd = this.drive(w);
     const car = w.cars[this.id];
+    if (car.alive && car.dash) this.boost(w, car, cmd);
     // a manual gearbox: shift at the shift point, down when bogging
     return car.alive ? { ...cmd, ...botShift(car.T.car, car.T.gearbox, car.body) } : cmd;
+  }
+
+  /** The homing shot it has made up its mind about, and how long before the hit it means to go (0: it did not see it). */
+  private dodge = { shot: -1, at: 0 };
+  /** How long it has been slow with a free way ahead. */
+  private idleT = 0;
+
+  /** When to press the boost, and with the stick where. */
+  private boost(w: World, car: Car, cmd: Command): void {
+    const d = car.dash!,
+      b = car.body;
+    const shot = incoming(w, car.id);
+    if (shot && shot.shot !== this.dodge.shot) {
+      const sees = this.rng.next() < 0.2 + 0.65 * this.skill;
+      const off = (this.rng.next() * 2 - 1) * 0.45 * (1 - this.skill);
+      this.dodge = { shot: shot.shot, at: sees ? Math.max(0.12, 0.42 + off) : 0 };
+    }
+    if (d.charge < 1) return void (this.idleT = 0);
+    const air = wheelsDown(b) === 0 && !b.bodyContact;
+    const press = (sx: number, sy: number) => {
+      const way = dashWay(b, air, sx, sy, car.T);
+      return { way, go: () => void Object.assign(cmd, { boost: true, steer: sx, pitch: sy }) };
+    };
+    const sticks: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+      ...((air
+        ? [
+            [0.7, 0.7],
+            [-0.7, 0.7],
+            [0, 1],
+            [0, -1],
+          ]
+        : [[0, 0]]) as [number, number][]),
+    ];
+    if (shot && this.dodge.at > 0 && shot.secs < this.dodge.at) {
+      // the way most across the shot's that has floor and room
+      let best = 0.45,
+        go: (() => void) | null = null;
+      for (const [sx, sy] of sticks) {
+        const p = press(sx, sy);
+        const across = Math.abs(p.way.x * shot.z - p.way.z * shot.x);
+        if (across <= best || (!air && !this.open(w, b, p.way, 9))) continue;
+        [best, go] = [across, p.go];
+      }
+      if (go) return go();
+    }
+    if (air) {
+      if (b.airTime < 0.3 || b.vel.y > 2 || b.launchT > 0) return;
+      // coming down where there is no floor: the way that has some
+      const T = 0.9;
+      const lands = (x: number, z: number) => {
+        for (const t of [T, T * 1.7]) {
+          const y = b.pos.y + b.vel.y * t - 5.9 * t * t;
+          const hit = w.arena.world.down({ x: b.pos.x + x * t, y: b.pos.y, z: b.pos.z + z * t }, b.pos.y - y + 3);
+          if (hit) return hit.point.y > (w.spec.arena.killY ?? -40) + 1;
+          if (y < (w.spec.arena.killY ?? -40)) return false;
+        }
+        return null;
+      };
+      if (lands(b.vel.x, b.vel.z) !== false && !this.overPit(w, b)) return;
+      const kick = dashKick(car.T, true);
+      for (const [sx, sy] of sticks) {
+        const p = press(sx, sy);
+        const al = b.vel.x * p.way.x + b.vel.z * p.way.z;
+        const x = b.vel.x * 0.68 + p.way.x * (al * 0.32 + kick),
+          z = b.vel.z * 0.68 + p.way.z * (al * 0.32 + kick);
+        if (lands(x, z)) return p.go();
+      }
+      return;
+    }
+    // slow, or still sliding back out of a turn, the foot down and the way ahead free
+    const f = fwdOf(b.q);
+    const tgt = this.aimAt;
+    const slow = cmd.throttle > 0.9 && !cmd.brake && dot(b.vel, f) < 5 && wheelsDown(b) >= 3;
+    const on = slow && !this.edge && !!tgt && Math.abs(this.angleTo(car, tgt)) < 0.35 && dist(tgt, b.pos) > 7;
+    this.idleT = on ? this.idleT + w.dt : 0;
+    if (this.idleT > 0.12 && this.open(w, b, f, 22)) press(0, 1).go();
+  }
+
+  /** No floor under the car's next second of flight, down to where cars wreck. */
+  private overPit(w: World, b: Car["body"]): boolean {
+    const deep = 60;
+    return [0.5, 1, 1.5].every(
+      (t) => !w.arena.world.down({ x: b.pos.x + b.vel.x * t, y: b.pos.y, z: b.pos.z + b.vel.z * t }, deep),
+    );
+  }
+
+  /** Floor and nothing in the way for `far` m from the car along a flat way. */
+  private open(w: World, b: Car["body"], way: V3, far: number): boolean {
+    const f = fwdOf(b.q),
+      l = leftOf(b.q);
+    const rel = dm.atan2(way.x * l.x + way.z * l.z, way.x * f.x + way.z * f.z);
+    return this.free(w, b, rel, far) >= far && this.floorTo(w, b, way.x, way.z, far) >= far;
   }
 
   private drive(w: World): Command {

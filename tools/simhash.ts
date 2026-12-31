@@ -23,6 +23,8 @@ const PARTS = ["", "v8.manual.slicks.light", "t400.autopro.allterrain.heavy", "h
 
 const cases: { name: string; arena: string; preset: string }[] = [
   ...arenas.map((a) => ({ name: `${a}/normal`, arena: a, preset: "" })),
+  // (and without the boost, whose steps then never run)
+  ...arenas.map((a) => ({ name: `${a}/noboost`, arena: a, preset: "noboost" })),
   ...PRESETS.map((p, i) => ({
     name: `${arenas[i % arenas.length]}/${p.id}`,
     arena: arenas[i % arenas.length],
@@ -43,7 +45,7 @@ for (const [ci, c] of cases.entries()) {
     })),
     seed: 11 + ci,
     tuning: T,
-    rules: c.preset ? presetRules(c.preset) : undefined,
+    rules: c.preset === "noboost" ? { boost: false } : c.preset ? presetRules(c.preset) : undefined,
   });
   const bots = w.cars.map((car) => new Bot(car.id, w, 31 + ci));
   const n = Math.round(secs / w.dt);

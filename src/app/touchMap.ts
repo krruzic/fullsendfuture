@@ -2,7 +2,8 @@
 // the stick and the buttons sit on a landscape phone, and the touch seat's PadState -> Command rules.
 // - STICK (the default): the left thumb drives on a floating stick (src/app/touchStick.ts): sideways steers, forward is
 //   the gas (analog), back the brake / reverse. The right thumb has two big buttons: FIRE in the corner and, left of
-//   it, the context button: SLIDE on the ground, WINGS in the air. LOOK and DROP are small on the outer edge above
+//   it, the context button: SLIDE on the ground, WINGS in the air. BOOST sits under and between them (gone
+//   with the BOOST rule off); LOOK and DROP are small on the outer edge above
 //   FIRE, the manual box's shift pair above the context button (only when the car has one), PAUSE in the top corner.
 // - CLASSIC (an option): the stick only steers (and pitches); GAS in the bottom corner (the biggest) with BRAKE, SLIDE
 //   and FIRE in an arc round it, WINGS outside the arc, small LOOK and DROP above them, the shift pair above FIRE.
@@ -27,6 +28,7 @@ export const TOUCH_KEYS = [
   "fire",
   "wings",
   "slide",
+  "boost",
   "look",
   "drop",
   "shiftUp",
@@ -42,6 +44,7 @@ export const TOUCH_BUTTON: Record<TouchKey, PadButton> = {
   wings: "west",
   fire: "rt",
   slide: "lb",
+  boost: "rb",
   look: "north",
   drop: "back",
   shiftUp: "up",
@@ -55,6 +58,7 @@ export const TOUCH_LABEL: Record<TouchKey, string> = {
   fire: "FIRE",
   wings: "WINGS",
   slide: "SLIDE",
+  boost: "BOOST",
   look: "LOOK",
   drop: "DROP",
   shiftUp: "▲",
@@ -115,6 +119,8 @@ const STICK_CLUSTER: Cluster = {
     fire: [0, 0, 9],
     // (the context button: SLIDE / WINGS)
     slide: [-18.5, -8.5, 8.5],
+    // (under and between the two)
+    boost: [-15.9, 6.2, 5.5],
     look: [6.5, -17, 4.5],
     drop: [6.5, -29, 4.5],
     shiftUp: [-12.5, -24, 5.5],
@@ -131,6 +137,7 @@ const CLASSIC_AT: Cluster["at"] = {
   fire: [1.6, -16.9, 7.5],
   // outside the arc (wings are for the air, where the gas does nothing)
   wings: [-29.5, -7, 6.5],
+  boost: [-31, 5, 5.5],
   look: [-23.5, -20.5, 4.5],
   drop: [-34.5, -18, 4.5],
   shiftUp: [2, -31.5, 5.5],
@@ -195,7 +202,7 @@ export function pxPerMm(w: number, h: number): number {
 }
 
 /** The controls for a w x h CSS px landscape screen. */
-export function touchPlan(w: number, h: number, safe: Insets, o: TouchOpts, manual: boolean): TouchPlan {
+export function touchPlan(w: number, h: number, safe: Insets, o: TouchOpts, manual: boolean, boost = true): TouchPlan {
   const mm = pxPerMm(w, h);
   const bottom = h - safe.b;
   const top = safe.t + h * TOP_BAND;
@@ -212,6 +219,7 @@ export function touchPlan(w: number, h: number, safe: Insets, o: TouchOpts, manu
   for (const key of TOUCH_KEYS) {
     if (key === "pause") continue;
     if ((key === "shiftUp" || key === "shiftDown") && !manual) continue;
+    if (key === "boost" && !boost) continue;
     const at = C.at[key];
     if (!at) continue;
     const [x, y, r] = at;
@@ -369,6 +377,8 @@ export class TouchDrive {
    */
   apply(cmd: Command, held: Held, o: TouchOpts, shift = false, body: CarAir | null = null): Command {
     const c = o.classic ? this.classic(cmd, held, o, shift) : this.stick(cmd, held, o, body);
+    // (which way it goes is the stick's as it is, wings or not)
+    if (cmd.boost) c.pitch = cmd.pitch;
     this.gas = c.throttle;
     this.brake = c.brake;
     return c;

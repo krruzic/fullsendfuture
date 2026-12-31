@@ -38,7 +38,10 @@ THREE.DefaultLoadingManager.setURLModifier(assetUrl);
  * arrays one mip down (the build's textures/m/: a third of the download, a quarter of the memory) and the light map
  * at half size. Read when an arena loads.
  */
-export const TEX = { lite: false };
+export const TEX = {
+  lite: false,
+  /** LOW and MOBILE: flat pictures behind the windows (src/view/interiors.ts). */ flat: false,
+};
 
 /** Marks a texture as owned by a loader's cache: a match's teardown leaves it on the GPU (src/app/game.ts
  * disposeTree), its cache disposes it when another arena needs the room. */

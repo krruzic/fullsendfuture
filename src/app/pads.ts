@@ -406,6 +406,11 @@ const MENU: readonly Action[] = ["up", "down", "left", "right", "ok", "back", "p
 
 /** A remap changes the driving, never the menus: binding wings to B must not leave A and B both meaning back. */
 export function drivingOnly(data: RemapData): RemapData {
-  for (const b of Object.values(data)) for (const a of MENU) delete b[a];
+  for (const [key, b] of Object.entries(data)) {
+    for (const a of MENU) delete b[a];
+    // (saved while wings and slide were two buttons: the wings' is the boost's now, the slide's does both)
+    if (key.startsWith("keyboard") || b.boost || !b.wings || !b.slide) continue;
+    Object.assign(b, { boost: b.wings, stunt: b.slide, wings: [], slide: [] });
+  }
   return data;
 }

@@ -99,15 +99,19 @@ export interface ArenaGeo {
 
 const KNOWN = hints as Record<string, { hash: string; density: number; mode: number } | undefined>;
 
-export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
+/** `at`: told after each stage of it, for the loading card's bar. */
+export function buildArenaGeo(q: ArenaGeoInput, at: () => void = () => undefined): ArenaGeo {
   const { def } = q;
   for (const f of q.files) giveDrawn(f.url, f.bytes);
   const arena = buildArena(def);
+  at();
   const tris = drawnTris(arena);
+  at();
   const hash = arenaHash(tris);
   // (the search for the density is skipped when the bake left its answer for this geometry: the same uvs)
   const k = KNOWN[def.name];
   const lay = layoutLightmap(tris, def.size / 2, 2048, THIN_CHARTS.get(def.name), k && k.hash === hash ? k : undefined);
+  at();
   const mesh = attributes(tris, q);
   if (def.rink) foldLips(tris, mesh, lay.uv);
   if (def.name === "tundra") softDrifts(tris, mesh.nor, mesh.pos);
@@ -115,6 +119,13 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
   const bays = shopBays(arena, spans);
   const canv = awningSpans(tris, spans);
   const shop = shopCodes(arena, spans);
+  at();
+  const bnd = boundaryDistances(tris);
+  at();
+  const cull = { tree: buildTree(mesh.pos, tris.length, null), occluders: buildOccluders(tris) };
+  at();
+  const nav = new NavGrid(arena.world, def.size).data();
+  at();
   return {
     name: def.name,
     attrs: {
@@ -127,14 +138,14 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
       aLm: { array: lay.uv, size: 2 },
       aTuv: { array: mesh.tuv, size: 3 },
       aTint: { array: mesh.tint, size: 3 },
-      aBnd: { array: boundaryDistances(tris), size: 3 },
+      aBnd: { array: bnd, size: 3 },
       aCanv: { array: canv, size: 2 },
       aSpan: { array: spans, size: 2 },
       aShop: { array: shop, size: 1 },
     },
     count: tris.length * 3,
     spots: spots(mesh.pos),
-    cull: { tree: buildTree(mesh.pos, tris.length, null), occluders: buildOccluders(tris) },
+    cull,
     ...bounds(mesh.pos),
     hash,
     layout: { size: lay.size, density: lay.density, mode: lay.mode },
@@ -160,7 +171,7 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
     model: tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props" && !isParked(t))?.tex?.name,
     props: tris.some((t) => t.tex?.name === "props" && !t.hidden),
     meshes: q.models.map(meshArrays),
-    nav: new NavGrid(arena.world, def.size).data(),
+    nav,
   };
 }
 
@@ -538,7 +549,7 @@ const length = (v: RGB) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
  * edge is a joint in one surface, not an edge: the shader's worn pale rim on it drew a line across the road.
  */
 function flushBeyond(tris: Tri[]) {
-  const C = 8;
+  const C = 2;
   const grid = new Map<number, number[]>();
   const cell = (v: number) => Math.floor(v / C) + 4096;
   const up = tris.map((t) => {

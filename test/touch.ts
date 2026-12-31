@@ -139,16 +139,19 @@ export function touchTests(test: Test, ok: Ok, eq: Eq): void {
     for (const [name, w, h, s] of PHONES)
       for (const lefty of [false, true])
         for (const size of [0.8, 1, 1.3])
-          for (const [classic, manual] of [
-            [false, false],
-            [false, true],
-            [true, false],
-            [true, true],
-          ]) {
+          for (const [classic, manual, boost] of [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [
+            !!(n & 4),
+            !!(n & 2),
+            !!(n & 1),
+          ])) {
             const safe = { l: s[0], t: s[1], r: s[2], b: s[3] };
-            const p = touchPlan(w, h, safe, { ...TOUCH_DEFAULTS, classic, lefty, size }, manual);
-            const tag = `${name} ${classic ? "CLASSIC " : ""}${lefty ? "lefty " : ""}x${size}${manual ? " manual" : ""}`;
-            eq(p.buttons.length, (classic ? 8 : 5) + (manual ? 2 : 0), `${tag}: the shift pair only with a manual box`);
+            const p = touchPlan(w, h, safe, { ...TOUCH_DEFAULTS, classic, lefty, size }, manual, boost);
+            const tag = `${name} ${classic ? "CLASSIC " : ""}${lefty ? "lefty " : ""}x${size}${manual ? " manual" : ""}${boost ? " boost" : ""}`;
+            eq(
+              p.buttons.length,
+              (classic ? 8 : 5) + (manual ? 2 : 0) + (boost ? 1 : 0),
+              `${tag}: the shift pair only with a manual box`,
+            );
             for (const b of p.buttons) {
               ok(
                 b.x - b.r >= safe.l - 0.01 && b.x + b.r <= w - safe.r + 0.01 && b.y + b.r <= h - safe.b + 0.01,

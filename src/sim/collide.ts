@@ -175,10 +175,11 @@ export class CollisionWorld {
   }
 
   private col(x: number): number {
-    return Math.max(0, Math.min(this.cols - 1, Math.floor((x - this.minX) / this.cell)));
+    // (what is not a number asks about the first cell, and finds nothing)
+    return Math.max(0, Math.min(this.cols - 1, Math.floor((x - this.minX) / this.cell))) || 0;
   }
   private row(z: number): number {
-    return Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.minZ) / this.cell)));
+    return Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.minZ) / this.cell))) || 0;
   }
 
   /** The upright convex edges of what stands still, EDGE numbers each. */
@@ -484,6 +485,13 @@ export class CollisionWorld {
     const h = this.raycast(o, DOWN, maxT);
     if (h && this.pits.length && this.pits.some((b) => inBox(b, h.point))) return null;
     return h;
+  }
+
+  /** The arena's own face under a point (`tri` is one of its triangles): what comes and goes (`boxes`) is looked through. */
+  ground(o: V3, maxT: number): Hit | null {
+    const h = this.raycast(o, DOWN, maxT);
+    // (a ray that starts in a box leaves it freely)
+    return h && h.tri < 0 ? this.ground({ x: o.x, y: h.point.y - MARGIN, z: o.z }, maxT - h.t) : h;
   }
 
   /** Is the segment a -> b clear of geometry? */

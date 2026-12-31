@@ -1,10 +1,12 @@
 // The light on a laid mine, on top of its model (mines.ts; docs/handoff/mineglow.md). The owner picked A; B, C and the
-// plain model as it was (`current`) stay to compare. A beacon: a pulsing red lens, its light on the ground, a halo. B ground ring: hazard dashes at the distance
+// plain model as it was (`current`) stay to compare. A beacon: a red lens on top that blinks twice and waits, a rim of
+// lights with two heads running round it, their light on the ground (no lamp of an arena has either rhythm). B ground ring: hazard dashes at the distance
 // that sets it off. C marker: an aerial with a spike of light in the owner's colour. A mine that can't hurt the viewer
 // is dimmer and steady in all three. `?mineglow` (src/app/mineglow.ts) goes through them.
 // Two draws for all mines (light on the ground, light in the air) and A's lens or C's aerial. The light covers a little
 // as well as adding, so its colour holds on snow at noon. LOW and MOBILE: flat ground, no lens, dashes, sparks or sweep.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DAY_U } from "../day/relight.ts";
 import { GLOW, glsl } from "../glow.ts";
 
@@ -29,7 +31,12 @@ export const NONE = -9;
 const STRIDE = 28;
 /** Per look: how far its light on the ground reaches (m; B's: past the ring), the height of its lamp. */
 const REACH = [0, 3, 1.1, 2.4];
-const LAMP_Y = [0, 0.4, 0.36, 1.2];
+const LAMP_Y = [0, 0.84, 0.8, 1.64];
+/** The rim's lights: how many, how far out, how high. */
+const RIM = { n: 12, r: 0.67, y: 0.4 };
+/** `a`: radians past a head, the way it runs. How bright the rim is there: a tail behind each of two heads. */
+const CHASE = /* glsl */ `
+float chase(float a) { float u = fract(-a / 3.14159265); return exp(-u * 5.5) * smoothstep(1.0, 0.86, u); }`;
 
 export interface ViewU {
   [k: string]: THREE.IUniform;
@@ -45,7 +52,7 @@ export interface ViewU {
 
 const INSTANCE = /* glsl */ `
 attribute vec4 i0; // foot, how far its light is out (0..1)
-attribute vec4 i1; // up, its own moment
+attribute vec4 i1; // up, its own moment (A: where the rim's heads are)
 attribute vec4 i2; // colour, whose views it is safe in (bits)
 attribute vec4 i3; // pulse, how close a car is, armed, size
 uniform float uViewer; uniform float uTime; uniform float uLevel; uniform float uPx; uniform vec4 dyLamp;
@@ -129,6 +136,7 @@ void main() {
     fragmentShader: /* glsl */ `
 uniform float uTime; uniform float uLevel;
 varying vec4 vC; varying vec4 vS; varying vec2 vP; varying float vOn;
+${CHASE}
 void main() {
   float r = length(vP), on = smoothstep(0.35, 0.9, vOn), light, cover;
   vec3 c = vC.rgb;
@@ -152,8 +160,11 @@ void main() {
   float R = ${glsl(REACH[look])}, w = max(1.0 - r * r / (R * R), 0.0);
   float pool = w * w * (0.32 / (r * r + 0.32) + 0.4 * exp(-r * r * 0.9));
   #if LOOK == 1
-  light = ${glsl(GLOW.minePool)} * pool * (0.25 + 0.75 * vS.x);
-  cover = 0.45 * w * w * (0.25 + 0.75 * vS.x);
+  // (the heads throw theirs outward: two beams that go round)
+  float beam = (1.0 - vS.z) * chase(atan(vP.y, vP.x) - vS.w) * smoothstep(0.45, 0.8, r);
+  float lit = 0.22 + 0.5 * vS.x;
+  light = ${glsl(GLOW.minePool)} * (pool * lit + 0.55 * w * w * beam);
+  cover = w * w * (0.4 * lit + 0.35 * beam);
   #else
   light = ${glsl(GLOW.minePool)} * 0.45 * pool * (0.75 + 0.25 * vS.x);
   cover = 0.2 * w * w;
@@ -172,7 +183,7 @@ void main() {
   });
 }
 
-/** Up to three quads a mine (z): its lamp's point and halo, C's spike of light, C's sparks. */
+/** Up to three quads a mine (z): its lamp's point and halo, A's rim or C's spike of light, C's sparks. */
 function quads(n: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   const p: number[] = [],
@@ -193,13 +204,18 @@ function airMaterial(u: ViewU, look: number): THREE.ShaderMaterial {
     defines: { LOOK: look },
     vertexShader: /* glsl */ `
 ${INSTANCE}
-varying vec3 vQ; varying float vFar;
+varying vec3 vQ; varying float vFar; varying float vAz;
 void main() {
   float lvl = mine();
+  vAz = 0.0;
   // (C's aerial comes up once it lies)
   float up = ${glsl(LAMP_Y[look])} * i3.w;
 #if LOOK == 3
-  up = mix(0.36 * i3.w, up, i0.w);
+  up = mix(0.8 * i3.w, up, i0.w);
+#endif
+#if LOOK == 1
+  // (some pixels clear of the rim's bar, however far)
+  up += 2.5 * uPx * max(distance(cameraPosition, i0.xyz) - 15.0, 0.0);
 #endif
   vec3 lamp = i0.xyz + i1.xyz * up;
   vec3 e = cameraPosition - lamp;
@@ -210,13 +226,29 @@ void main() {
   vec4 mv = viewMatrix * vec4(lamp, 1.0);
   if (position.z < 0.5) {
     // a point of light and the haze of it: it holds its size on the screen for a while, and a few pixels always
-    float r = ${glsl(look === 1 ? 0.7 : 0.5)} * clamp(d / 15.0, 1.0, 3.0) * (1.0 - 0.35 * vS.z);
-    r = max(r, ${glsl(look === 1 ? 6.5 : 5)} * d * uPx);
+    float r = ${glsl(look === 1 ? 0.55 : 0.5)} * clamp(d / 15.0, 1.0, 3.0) * (1.0 - 0.35 * vS.z);
+    r = max(r, ${glsl(look === 1 ? 5.5 : 5)} * d * uPx);
     float k = 1.0 - min(0.2 * d, min(r, 0.7) + 0.15) / d;
     mv.xyz *= k;
     mv.xy += position.xy * r * k;
+#if LOOK == 1
+  } else {
+    // the rim's haze, as wide as the rim: under the lamp's point a bar of light, which is what tells it from a lamp far off
+    lamp = i0.xyz + i1.xyz * ${glsl(RIM.y)} * i3.w;
+    e = cameraPosition - lamp;
+    d = max(length(e), 0.1);
+    vAz = atan(e.z, e.x) - i1.w;
+    float k = 1.0 - min(0.25 * d, 0.85) / d;
+    mv = viewMatrix * vec4(lamp, 1.0);
+    mv.xyz *= k;
+    vec2 tilt = normalize((viewMatrix * vec4(i1.xyz, 0.0)).xy + vec2(0.0, 1e-4));
+    float flat_ = abs(dot(e / d, i1.xyz));
+    mv.xy += k * (vec2(tilt.y, -tilt.x) * position.x * max(0.84, 6.5 * d * uPx) + tilt * position.y * max(0.16 + 0.5 * flat_, 2.4 * d * uPx));
+    vC.a *= smoothstep(0.0, 0.3, i0.w) * smoothstep(0.75, 0.45, flat_);
+  }
+#else
   } else if (position.z < 1.5) {
-    float top = vS.z > 0.5 ? 1.5 : 2.9, y = mix(0.3, top, (position.y * 0.5 + 0.5) * i0.w);
+    float top = vS.z > 0.5 ? 1.5 : 2.9, y = mix(0.75, top, (position.y * 0.5 + 0.5) * i0.w);
     vec3 at = i0.xyz + i1.xyz * y, side = normalize(cross(i1.xyz, cameraPosition - at) + vec3(1e-5, 0.0, 0.0));
     at += side * position.x * max(0.17, 2.8 * d * uPx);
     mv = viewMatrix * vec4(at, 1.0);
@@ -225,12 +257,14 @@ void main() {
     mv.xy += position.xy * 0.75;
     vC.a *= (1.0 - vS.z) * i0.w * smoothstep(50.0, 30.0, d);
   }
+#endif
   gl_Position = projectionMatrix * mv;
   if (vC.a <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`,
     fragmentShader: /* glsl */ `
 uniform float uTime; uniform float uLevel; uniform vec4 dyLamp;
-varying vec4 vC; varying vec4 vS; varying vec3 vQ; varying float vFar;
+varying vec4 vC; varying vec4 vS; varying vec3 vQ; varying float vFar; varying float vAz;
+${CHASE}
 float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
 void main() {
   vec3 c = vec3(0.0);
@@ -241,7 +275,12 @@ void main() {
     c = vC.rgb * ${glsl(GLOW.mineHalo)} * haze * on;
     c += mix(vC.rgb, vec3(1.0, 0.86, 0.62), 0.45 * point) * point * on * mix(0.35, 1.0, vFar) * hot;
   }
-#if LOOK == 3
+#if LOOK == 1
+  else {
+    float x = clamp(vQ.x * 1.05, -1.0, 1.0), y2 = vQ.y * vQ.y, run = vS.z > 0.5 ? 0.7 : 0.3 + chase(vAz - asin(x));
+    c = mix(vC.rgb, vec3(1.0, 0.7, 0.45), 0.35 * run) * ${glsl(GLOW.mineRim)} * run * (1.0 - y2) * exp(-y2 * 5.0) * smoothstep(1.0, 0.8, abs(vQ.x)) * mix(0.25, 1.0, vFar);
+  }
+#elif LOOK == 3
   else if (vQ.z < 1.5) {
     float y = vQ.y * 0.5 + 0.5, x2 = vQ.x * vQ.x;
     float run = 0.72 + 0.28 * sin(y * 17.0 - uTime * (6.0 + 9.0 * vS.y) + vS.w);
@@ -265,17 +304,27 @@ void main() {
   });
 }
 
-/** A's lens on the mine's top: red glass with a hot diode deep in it. C's aerial: a dark whip, its tip lit. */
+/** A's lens on the mine's top, red glass with a hot diode deep in it, and its rim of lights. C's aerial: a dark whip, its tip lit. */
 function partMaterial(u: ViewU, look: number, lamp: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...u, dyLamp: DAY_U.dyLamp },
     defines: { LOOK: look },
     vertexShader: /* glsl */ `${lamp}
 varying vec3 vCol; varying vec3 vN; varying vec3 vE; varying vec3 vK;
+#if LOOK == 1
+attribute float aSeg; // which of the rim's lights; -1: the lens
+varying float vRim;
+${CHASE}
+#endif
 void main() {
   float safe; vec3 hot = lampColor(safe);
   vCol = hot / max(max(hot.r, max(hot.g, hot.b)), 1e-3);
   vK = vec3(safe > 0.5 ? 0.25 : aState.x, position.y, normal.y);
+#if LOOK == 1
+  // (while it arms they come on one after another)
+  float at = (aSeg + 0.5) / ${glsl(RIM.n)};
+  vRim = aSeg < 0.0 ? -1.0 : aState.y < 1.0 ? step(at, aState.y) * 0.8 : safe > 0.5 ? 0.24 : 0.2 + 1.5 * chase(at * 6.28318531 - aState.w);
+#endif
   mat4 m = modelViewMatrix * instanceMatrix;
   vec4 mv = m * vec4(position, 1.0);
   vN = mat3(m) * normal; vE = -mv.xyz;
@@ -284,17 +333,26 @@ void main() {
     fragmentShader: /* glsl */ `
 uniform float uLevel; uniform vec4 dyLamp;
 varying vec3 vCol; varying vec3 vN; varying vec3 vE; varying vec3 vK;
+#if LOOK == 1
+varying float vRim;
+#endif
 void main() {
   float nv = max(dot(normalize(vN), normalize(vE)), 0.0), on = 0.12 + 0.88 * vK.x;
   float day = 1.0 - dyLamp.x;
   vec3 c;
 #if LOOK == 1
+  if (vRim >= 0.0) {
+    c = vCol * (0.06 + 0.16 * day) + vec3(0.03 + 0.2 * day) * pow(1.0 - nv, 4.0);
+    c += vRim * ${glsl(GLOW.mineCore)} * mix(1.25, 1.0, day) * mix(vCol, vec3(1.0, 0.8, 0.6), min(0.55 * vRim, 0.8));
+    gl_FragColor = vec4(c * uLevel, 1.0);
+    return;
+  }
   float core = pow(nv, 7.0);
   c = vCol * (0.1 + 0.2 * day) + vec3(0.05 + 0.3 * day) * pow(1.0 - nv, 4.0);
   c += on * ${glsl(GLOW.mineCore)} * (vCol * (0.25 + 0.45 * nv) + mix(vCol, vec3(1.0, 0.8, 0.55), 0.6) * core);
 #else
   c = vec3(0.025 + 0.1 * day) * (0.7 + 0.6 * vK.z) + 0.03 * vCol;
-  if (vK.y > 1.13) c = vCol * (0.15 + on * ${glsl(GLOW.mineCore)} * (0.4 + 0.6 * nv));
+  if (vK.y > 1.57) c = vCol * (0.15 + on * ${glsl(GLOW.mineCore)} * (0.4 + 0.6 * nv));
 #endif
   gl_FragColor = vec4(c * uLevel, 1.0);
 }`,
@@ -302,7 +360,25 @@ void main() {
 }
 
 function partShape(look: number): THREE.BufferGeometry {
-  if (look === 1) return new THREE.SphereGeometry(0.15, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.28, 0);
+  if (look === 1) {
+    const lens = new THREE.SphereGeometry(0.15, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.7, 0);
+    const seg = (g: THREE.BufferGeometry, k: number) =>
+      g.setAttribute("aSeg", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count).fill(k), 1));
+    const list = [seg(lens, -1)];
+    // (LatheGeometry turns from +z toward +x: a light's middle at its angle from +x toward +z)
+    const wide = ((Math.PI * 2) / RIM.n) * 0.76;
+    for (let k = 0; k < RIM.n; k++) {
+      const a = ((k + 0.5) / RIM.n) * Math.PI * 2;
+      const prof = [
+        [RIM.r - 0.05, RIM.y - 0.055],
+        [RIM.r + 0.012, RIM.y - 0.04],
+        [RIM.r + 0.012, RIM.y + 0.03],
+        [RIM.r - 0.06, RIM.y + 0.062],
+      ].map(([r, y]) => new THREE.Vector2(r, y));
+      list.push(seg(new THREE.LatheGeometry(prof, 2, Math.PI / 2 - a - wide / 2, wide), k));
+    }
+    return mergeGeometries(list)!;
+  }
   return new THREE.LatheGeometry(
     [
       [0.05, 0.28],
@@ -315,7 +391,7 @@ function partShape(look: number): THREE.BufferGeometry {
       [0, 1.25],
     ].map(([r, y]) => new THREE.Vector2(r, y)),
     8,
-  );
+  ).translate(0, 0.44, 0);
 }
 
 /** One mine's numbers for its light. */
@@ -382,8 +458,8 @@ export class MineGlow {
       this.root.add(m);
     };
     draw(flat, groundMaterial(u, id, lite, ring), lite ? ATTRS.slice(0, 4) : ATTRS, 3);
-    draw(quads(id < 3 ? 1 : lite ? 2 : 3), airMaterial(u, id), ATTRS.slice(0, 4), 6);
-    if (lite || id === 2) return;
+    draw(quads(id === 2 ? 1 : id === 1 || lite ? 2 : 3), airMaterial(u, id), ATTRS.slice(0, 4), 6);
+    if ((lite && id === 3) || id === 2) return;
     const shape = partShape(id);
     shape.setAttribute("aTeam", team);
     shape.setAttribute("aState", state);

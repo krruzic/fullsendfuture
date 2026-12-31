@@ -24,14 +24,6 @@
     "seamMatch": 0.867,
     "source": "dnb.sa3.2.wav"
   },
-  "bigbeat": {
-    "loopStart": 3.69229,
-    "loopEnd": 99.69236,
-    "bpm": 130.0,
-    "bars": 52,
-    "seamMatch": 0.787,
-    "source": "bigbeat.sa3.6.wav"
-  },
   "electro": {
     "loopStart": 3.28744,
     "loopEnd": 82.1922,
@@ -39,5 +31,21 @@
     "bars": 48,
     "seamMatch": 0.767,
     "source": "electro.sa3.1.wav"
+  },
+  "dnb2": {
+    "loopStart": 2.79052,
+    "loopEnd": 92.09277,
+    "bpm": 172.01,
+    "bars": 64,
+    "seamMatch": 0.873,
+    "source": "dnb.sa3.0.wav"
+  },
+  "electro2": {
+    "loopStart": 3.28744,
+    "loopEnd": 82.1919,
+    "bpm": 146.01,
+    "bars": 48,
+    "seamMatch": 0.799,
+    "source": "electro.sa3.0.wav"
   }
 }

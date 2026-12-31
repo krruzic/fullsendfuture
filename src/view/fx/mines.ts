@@ -14,6 +14,71 @@ import { landmineModel, MINE_HELD, MINE_POSE } from "../weapons.ts";
 import { MINE_LOOKS, MineGlow, mineColor, mineLook, NONE, ROUND, type MineLight, type ViewU } from "./mineGlow.ts";
 
 const SPIKES_IN = 0.74;
+/** What a height in the model (made as a puck, 0.4 m) becomes on the ground: it stands on a foot, its side is twice as
+ * tall and its cap a dome, 0.84 m to the top of the lamp. */
+const STAND = [
+  [-0.04, 0.13],
+  [0, 0.14],
+  [0.13, 0.38],
+  [0.16, 0.43],
+  [0.3, 0.71],
+  [0.396, 0.84],
+];
+/** Down flat it is as tall as the puck: in the dropper, in the air, and under a car it doesn't go off for. */
+const DOWN = 0.47;
+
+/** The model stood up; its normals with it. */
+function stand(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = g.getAttribute("position"),
+    n = g.getAttribute("normal"),
+    v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    let k = 1;
+    while (k < STAND.length - 1 && y > STAND[k][0]) k++;
+    const [a, b] = [STAND[k - 1], STAND[k]],
+      slope = (b[1] - a[1]) / (b[0] - a[0]);
+    p.setY(i, a[1] + (y - a[0]) * slope);
+    v.fromBufferAttribute(n, i);
+    v.y /= slope;
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
+/** `add` in one plain colour of the atlas: that of the vertex of `g` which `score` likes best. */
+function join(
+  g: THREE.BufferGeometry,
+  add: THREE.BufferGeometry[],
+  score: (i: number) => number,
+): THREE.BufferGeometry {
+  const uv = g.getAttribute("uv");
+  let best = 0;
+  for (let i = 1; i < uv.count; i++) if (score(i) > score(best)) best = i;
+  const flat = (h: THREE.BufferGeometry) => {
+    const o = h.index ? h.toNonIndexed() : h,
+      t = new Float32Array(o.getAttribute("position").count * 2);
+    for (let i = 0; i < t.length; i += 2) ((t[i] = uv.getX(best)), (t[i + 1] = uv.getY(best)));
+    o.setAttribute("uv", new THREE.BufferAttribute(t, 2));
+    return o;
+  };
+  const own = g.index ? g.toNonIndexed() : g;
+  for (const k of Object.keys(own.attributes)) if (!["position", "normal", "uv"].includes(k)) own.deleteAttribute(k);
+  return mergeGeometries([own, ...add.map(flat)])!;
+}
+
+/** Six horns out of the dome, between the spikes: a mine's outline from any side. */
+function horns(): THREE.BufferGeometry[] {
+  return Array.from({ length: 6 }, (_, i) =>
+    new THREE.ConeGeometry(0.06, 0.32, 7)
+      .translate(0, 0.13, 0)
+      .rotateZ(-0.86)
+      .translate(0.36, 0.59, 0)
+      .rotateY((i / 6) * Math.PI * 2),
+  );
+}
+const foot = () => new THREE.CylinderGeometry(0.52, 0.44, 0.17, 20, 1, true).translate(0, 0.07, 0);
 
 function paint(g: THREE.BufferGeometry, hex: string, part = 0): THREE.BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g;
@@ -149,7 +214,7 @@ vec3 lampColor(out float safe) {
   safe = mod(floor(aState.z / exp2(uViewer) + 0.01), 2.0);
   float blink = aState.x;
   if (aState.y < 1.0) return vec3(1.0, 0.55, 0.12) * (0.25 + 2.2 * blink);
-  if (safe > 0.5) return vec3(0.25, 1.0, 0.35) * (0.7 + 0.35 * sin(uTime * 2.6 + aState.w));
+  if (safe > 0.5) return vec3(0.25, 1.0, 0.35) * (uLook > 0.5 ? 0.7 : 0.7 + 0.35 * sin(uTime * 2.6 + aState.w));
   vec3 hot = uLook < 1.5 ? vec3(1.0, 0.1, 0.05) : uLook < 2.5 ? vec3(1.0, 0.45, 0.05) : aTeam;
   return hot * (0.18 + 5.5 * blink);
 }`;
@@ -184,7 +249,7 @@ function haloMaterial(u: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
         float safe;
         vCol = lampColor(safe) * (safe > 0.5 ? 0.3 : 0.42);
         vUv = position.xy;
-        vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.34, 0.0, 1.0);
+        vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.76, 0.0, 1.0);
         float s = max(0.4, -c.z * 0.012);
         c.xy += position.xy * s;
         c.z += 0.3;
@@ -246,6 +311,10 @@ interface MineState {
   from: THREE.Quaternion;
   /** The ground round it (MineLight.round), looked up when its light first needs it. */
   round: Float32Array | null;
+  /** How far it is pressed down for a car over it, which way it lies, where its rim's heads are (radians). */
+  duck: number;
+  yaw: number;
+  turn: number;
 }
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -307,9 +376,9 @@ export class MineViews {
     this.team = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2c30 });
-    this.body = new THREE.InstancedMesh(bodyGeometry(), lit, CAP);
-    this.spikes = new THREE.InstancedMesh(spikeGeometry(), lit, CAP);
-    const gg = glowGeometry();
+    this.body = new THREE.InstancedMesh(stand(bodyGeometry()), lit, CAP);
+    this.spikes = new THREE.InstancedMesh(stand(spikeGeometry()), lit, CAP);
+    const gg = stand(glowGeometry());
     gg.setAttribute("aTeam", this.team);
     gg.setAttribute("aState", this.state);
     this.glow = new THREE.InstancedMesh(gg, glowMaterial(this.u), CAP);
@@ -370,9 +439,12 @@ export class MineViews {
     if (!lm) return;
     this.modelled = true;
     const mat = modelMaterial(this.u, lm.map, lm.mask);
+    // (the underside's dark metal)
+    const at = lm.body.getAttribute("position"),
+      low = (i: number) => -at.getY(i) - 0.1 * Math.hypot(at.getX(i), at.getZ(i));
     for (const [mesh, g] of [
-      [this.body, lm.body],
-      [this.spikes, lm.spikes],
+      [this.body, join(stand(lm.body), [foot()], low)],
+      [this.spikes, join(stand(lm.spikes), horns(), () => 0)],
     ] as const) {
       g.setAttribute("aTeam", this.team);
       g.setAttribute("aState", this.state);
@@ -406,6 +478,7 @@ export class MineViews {
         s = {
           ...{ land: -1, phase: 0, armed: false, seen: 0, q: new THREE.Quaternion(), gy: 0, n: new THREE.Vector3() },
           ...{ held: 0, from: new THREE.Quaternion(), round: null },
+          ...{ duck: 0, yaw: 0, turn: m.id * 2.399 },
         };
         const car = w.cars[m.owner];
         const mount = car && rearMountOf(car.model);
@@ -423,25 +496,36 @@ export class MineViews {
         s.n.set(g?.nx ?? 0, g?.ny ?? 1, g?.nz ?? 0);
         s.gy = g ? g.y : m.pos.y - 0.12;
         qa.setFromUnitVectors(up, s.n);
-        qb.setFromAxisAngle(up, s.held ? heading(s.from) : (m.id * 2.399) % (Math.PI * 2));
+        s.yaw = s.held ? heading(s.from) : (m.id * 2.399) % (Math.PI * 2);
+        qb.setFromAxisAngle(up, s.yaw);
         s.q.copy(qa).multiply(qb);
         hooks.landed(m.pos.x, s.gy, m.pos.z);
       }
       // nearest car it would go off for: the blink quickens as one closes in
-      let near = 1e9;
+      let near = 1e9,
+        over = false;
       for (const c of w.cars) {
-        if (!c.alive || !w.mods.hostile(m.owner, c)) continue;
-        const b = c.body.pos;
+        if (!c.alive) continue;
+        const b = c.body.pos,
+          hostile = w.mods.hostile(m.owner, c);
+        // (one it won't go off for drives over it: it folds down, and nobody goes through a tall mine)
+        if ((!hostile || age <= armTime) && Math.abs(b.y - m.pos.y) < 2) {
+          const v = c.body.vel;
+          over ||= Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3.4 + 0.14 * Math.hypot(v.x, v.z);
+        }
+        if (!hostile) continue;
         near = Math.min(near, Math.hypot(b.x - m.pos.x, b.y - m.pos.y, b.z - m.pos.z));
       }
       const armed = age > armTime;
       const close = armed ? 1 - smooth(trigger + 1, lit ? 30 : 22, near) : 0;
-      const rate = armed ? (lit ? 0.55 + 4 * close * close : 1.4 + 8 * close) : 6;
+      const rate = armed ? (lit ? 0.6 + (lit.look === "a" ? 1.8 : 4) * close * close : 1.4 + 8 * close) : 6;
+      s.duck += ((over ? 1 : 0) - s.duck) * Math.min(1, dt * 16);
+      s.turn = (s.turn + dt * Math.PI * 2 * (0.6 + 1.1 * close * close)) % (Math.PI * 2);
       s.phase += rate * dt;
       const p = s.phase % 1;
       let blink = smooth(0, 0.04, p) * (1 - smooth(armed ? 0.22 : 0.3, armed ? 0.36 : 0.5, p));
       if (lit && armed) {
-        if (lit.look === "a") blink = smooth(0, 0.14, p) * (1 - smooth(0.24, 0.85, p));
+        if (lit.look === "a") blink = Math.max(blip(p, 0), blip(p, 0.24));
         else if (lit.look === "b") blink = 0.22 + 0.4 * close;
         else blink = 0.55 + 0.3 * Math.sin(now * 23 + m.id) * Math.sin(now * 7.3 + m.id * 2) + 0.15 * close;
       }
@@ -456,7 +540,8 @@ export class MineViews {
       }
       if (s.armed) flash = Math.max(0, 1 - (w.time - m.born - armTime) * 6);
 
-      let spikeK = SPIKES_IN;
+      let spikeK = SPIKES_IN,
+        tallK = DOWN;
       const size = s.held ? s.held + (1 - s.held) * smooth(0.04, 0.3, age) : 1;
       if (s.land < 0 && s.held) {
         qb.copy(s.from).multiply(MINE_POSE);
@@ -466,7 +551,7 @@ export class MineViews {
           .set(0, -0.15 * size, 0)
           .applyQuaternion(qa)
           .add(m.pos as THREE.Vector3Like);
-        m4.compose(pos, qa, scl.setScalar(size));
+        m4.compose(pos, qa, scl.set(size, size * DOWN, size));
       } else if (s.land < 0) {
         // falling: tumbling end over end, centred on its position
         e.set(age * 9 + m.id, m.id * 1.3, age * 5);
@@ -475,7 +560,7 @@ export class MineViews {
           .set(0, -0.15, 0)
           .applyQuaternion(qa)
           .add(m.pos as THREE.Vector3Like);
-        scl.set(1, 1, 1);
+        scl.set(1, DOWN, 1);
         m4.compose(pos, qa, scl);
       } else {
         const t = now - s.land;
@@ -485,7 +570,10 @@ export class MineViews {
         const k = clamp01((t - 0.12) / 0.2);
         spikeK = SPIKES_IN + (1 - SPIKES_IN) * (k < 1 ? backOut(k) : 1);
         pos.set(m.pos.x - s.n.x * 0.12, m.pos.y - s.n.y * 0.12, m.pos.z - s.n.z * 0.12);
-        scl.set(wide, sq, wide).multiplyScalar(size);
+        // (it stands up as the spikes come out)
+        const j = clamp01((t - 0.08) / 0.26);
+        tallK = DOWN + (1 - DOWN) * (j < 1 ? backOut(j) : 1) * (1 - s.duck);
+        scl.set(wide, sq * tallK, wide).multiplyScalar(size);
         m4.compose(pos, s.q, scl);
         const sh = 1 - 0.2 * Math.max(0, 1 - t * 4);
         hooks.shadow(pos.x, s.gy, pos.z, s.n.x, s.n.y, s.n.z, 1.9 * sh, 0.75);
@@ -501,10 +589,11 @@ export class MineViews {
         L.out = lies ? smooth(0, 1, Math.min((now - s.land) / 0.35, armed ? 1 : age / armTime)) : 0;
         L.up.copy(lies ? s.n : up);
         L.round = s.round ?? FLAT;
-        L.seed = (m.id * 2.399) % 6.283;
+        // (A: the rim's heads, as angles in the world: the model is turned by its yaw)
+        L.seed = lit.look === "a" ? s.turn - s.yaw : (m.id * 2.399) % 6.283;
         L.pulse = Math.max(blink, flash);
         L.armed = armed ? 1 : age / armTime;
-        ((L.safe = safe), (L.close = close), (L.size = size));
+        ((L.safe = safe), (L.close = close), (L.size = size * tallK));
       }
       const tc = m.owner >= 0 ? this.teamCols[(w.cars[m.owner]?.team ?? 0) % this.teamCols.length] : HAZARD;
       this.team.setXYZ(n, tc.r, tc.g, tc.b);
@@ -515,7 +604,7 @@ export class MineViews {
         if (lit.part)
           lit.part.setMatrixAt(n, lit.look === "c" ? stretch(this.body, n, 0.3 + 0.7 * L.out) : bodyOf(this.body, n));
       }
-      this.state.setXYZW(n, Math.max(blink, flash), armed ? 1 : age / armTime, safe, m.id);
+      this.state.setXYZW(n, Math.max(blink, flash), armed ? 1 : age / armTime, safe, lit?.look === "a" ? s.turn : m.id);
       n++;
     }
     for (const m of [this.body, this.spikes, this.glow, this.halo]) {
@@ -553,6 +642,9 @@ function smooth(a: number, b: number, x: number): number {
 function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
+
+/** One of the beacon's two short blinks, from `at` on (shares of a beat). */
+const blip = (p: number, at: number): number => smooth(at, at + 0.03, p) * (1 - smooth(at + 0.07, at + 0.17, p));
 
 function backOut(t: number): number {
   const c = 2.2;

@@ -85,6 +85,7 @@ uniform vec4 expo;
 uniform vec4 views[4];
 uniform int nViews;
 uniform vec4 flash[4];
+uniform vec4 warn[4]; // a homing shot on its way: where from in the view (right, up), how strong, how wide
 uniform vec4 edge[4]; // a hazard's colour licking in from the view's edges
 uniform vec4 camP[4]; uniform vec3 camR[4]; uniform vec3 camU[4]; uniform vec3 camF[4]; // position + near, right and up x the half-angles' tangents, forward
 uniform float camFar[4];
@@ -94,7 +95,7 @@ uniform vec4 hit[4]; // where in the view, the blur out of it, the drawn frame (
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
 flat varying vec4 vMore; // exposure, far, the air's thickness at the eye, the pulse
-flat varying vec4 vHit;
+flat varying vec4 vHit, vWarn;
 void main() {
   int i = int(aView);
   vRect = views[i];
@@ -108,6 +109,7 @@ void main() {
   vEdge = edge[i];
   vEye = camP[i];
   vHit = hit[i];
+  vWarn = warn[i];
   vMore = vec4(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y), pulse[i]);
   // (nothing lights the haze of a dark level: Theme.under)
   vMore.z *= camP[i].y < airH.w ? 0.12 : 1.0;
@@ -133,7 +135,7 @@ uniform vec4 airC; uniform vec4 airH; uniform vec4 airS; uniform vec3 airSC; // 
 varying vec2 vUv; varying vec2 vIn; varying vec3 vRay;
 flat varying vec4 vRect, vFlash, vEdge, vEye;
 flat varying vec4 vMore;
-flat varying vec4 vHit;
+flat varying vec4 vHit, vWarn;
 // AgX (Troy Sobotka's display transform, Benjamin Wrensch's fit): bright colours run to white the way film does
 // instead of clipping to neon, the toe keeps detail in the shade
 vec3 agx(vec3 c) {
@@ -252,6 +254,12 @@ void main() {
     float along = abs(dv.x) > abs(dv.y) ? dv.y : dv.x + 1.7;
     float lick = 0.5 + 0.28 * sin(along * 33.0 + heat.z * 4.1) + 0.22 * sin(along * 61.0 - heat.z * 6.7);
     c = mix(c, vEdge.rgb, vEdge.a * smoothstep(0.4 - 0.1 * lick, 0.54, max(abs(dv.x), abs(dv.y))));
+  }
+  if (vWarn.z > 0.0) {
+    // only the edge, and most of it on the side the shot comes from
+    float from = smoothstep(-0.1, 0.95, dot(dv, vWarn.xy) / max(length(dv), 1e-3));
+    float rim = smoothstep(0.47 - vWarn.w * mix(0.05, 0.14, from), 0.51, max(abs(dv.x), abs(dv.y)));
+    c = mix(c, vec3(1.0, 0.06, 0.03), vWarn.z * mix(0.35, 1.0, from) * rim);
   }
   // (half a step of noise: no bands in dark skies and haze)
   c += (h12(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -390,6 +398,7 @@ export class Post {
       views: { value: four(() => new THREE.Vector4(0, 0, 1, 1)) },
       nViews: { value: 1 },
       edge: { value: four(() => new THREE.Vector4()) },
+      warn: { value: four(() => new THREE.Vector4()) },
       pulse: { value: new THREE.Vector4() },
       hit: { value: four(() => new THREE.Vector4(0.5, 0.5, 0, 0)) },
       hotAt: { value: new THREE.Vector4() },

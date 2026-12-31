@@ -13,6 +13,7 @@ import { drivingOnly, GcPads, PadTriggers, PROFILES, pull, SwitchPads } from "./
 import { Pairing } from "./pairing.ts";
 import { Rumble } from "./rumble.ts";
 import { TOUCH_HANDLE, TouchControls } from "./touch.ts";
+import { Context, type CarAir } from "./touchMap.ts";
 
 export { ACTIONS, type Action };
 
@@ -29,6 +30,7 @@ export const KEYBOARDS: KeyboardLayout<Action>[] = [
       wings: ["Space"],
       fire: ["KeyF", "KeyJ"],
       slide: ["ShiftLeft"],
+      boost: ["KeyC"],
       look: ["KeyE"],
       drop: ["KeyR"],
       shiftUp: ["KeyQ"],
@@ -50,6 +52,7 @@ export const KEYBOARDS: KeyboardLayout<Action>[] = [
       wings: ["ShiftRight"],
       fire: ["Period", "Numpad0"],
       slide: ["Slash", "ControlRight"],
+      boost: ["KeyM"],
       look: ["Comma"],
       drop: ["Semicolon"],
       shiftUp: ["Quote", "Numpad8"],
@@ -65,11 +68,11 @@ export const KEYBOARDS: KeyboardLayout<Action>[] = [
 ];
 
 export const CONTROLS_HELP = [
-  "XBOX PAD: RT gas · LT brake / reverse · X / RB fire · A wings (in the air) · B powerslide · Y look back · LB drop weapon",
-  "SWITCH PRO, PRO 2: ZR gas · ZL brake / reverse · Y / R fire · B wings · A powerslide · X look back · L drop weapon",
-  "GAMECUBE: R gas · L brake / reverse · B fire · A wings · X powerslide · Y look back · Z drop weapon",
-  "KEYS LEFT: W / S gas / brake · A / D steer · Space wings · F fire · Left Shift powerslide · E look back · R drop",
-  "KEYS RIGHT: arrows drive · Right Shift wings · . fire · / powerslide · , look back · ; drop",
+  "XBOX PAD: RT gas · LT brake / reverse · X / RB fire · B slide, wings in the air · A boost · Y look back · LB drop weapon",
+  "SWITCH PRO, PRO 2: ZR gas · ZL brake / reverse · Y / R fire · A slide, wings in the air · B boost · X look back · L drop weapon",
+  "GAMECUBE: R gas · L brake / reverse · B fire · X slide, wings in the air · A boost · Y look back · Z drop weapon",
+  "KEYS LEFT: W / S gas / brake · A / D steer · Space wings · F fire · Left Shift powerslide · C boost · E look back · R drop",
+  "KEYS RIGHT: arrows drive · Right Shift wings · . fire · / powerslide · M boost · , look back · ; drop",
   "PAIR A PAD: P in the menus (Switch 2 Pro, NSO GameCube, the GameCube adapter)",
   "MANUAL GEARBOX: right stick (GameCube: C-stick) or d-pad up / down · KEYS LEFT: Q / Z · KEYS RIGHT: ' / L",
 ];
@@ -114,6 +117,12 @@ export class Controls {
   private dropLatch = [false, false, false, false];
   private upLatch = [false, false, false, false];
   private downLatch = [false, false, false, false];
+  private boostLatch = [false, false, false, false];
+  /** The battle has the BOOST rule. */
+  boost = false;
+  /** The car each seat drives, now (null: none, or a wreck): what the wings / slide button does goes by it. */
+  readonly bodies: (CarAir | null)[] = [null, null, null, null];
+  private contexts = [0, 1, 2, 3].map(() => new Context());
   private flick = [0, 0, 0, 0];
   /** When a key was last pressed (s, the poll's clock). */
   private keyAt = -Infinity;
@@ -144,7 +153,7 @@ export class Controls {
     return this.touch ? this.input.seatOf(TOUCH_HANDLE) : -1;
   }
 
-  /** `battle`: a battle is on and no menu over it. */
+  /** `battle`: a battle is on and no menu or scene over it. */
   poll(now: number, battle = false): void {
     this.now = now;
     this.input.keyboardEnabled = !battle || this.keysWanted(now);
@@ -163,6 +172,8 @@ export class Controls {
     }
     this.input.players.forEach((p, i) => {
       if (p.pressed.drop) this.dropLatch[i] = true;
+      // (the press that closes a menu or skips a scene is not a boost: the menus confirm on the same button)
+      if (p.pressed.boost && battle && this.boost) this.boostLatch[i] = true;
       if (p.pressed.shiftUp) this.upLatch[i] = true;
       if (p.pressed.shiftDown) this.downLatch[i] = true;
       const y = p.family === "keyboard" ? 0 : p.cY;
@@ -187,7 +198,9 @@ export class Controls {
 
   /** Forget presses made while the game doesn't step (pause menus: the d-pad moves the cursor there). */
   clearLatches(): void {
-    for (let i = 0; i < 4; i++) this.dropLatch[i] = this.upLatch[i] = this.downLatch[i] = false;
+    for (let i = 0; i < 4; i++) {
+      this.dropLatch[i] = this.upLatch[i] = this.downLatch[i] = this.boostLatch[i] = false;
+    }
   }
 
   pad(seat: number): PadState<Action> {
@@ -201,18 +214,22 @@ export class Controls {
     const drop = this.dropLatch[seat];
     const shiftUp = this.upLatch[seat];
     const shiftDown = this.downLatch[seat];
-    this.dropLatch[seat] = this.upLatch[seat] = this.downLatch[seat] = false;
+    const boost = this.boostLatch[seat];
+    this.dropLatch[seat] = this.upLatch[seat] = this.downLatch[seat] = this.boostLatch[seat] = false;
+    const both = this.contexts[seat];
+    both.step(p.held.stunt, p.held.fire, this.bodies[seat]);
     const cmd: Command = {
       steer: Math.max(-1, Math.min(1, p.stickX)),
       throttle: pull(this.input, this.triggers, seat, "gas"),
       brake: pull(this.input, this.triggers, seat, "brake"),
       pitch: Math.max(-1, Math.min(1, -p.stickY)),
-      handbrake: p.held.slide,
-      wings: p.held.wings,
+      handbrake: p.held.slide || both.slide,
+      wings: p.held.wings || both.wings,
       fire: p.held.fire,
       drop,
       shiftUp,
       shiftDown,
+      boost,
     };
     return p.family === "touch" && this.touch
       ? this.touch.drive.apply(cmd, p.held, this.touch.opts, shiftUp || shiftDown, this.touch.body)

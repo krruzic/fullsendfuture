@@ -2869,3 +2869,27 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - 2026-12-30 Station: what stands outside the hall is drawn only where a window shows it (src/view/openings.ts), headlights' depth maps only what is in the beam, the arena's shader back to four waves
   on Raven: 2565 -> 1170 k triangles and 402 -> 315 draws a frame with four views. The town outside is lit as three.js lights it again. Not yet confirmed on the 3400G. docs/handoff/station-perf.md.
 - 2026-12-30 `pnpm check --release` also goes from arena to arena in one page (tools/leakcheck.ts): our draw path had drawn a freed arena and held on to its memory, which no check of single arenas could show.
+- 2026-12-30 The results screen at the couch's text size (24 px capitals at 1080p, as the HUD and the records): the awards are large tiles with whose they are on their colour and the weapon's flat picture; the segment numbers, SELF / MATE in the grid and the winner's hit % (it is in the table) are gone.
+- 2026-12-30 A view that went black for good (Station, two players): a car in the air over a train asked for the baked light under it, and the ray met the train, which is no triangle of the arena. The light came
+  back as no number, and as it is eased from frame to frame it stayed so: the car's paint and its view's exposure, through every respawn. The light is now that of the bed under the train (CollisionWorld.ground).
+  In general: the cars' light, the grade's numbers a view and the chase camera drop what is not a number and start afresh; in the sim a car whose place or motion is not a possible number is wrecked where it was
+  (World.lose). Changes the sim's code, not its results for sound cars; old and new builds don't pair online.
+- 2026-12-30 The WRECKED card (and the mode straps) had never shown in the top view of two: they are put under the scorebug where it covers a view's top, and there it lies at that view's foot, so they were put below
+  the view and cut off. An odd window width did the same to the top right view of three or four. A driver out of lives now gets the card, too (five seconds, then the strap alone). test/hud.ts draws the real HUD in node.
+- 2026-12-30 A team's win on the results screen shows every car of the side (up to three, the top scorer in front) with its driver's name, the headline and totals the team's; drawn at most 30 times a second. The winner's scene before it still follows one car and names them all.
+- 2026-12-30 The BOOST rule (off by default, an experiment: docs/handoff/boost.md): one short kick on a timer, three ways of it behind `?boost=a|b|c`. It can shake off a homing shot in the last moments because the shot hardly turns while it lasts; the
+  weapons themselves are as they were. Without the rule the sim is bit-identical.
+- 2026-12-30 On pads wings and slide are one button (B by position: east), by the phone's rules, and A (south) is the boost (the owner). Always, not only with BOOST on, so the hands learn one layout.
+- 2026-12-30 A homing shot on its way to a driver reddens the edge of his view on its side, with a sound (the owner). It only reads the World.
+- 2026-12-31 On the car select each driver's right stick (GameCube: the C-stick) spins their own car and leans the view with it, springing back when let go, like Melee's character select; the mouse and a phone's finger do it by dragging (src/ui/spin.ts). A flourish to
+  be found: nothing on screen says so (owner).
+- 2026-12-31 On the car select each driver's right stick (GameCube: the C-stick) turns their own car, and lifts the view a little; let go it stays for 4 s, then turns by itself again. The mouse and a phone's finger do the same by dragging (src/ui/spin.ts).
+- 2026-12-30 A laid mine stands 0.84 m tall (was 0.40) with horns, a double-blinking beacon and lights that run round its rim, so no floor lamp looks like one (docs/handoff/mineglow.md). Only drawn: what sets it off is the same, and
+  it folds down under a car it does not go off for.
+- 2026-12-31 Rooms behind the windows (src/view/interiors.ts; the owner: "you can finish and merge it"): an empty shell and two cards of furniture a room, dusty glass over them that gives back sky and
+  roofs and takes over at a slant, in a small material of its own drawn before the arena's. Downtown's shops and street wall, Plaza's tower, Station's street. The arena shader's own rooms and
+  shoprooms.ktx2 are gone; LOW and MOBILE show the walls' flat pictures. owncheck lets floors that mirror each other come to rest before it compares. docs/handoff/interiors.md.
+- 2026-12-31 The boost is part of the game (the owner: "Yes, boost should be default, I like it"): on in every mode and preset, BOOST in the rulebook switches it off. Only the third way of it is left (ahead on the ground, any way in the air). Every
+  respawn comes with a full one. A shot it slips looks for the car again: 1.8 x its turn for a second, and a missile keeps its lock that long, so a boost pressed early is found again and one close to the hit gets away. Saved rules held only what was
+  changed, so they come up with it on. Changes the sim: old and new builds don't pair online.
+- 2026-12-31 Battle music, the owner's pick: bigbeat out, dnb2 (dnb.sa3.0) and electro2 (electro.sa3.0) in: five tracks, one a match by chance.

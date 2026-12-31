@@ -42,7 +42,7 @@ export interface Shot {
 const cars = (...c: string[]) => {
   const x = c.map((s) => s.split(":"));
   return (
-    `players=1&field=4&kills=999&seed=11&cars=${x.map((s) => s[0]).join()}&livery=${x.map((s) => s[1] ?? "special").join()}` +
+    `players=1&field=4&kills=999&seed=11&boost=0&cars=${x.map((s) => s[0]).join()}&livery=${x.map((s) => s[1] ?? "special").join()}` +
     `&paint=${x.map((s) => s[2] ?? "").join()}`
   );
 };

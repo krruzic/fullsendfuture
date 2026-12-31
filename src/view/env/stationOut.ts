@@ -35,6 +35,7 @@ import {
 } from "./kit.ts";
 import { balustrade, Face, hewn, letters, mould, wall, rgb, Works, type Hole, type Site } from "./masonry.ts";
 import { GLASS, Panes } from "./panes.ts";
+import { Interiors, interiorsOn, roomOf } from "../interiors.ts";
 import { cards, guest, ranges, treeCard } from "./ranges.ts";
 import { BAND, DIAL, flag, G, LEDGES, terminal, TOWER, TRIM } from "./stationShell.ts";
 import { yard } from "./stationYard.ts";
@@ -165,6 +166,9 @@ interface Town {
   lamps: Lamp[];
   bays: Bay[];
   northBays: Bay[];
+  /** The shops' rooms, where they are made up (src/view/interiors.ts). */
+  rooms: Interiors | null;
+  northRooms: Interiors | null;
   near: CityCar[];
   yardCars: CityCar[];
   coach: (p: V3[], cell: number[], part: number[], glow: number, out: V3) => void;
@@ -214,6 +218,7 @@ export function stationOut(c: EnvCtx): Surround {
     fill: [0.05, 0.05, 0.06],
   };
   const coaches = new Coaches();
+  const made = interiorsOn() || null;
   const lay = (
     west: Site,
     east: Site,
@@ -222,7 +227,7 @@ export function stationOut(c: EnvCtx): Surround {
     coach: Town["coach"],
     known: Lamp[],
   ): [Town, (() => void)[]] => {
-    const t: Town = { west, east, ends, lining, coach, lights: [], lamps: known, bays: [], northBays: [], near: [], yardCars: [], lite }; // prettier-ignore
+    const t: Town = { west, east, ends, lining, coach, lights: [], lamps: known, bays: [], northBays: [], rooms: made && new Interiors("station"), northRooms: made && new Interiors("station"), near: [], yardCars: [], lite }; // prettier-ignore
     return [
       t,
       [
@@ -409,7 +414,9 @@ export function stationOut(c: EnvCtx): Surround {
   const [toWest, toEast, north] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
   north.userData.low = true;
   toEast.add(coaches.mesh(c.air, "textures/station_train.webp", 0.8, mul(lin("#ffca90"), 0.2)));
-  toWest.add(bays(T.bays, c.air, OWN, lite));
+  toWest.add(bays(T.bays, c.air, OWN, lite, !!made));
+  for (const [g, q] of [[toWest, T.rooms], [north, T.northRooms]] as const) // prettier-ignore
+    if (q && !q.empty) g.add(q.mesh({ fog: `${FOG_GLSL}\nvec3 fogged(vec3 c, float d) { return air(c, d); }`, fogU: airUniforms(c.air), sky: SKY, gain: [0.9, 3.2], gloss: 0.1, reveal: 0.05 })); // prettier-ignore
   // (the game's cars in the streets round the terminal; two blocks away boxes with lamps do)
   const close = (q: Vehicle) =>
     Math.min(Math.abs(q.p0[0]), Math.abs(q.p1[0])) < 200 && (q.speed === 0 || Math.abs(q.p0[2] + 14) > 12);
@@ -423,7 +430,7 @@ export function stationOut(c: EnvCtx): Surround {
     ),
   );
   toEast.add(cityCars(T.yardCars, c.air, c.time, OWN, false, lite));
-  north.add(bays(T.northBays, c.air, OWN, lite), cityCars(T.near, c.air, c.time, OWN, !lite, lite));
+  north.add(bays(T.northBays, c.air, OWN, lite, !!made), cityCars(T.near, c.air, c.time, OWN, !lite, lite));
   root.add(toWest, toEast, north);
   // (the west and the east: src/view/cull.ts, by what the windows show; the north here)
   root.userData.beyond = true;
@@ -593,6 +600,8 @@ const BLOCKS: Block[] = [
   { x: -72, z: 180, w: 48, d: 42, storeys: 3, col: "#6e4a3c", tex: "brick", trim: "#b4a686", open: [S_, W_, E_] },
 ];
 const NAMES = ["NIGHT TRAIN", "KRONO", "BAKERY", "HYPERGRIP", "RADIO", "TAILOR", "ZAPRA", "BOOKS", "DINER", "HATS", "PAWN", "TOBACCO", "FLOWERS", "CAMERAS", "NOVA COLA", "TOOLS", "BANFF TOURS", "SHOES"]; // prettier-ignore
+/** What is behind each name (tools/interiors.py SETS). */
+const INDOORS = ["bar", "clocks", "bakery", "parts", "radio", "tailor", "drinks", "books", "diner", "hats", "pawn", "tobacco", "flowers", "cameras", "quik", "tools", "travel", "shoes"]; // prettier-ignore
 const FASCIA = ["#7a2a22", "#1f4a3c", "#22365c", "#5a3a22", "#2a2a2c", "#8a6a24"];
 /** One of them: its shops, its bays, its roof. */
 function block(T: Town, i: number): void {
@@ -712,57 +721,66 @@ function shop(T: Town, f: Face, u: number, w: number, n: number, trim: V3, lite:
     f.box(v - 0.06, v + 0.06, v === (wa + wc) / 2 ? y + 0.65 : y, head + 0.6, -0.14, 0.04, paint, {}, "flr");
   f.box(a, c, head - 0.06, head + 0.06, -0.14, 0.05, paint);
   f.box(a, c, head + 0.55, G + 4.45, -0.1, 0.16, paint, { lit: 0.35 });
-  f.box(door - 0.55, door + 0.55, y, y + 0.9, -0.5, -0.42, paint, {}, "f");
-  f.site.g.quad([f.P(wa, y + 0.65, -0.06), wa, 0.65], [f.P(wc, y + 0.65, -0.06), wc, 0.65], [f.P(wc, head + 0.55, -0.06), wc, 3.7], [f.P(wa, head + 0.55, -0.06), wa, 3.7], f.D(0, 0, 1), GLASS.clear); // prettier-ignore
-  f.site.g.quad([f.P(door - 0.6, y + 0.9, -0.45), door, 0.9], [f.P(door + 0.6, y + 0.9, -0.45), door + 1.2, 0.9], [f.P(door + 0.6, head, -0.45), door + 1.2, 3], [f.P(door - 0.6, head, -0.45), door, 3], f.D(0, 0, 1), GLASS.clear); // prettier-ignore
+  const inside = f.site === T.west ? T.rooms : T.northRooms,
+    open = n % 3 !== 1 ? 1 : 0.12;
+  f.box(door - 0.55, door + 0.55, y, y + 0.9, -0.5, inside ? -0.03 : -0.42, paint, {}, "f");
+  if (inside) {
+    const room = { o: f.P(a, y, 0), a: f.D(1, 0, 0), n: f.D(0, 0, 1), w: c - a, h: 4.28, d: 4.6, ...roomOf("station", INDOORS[n % INDOORS.length]), flip: n % 5 < 2, lit: open }; // prettier-ignore
+    inside.pane(room, wa - a, 0.65, wc - a, head + 0.55 - y, -0.06);
+    inside.pane(room, door - 0.65 - a, 0, door + 0.65 - a, head + 0.55 - y, -0.06);
+  } else {
+    f.site.g.quad([f.P(wa, y + 0.65, -0.06), wa, 0.65], [f.P(wc, y + 0.65, -0.06), wc, 0.65], [f.P(wc, head + 0.55, -0.06), wc, 3.7], [f.P(wa, head + 0.55, -0.06), wa, 3.7], f.D(0, 0, 1), GLASS.clear); // prettier-ignore
+    f.site.g.quad([f.P(door - 0.6, y + 0.9, -0.45), door, 0.9], [f.P(door + 0.6, y + 0.9, -0.45), door + 1.2, 0.9], [f.P(door + 0.6, head, -0.45), door + 1.2, 3], [f.P(door - 0.6, head, -0.45), door, 3], f.D(0, 0, 1), GLASS.clear); // prettier-ignore
+  }
   letters(f, NAMES[n % NAMES.length], u + w / 2, head + 0.72, 0.44, w - 1.7, 0.16, 0.04, as("none", rgb("#f0e2ba")), {
     lit: 0.9,
   });
-  // the room: its walls, a floor, shelves and what is on them; a third of them have shut for the night
-  const open = n % 3 !== 1 ? 1 : 0.12,
-    deep = 4.2;
-  b.shade = 0.3;
-  const wallc = as("render", rgb(["#c8b088", "#a8b49c", "#c8a48c", "#b8b0a0"][n % 4]));
-  f.rect(a, c, y, G + 4.3, -deep, wallc, { lit: 0.95 * open });
-  for (const [v, s] of [[a, 1], [c, -1]]) f.quad([v, y, -deep], [v, y, 0], [v, G + 4.3, 0], [v, G + 4.3, -deep], wallc, [s, 0, 0], { lit: 0.75 * open }); // prettier-ignore
-  f.quad([a, y, -deep], [c, y, -deep], [c, y, 0], [a, y, 0], as("timber", rgb("#7a5a3a")), [0, 1, 0], {
-    lit: 0.6 * open,
-  });
-  f.quad([a, G + 4.3, -deep], [c, G + 4.3, -deep], [c, G + 4.3, 0], [a, G + 4.3, 0], wallc, [0, -1, 0], {
-    lit: 1.1 * open,
-  });
-  const wood = as("timber", rgb("#6a4628")),
-    R = rng(n * 31 + 5),
-    goods = ["#b03a2a", "#d8b04a", "#2f5f8a", "#4a7a4c", "#e0d8c4", "#7a3a5a"];
-  for (const h of [1.1, 2.2]) {
-    f.box(a + 0.3, c - 0.3, y + h, y + h + 0.06, -deep, -deep + 0.45, wood, { lit: 0.6 * open }, "ft");
-    for (let v = a + 0.5; v < c - 0.6; v += lite ? 1.6 : 0.95)
+  if (!inside) {
+    // the room: its walls, a floor, shelves and what is on them; a third of them have shut for the night
+    const deep = 4.2;
+    b.shade = 0.3;
+    const wallc = as("render", rgb(["#c8b088", "#a8b49c", "#c8a48c", "#b8b0a0"][n % 4]));
+    f.rect(a, c, y, G + 4.3, -deep, wallc, { lit: 0.95 * open });
+    for (const [v, s] of [[a, 1], [c, -1]]) f.quad([v, y, -deep], [v, y, 0], [v, G + 4.3, 0], [v, G + 4.3, -deep], wallc, [s, 0, 0], { lit: 0.75 * open }); // prettier-ignore
+    f.quad([a, y, -deep], [c, y, -deep], [c, y, 0], [a, y, 0], as("timber", rgb("#7a5a3a")), [0, 1, 0], {
+      lit: 0.6 * open,
+    });
+    f.quad([a, G + 4.3, -deep], [c, G + 4.3, -deep], [c, G + 4.3, 0], [a, G + 4.3, 0], wallc, [0, -1, 0], {
+      lit: 1.1 * open,
+    });
+    const wood = as("timber", rgb("#6a4628")),
+      R = rng(n * 31 + 5),
+      goods = ["#b03a2a", "#d8b04a", "#2f5f8a", "#4a7a4c", "#e0d8c4", "#7a3a5a"];
+    for (const h of [1.1, 2.2]) {
+      f.box(a + 0.3, c - 0.3, y + h, y + h + 0.06, -deep, -deep + 0.45, wood, { lit: 0.6 * open }, "ft");
+      for (let v = a + 0.5; v < c - 0.6; v += lite ? 1.6 : 0.95)
+        f.box(
+          v,
+          v + 0.28 + R() * 0.2,
+          y + h + 0.06,
+          y + h + 0.3 + R() * 0.35,
+          -deep + 0.05,
+          -deep + 0.35,
+          as("none", mul(rgb(goods[Math.floor(R() * 6)]), 0.7)),
+          { lit: 0.85 * open },
+          "ft",
+        );
+    }
+    f.box(wa + 0.2, wc - 0.2, y + 0.3, y + 0.7, -1, -0.2, wood, { lit: 0.7 * open }, "ftk");
+    for (let v = wa + 0.4; v < wc - 0.5; v += 0.7 + R() * 0.4)
       f.box(
         v,
-        v + 0.28 + R() * 0.2,
-        y + h + 0.06,
-        y + h + 0.3 + R() * 0.35,
-        -deep + 0.05,
-        -deep + 0.35,
-        as("none", mul(rgb(goods[Math.floor(R() * 6)]), 0.7)),
-        { lit: 0.85 * open },
-        "ft",
+        v + 0.35 + R() * 0.2,
+        y + 0.7,
+        y + 1.05 + R() * 0.7,
+        -0.85,
+        -0.45,
+        as("none", mul(rgb(goods[Math.floor(R() * 6)]), 0.75)),
+        { lit: 0.95 * open },
+        "flrt",
       );
+    b.shade = 1;
   }
-  f.box(wa + 0.2, wc - 0.2, y + 0.3, y + 0.7, -1, -0.2, wood, { lit: 0.7 * open }, "ftk");
-  for (let v = wa + 0.4; v < wc - 0.5; v += 0.7 + R() * 0.4)
-    f.box(
-      v,
-      v + 0.35 + R() * 0.2,
-      y + 0.7,
-      y + 1.05 + R() * 0.7,
-      -0.85,
-      -0.45,
-      as("none", mul(rgb(goods[Math.floor(R() * 6)]), 0.75)),
-      { lit: 0.95 * open },
-      "flrt",
-    );
-  b.shade = 1;
   if (open === 1) T.lamps.push({ p: f.P(u + w / 2, y + 2.4, 1.6), col: mul(WARM, 1.5), r: 2.2 });
   if (n % 4 < 2) {
     // the awning: a frame, stripes, a valance

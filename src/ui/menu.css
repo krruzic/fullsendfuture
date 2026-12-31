@@ -1940,21 +1940,35 @@
   bottom: 80px;
 }
 #fe .loading .bar {
+  position: relative;
+  overflow: hidden;
   height: 6px;
   background: rgba(10, 11, 15, 0.18);
 }
+/* (how far: src/ui/loadBar.ts; a transform, so it goes on while the page is held up) */
 #fe .loading .bar i {
   display: block;
   height: 100%;
   background: var(--ink);
-  animation: fe-load 1.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+/* a light that runs along it: something is going on, however slowly the bar moves */
+#fe .loading .bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 12%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: fe-load 1.8s linear infinite;
 }
 @keyframes fe-load {
   from {
-    width: 0;
+    transform: translateX(-100%);
   }
   to {
-    width: 100%;
+    transform: translateX(840%);
   }
 }
 #fe .loading .tip {
@@ -2026,7 +2040,7 @@
   position: absolute;
   left: 72px;
   right: 24px;
-  top: 150px;
+  top: 128px;
   z-index: 3;
 }
 #fe .results .headline .k {
@@ -2034,14 +2048,15 @@
   background: var(--ink);
   color: var(--paper);
   padding: 6px 12px;
-  font-size: 16px;
+  font: 800 33px/1.1 "Big Shoulders";
+  letter-spacing: 0.03em;
 }
 #fe .results .headline .t {
   white-space: nowrap;
   font: 900 166px/0.82 "Big Shoulders";
   text-transform: uppercase;
   color: var(--paper);
-  margin-top: 16px;
+  margin-top: 10px;
   text-shadow: 0 4px 30px rgba(0, 0, 0, 0.25);
 }
 #fe .results .sum {
@@ -2054,12 +2069,45 @@
   gap: 4px 0;
   z-index: 3;
 }
+/* a team's win: its cars (up to three) under the headline, each with its driver's name */
+#fe .results .side .sum {
+  top: 432px;
+}
+#fe .results .side .stage,
+#fe .results .wnames {
+  position: absolute;
+  left: 0;
+  top: 486px;
+  width: 600px;
+  height: 534px;
+}
+#fe .results .wnames {
+  z-index: 3;
+}
+#fe .results .wnames span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 12px 2px 9px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 800 34px/1.15 "Big Shoulders";
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#fe .results .wnames .shp {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
 #fe .results .sum span {
   background: var(--paper);
   color: var(--ink);
-  padding: 8px 14px;
-  font: 700 17px "JetBrains Mono";
-  letter-spacing: 0.12em;
+  padding: 6px 13px;
+  font: 800 33px/1.1 "Big Shoulders";
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   border-right: 1px solid rgba(10, 11, 15, 0.2);
 }
@@ -2067,18 +2115,21 @@
   position: absolute;
   left: 640px;
   right: 72px;
-  top: 122px;
+  top: 52px;
+}
+#fe .results .right > .k {
+  display: none;
 }
 #fe .results .right > .t {
-  font: 900 66px "Big Shoulders";
+  font: 900 60px "Big Shoulders";
   text-transform: uppercase;
   line-height: 1;
-  margin-top: 6px;
+  margin-top: 0;
 }
 #fe .results .table {
-  --kw: 88px;
-  --rh: 88px;
-  margin-top: 12px;
+  --kw: 104px;
+  --rh: 96px;
+  margin-top: 8px;
 }
 #fe .results .table.n3 {
   --kw: 112px;
@@ -2086,42 +2137,42 @@
 }
 #fe .results .table.n2 {
   --kw: 150px;
-  --rh: 130px;
+  --rh: 124px;
 }
 #fe .results .table.strips {
-  --rh: 74px;
+  --rh: 84px;
 }
 #fe .results .tr {
   display: grid;
   grid-template-columns:
     44px minmax(0, 1fr) repeat(4, var(--kw))
-    132px 52px 52px 66px 84px;
+    162px 56px 52px 78px 88px;
   column-gap: 6px;
   align-items: center;
   height: var(--rh);
   border-top: 1px solid var(--hair);
   padding: 0 12px;
-  font: 700 26px "JetBrains Mono";
+  font: 800 44px "Big Shoulders";
 }
 #fe .results .n3 .tr {
   grid-template-columns:
     44px minmax(0, 1fr) repeat(3, var(--kw))
-    132px 52px 52px 66px 84px;
+    162px 56px 52px 78px 88px;
 }
 #fe .results .n2 .tr {
   grid-template-columns:
     44px minmax(0, 1fr) repeat(2, var(--kw))
-    132px 52px 52px 66px 84px;
+    162px 56px 52px 78px 88px;
 }
 #fe .results .tr .num,
 #fe .results .tr .pts {
   text-align: right;
 }
 #fe .results .tr.hd {
-  height: 58px;
+  height: 52px;
   border: 0;
-  font-size: 14px;
-  letter-spacing: 0.08em;
+  font-size: 33px;
+  letter-spacing: 0.02em;
   color: rgba(242, 239, 232, 0.7);
   text-transform: uppercase;
 }
@@ -2134,8 +2185,8 @@
 #fe .results .tr .vic {
   display: flex;
   align-items: center;
-  height: 50px;
-  padding: 0 5px;
+  height: 46px;
+  padding: 0 2px;
   background: var(--c);
   color: var(--ct);
 }
@@ -2145,7 +2196,7 @@
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
-  font: 900 34px/1.2 "Big Shoulders";
+  font: 900 36px/1.2 "Big Shoulders";
   letter-spacing: 0;
 }
 /* kills of that victim: tinted, the row's favourite solid */
@@ -2164,8 +2215,7 @@
   font-size: 46px;
 }
 #fe .results .tr .kc small {
-  font: 700 13px "JetBrains Mono";
-  text-transform: uppercase;
+  display: none;
 }
 #fe .results .tr .kc.top {
   background: var(--c);
@@ -2192,16 +2242,16 @@
 }
 #fe .results .tr .nem em {
   min-width: 0;
-  max-width: 88px;
-  padding: 0 8px;
+  max-width: 114px;
+  padding: 0 6px;
   overflow: hidden;
   background: var(--c);
   color: var(--ct);
-  font: 900 26px/1.35 "Big Shoulders";
+  font: 900 36px/1.2 "Big Shoulders";
   white-space: nowrap;
 }
 #fe .results .tr .nem small {
-  font: 700 20px "JetBrains Mono";
+  font: 800 36px "Big Shoulders";
 }
 #fe .results .tr .pos {
   font: 900 62px "Big Shoulders";
@@ -2227,13 +2277,14 @@
 }
 #fe .results .tr .who i {
   display: block;
-  font: 600 14px "JetBrains Mono";
+  font: 800 33px/1 "Big Shoulders";
   font-style: normal;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.03em;
   opacity: 0.7;
-  margin: 4px 0 0 24px;
+  margin: 3px 0 0 24px;
   text-transform: uppercase;
   white-space: nowrap;
+  overflow: hidden;
 }
 #fe .results .tr .pts {
   font: 900 58px/1 "Big Shoulders";
@@ -2244,14 +2295,23 @@
   color: var(--ink);
 }
 #fe .results .tr.arena {
-  height: 60px;
+  height: 54px;
 }
 #fe .results .tr.arena .who strong {
-  font-size: 30px;
+  font-size: 36px;
 }
 #fe .results .tr.arena .who i {
-  margin-left: 0;
-  margin-top: 1px;
+  display: none;
+}
+#fe .results .tr.arena .why {
+  grid-column: span 5;
+  overflow: hidden;
+  padding-left: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 33px;
+  text-transform: uppercase;
+  opacity: 0.8;
 }
 #fe .results .tr.arena .kc {
   --c: #8a8f9c;
@@ -2261,75 +2321,114 @@
 }
 /* a team's totals over its drivers */
 #fe .results .tr.strip {
-  grid-template-columns: minmax(0, 1fr) 52px 52px 66px 84px;
-  height: 40px;
+  grid-template-columns: minmax(0, 1fr) 56px 52px 78px 88px;
+  height: 46px;
   border: 0;
   background: var(--c);
   color: var(--ct);
 }
 #fe .results .tr.strip b {
-  font: 900 30px/1 "Big Shoulders";
+  font: 900 38px/1 "Big Shoulders";
   text-transform: uppercase;
 }
 #fe .results .tr.strip .pts {
-  font-size: 36px;
+  font-size: 42px;
   color: inherit;
 }
 #fe .results .tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1.35fr 1fr 1fr;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 #fe .results .tile {
   position: relative;
   background: rgba(242, 239, 232, 0.06);
-  padding: 12px 18px;
-  border-top: 4px solid var(--c);
-  min-height: 112px;
+  padding: 12px 18px 14px;
+  border-top: 6px solid var(--c);
+  min-height: 186px;
+  overflow: hidden;
 }
-#fe .results .tile .wimg {
+/* (the HUD's pictogram, larger than its place and cut off by the tile) */
+#fe .results .tile .wgl {
   position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 54px;
-  height: 54px;
+  right: -34px;
+  bottom: -26px;
+  width: 210px;
+  height: 140px;
+  margin: 0;
+  opacity: 1;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
 }
 #fe .results .tile i {
   display: block;
-  font: 700 11px "JetBrains Mono";
+  font: 800 33px/1.1 "Big Shoulders";
   font-style: normal;
-  letter-spacing: 0.18em;
-  opacity: 0.6;
+  letter-spacing: 0.03em;
+  opacity: 0.8;
   text-transform: uppercase;
 }
 #fe .results .tile b {
   display: block;
-  font: 900 42px/1 "Big Shoulders";
+  font: 900 68px/1 "Big Shoulders";
   text-transform: uppercase;
-  margin-top: 6px;
+  margin-top: 2px;
+  position: relative;
+  white-space: nowrap;
 }
 #fe .results .tile span {
   display: block;
-  font: 500 16px "Archivo";
-  opacity: 0.8;
-  margin-top: 4px;
+  font: 800 38px/1.15 "Big Shoulders";
+  opacity: 1;
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+#fe .results .tile .by {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  padding: 0 14px 0 10px;
+  white-space: nowrap;
+}
+#fe .results .tile .by .shp {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+/* the banner and the ticker over it, at the same size */
+#fe:has(.results.on) .bug .tx i,
+#fe:has(.results.on) .bug .seg i {
+  display: none;
+}
+#fe:has(.results.on) .bug .tx b,
+#fe:has(.results.on) .bug .seg b {
+  font: 900 40px/1 "Big Shoulders";
+  letter-spacing: 0.02em;
+}
+#fe:has(.results.on) .ticker .lead,
+#fe:has(.results.on) .ticker .strip,
+#fe:has(.results.on) .ticker em {
+  font: 800 34px/1 "Big Shoulders";
+  letter-spacing: 0.03em;
 }
 #fe .rl.next {
   position: absolute;
   left: 640px;
   right: 72px;
-  bottom: 84px;
+  bottom: 78px;
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 1fr;
   gap: 6px;
 }
 #fe .rl.next .r {
-  height: 80px;
+  height: 88px;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 4px;
+  gap: 0;
   padding: 0 16px;
   border: 0;
   background: rgba(242, 239, 232, 0.06);
@@ -2342,13 +2441,13 @@
 }
 #fe .rl.next .d {
   order: -1;
-  font: 700 11px "JetBrains Mono";
-  letter-spacing: 0.18em;
+  font: 800 33px/1.1 "Big Shoulders";
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   opacity: 0.7;
 }
 #fe .rl.next .l {
-  font: 900 30px "Big Shoulders";
+  font: 900 42px/1.1 "Big Shoulders";
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -3051,9 +3150,7 @@
   font-size: 0.6em;
 }
 #fe.touch .holdback.cback,
-#fe.touch .holdback.lback,
-#fe.phone .holdback.cback,
-#fe.phone .holdback.lback {
+#fe.touch .holdback.lback {
   display: none;
 }
 #fe .tback {

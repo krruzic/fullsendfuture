@@ -78,16 +78,20 @@ function buriedSet(tris: LmTri[], normals: V[]): Set<number> {
   }
   const out = new Set<number>();
   if (!below.length) return out;
-  const C = 8;
+  // (small cells, a finger wider than the face: the edge test below lets a hair's breadth past it)
+  const C = 2,
+    ROUND = 0.01;
   const grid = new Map<number, number[]>();
   const cell = (x: number) => Math.floor(x / C);
   for (let j = 0; j < tris.length; j++) {
     const q = tris[j];
     if (q.hidden) continue;
-    const x0 = cell(Math.min(q.a.x, q.b.x, q.c.x)),
-      x1 = cell(Math.max(q.a.x, q.b.x, q.c.x)),
-      z0 = cell(Math.min(q.a.z, q.b.z, q.c.z)),
-      z1 = cell(Math.max(q.a.z, q.b.z, q.c.z));
+    // (an upright one is over nothing: the test below passes it by)
+    if (Math.abs((q.b.x - q.a.x) * (q.c.z - q.a.z) - (q.b.z - q.a.z) * (q.c.x - q.a.x)) < 1e-9) continue;
+    const x0 = cell(Math.min(q.a.x, q.b.x, q.c.x) - ROUND),
+      x1 = cell(Math.max(q.a.x, q.b.x, q.c.x) + ROUND),
+      z0 = cell(Math.min(q.a.z, q.b.z, q.c.z) - ROUND),
+      z1 = cell(Math.max(q.a.z, q.b.z, q.c.z) + ROUND);
     for (let x = x0; x <= x1; x++)
       for (let z = z0; z <= z1; z++) {
         const k = x * 65536 + z;

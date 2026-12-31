@@ -88,13 +88,13 @@ export function fitText(el: HTMLElement, base: number, min = base * 0.45): void 
   }
 }
 
-/** A name in a narrow cell: shrinks to 60% of its stylesheet size, then loses letters at the end until it fits. */
-export function fitName(el: HTMLElement): void {
+/** A name in a narrow cell: shrinks to 60% of its stylesheet size (`least`), then loses letters at the end until it fits. */
+export function fitName(el: HTMLElement, least = 0.6): void {
   el.style.fontSize = "";
   if (!el.clientWidth) return;
   const base = parseFloat(getComputedStyle(el).fontSize);
   const over = () => el.scrollWidth > el.clientWidth + 1;
-  for (let s = base; over() && s > base * 0.6;) el.style.fontSize = `${(s = Math.max(base * 0.6, s * 0.92))}px`;
+  for (let s = base; over() && s > base * least;) el.style.fontSize = `${(s = Math.max(base * least, s * 0.92))}px`;
   while (over() && el.textContent!.length > 2) el.textContent = el.textContent!.slice(0, -1).trimEnd();
 }
 

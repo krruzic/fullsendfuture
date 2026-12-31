@@ -75,6 +75,34 @@ function studioPaint(car: THREE.Object3D, env: THREE.Texture | null): void {
   });
 }
 
+/** Where a team's cars stand (three at most: a battle has two sides), the top scorer first: x, z, yaw, and the camera's distance for them all. The front car
+ * comes first in a wedge, noses fanned out; whoever stands behind is higher in the picture (the camera looks down). */
+const WEDGE: { cars: [number, number, number][]; far: number }[] = [
+  { cars: [[0, 0, 0.55]], far: 12.6 },
+  {
+    cars: [
+      [-0.95, 2.1, 0.5],
+      [1.75, -2.5, -0.5],
+    ],
+    far: 18.5,
+  },
+  {
+    cars: [
+      [0, 2.9, 0.5],
+      [-2.75, -2, 0.42],
+      [2.75, -2, -0.42],
+    ],
+    far: 20.5,
+  },
+];
+
+/** A car of a team in the picture, in shares of the canvas: its middle, its roof and the floor in front of it. */
+export interface Spot {
+  x: number;
+  top: number;
+  bottom: number;
+}
+
 interface Stand {
   scene: THREE.Scene;
   spin: THREE.Group;
@@ -237,7 +265,7 @@ export class CarStage {
   /**
    * One car on its stage in a canvas: `yaw` turns it, `color` is the player's pool, `accent` the arena's rim light,
    * `dim` (0..1) darkens an empty / waiting stage; `frame` = "column" (car select) or "hero" (results);
-   * `team`: its underglow, with teams on.
+   * `team`: its underglow, with teams on; `tilt` lifts the column's camera and `lean` rolls it (radians, src/ui/spin.ts keeps it over the floor).
    */
   draw(
     canvas: HTMLCanvasElement,
@@ -249,6 +277,8 @@ export class CarStage {
     dim = 0,
     frame: "column" | "hero" = "column",
     team?: string,
+    tilt = 0,
+    lean = 0,
   ): void {
     if (!canvas.isConnected || canvas.clientWidth < 4) return;
     const [w, h] = this.sizeCanvas(canvas);
@@ -297,10 +327,18 @@ export class CarStage {
     } else {
       s.cam.fov = 20;
       const d = aspect > 1.5 ? 12.5 : 15;
-      s.cam.position.set(0, d * 0.3, d);
+      const up = Math.atan2(d * 0.3 - 0.8, d) + tilt,
+        far = Math.hypot(d * 0.3 - 0.8, d);
+      s.cam.position.set(0, 0.8 + Math.sin(up) * far, Math.cos(up) * far);
       s.cam.lookAt(0, 0.8, 0);
+      s.cam.rotateZ(lean);
     }
     s.cam.updateProjectionMatrix();
+    this.shoot(canvas, s, w, h, s.car ? [s.shadow] : []);
+  }
+
+  /** The stand into the canvas: with a car, its reflection first; `shadows` are left out of that. */
+  private shoot(canvas: HTMLCanvasElement, s: Stand, w: number, h: number, shadows: THREE.Object3D[]): void {
     const gl = this.gl;
     gl.setViewport(0, 0, w, h);
     gl.setScissor(0, 0, w, h);
@@ -308,18 +346,100 @@ export class CarStage {
     gl.clear();
     // the reflection: the whole stage mirrored under the floor (lights too), then the floor fades it
     if (s.car) {
-      s.floor.visible = s.shadow.visible = false;
-      s.glow.visible = false;
+      for (const o of shadows) o.visible = false;
+      s.floor.visible = s.glow.visible = false;
       s.scene.scale.y = -1;
       gl.render(s.scene, s.cam);
       s.scene.scale.y = 1;
-      s.floor.visible = s.shadow.visible = true;
-      s.glow.visible = true;
+      for (const o of shadows) o.visible = true;
+      s.floor.visible = s.glow.visible = true;
       gl.clearDepth();
     }
     gl.render(s.scene, s.cam);
     const ctx = canvas.getContext("2d")!;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(gl.domElement, 0, this.size.h - h, w, h, 0, 0, w, h);
+  }
+
+  /**
+   * A winning team on one stage, the top scorer first (results): each car on its place in the wedge, turning a little
+   * by `sway` (radians). Returns where each is in the picture; null: their bodies are still on their way.
+   */
+  drawTeam(canvas: HTMLCanvasElement, setups: PlayerSetup[], sway: number, accent: string): Spot[] | null {
+    if (!canvas.isConnected || canvas.clientWidth < 4 || !setups.length) return null;
+    const ids = setups.map((p) => p.car);
+    if (!carsLoaded(ids)) {
+      void loadCarModels(undefined, ids);
+      return null;
+    }
+    const [w, h] = this.sizeCanvas(canvas);
+    this.fit(w, h);
+    const s = this.stand("team");
+    const L = WEDGE[Math.min(setups.length, WEDGE.length) - 1];
+    const ck = JSON.stringify(setups) + this.T.wheels.tyreScale + "/" + carEpoch();
+    if (ck !== s.carKey || accent !== s.accent) {
+      if (s.car) {
+        s.spin.remove(s.car);
+        disposeCar(s.car);
+      }
+      const env = studioEnv(this.gl, accent);
+      const all = (s.car = new THREE.Group());
+      setups.slice(0, L.cars.length).forEach((p, i) => {
+        const [x, z] = L.cars[i];
+        const at = new THREE.Group();
+        const car = displayCar(p, this.T);
+        studioPaint(car, env);
+        const box = new THREE.Box3().setFromObject(car);
+        const len = Math.max(box.max.z - box.min.z, box.max.x - box.min.x);
+        car.scale.setScalar(Math.min(1.15, 5.4 / len));
+        box.setFromObject(car);
+        const shadow = new THREE.Mesh(s.shadow.geometry, (s.shadow.material as THREE.Material).clone());
+        shadow.name = "shadow";
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.008;
+        shadow.renderOrder = 3;
+        shadow.scale.set((box.max.x - box.min.x) * 1.6, (box.max.z - box.min.z) * 1.3, 1);
+        at.position.set(x, 0, z);
+        at.userData.roof = box.max.y;
+        at.add(car, shadow);
+        all.add(at);
+      });
+      s.spin.add(all);
+      s.carKey = ck;
+      s.accent = accent;
+    }
+    const n = s.car!.children.length;
+    s.car!.children.forEach((at, i) => (at.rotation.y = L.cars[i][2] + sway * (i % 2 ? -1 : 1)));
+    (s.floor.material as THREE.MeshBasicMaterial).opacity = 0.65;
+    s.floor.scale.setScalar(n > 1 ? 1 + n * 0.22 : 1);
+    s.shadow.visible = false;
+    s.glow.color.set("#ffffff").multiplyScalar(0.32);
+    for (const l of s.rims) l.color.set(accent);
+    // (the spot widens to take them all in)
+    const spot = s.lights[3] as THREE.SpotLight;
+    spot.angle = n > 1 ? 0.75 : 0.42;
+    const aspect = w / h;
+    // (a narrower picture stands further back)
+    const far = L.far * Math.max(1, 1.16 / aspect);
+    s.cam.aspect = aspect;
+    s.cam.fov = 22;
+    s.cam.position.set(0, far * (n > 1 ? 0.42 : 0.24), far * (n > 1 ? 0.91 : 0.97));
+    s.cam.lookAt(0, n > 1 ? 0.5 : 0.9, 0);
+    s.cam.updateProjectionMatrix();
+    s.cam.updateMatrixWorld();
+    this.shoot(
+      canvas,
+      s,
+      w,
+      h,
+      s.car!.children.map((at) => at.children[1]),
+    );
+    const v = new THREE.Vector3();
+    return s.car!.children.map((at) => {
+      const y = (up: number, z: number) => 0.5 - v.set(at.position.x, up, at.position.z + z).project(s.cam).y / 2;
+      const top = y(at.userData.roof as number, -2.4);
+      const bottom = y(0, 2.3);
+      return { x: v.x / 2 + 0.5, top, bottom };
+    });
   }
 }

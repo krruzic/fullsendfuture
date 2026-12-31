@@ -140,7 +140,7 @@ were near silent, squeals warbled, the first pickups / repairs lacked their chim
 ## Music
 
 Stable Audio 3 medium through fal (prompts in `tools/audio/music.json`), instrumental: menu (124 bpm big-beat electro-breaks), two results
-stings, and the battle pool (`battleMusic` in data/audio.json): dnb (172 bpm), bigbeat (130, fuzz bass guitar), electro (146, dark breaks), battle3
+stings, and the battle pool (`battleMusic` in data/audio.json): dnb and dnb2 (172 bpm), electro and electro2 (146, dark), battle3
 (138, acid techno). Each: two bars, then a bar-accurate loop (tempo and downbeat from onsets, the loop end where band energies 2 s either side
 best match the start, sample-exact by cross-correlation, a 25 ms crossfade baked in). docs/handoff/battlemusic.md has how they were chosen.
 
@@ -165,7 +165,7 @@ effects have a compressor of their own (`holdDb`) before the mix, so a pile-up d
 
 1. Engines, per car (`?players=1&cars=brawler`, ...): does each read as its class; shifts, lift-off pops, the
    limiter in the air; idle level (maybe too quiet: `gainNow` in engineDsp.ts).
-2. Music vs effects at default options (`mix.music`), and the loop seams (menu ~1:52, dnb ~1:32, bigbeat ~1:40,
+2. Music vs effects at default options (`mix.music`), and the loop seams (menu ~1:52, dnb and dnb2 ~1:32, electro2 ~1:22,
    electro ~1:22, battle3 ~1:41).
 3. Gatling and pea spam in 4 players (limits), explosion ducking depth, low-health beep annoyance.
 4. Squeal (the weakest sample): synth it in the worklet if it grates.

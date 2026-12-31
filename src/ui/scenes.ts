@@ -55,7 +55,7 @@ const CALL = 1.5;
 /** An opening this long (s) has the announcer's welcome in it. */
 const WELCOME = 3;
 
-const SKIP: Action[] = ["ok", "back", "pause", "fire", "drop", "wings", "slide", "look"];
+const SKIP: Action[] = ["ok", "back", "pause", "fire", "drop", "wings", "slide", "stunt", "boost", "look"];
 /** Right after the hit, thumbs are still on the triggers. */
 const SKIP_EARLY: Action[] = ["ok", "back", "pause"];
 

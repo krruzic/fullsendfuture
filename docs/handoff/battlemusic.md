@@ -23,11 +23,14 @@ within a decibel or so of where they were.
 
 ## The tracks
 
+**2026-12-31, the owner's set after listening: dnb, dnb2 (dnb.sa3.0: melodic, bright chords), electro, electro2 (electro.sa3.0: a straight sixteenth-note pulse),
+battle3. bigbeat is out.** Seam matches: dnb 0.867, dnb2 0.873, electro 0.767, electro2 0.799, battle3 0.779. What follows is the first set.
+
 - **dnb**: 172 bpm drum and bass, rolling bass, spacious stabs. **bigbeat**: 130 bpm, fuzz bass guitar riff, live drums. **electro**: 146 bpm, dark
   syncopated breaks. **battle3** stays: 138 bpm acid techno, the best of the old ones for punch and room.
 - Dropped: battle1 (dense, distorted middle), battle2 (no hook, a quiet first 20 s), battle4 (busy leads where the commentator is).
 - Loops are 79 to 97 s, not two minutes: the best seams were there. `electro` has a quieter break of some 15 s near its end.
-- **To overrule**: `?music=dnb|bigbeat|electro|battle3` pins a track. runs/battlemusic/ in the main tree: chosen/, candidates/ (19), old/, mix/ (before and
+- **To overrule**: `?music=dnb|dnb2|electro|electro2|battle3` pins a track. runs/battlemusic/ in the main tree: chosen/, candidates/ (19), old/, mix/ (before and
   after). To swap one in: its file and loop range in tools/audio/build.py `MUSIC`, then `python3 tools/audio/build.py music <name>`, and `battleMusic` in data/audio.json.
   Runner-ups: dnb.sa3.5 (more heroic, clipped at the source), bigbeat.sa3.4, electro.sa3.2.
 

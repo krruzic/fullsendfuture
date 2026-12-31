@@ -90,6 +90,7 @@ const cars = list<Car>((dst, src) => {
   const had = dst?.body;
   const out = flat(dst, src);
   out.body = body(had, src.body);
+  out.dash = src.dash && { ...src.dash };
   return out;
 });
 const placed = <V extends { pos: P }>(dst: V | undefined, src: V): V => {
@@ -102,8 +103,9 @@ const shots = list<Shot>((dst, src) => {
   const had = dst?.vel;
   const out = placed(dst, src);
   out.vel = point(had, src.vel);
-  // (the one thing not every shot has)
+  // (what not every shot has)
   out.meteor = src.meteor;
+  out.slipped = src.slipped;
   return out;
 });
 const mines = list<Mine>((dst, src) => {

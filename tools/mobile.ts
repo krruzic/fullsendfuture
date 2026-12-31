@@ -456,10 +456,10 @@ async function stickBattle(page: Page, d: Device, f: Fingers) {
     pl.buttons
       .map((b) => b.key)
       .sort()
-      .join() === "drop,fire,look,pause,shiftDown,shiftUp,slide",
-    `${d.name}: STICK has no GAS, BRAKE or WINGS button`,
+      .join() === "boost,drop,fire,look,pause,shiftDown,shiftUp,slide",
+    `${d.name}: STICK has BOOST and no GAS, BRAKE or WINGS button`,
   );
-  check((await T<number>("coach")) === 0, `${d.name}: the first battle shows both hints`);
+  check((await T<number>("coach")) === 0, `${d.name}: the first battle shows its hints`);
   const a = await car(page);
   await f.down(1, sx, sy);
   await f.move(1, sx, sy - R * 0.9, 5);
@@ -503,6 +503,14 @@ async function stickBattle(page: Page, d: Device, f: Fingers) {
   await f.up(2);
   await sleep(200);
   check((await T<number>("coach")) === 3, `${d.name}: ... and its hint is gone`);
+  await shot(page, d, "40c-stick-boost-hint", 0, false);
+  await f.down(2, B("boost").x, B("boost").y);
+  await sleep(250);
+  check(
+    (await T<number>("coach")) === 7 && (await ev<number>(page, "rb.world.cars[0].dash.charge")) < 1,
+    `${d.name}: BOOST goes off, and its hint is gone`,
+  );
+  await f.up(2);
   // lifted into the air: the same button is WINGS
   await ev(
     page,
@@ -760,14 +768,14 @@ async function flow(browser: Browser, d: Device) {
   await sleep(300);
   check((await S("car")) !== was, `${d.name}: a flick across the car is the next car`);
   was = await S("car");
-  const yaw0 = await ev<number>(page, "fe.screens.cars.pyaw");
+  const yaw0 = await ev<number>(page, "fe.screens.cars.pspin.yaw");
   await f.down(1, tt.x - 40, tt.y);
   await f.move(1, tt.x + 40, tt.y, 30);
   await sleep(200);
   await f.upAll();
   await sleep(200);
   check(
-    (await S("car")) === was && Math.abs((await ev<number>(page, "fe.screens.cars.pyaw")) - yaw0) > 0.5,
+    (await S("car")) === was && Math.abs((await ev<number>(page, "fe.screens.cars.pspin.yaw")) - yaw0) > 0.5,
     `${d.name}: a slow drag turns the car on its stand`,
   );
   await scrollTo(page, ".pcars .pchip", "7.0L V8");
@@ -981,7 +989,16 @@ async function flow(browser: Browser, d: Device) {
   await sleep(400);
   check((await car(page)).t === t1 && t1 - t0 < 1, `${d.name}: the battle stands still`);
   const rows = await pauseRows(page);
-  const want = ["RESUME", "RESTART MATCH", "CHANGE CARS", "CHANGE ARENA", "OPTIONS", "HOW TO PLAY", "QUIT"];
+  const want = [
+    "RESUME",
+    "PHOTO MODE",
+    "RESTART MATCH",
+    "CHANGE CARS",
+    "CHANGE ARENA",
+    "OPTIONS",
+    "HOW TO PLAY",
+    "QUIT",
+  ];
   check(
     rows.map((r) => r.label).join() === want.join() && rows.every((r) => r.seen && r.fits),
     `${d.name}: every pause row is on screen without scrolling (${

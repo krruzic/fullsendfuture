@@ -107,6 +107,14 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       text: "Nothing hurts you just after a respawn, until you fire. Drive first, shoot second.",
       when: (r) => r.spawnShield >= 1,
     },
+    {
+      text: "Boost is one short kick. In the air it goes where the stick points. A respawn fills it up.",
+      when: (r) => r.boost,
+    },
+    {
+      text: "Boost shakes off a rocket, but only at the last moment. The edge glows on the side it's coming from.",
+      when: (r) => r.boost,
+    },
     { text: "Wrecked? Watch where the camera goes. That's where you come back." },
     { text: "Boost ramps never slow you down. Hit one faster and you fly further.", when: pads },
     { text: "Stopped? Brake and full lock turns you on the spot. Brake with the stick straight reverses." },

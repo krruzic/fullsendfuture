@@ -9,6 +9,8 @@
 // By touch (a phone; src/app/touch.ts): every row, tab, key and chip takes a tap, a BACK slab sits over the ticker's
 // lead, a swipe is the d-pad (left / right steps a value, up / down moves), prompts say TAP; a tap anywhere seats
 // the touch player. The stage keeps inside the safe area (notch, home bar).
+import { LEARNED, readLearned, SpeedTest } from "./loadBar.ts";
+import { listen } from "../view/loadSteps.ts";
 import { pageAudio, soundBlocked } from "../app/audio/page.ts";
 import "./fe.css";
 import { MenuNavigator, keyLabel, type Glyph } from "@kindling/input";
@@ -369,10 +371,19 @@ export class FrontEnd {
     const params = this.attractParams(arena);
     g.mode = "idle";
     this.attractOn = "";
+    // (how fast this device is at it: the first loading card's bar goes by that)
+    const test = new SpeedTest(arena, () => performance.now());
+    listen(test);
     await g.prepare(params);
     if (!wanted()) return;
     g.autopilot = botAutopilot(0, 0.75);
     if (!(await g.configureInSteps(params, wanted))) return;
+    listen(null);
+    try {
+      localStorage.setItem(LEARNED, JSON.stringify(test.done(readLearned(localStorage.getItem(LEARNED)))));
+    } catch {
+      // private mode
+    }
     await settled(g.warm(), 10000, "the title's warm-up");
     if (!wanted()) return;
     this.coming = 0;

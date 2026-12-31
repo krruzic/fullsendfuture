@@ -118,8 +118,8 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
       ["ZL", 13, "brake"],
       ["R", 4, "fire next"],
       ["L", 12, "drop prev"],
-      ["A", 1, "slide ok"],
-      ["B", 0, "wings back"],
+      ["A", 1, "stunt ok"],
+      ["B", 0, "boost back"],
       ["X", 3, "look"],
       ["Y", 2, "fire"],
       ["plus", 6, "pause"],
@@ -146,11 +146,11 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
 
   test("pads: a Switch 2 Pro as a plain gamepad (USB, the Bluetooth bridge): the same", () => {
     for (const [id, mapping, map] of [
-      [PRO2, "", { gas: 5, brake: 13, "fire next": 4, "drop prev": 12, "slide ok": 1, "wings back": 0 }],
+      [PRO2, "", { gas: 5, brake: 13, "fire next": 4, "drop prev": 12, "stunt ok": 1, "boost back": 0 }],
       [
         "Switch 2 BT Pro (P1) (STANDARD GAMEPAD Vendor: 045e Product: 028e)",
         "standard",
-        { gas: 7, brake: 6, "fire next": 5, "drop prev": 4, "slide ok": 0, "wings back": 1 },
+        { gas: 7, brake: 6, "fire next": 5, "drop prev": 4, "stunt ok": 0, "boost back": 1 },
       ],
     ] as const) {
       const g = rig();
@@ -174,8 +174,8 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
       ZL: [13, 4, 0x80, 6, "brake"],
       Y: [2, 2, 0x01, 2, "fire"],
       R: [4, 2, 0x40, 5, "fire"],
-      B: [0, 2, 0x04, 0, "wings"],
-      A: [1, 2, 0x08, 1, "slide"],
+      B: [0, 2, 0x04, 0, "boost"],
+      A: [1, 2, 0x08, 1, "stunt"],
       X: [3, 2, 0x02, 3, "look"],
       L: [12, 4, 0x40, 4, "drop"],
       "+": [6, 3, 0x02, 9, "pause"],
@@ -238,9 +238,9 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
     ok(s2[0] === 1 && s1[0] === 1 && s2[3] === -1 && s1[3] === -1, "both sticks, both ways up");
     const gc: [string, number, number, number, string][] = [
       // name, adapter bytes 1 and 2, NSO bit, driving and menus
-      ["A", 0x01, 0, 1, "wings ok"],
+      ["A", 0x01, 0, 1, "boost ok"],
       ["B", 0x02, 0, 0, "fire back"],
-      ["X", 0x04, 0, 3, "slide"],
+      ["X", 0x04, 0, 3, "stunt"],
       ["Y", 0x08, 0, 2, "look"],
       ["Z", 0, 0x02, 5, "drop"],
       ["L", 0, 0x08, 12, "brake prev"],
@@ -419,14 +419,14 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
     const p = new Pad(XBOX);
     g.pads.push(p);
     g.step();
-    g.input.bind("pad-0", "wings", "b1");
+    g.input.bind("pad-0", "stunt", "b0");
     p.set(0, 1);
     g.step();
-    eq(g.held(), "slide ok", "A: what B did, and still confirms");
+    eq(g.held(), "stunt ok", "A: what B did, and still confirms");
     p.set(0, 0);
     p.set(1, 1);
     g.step();
-    eq(g.held(), "wings back", "B: wings, and still goes back");
+    eq(g.held(), "boost back", "B: the boost, and still goes back");
   });
 
   test("pairing: P opens the USB list from the key itself, then the HID list; a pad's press waits for a key", () => {

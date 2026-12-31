@@ -93,6 +93,56 @@ export function cameraTests(test: T, ok: Ok): void {
     const p = poses.at(w, 0.1)[0].pos;
     ok(p.distanceTo(new THREE.Vector3(w.cars[0].body.pos.x, w.cars[0].body.pos.y, w.cars[0].body.pos.z)) < 1e-6, "cut");
   });
+  test("camera: one that was given what is no number is itself again at once, and stands still over a car that is nowhere", () => {
+    const T = defaultTuning();
+    const w = new World({ arena: TEST_ARENA, players: [{ team: 0 }, { team: 1 }], seed: 3, tuning: T });
+    const cam = new ChaseCam(T);
+    const at = () => {
+      const { position: p, quaternion: q, fov } = cam.cam;
+      return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, fov];
+    };
+    const go = () => (w.step([IDLE, IDLE]), cam.update(w.cars[0], w.dt, false, w.arena.world, w.time));
+    for (let k = 0; k < 30; k++) go();
+    const spoil: (() => void)[] = [
+      () => cam.kick(NaN, 0, 0, 1),
+      () => cam.addShake(NaN),
+      () => cam.punch(NaN),
+      () => (cam.cam.fov = NaN),
+      () => cam.cam.position.set(NaN, NaN, NaN),
+      () => (cam["yaw"].x = NaN),
+      () => (cam["roof"].x = NaN),
+    ];
+    for (const [i, f] of spoil.entries()) {
+      f();
+      go();
+      ok(at().every(Number.isFinite), `spoilt ${i}: ${at().join()}`);
+      const d = cam.cam.position.distanceTo(w.cars[0].body.pos as THREE.Vector3);
+      ok(d < 15, `spoilt ${i}: ${d} m off`);
+    }
+    const was = at().join();
+    w.cars[0].body.pos.x = NaN;
+    cam.update(w.cars[0], w.dt, false, w.arena.world, w.time);
+    ok(at().join() === was, "stands still");
+  });
+  test("camera: a car whose numbers come apart is wrecked where it was and comes back", () => {
+    for (const spoil of [
+      (w: World) => (w.cars[0].body.vel.x = NaN),
+      (w: World) => (w.cars[0].body.pos.y = NaN),
+      (w: World) => (w.cars[0].body.pos.z = Infinity),
+      (w: World) => (w.cars[0].body.vel.x = 1e6),
+      (w: World) => (w.cars[0].body.q.w = NaN),
+      (w: World) => (w.cars[0].hp = NaN),
+    ]) {
+      const w = new World({ arena: TEST_ARENA, players: [{ team: 0 }, { team: 1 }], seed: 3, tuning: defaultTuning() });
+      for (let k = 0; k < 30; k++) w.step([IDLE, IDLE]);
+      spoil(w);
+      w.step([IDLE, IDLE]);
+      ok(!w.cars[0].alive && w.cars[1].alive, "wrecked");
+      ok(Number.isFinite(w.cars[0].body.pos.x + w.cars[0].body.pos.y + w.cars[0].body.pos.z), "somewhere");
+      for (let k = 0; k < 60 * 4; k++) w.step([IDLE, IDLE]);
+      ok(w.cars[0].alive && w.cars[0].hp > 0, "back");
+    }
+  });
   test("camera: a 32:9 view (2 players stacked) narrows its fov and keeps the horizontal angle", () => {
     const T = defaultTuning();
     const w = new World({ arena: TEST_ARENA, players: [{ team: 0, car: "vortex" }], seed: 3, tuning: T });

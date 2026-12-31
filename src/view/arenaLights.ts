@@ -291,6 +291,10 @@ export class ArenaLighting {
       // never more than a well-lit spot: a car parked against a strip light or in a blast must not blow out
       const m = Math.max(target.r, target.g, target.b);
       if (m > 0.9) target.multiplyScalar(0.9 / m);
+      // (eased from frame to frame, one that is not a number would stay: it is the car's paint and its view's exposure)
+      if (!Number.isFinite(target.r + target.g + target.b)) target.copy(this.floor);
+      if (!Number.isFinite(l.r + l.g + l.b)) l.copy(target);
+      if (!Number.isFinite(to.x + to.y + to.z)) to.set(0, 1, 0);
       l.lerp(target, Math.min(1, dt * 6));
       cars.setLight(i, l, this.rim, to);
     });

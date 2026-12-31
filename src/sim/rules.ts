@@ -113,6 +113,8 @@ export interface Rules {
   rubber: boolean;
   pinball: boolean;
   boostPads: "off" | "normal" | "mega";
+  /** The boost on a button (src/sim/dash.ts). */
+  boost: boolean;
   roulette: number;
   meteors: "off" | "light" | "heavy";
   lava: boolean;
@@ -158,7 +160,7 @@ export function coerce(def: RuleDef, raw: unknown): RuleValue | null {
     case "bool":
       if (typeof raw === "boolean") return raw;
       if (typeof raw === "number") return raw !== 0;
-      if (typeof raw === "string") return !["0", "false", "off", "no", ""].includes(raw.toLowerCase());
+      if (typeof raw === "string") return !["0", "false", "off", "no", ""].includes(alias(raw.toLowerCase()));
       return null;
     case "int":
     case "float":

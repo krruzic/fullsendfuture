@@ -81,6 +81,7 @@ import type { Announcer, Stage } from "./announcer/announcer.ts";
 import type { Mode as AnnouncerMode } from "./announcer/director.ts";
 import { isManual } from "../sim/gearbox.ts";
 import { Mobile, handheld, touchCapable } from "./mobile.ts";
+import { stayAwake } from "./awake.ts";
 import { touchDiscs } from "./touchMap.ts";
 import { prof } from "../view/prof.ts";
 import { seedView, viewSeed } from "../view/rand.ts";
@@ -229,6 +230,7 @@ export class Game {
     this.params = params;
     this.applyParams();
     uploadsTo(this.renderer.gl);
+    stayAwake();
     this.hud = new Hud(T, this.colors);
     // (100vh is taller than the screen under a phone browser's toolbar: follow the window, as fit() does)
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });

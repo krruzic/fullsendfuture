@@ -3181,6 +3181,12 @@
           "top": "felt",
           "tint": true,
           "kind": 3
+        },
+        "warehouse shut": {
+          "side": "brick",
+          "top": "felt",
+          "tint": true,
+          "kind": 3.5
         }
       },
       "seams": {
@@ -5405,6 +5411,601 @@
         }
       },
       "patchSoft": -1
+    },
+    "station": {
+      "sheets": {},
+      "layers": {
+        "marble": {
+          "m": 3,
+          "rough": 0.2,
+          "vary": 0.7,
+          "pave": [
+            2.4,
+            2.4,
+            0,
+            0.006
+          ],
+          "pbr": [
+            0.13,
+            0
+          ],
+          "gain": 0.8
+        },
+        "verde": {
+          "m": 2,
+          "rough": 0.2,
+          "vary": 0.3,
+          "bomb": "hex",
+          "pbr": [
+            0.14,
+            0
+          ],
+          "gain": 1.2
+        },
+        "stone": {
+          "m": 2.4,
+          "rough": 0.62,
+          "vary": 0.4,
+          "pave": [
+            1.8,
+            0.9,
+            0.5,
+            0.01
+          ],
+          "pbr": [
+            0.72,
+            0
+          ]
+        },
+        "trim": {
+          "m": 2.4,
+          "rough": 0.62,
+          "vary": 0.35,
+          "bomb": true,
+          "pbr": [
+            0.66,
+            0
+          ],
+          "gain": 1.12
+        },
+        "coffer": {
+          "m": 5,
+          "rough": 0.55,
+          "vary": 0.3,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "module": true
+        },
+        "frieze": {
+          "m": 1.6,
+          "rough": 0.6,
+          "vary": 0.25,
+          "pbr": [
+            0.66,
+            0
+          ],
+          "module": true
+        },
+        "brass": {
+          "m": 1.2,
+          "rough": 0.3,
+          "vary": 0.25,
+          "pbr": [
+            0.28,
+            0.9
+          ]
+        },
+        "walnut": {
+          "m": 1.5,
+          "rough": 0.4,
+          "vary": 0.3,
+          "bomb": "v",
+          "pbr": [
+            0.38,
+            0
+          ]
+        },
+        "plaster": {
+          "m": 4,
+          "rough": 0.7,
+          "vary": 0.35,
+          "bomb": "hex",
+          "pbr": [
+            0.75,
+            0
+          ]
+        },
+        "terrazzo": {
+          "m": 2,
+          "rough": 0.3,
+          "vary": 0.4,
+          "bomb": "hex",
+          "pbr": [
+            0.38,
+            0
+          ]
+        },
+        "conc": {
+          "m": 4,
+          "rough": 0.75,
+          "vary": 0.8,
+          "bomb": "hex",
+          "pbr": [
+            0.62,
+            0
+          ],
+          "blend": [
+            [
+              "shared/patch",
+              0.28
+            ]
+          ]
+        },
+        "tile": {
+          "m": 1.6,
+          "rough": 0.25,
+          "vary": 0.45,
+          "age": 2,
+          "pbr": [
+            0.3,
+            0
+          ]
+        },
+        "oxblood": {
+          "m": 1.6,
+          "rough": 0.25,
+          "vary": 0.35,
+          "pbr": [
+            0.28,
+            0
+          ]
+        },
+        "cast": {
+          "m": 5,
+          "rough": 0.85,
+          "vary": 0.5,
+          "bomb": "hex",
+          "pbr": [
+            0.85,
+            0
+          ],
+          "hex": [
+            1.2,
+            0
+          ]
+        },
+        "ballast": {
+          "m": 2.2,
+          "rough": 0.9,
+          "vary": 0.5,
+          "bomb": "hex",
+          "pbr": [
+            0.9,
+            0
+          ]
+        },
+        "sleeper": {
+          "m": 1.2,
+          "rough": 0.8,
+          "vary": 0.4,
+          "bomb": "u",
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 1.4
+        },
+        "green": {
+          "m": 1.5,
+          "rough": 0.45,
+          "vary": 0.35,
+          "bomb": true,
+          "pbr": [
+            0.45,
+            0
+          ]
+        },
+        "tread": {
+          "m": 2,
+          "rough": 0.45,
+          "vary": 0.3,
+          "pbr": [
+            0.42,
+            0.5
+          ],
+          "tint": "#ffd0c0",
+          "gain": 0.8
+        },
+        "marbleb": {
+          "m": 3,
+          "rough": 0.2,
+          "vary": 0.7,
+          "pave": [
+            2.4,
+            2.4,
+            0,
+            0.006
+          ],
+          "pbr": [
+            0.13,
+            0
+          ],
+          "gain": 0.8
+        },
+        "honey": {
+          "m": 3,
+          "rough": 0.2,
+          "vary": 0.8,
+          "pave": [
+            2.4,
+            2.4,
+            0,
+            0.006
+          ],
+          "pbr": [
+            0.13,
+            0
+          ],
+          "gain": 0.85
+        },
+        "rosso": {
+          "m": 2,
+          "rough": 0.2,
+          "vary": 0.3,
+          "bomb": "hex",
+          "pbr": [
+            0.12,
+            0
+          ],
+          "gain": 1.2
+        },
+        "nero": {
+          "m": 2,
+          "rough": 0.2,
+          "vary": 0.3,
+          "bomb": "hex",
+          "pbr": [
+            0.1,
+            0
+          ],
+          "gain": 1.3
+        },
+        "tactile": {
+          "m": 1.2,
+          "rough": 0.35,
+          "vary": 0.3,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "gain": 1.6,
+          "tint": "#d8b040"
+        }
+      },
+      "mats": {
+        "floor": {
+          "top": "conc"
+        },
+        "deck": {
+          "top": "marble",
+          "side": "trim"
+        },
+        "wall": {
+          "side": "stone",
+          "top": "trim"
+        },
+        "brick": {
+          "side": "stone",
+          "top": "marble",
+          "under": "plaster"
+        },
+        "ramp": {
+          "top": "terrazzo",
+          "side": "stone"
+        },
+        "metal": {
+          "side": "shared/k_frame",
+          "top": "shared/k_frame"
+        },
+        "glow": {
+          "top": "plaster"
+        },
+        "boost": {
+          "top": "shared/boost"
+        },
+        "trim": {
+          "side": "trim",
+          "top": "trim"
+        },
+        "struct": {
+          "side": "cast",
+          "top": "conc",
+          "under": "cast"
+        },
+        "prop": {
+          "side": "walnut",
+          "top": "walnut"
+        },
+        "prop2": {
+          "side": "walnut",
+          "top": "ballast"
+        },
+        "rail": {
+          "side": "walnut",
+          "top": "brass"
+        }
+      },
+      "ceil": "cast",
+      "lamp": [
+        "#ffffff",
+        2.4
+      ],
+      "glowTint": true,
+      "modelGain": 0.62,
+      "edge": {
+        "layer": "brass",
+        "w": 0.16,
+        "mats": [
+          "deck"
+        ]
+      },
+      "grow": {
+        "layer": "cast",
+        "amount": 0,
+        "puddles": 1.0,
+        "streak": 0.5
+      },
+      "age": {
+        "decks": [
+          [
+            -74,
+            -75,
+            74,
+            75,
+            7.2
+          ]
+        ],
+        "lanes": [
+          [
+            42,
+            40,
+            10
+          ],
+          [
+            42,
+            -40,
+            10
+          ],
+          [
+            -42,
+            40,
+            10
+          ],
+          [
+            -42,
+            -40,
+            10
+          ],
+          [
+            42,
+            0,
+            10
+          ],
+          [
+            -42,
+            0,
+            10
+          ]
+        ],
+        "joints": [
+          -31,
+          -10,
+          10,
+          31
+        ]
+      },
+      "decals": {
+        "n": 330,
+        "k": 0.72,
+        "mats": [
+          "floor"
+        ],
+        "kinds": [
+          0,
+          1,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          6,
+          6,
+          7,
+          9,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          19,
+          19
+        ],
+        "covers": [
+          0,
+          6,
+          0
+        ]
+      },
+      "skins": {
+        "ramp lift/metal": "shared/hazard",
+        "ramp parcels/metal": "green",
+        "ramp marble/metal": "rosso",
+        "s-verde": "verde",
+        "s-brass": "brass",
+        "s-trim": "trim",
+        "s-stone": "stone",
+        "s-frieze": "frieze",
+        "s-marble": "marble",
+        "s-walnut": "walnut",
+        "s-plaster": "plaster",
+        "s-terrazzo": "terrazzo",
+        "s-cast": "cast",
+        "s-tile": "tile",
+        "s-oxblood": "oxblood",
+        "s-green": "green",
+        "s-sleeper": "sleeper",
+        "s-steel": "shared/steel",
+        "s-iron": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint",
+          "tint": true
+        },
+        "s-railtop": "shared/steel",
+        "s-yellow": "shared/k_craney",
+        "s-pipe": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint",
+          "tint": true
+        },
+        "s-duct": "shared/corrugated",
+        "s-leaf": {
+          "top": "shared/canvas",
+          "side": "shared/canvas",
+          "under": "shared/canvas",
+          "tint": true
+        },
+        "s-leather": {
+          "top": "shared/k_paint",
+          "side": "shared/k_paint",
+          "under": "shared/k_paint",
+          "tint": true
+        },
+        "s-board": {
+          "top": "shared/canvas",
+          "side": "shared/canvas",
+          "under": "shared/canvas",
+          "tint": true
+        },
+        "lamp/rail": "shared/k_housing",
+        "lamp/trim": "shared/k_housing",
+        "padframe": "shared/k_frame",
+        "boost ramp/metal": "shared/k_frame",
+        "boost ramp/trim": "brass",
+        "platwall": "tile",
+        "platform": {
+          "side": "cast"
+        },
+        "bed": {
+          "top": "ballast",
+          "side": "cast"
+        },
+        "tunnel": "cast",
+        "cheek": "tile",
+        "hallfloor": {
+          "under": "cast"
+        },
+        "beam": "cast",
+        "column": "tile",
+        "works": "green",
+        "rake": {
+          "top": "shared/hazard",
+          "side": "cast"
+        },
+        "jump/ramp": "tread",
+        "jump/struct": "cast",
+        "jump/trim": "shared/hazard",
+        "stair/struct": {
+          "side": "tile",
+          "under": "cast"
+        },
+        "stair/trim": "trim",
+        "stair/wall": "tile",
+        "crown": "plaster",
+        "vault": "coffer",
+        "dais": {
+          "under": "plaster"
+        },
+        "pier/brick": "stone",
+        "platform kiosk": "green",
+        "mezzanine stair/struct": {
+          "side": "stone",
+          "under": "plaster"
+        },
+        "mezzanine stair/trim": "trim",
+        "mezzanine stair/wall": "stone",
+        "jump": "cast",
+        "s-rosso": "rosso",
+        "s-nero": "nero",
+        "s-honey": "honey",
+        "s-tactile": "tactile"
+      },
+      "inlay": {
+        "map": "station_floor",
+        "rect": [
+          -70,
+          -75,
+          140,
+          150
+        ],
+        "y": 8,
+        "reach": 0.6,
+        "base": "marble",
+        "second": [
+          "marbleb",
+          0.38
+        ],
+        "stones": [
+          "verde",
+          "honey",
+          "rosso",
+          "nero"
+        ],
+        "mean": [
+          [
+            0.62,
+            0.575,
+            0.5
+          ],
+          [
+            0.035,
+            0.085,
+            0.062
+          ],
+          [
+            0.52,
+            0.385,
+            0.225
+          ],
+          [
+            0.2,
+            0.03,
+            0.022
+          ],
+          [
+            0.016,
+            0.015,
+            0.017
+          ]
+        ],
+        "brass": [
+          0.62,
+          0.4,
+          0.13
+        ]
+      },
+      "patchSoft": -1,
+      "shared": {
+        "patch": {
+          "tint": "#9a968c",
+          "gain": 7
+        }
+      }
     }
   }
 }

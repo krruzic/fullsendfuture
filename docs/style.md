@@ -55,35 +55,39 @@ corners, away from the car; everything transient slides in and out like a lower-
 
 - **Unit**: k = 1% of the view's height (0.72% for one player: the view is twice as tall), capped by the width. 2
   players are stacked, 3-4 in quadrants; the empty 3-player quarter is THE TABLE.
+- **Small text**: Big Shoulders at 6.1 k (24 px capitals in a quarter of a 1080p screen), nothing smaller: read from a
+  couch. A thing is said once, in one place; what a picture or an effect on the car says has no words.
 - **Driver plate**, bottom outer corner (left views left, right views mirrored): the P-number on the player's colour,
-  the shape + name, the hp number and a 10-segment bar of the car's own max (white, amber <= 50%, flashing red <= 25%,
-  a blue frame with a shield), then the weapon picture (the menus' pickup renders; the pea shooter drawn) with the
-  ammo as a big numeral (amber at <= 2, a drawn ∞ when unlimited) and the weapon's name.
-- **Gauge**, beside the plate on its inner side (same height): speed in MPH as a big numeral, MAN / AUTO, the gear on a
-  tile, a 12-segment tach. Manual boxes: the tile and tach are the shift light (green, amber, red + up arrow = shift,
-  fast red flash = limiter, blue + down arrow = bogging, a green frame flash after a clean upshift).
+  the shape + name over a 10-segment health bar of the car's own max (green, amber <= 50%, flashing red <= 25%, a blue
+  frame with a shield), then the weapon as a flat pictogram in its pickup's
+  colour, larger than its box and cut off by it, with the ammo as a big numeral at the right (amber at <= 2, a drawn ∞
+  when unlimited). The WRECKED card uses the same pictograms cropped, the kill feed whole (public/icons/glyphs). No hp number, no weapon name.
+- **Gauge**, beside the plate on its inner side (same height): the speed as a big numeral with MPH, over a tach drawn as a
+  rising white ramp, so it is never taken for the health bar. Manual boxes add the gear tile: it and the tach are the
+  shift light (green, amber, red + up arrow = shift, fast red flash = limiter, blue + down arrow = bogging, a green
+  frame flash after a clean upshift).
 - **Score tile**, top outer corner (top right for 1-2 players): the points as a big ink numeral on white with the
-  player's colour edge; KILLS / POINTS / LIVES / TEAM ..., OF N or TO THE CLOCK, the place (=1ST on a tie); it
+  player's colour edge, the place (=1ST on a tie; LIVES in Last Car Standing); Gun Game's ladder as pips under it; it
   flashes in the accent when it changes.
-- **Scorebug**, one for the screen where the views meet (top centre with one player): the game in the accent, the
-  target, the clock (or the points target) on a white slab (red near the end / overtime), everyone's score by shape;
-  the roulette's spell under it; the rules in force for the first 7 s.
-- **Kill feed**: under the scorebug (3-4 players), the top view's bottom right (2), top left (1): killer on their
-  colour, the weapon's picture, victim underlined in theirs.
+- **Scorebug**, one for the screen where the views meet (top centre with one player): the clock on a white slab (red near
+  the end / overtime), FIRST TO n, everyone's score by shape; the roulette's rule and its seconds under it. The game's
+  name and the rules are the opening's match card, the loading card's and the pause's (src/ui/ruleList.ts).
+- **Kill feed**: under the scorebug (3-4 players), the top view's bottom right (2), top left (1): two lines at most,
+  3.5 s, as a sentence: KRIS WRECKED ZED, MAXINE HIT BY A METEOR, ZED IS OUT.
 - **Mode strap**, top centre of the view: YOU'RE IT / CHASE, the hill, YOU HAVE THE BOMB with the fuse, lava, the
   ring, in the mode's colour, with a progress bar where there is one.
-- **Lower-thirds** above the plate: KILL / PICKUP / POWER-UP / rule calls (white slab, a bar in the accent or the
-  item's colour); a newer one hurries the current one off. Power-up chips (SHIELD n, INVISIBLE n, WINGS) above the
-  plate with a draining line.
-- **Rivals**: a chevron in their colour + shape / name chip over each car in view (IT / JUGGERNAUT / BOMB chips
-  above it); off screen, an arrow at the view's edge (kept above the plate band) with shape + number; the hill too.
+- **Lower-third** above the plate: the driver's own kill (white slab, a bar in the accent), 1.8 s.
+- **Rivals**: a chevron in their colour + shape / name chip over each car in view, the shape alone far off (IT /
+  JUGGERNAUT / BOMB above it); off screen, an arrow at the view's edge (kept above the plate band) with the shape; the
+  hill too. None while the driver is wrecked.
 - **Damage**: red arcs round the middle of the view toward the attacker, turning with the camera, ~1 s.
-- **WRECKED** card mid-view (who and with what, BACK IN n.n with a draining red line; OUT in Last Car Standing),
-  **FULL TIME** card (YOU WIN on white with the accent, NAME WINS on the slab).
+- **WRECKED** card mid-view: over it, in red, BY and the killer's shape and name (or HIT BY A METEOR, CRASHED OUT), the
+  weapon's picture large at the left (in words where there is none: CHAIN REACTION), BACK IN n.n under it with a draining
+  red line. **FULL TIME** card (YOU WIN on white with the accent, NAME WINS on the slab).
 - **Colour-blind safe**: every player colour also carries a shape (P1 circle, P2 triangle, P3 square, P4 diamond;
-  per team in team games) and the number.
+  per team in team games).
 - **Touch** (a phone, one view; decisions.md "Mobile play"): the bottom corners are the thumbs', so the plate sits top
-  left with the gauge under it, the score tile top right beside PAUSE, the scorebug between, chips and lower-thirds
+  left with the gauge under it, the score tile top right beside PAUSE, the scorebug between, the lower-third
   beside the gauge, the kill feed under the score tile, on a unit of 0.95% of the height, inside the safe area. The
   on-screen controls are the HUD's own material: flat translucent ink discs with a hairline ring, Big Shoulders
   labels, white when pressed, the corner button (FIRE; GAS on CLASSIC) ringed in the accent; the stick's rim lights in

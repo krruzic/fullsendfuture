@@ -1,0 +1,5 @@
+A 2x2 grid of four seamless-looking surface scans, separated by solid pure black gutters about 60 px wide. Each cell is a perfectly flat, front-on, evenly lit macro texture scan: no perspective, no shadows, no vignette, no lighting gradient, no glossy reflections. Every cell must be EVEN across its whole area: no single eye-catching mark, so that it can be repeated without anyone noticing. No text, no objects, no people. Photorealistic, very high detail, neutral white balance.
+Top left: railway track ballast seen from directly above: tightly packed crushed grey-brown granite stones, oily brown dust, even size, about 2 metres across.
+Top right: old creosoted timber railway sleeper wood, dark brown-black, straight horizontal grain with fine splits and oil, about 1 metre across.
+Bottom left: thick old bottle-green gloss paint on riveted-structure steel, no rivets, no joints, many small chips to rust and grey primer spread evenly, dust, about 1 metre across.
+Bottom right: worn terrazzo floor, warm grey-red with small cream, black and ochre marble chips, fine scratches, no joints, about 1.5 metres across.

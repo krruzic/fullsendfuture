@@ -38,6 +38,10 @@ const ALLOW: Record<string, number> = {
   "fuel tank": 0.6,
 };
 
+/** Pieces the bounds say nothing about. The Station's machines: their boxes are the size of the cabinets drawn
+ * (stationGoods.ts machine()), which carry no tag, so pieces() does not see them. */
+const UNTOLD: Record<string, RegExp> = { station: /\bmachine\b/ };
+
 const solo = (prims: Prim[]): ArenaDef => ({
   name: "hitbox",
   size: 200,
@@ -53,7 +57,7 @@ export function hitboxTests(test: T, ok: Ok): void {
     test(`${name}: prop collision stays inside the drawn bounds (+${TOL} m)`, () => {
       const bad: string[] = [];
       for (const pc of pieces(def)) {
-        if (!pc.col.length || !pc.vis.length) continue;
+        if (!pc.col.length || !pc.vis.length || UNTOLD[name]?.test(pc.name)) continue;
         const lo = { x: Infinity, y: Infinity, z: Infinity },
           hi = { x: -Infinity, y: -Infinity, z: -Infinity };
         const vlo = { ...lo },

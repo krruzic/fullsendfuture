@@ -49,10 +49,22 @@ export const TEAMS = [
   { id: "yellow", name: TEAM_NAMES[2], css: "#ffc020" },
   { id: "green", name: TEAM_NAMES[3], css: "#30c040" },
 ];
-export const ARENA_IDS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+/** The arenas in the menus' order. */
+export const ARENA_IDS = [
+  "stadium",
+  "melee",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 /** The stage list's last entry: `rules.arena` keeps this, and each battle rolls its own arena (rollArena). */
 export const RANDOM = "random";
-/** What the stage select offers: the nine arenas, then RANDOM. */
+/** What the stage select offers: the ten arenas, then RANDOM. */
 export const STAGE_IDS = [...ARENA_IDS, RANDOM];
 
 /** An arena at random, never `last` (the one just played). */
@@ -129,6 +141,12 @@ export const ARENA_INFO: Record<string, { name: string; line: string; n: number;
     name: "HIRISE",
     line: "Four decks of car park, a corkscrew, a car lift, and holes to drop through.",
     surface: "CONCRETE",
+  },
+  station: {
+    n: 10,
+    name: "STATION",
+    line: "Marble and brass upstairs, live rails below. Jump the tracks. Mind the train.",
+    surface: "MARBLE",
   },
 };
 export { WEAPON_NAMES } from "./names.ts";

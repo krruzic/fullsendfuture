@@ -62,6 +62,23 @@ export function surroundTests(test: T, ok: Ok): void {
           `a shop at a ramp: ${b.o}`,
         );
   });
+  test("every shop front on Downtown's streets stands whole: nothing solid against it, from pier to pier", () => {
+    const arena = buildArena(BATTLE_ARENAS.downtown);
+    let n = 0;
+    for (const b of shopBays(arena)) {
+      const [x, , z] = b.o;
+      // (the blocks' other faces are inside the street wall's buildings)
+      if (Math.abs(x) > 69.9 && Math.abs(b.n[0]) > 0.5) continue;
+      if (Math.abs(z) > 129.9 && Math.abs(b.n[2]) > 0.5) continue;
+      n++;
+      for (let u = 0.1; u < b.w; u += 0.2) {
+        const p = { x: x + b.a[0] * u + b.n[0] * 0.15, y: b.o[1] + 9, z: z + b.a[2] * u + b.n[2] * 0.15 };
+        const h = arena.world.raycast(p, { x: 0, y: -1, z: 0 }, 10);
+        ok(!!h && Math.abs(h.point.y - b.o[1]) < 0.05, `a shop at ${b.o} is cut ${u.toFixed(1)} m along`);
+      }
+    }
+    ok(n === 62, `${n} shop fronts`);
+  });
   for (const [name, def] of Object.entries(BATTLE_ARENAS)) {
     if (!hasSurround(name)) continue;
     test(`surround ${name}: outside the play space, deterministic, a few draws`, () => {

@@ -37,7 +37,7 @@ import { pickTip } from "../tips.ts";
 import { parseRules } from "../../sim/rules.ts";
 import { settled } from "../../view/limit.ts";
 import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../../view/day/plan.ts";
-import { makeBook } from "./rulebook.ts";
+import { ruleList } from "../ruleList.ts";
 
 /** The battle in progress (who's playing, for rematches) and its numbers for the results. */
 export class MatchScreen implements Screen {
@@ -197,13 +197,6 @@ export class LoadingScreen implements Screen {
     this.num.textContent = String(info.n).padStart(2, "0");
     this.name.textContent = info.name;
     fitText(this.name, 230);
-    const book = makeBook(fe);
-    const preset = book.current();
-    const muts = book.summary();
-    this.muts.textContent = [
-      ...(preset && preset.id !== "standard" ? [preset.name] : []),
-      ...(preset && preset.id !== "standard" ? [] : muts),
-    ].join(" · ");
     this.sub.textContent = `Arena ${info.n} of ${ARENA_IDS.length}${r.arena === RANDOM ? " · random pick" : ""} · ${r.mutators.mode === "gungame" ? "first through the ladder" : goalText(r)}${r.teams ? " · teams" : ""}${r.neg && r.mutators.mode !== "gungame" ? " · negative points" : ""}`;
     this.drivers.replaceChildren(
       ...this.players.map((p, i) =>
@@ -235,6 +228,12 @@ export class LoadingScreen implements Screen {
     for (const b of this.drivers.querySelectorAll<HTMLElement>(".d b, .d span")) fitText(b, b.matches("b") ? 52 : 30);
     const p = this.params();
     const rules = p ? parseRules(p).rules : null;
+    // (every rule by name: a preset's name alone doesn't say what is on)
+    this.muts.textContent = rules
+      ? ruleList(rules)
+          .map(([k, v]) => (v ? `${k} ${v}` : k))
+          .join(" · ")
+      : "";
     this.tip.textContent = rules ? pickTip(fe.playing, rules) : "";
     const says = p &&
       rules && {
@@ -316,7 +315,11 @@ export class LoadingScreen implements Screen {
     if (g.bots) navFor(g.world.arena.world, g.world.spec.arena.size);
     const cars = g.world.cars.map((_, i) => setupOf(fe, i)).filter((c) => !!c);
     await Promise.all([
-      settled(g.arenaLoaded, 8000, "the arena's last pieces"),
+      settled(g.arenaLoaded, 8000, "the arena's last pieces").then(async () => {
+        if (!wanted()) return;
+        g.hud.names = fe.tags.names(g.humans, g.world.cars.length);
+        await settled(g.tryOut(), 3000, "the try-out");
+      }),
       settled(fe.cars3d.warm(cars, fe.arenaAccent(fe.playing)), 3000, "the results' stage"),
     ]);
     if (wanted()) this.ready = true;

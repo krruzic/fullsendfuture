@@ -27,6 +27,7 @@ import { gungameTests } from "./gungame.ts";
 import { stadiumTests } from "./stadium.ts";
 import { coplanarTests, surroundTests } from "./surround.ts";
 import { physicsTests } from "./physics.ts";
+import { postTests } from "./posts.ts";
 import { flipTests } from "./flips.ts";
 import { bowlTests } from "./bowl.ts";
 import { touchTests } from "./touch.ts";
@@ -34,6 +35,7 @@ import { padTests } from "./pads.ts";
 import { feelTests } from "./feel.ts";
 import { carlightTests } from "./carlights.ts";
 import { announcerTests } from "./announcer.ts";
+import { pacerTests } from "./pacer.ts";
 import { photoTests } from "./photo.ts";
 import { sceneTests } from "./scenes.ts";
 import { timed, wanted } from "./select.ts";
@@ -1101,6 +1103,8 @@ for (const [name, def] of Object.entries({ test: TEST_ARENA, ...BATTLE_ARENAS })
       // an arena with a day and a night is baked in layers (src/view/day)
       for (const k of ["a", "n", "d", "s", "k"])
         ok(existsSync(new URL(`../public/light/${name}.${k}.png`, import.meta.url)), `${name}.${k}.png is missing`);
+      if (def.lights?.some((l) => /^flick\d/.test(l.tag ?? "")))
+        ok(existsSync(new URL(`../public/light/${name}.f.png`, import.meta.url)), `${name}.f.png is missing`);
       const at = bounceAt(name);
       ok(
         meta.day?.length === 4 && at.every((b, i) => b.dir.every((v, c) => Math.abs(v - meta.day[i][c]) < 1e-3)),
@@ -1145,6 +1149,7 @@ stadiumTests(test, ok);
 surroundTests(test, ok);
 coplanarTests(test, ok);
 physicsTests(test, ok);
+postTests(test, ok);
 flipTests(test, ok);
 bowlTests(test, ok);
 touchTests(test, ok, eq);
@@ -1152,6 +1157,7 @@ padTests(test, ok, eq);
 feelTests(test, ok, eq);
 carlightTests(test, ok);
 announcerTests(test, ok, eq);
+pacerTests(test, ok);
 photoTests(test, ok, eq);
 sceneTests(test, ok, eq);
 import { gearboxTests } from "./gearbox.ts";

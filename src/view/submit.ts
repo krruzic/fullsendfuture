@@ -76,6 +76,18 @@ export function syncMatrices(o: THREE.Object3D, force = false): void {
 }
 
 type Uniforms = Record<string, THREE.IUniform>;
+
+/** What this file knows of a material, on the material itself: asked at every draw. */
+interface Note {
+  /** For the renderer whose it is. */
+  of: UniformsOnce;
+  live: readonly string[] | undefined;
+  props: Props;
+  /** three.js's list of its uniforms when `Tables.adopt` last saw it. */
+  list: Slot[] | null | undefined;
+  once: Once | null;
+}
+type Noted = THREE.Material & { __note?: Note };
 type Flat = { toArray(to: Float32Array, at: number): void };
 
 /** One array uniform many programs read: its numbers in a row, and how often they have changed. */
@@ -148,6 +160,9 @@ function others(from: Flat[], to: Float32Array, size: number): boolean {
   return same;
 }
 
+/** What three.js knows a material's tables by. */
+const TABLES = "__tables";
+
 /** What one uniform of a program was last sent. */
 interface Sent {
   addr: WebGLUniformLocation;
@@ -167,7 +182,6 @@ interface Sent {
 class Tables {
   private all = new Map<unknown, Table & { users: number }>();
   private programs = new WeakMap<Program, Map<Slot["id"], Sent>>();
-  private seen = new WeakMap<THREE.Material, Slot[]>();
   private held = new WeakMap<THREE.Material, unknown[]>();
 
   constructor(private gl: THREE.WebGLRenderer) {}
@@ -220,17 +234,19 @@ class Tables {
   }
 
   /** After a draw with `mat`: three.js has made its list of uniforms by then, and made it anew where the program changed. */
-  adopt(mat: THREE.Material): void {
-    const props = this.gl.properties.get(mat) as Props;
+  adopt(mat: THREE.Material, note: Note): void {
+    const props = note.props;
     const list = props.uniformsList;
-    if (!list || this.seen.get(mat) === list) return;
+    if (!list || note.list === list) return;
     if (!this.held.has(mat)) mat.addEventListener("dispose", () => this.free(mat));
     this.free(mat);
-    // (UniformsOnce picks from its materials' own)
-    const mine = mat.userData.live ? [] : list.filter((u) => this.fits(u, props.uniforms[u.id]?.value));
+    // (UniformsOnce looks after its materials' own: only what is written to in place is left to compare)
+    const mine = list.filter(
+      (u) => (!note.live || note.live.includes(String(u.id))) && this.fits(u, props.uniforms[u.id]?.value),
+    );
     if (mine.length) props.uniformsList = [this.group(mat, mine, props), ...list.filter((u) => !mine.includes(u))];
     else this.held.set(mat, []);
-    this.seen.set(mat, props.uniformsList!);
+    note.list = props.uniformsList;
   }
 
   /** What stands for all of a material's tables in its list. */
@@ -248,8 +264,11 @@ class Tables {
       mat,
       list.map((e) => e.t.value),
     );
+    // (a name of its own: one of its members' may be marked as sent already)
+    uniforms[TABLES] ??= { value: null };
     return {
       ...slots[0],
+      id: TABLES,
       setValue: (gl, _v, textures) => {
         for (const e of list) {
           const { t, to } = e;
@@ -311,11 +330,31 @@ export class UniformsOnce {
     const draw = gl.renderBufferDirect;
     gl.renderBufferDirect = (cam, scene, geo, mat, obj, group) => {
       draw(cam, scene, geo, mat, obj, group);
-      if (scene === main) tables.adopt(mat);
-      if (!mat.userData.live) return;
-      const o = this.mats.get(mat) ?? this.add(mat as THREE.ShaderMaterial, mat.userData.live as string[]);
+      let note = (mat as Noted).__note;
+      if (note === undefined || note.of !== this) note = this.note(mat);
+      if (scene === main && note.props.uniformsList !== note.list) tables.adopt(mat, note);
+      if (!note.live) return;
+      const o = (note.once ??= this.add(mat as THREE.ShaderMaterial, note.live));
       if (!o.sent) this.done(o);
     };
+  }
+
+  private note(mat: THREE.Material): Note {
+    const props = this.gl.properties.get(mat) as Props;
+    const note: Note = {
+      of: this,
+      live: mat.userData.live as string[] | undefined,
+      props,
+      list: undefined,
+      once: this.mats.get(mat) ?? null,
+    };
+    // (three.js forgets a material that is disposed of, and keeps new notes on one that is drawn again)
+    const gone = () => {
+      (mat as Noted).__note = undefined;
+      mat.removeEventListener("dispose", gone);
+    };
+    mat.addEventListener("dispose", gone);
+    return ((mat as Noted).__note = note);
   }
 
   private add(mat: THREE.ShaderMaterial, live: readonly string[]): Once {
@@ -355,6 +394,12 @@ export class UniformsOnce {
       for (const e of o.list) e.u.needsUpdate = all || e.live || e.u.value !== e.last;
       o.sent = false;
     }
+  }
+
+  /** `mat`, one with `live` uniforms, has been drawn with by src/view/own.ts. */
+  after(mat: THREE.Material): void {
+    const o = (mat as Noted).__note?.once;
+    if (o && !o.sent) this.done(o);
   }
 
   private done(o: Once): void {

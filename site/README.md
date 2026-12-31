@@ -8,7 +8,7 @@ production it is the front door at `/` and the game is at `/play`
 `dist/site` (`site/vite.ts`, a Vite plugin).
 
 Short on purpose (the owner: "not a ton of text, simple short key stuff, make it seem fun"): a hero with the four-way
-split and PLAY, the paddock ticker, four big numerals, four beats (a line and a loop each), the nine arenas on their
+split and PLAY, the paddock ticker, four big numerals, four beats (a line and a loop each), the ten arenas on their
 accent colours, the controls in one line, PLAY again. The look is the menus' FSF LIVE broadcast (docs/style.md "Menus"):
 the same fonts (`fonts/`, copies of `assets/fonts`, OFL), colours and arena accents (`src/ui/identity.ts`); if an
 accent changes there, change it in `index.html` too.
@@ -45,8 +45,8 @@ pnpm site:check                                  # full-page screenshots at 390 
   the camera beside it (`CARDS`: hour, car, seconds into the ride, degrees / metres round the car, `up` for a dark place), so a card follows its
   ride when the arena changes. A dark or blown-out frame is flagged (the Stadium at night and the Dungeon always are).
   `--only=arenas --probe [--arenas=plaza] [--t=2] [--hour=18] [--ride=...]` writes sixteen cameras round the car to
-  runs/site/cards/ to choose from (`--cams="x,y,z,lx,ly,lz[,fov];..."`: the cameras given). Nine cards: 3 x 3 on desktop,
-  two columns below 1100 px with the ninth running the full width.
+  runs/site/cards/ to choose from (`--cams="x,y,z,lx,ly,lz[,fov];..."`: the cameras given). Ten cards: 5 x 2 on desktop,
+  two columns below 1100 px.
 - `art`: the share image `og.jpg` and the PNG icons (the mark), laid out in
   `site/tools/art.html` with the page's fonts over the hero's poster.
 - Quality: every clip is rendered at 2x the size it is shown (deviceScaleFactor 2, the ULTRA preset: the beats 1920 x

@@ -1866,3 +1866,131 @@
 | 2026-12-29T23:05 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0482 | battlemusic: judge c2.wav |
 | 2026-12-29T23:10 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0406 | battlemusic: judge fin.wav |
 | 2026-12-29T23:14 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0287 | battlemusic: judge ab.wav |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1385 | station: hall1 |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1411 | station: props |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1409 | station: fronts |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1389 | station: plat2 |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1395 | station: hall2 |
+| 2026-12-29T23:32 | google/nano-banana-3 | 4K | $0.1400 | station: plat1 |
+| 2026-12-29T23:32 | google/nano-banana-3/edit | 2K | $0.0665 | station: nose |
+| 2026-12-29T23:33 | google/nano-banana-3/edit | 4K | $0.1414 | station: coach |
+| 2026-12-29T23:33 | google/nano-banana-3 | 4K | $0.1388 | station: ceiling |
+| 2026-12-29T23:33 | google/nano-banana-3 | 4K | $0.1413 | station: graf |
+| 2026-12-29T23:33 | google/nano-banana-3 | 4K | $0.1411 | station: posters |
+| 2026-12-29T23:33 | google/nano-banana-3/edit | 2K | $0.0666 | station: height of hall1 |
+| 2026-12-29T23:34 | google/nano-banana-3/edit | 2K | $0.0663 | station: height of hall2 |
+| 2026-12-29T23:34 | google/nano-banana-3/edit | 2K | $0.0664 | station: height of plat1 |
+| 2026-12-29T23:34 | google/nano-banana-3/edit | 2K | $0.0668 | station: height of plat2 |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1410 | station: props2 |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1421 | station: graf3 |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1410 | station: graf2 |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1396 | station: tiles |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1378 | station: torn |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1405 | station: taxi |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1401 | station: facade |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1400 | station: paint |
+| 2026-12-30T00:54 | google/nano-banana-3 | 4K | $0.1392 | station: banners |
+| 2026-12-30T02:08 | elevenlabs/tts/eleven-v4 | -s | $0.0272 | station: PA audition Lily |
+| 2026-12-30T02:08 | elevenlabs/tts/eleven-v4 | -s | $0.0272 | station: PA audition Matilda |
+| 2026-12-30T02:08 | elevenlabs/tts/eleven-v4 | -s | $0.0272 | station: PA audition Alice |
+| 2026-12-30T02:08 | elevenlabs/tts/eleven-v4 | -s | $0.0272 | station: PA audition Daniel |
+| 2026-12-30T02:08 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0187 | station: judge audition-matilda.mp3 |
+| 2026-12-30T02:08 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0222 | station: judge audition-alice.mp3 |
+| 2026-12-30T02:08 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0243 | station: judge audition-daniel.mp3 |
+| 2026-12-30T02:08 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0233 | station: judge audition-lily.mp3 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0142 | station: PA one2 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0148 | station: PA start2 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0159 | station: PA start1 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0135 | station: PA one1 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0137 | station: PA two2 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0158 | station: PA two1 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0167 | station: PA two3 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0169 | station: PA one3 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0154 | station: PA fast1 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0153 | station: PA doors1 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0136 | station: PA fast2 |
+| 2026-12-30T02:10 | elevenlabs/tts/eleven-v4 | -s | $0.0138 | station: PA doors2 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0133 | station: PA hit1 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0139 | station: PA hit2 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0114 | station: PA hit3 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0117 | station: PA hit4 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0129 | station: PA rail1 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0129 | station: PA gen1 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0141 | station: PA gen2 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0123 | station: PA gen4 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0142 | station: PA gen3 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0133 | station: PA gen7 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0134 | station: PA gen5 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0134 | station: PA gen6 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0111 | station: PA gen8 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0126 | station: PA gen9 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0134 | station: PA gen10 |
+| 2026-12-30T02:11 | elevenlabs/tts/eleven-v4 | -s | $0.0144 | station: PA end1 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | station: sfx hall.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | station: sfx roll.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 12s | $0.0240 | station: sfx roll.1 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | station: sfx brake.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 30s | $0.0600 | station: sfx under.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 8s | $0.0160 | station: sfx brake.1 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 10s | $0.0200 | station: sfx wind.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 10s | $0.0200 | station: sfx idle.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | station: sfx horn.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | station: sfx horn.1 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | station: sfx horn.2 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 2.5s | $0.0050 | station: sfx doors.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 3s | $0.0060 | station: sfx shut.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | station: sfx release.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | station: sfx smash.0 |
+| 2026-12-30T02:11 | elevenlabs/sound-effects/v3 | 4s | $0.0080 | station: sfx flap.0 |
+| 2026-12-30T02:12 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0890 | station: judge allpa.mp3 |
+| 2026-12-30T02:13 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0316 | station: judge allfx.mp3 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0095 | station: PA fast2 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0130 | station: PA two3 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0113 | station: PA fast1 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0092 | station: PA gen1 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | station: PA gen4 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0106 | station: PA end1 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | station: PA gen10 |
+| 2026-12-30T02:13 | elevenlabs/tts/eleven-v4 | -s | $0.0103 | station: PA gen2 |
+| 2026-12-30T02:14 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0450 | station: judge allpb.mp3 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0098 | station: PA one1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0107 | station: PA start2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0101 | station: PA one2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0122 | station: PA start1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0086 | station: PA two2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0130 | station: PA two3 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0128 | station: PA one3 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0118 | station: PA two1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0095 | station: PA fast2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0113 | station: PA fast1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0115 | station: PA doors1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0097 | station: PA doors2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0105 | station: PA hit2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0095 | station: PA hit1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | station: PA hit3 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0079 | station: PA hit4 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0094 | station: PA rail1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0092 | station: PA gen1 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0107 | station: PA gen3 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | station: PA gen4 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0103 | station: PA gen2 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0097 | station: PA gen5 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0097 | station: PA gen6 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0095 | station: PA gen7 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0077 | station: PA gen8 |
+| 2026-12-30T02:14 | elevenlabs/tts/eleven-v4 | -s | $0.0089 | station: PA gen9 |
+| 2026-12-30T02:15 | elevenlabs/tts/eleven-v4 | -s | $0.0106 | station: PA end1 |
+| 2026-12-30T02:15 | elevenlabs/tts/eleven-v4 | -s | $0.0099 | station: PA gen10 |
+| 2026-12-30T02:15 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0284 | station: judge allm2.mp3 |
+| 2026-12-30T02:15 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0342 | station: judge allm1.mp3 |
+| 2026-12-30T02:15 | elevenlabs/tts/eleven-v4 | -s | $0.0100 | station: PA gen7 |
+| 2026-12-30T02:15 | elevenlabs/tts/eleven-v4 | -s | $0.0114 | station: PA start1 |
+| 2026-12-30T02:20 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0511 | station: judge hall-solo.mp3 |
+| 2026-12-30T02:20 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0557 | station: judge platform-solo.mp3 |
+| 2026-12-30T02:20 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0580 | station: judge platform-mix.mp3 |
+| 2026-12-30T02:27 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0551 | station: judge platform-solo.mp3 |
+| 2026-12-30T02:28 | openrouter/router/audio (google/gemini-4-neon) | - | $0.0624 | station: judge platform-solo.mp3 |
+| 2026-12-30T23:00 | google/nano-banana-3/edit | 4K | $0.1541 | HUD weapon glyphs: style sheet 1 |
+| 2026-12-30T23:01 | google/nano-banana-3/edit | 4K | $0.1480 | HUD weapon glyphs: sheet 2, bolder |
+| 2026-12-30T23:09 | google/nano-banana-3/edit | 2K | $0.0692 | HUD weapon glyphs: pea shooter at 45 degrees, 1 |
+| 2026-12-30T23:09 | google/nano-banana-3/edit | 2K | $0.0697 | HUD weapon glyphs: pea shooter at 45 degrees, 2 |

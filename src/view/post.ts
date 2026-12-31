@@ -109,6 +109,8 @@ void main() {
   vEye = camP[i];
   vHit = hit[i];
   vMore = vec4(expo[i], camFar[i], exp(-max(camP[i].y - airH.x, 0.0) * airH.y), pulse[i]);
+  // (nothing lights the haze of a dark level: Theme.under)
+  vMore.z *= camP[i].y < airH.w ? 0.12 : 1.0;
   gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -436,7 +438,7 @@ export class Post {
     this.spread = spread;
     const lin3 = (h: string) => new THREE.Color(h);
     const A = th.air;
-    (U.airH.value as THREE.Vector4).set(A?.y0 ?? 0, 1 / (A?.h ?? 1), A?.density ?? 0, 0);
+    (U.airH.value as THREE.Vector4).set(A?.y0 ?? 0, 1 / (A?.h ?? 1), A?.density ?? 0, th.under?.y ?? -1e4);
     if (A) {
       const c = lin3(A.color);
       (U.airC.value as THREE.Vector4).set(c.r, c.g, c.b, A.max ?? 0.85);

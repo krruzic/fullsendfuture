@@ -1,0 +1,502 @@
+[
+ {
+  "out": "runs/gen/audio/pa/start1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm American railway station announcer, clear, polite, deadpan] Welcome to Meridian Terminal. Please keep your vehicle with you at all times.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA start1"
+ },
+ {
+  "out": "runs/gen/audio/pa/start2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Attention, please. All departures are running. Most of them are running away.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA start2"
+ },
+ {
+  "out": "runs/gen/audio/pa/one1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The train now arriving on track one, will not be stopping for you.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA one1"
+ },
+ {
+  "out": "runs/gen/audio/pa/one2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Track one. Please stand clear of the platform edge. And of the train.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA one2"
+ },
+ {
+  "out": "runs/gen/audio/pa/one3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The delayed service from Medicine Hat is arriving on track one. Please mind the gap. It is a large gap.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA one3"
+ },
+ {
+  "out": "runs/gen/audio/pa/two1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The train now arriving on track two, is one hundred and ten metres long. Please go around.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA two1"
+ },
+ {
+  "out": "runs/gen/audio/pa/two2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Track two, please note. The train has right of way.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA two2"
+ },
+ {
+  "out": "runs/gen/audio/pa/two3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The night service to Banff is arriving on track two. Please have your tickets, and your insurance, ready.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA two3"
+ },
+ {
+  "out": "runs/gen/audio/pa/fast1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Attention, please. The next train does not stop at this station. Neither should you.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA fast1"
+ },
+ {
+  "out": "runs/gen/audio/pa/fast2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Stand back, please, for the express. It will not feel a thing.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA fast2"
+ },
+ {
+  "out": "runs/gen/audio/pa/doors1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] This train is ready to depart. Please stand clear of the doors, and remove your bumper.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA doors1"
+ },
+ {
+  "out": "runs/gen/audio/pa/doors2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] All aboard. Vehicles are not permitted on board. Or on the roof.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA doors2"
+ },
+ {
+  "out": "runs/gen/audio/pa/hit1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] We apologise for the short delay. There was a car on the line.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA hit1"
+ },
+ {
+  "out": "runs/gen/audio/pa/hit2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Would the owner of a flattened vehicle please collect it from track level.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA hit2"
+ },
+ {
+  "out": "runs/gen/audio/pa/hit3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Passengers are advised that the train won.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA hit3"
+ },
+ {
+  "out": "runs/gen/audio/pa/hit4.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Thank you for travelling with us. Briefly.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA hit4"
+ },
+ {
+  "out": "runs/gen/audio/pa/rail1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Customers are reminded that the third rail is not a shortcut.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA rail1"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] If you see an unattended vehicle, please leave it burning.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen1"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen2.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Smoking is not permitted anywhere in the station. This includes engines.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen2"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen3.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Would the driver who parked on the rotunda please return to the ground floor.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen3"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen4.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Rocket launchers must be carried in the overhead rack.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen4"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen5.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The lost property office is now full. Please stop losing things.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen5"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen6.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Cleaning staff to the lower platforms, please. Bring everything.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen6"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen7.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm American railway station announcer, clear, polite, deadpan] Please do not feed the pigeons. They are getting organized.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen7"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen8.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The waiting room is closed for waiting.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen8"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen9.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] For your comfort and safety, there is another station.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen9"
+ },
+ {
+  "out": "runs/gen/audio/pa/gen10.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] Today's delays are due to leaves, wolves, and grenades on the line.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA gen10"
+ },
+ {
+  "out": "runs/gen/audio/pa/end1.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear, polite, deadpan] The last train has departed. Meridian Terminal thanks you for your patience.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA end1"
+ },
+ {
+  "out": "runs/gen/audio/station/hall.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Interior ambience of an enormous old marble railway station concourse, mostly empty: soft spacious hush, far-off murmur and footsteps echoing high under a vaulted ceiling, faint ventilation. Continuous steady ambience recording, no sudden events, unintelligible. No music, no speech.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx hall.0"
+ },
+ {
+  "out": "runs/gen/audio/station/under.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Interior ambience of a derelict underground subway platform: low electrical hum of old fluorescent tubes, distant tunnel rumble and air, dripping water far away, cavernous concrete. Continuous steady ambience recording, no sudden events. No music, no speech.",
+   "duration_seconds": 30,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx under.0"
+ },
+ {
+  "out": "runs/gen/audio/station/roll.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Heavy old steel passenger train rolling past very close on jointed track inside a station, deep powerful rumble and rhythmic wheel clatter, constant speed, continuous. No music, no speech.",
+   "duration_seconds": 12,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx roll.0"
+ },
+ {
+  "out": "runs/gen/audio/station/roll.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Loud subway train running steadily through a concrete tunnel station, massive low rumble, steel wheels on rails, clickety clack, constant. No music, no speech.",
+   "duration_seconds": 12,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx roll.1"
+ },
+ {
+  "out": "runs/gen/audio/station/brake.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Long piercing metallic squeal of train brakes, steel wheels grinding on rails as a heavy subway train slows to a stop in an echoing station, sustained high screech, continuous. No music, no speech.",
+   "duration_seconds": 8,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx brake.0"
+ },
+ {
+  "out": "runs/gen/audio/station/brake.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Subway train brake squeal, sustained grinding steel shriek, steady. No music, no speech.",
+   "duration_seconds": 8,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx brake.1"
+ },
+ {
+  "out": "runs/gen/audio/station/idle.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Heavy diesel electric locomotive standing at a platform idling, deep throb, compressor hum, air hiss, continuous steady. No music, no speech.",
+   "duration_seconds": 10,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx idle.0"
+ },
+ {
+  "out": "runs/gen/audio/station/wind.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Strong rush of air pushed out of a subway tunnel ahead of an oncoming train, whooshing low wind building, hollow, continuous. No music, no speech.",
+   "duration_seconds": 10,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx wind.0"
+ },
+ {
+  "out": "runs/gen/audio/station/horn.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Massive diesel locomotive air horn, deep five-chime chord, one long aggressive blast right in front of you, slight echo. No music, no speech.",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx horn.0"
+ },
+ {
+  "out": "runs/gen/audio/station/horn.1.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Powerful train air horn, two short deep blasts, loud, close, in an underground station. No music, no speech.",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx horn.1"
+ },
+ {
+  "out": "runs/gen/audio/station/horn.2.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Huge locomotive horn, long desperate continuous blast, emergency, very loud, multi-chime. No music, no speech.",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx horn.2"
+ },
+ {
+  "out": "runs/gen/audio/station/doors.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Old train pneumatic doors opening: sharp hiss of compressed air, heavy sliding metal, clunk. No music, no speech.",
+   "duration_seconds": 2.5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx doors.0"
+ },
+ {
+  "out": "runs/gen/audio/station/shut.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Old train pneumatic doors closing: two-tone warning beep then hiss of air and heavy metal clunk. No music, no speech.",
+   "duration_seconds": 3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx shut.0"
+ },
+ {
+  "out": "runs/gen/audio/station/release.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "Train air brakes releasing, long loud pneumatic hiss and a clank of couplings as a heavy train starts to move. No music, no speech.",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx release.0"
+ },
+ {
+  "out": "runs/gen/audio/station/smash.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A heavy train smashing straight through a car at full speed: colossal metal crunch, glass burst, wreckage dragged along the rails, sparks. No music, no speech.",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx smash.0"
+ },
+ {
+  "out": "runs/gen/audio/station/flap.0.mp3",
+  "model": "elevenlabs/sound-effects/v3",
+  "input": {
+   "text": "A large mechanical split-flap departure board in a railway station rattling over, rapid clatter of many flaps for two seconds then settling. No music, no speech.",
+   "duration_seconds": 4,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "output_format": "mp3_44100_192"
+  },
+  "purpose": "station: sfx flap.0"
+ }
+]

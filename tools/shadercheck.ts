@@ -10,7 +10,18 @@ import { FRAGMENT_BUDGET, VERTEX_BUDGET } from "../src/view/caps.ts";
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
-const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+const ARENAS = [
+  "stadium",
+  "melee",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 const presets = opt("presets", "ultra,high,medium,low,mobile").split(",");
 const arenas = opt("arenas", ARENAS.join(",")).split(",");
 const angle = opt("angle", "gl");

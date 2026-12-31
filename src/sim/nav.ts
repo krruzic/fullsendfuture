@@ -385,7 +385,7 @@ export class NavGrid {
       for (const a of src) {
         this.rampOf[a] = id;
         const fd = dm.hypot(this.x[land] - this.x[a], this.z[land] - this.z[a]);
-        (from.push(a), to.push(land), cost.push(fd * 0.4 + 2));
+        (from.push(a), to.push(land), cost.push(fd * 0.22 + 1));
       }
     }
     const csr = (key: number[], other: number[]): [Int32Array, Int32Array, Float32Array] => {

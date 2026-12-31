@@ -20,7 +20,18 @@ const QUALITY = arg("quality", "high");
 const VERBOSE = process.argv.includes("--verbose");
 /** Longer than this on the loading card is a hang (it holds for 1.6 s; the slowest arena takes about 3). */
 const STUCK_MS = 30000;
-const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+const ARENAS = [
+  "stadium",
+  "melee",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 
 // standard-mapping button indices; a Switch pad's A is the east button, its B the south one
 const A = 1,

@@ -57,6 +57,11 @@ type Flags = {
   tint?: string;
   tag?: string;
   skin?: string;
+  /** Part of a bigger wall: its stones are counted, its grime laid, from this foot to this head (y), not from its own; its faces go
+   * into the wall's chart (ArenaDef.packed). */
+  courses?: [number, number];
+  /** Pieces in a row with the same one share a light map chart (ArenaDef.packed): leaves, letters, a string of bulbs. */
+  bundle?: string;
   mover?: string;
   /** View only: not a piece of the arena's mesh but one of the marker lamps src/view/edgeMarks.ts draws, its foot at the
    * box's p (s only says how big it is), its glass of the prim's tint. `wall`: bolted to a face that looks along the yaw;
@@ -105,6 +110,8 @@ export type Prim = Look &
         /** The road unrolled into one lightmap chart instead of one per segment, so no segment shows an edge of its own
          * in the baked light (setting it moves the charts: the arena has to be baked again). */
         strip?: boolean;
+        /** The same for its underside (`open`). */
+        soffit?: boolean;
       }
     /** Cylinder (pillar): base centre p, radius r, height h. */
     | { t: "cyl"; p: P3; r: number; h: number; seg?: number }
@@ -219,6 +226,8 @@ export interface ArenaDef {
   }[];
   /** A car below this height wrecks (default tuning sim.killY): arenas with a pit wreck the car soon after it drops. */
   killY?: number;
+  /** Its small and slender pieces take one light map chart each, not one a face (packLm). */
+  packed?: boolean;
   /** Floor heights of an arena of stacked storeys (the view scatters its floor decals over all of them). */
   storeys?: number[];
   /** Moving platforms (src/sim/world.ts steps them; their collision is the prims with `mover: id`). */
@@ -271,7 +280,10 @@ export interface Tri {
   /** A ramp's road: smooth along the ramp, but its outer edges are edges (src/view/arenaGeo.ts boundaryDistances). */
   road?: boolean;
   /** Lightmap chart key and corner coordinates in metres (curved pieces unroll into one chart). */
-  lm?: { k: number; uv: [number, number, number, number, number, number] };
+  /** `pack`: only a place in the light map (packLm), not a way to lay a texture. */
+  lm?: { k: number; uv: [number, number, number, number, number, number]; pack?: boolean };
+  /** Joints to its neighbours are looked for (src/view/flush.ts, ArenaDef.packed): the number of its piece, from 1. */
+  fuse?: number;
   /** Texture coordinates (m) along a curved piece at a, b, c (a lathe's `wrap`), or a box's `pic`. */
   wrap?: [number, number, number, number, number, number];
   /** A model's triangle: its texture name and corner uvs (MeshModel). */
@@ -758,7 +770,8 @@ function addPrim(out: Tri[], p: Prim): void {
             : (slope[i - 1] + slope[i]) / 2;
     return rot(q, { x: 0, y: dm.cos(a), z: -dm.sin(a) });
   };
-  const chart = p.strip && n > 1 ? CHART++ : -1;
+  const chart = p.strip && n > 1 ? CHART++ : -1,
+    under = p.soffit && p.open ? CHART++ : -1;
   let run = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [za, ya] = pts[i],
@@ -784,7 +797,15 @@ function addPrim(out: Tri[], p: Prim): void {
       lb = slab ? yb - slab : 0;
     quad(out, T(hw, la, za), T(hw, ya, za), T(hw, yb, zb), T(hw, lb, zb), undefined, col);
     quad(out, T(-hw, lb, zb), T(-hw, yb, zb), T(-hw, ya, za), T(-hw, la, za), undefined, col);
-    if (slab) quad(out, T(-hw, la, za), T(hw, la, za), T(hw, lb, zb), T(-hw, lb, zb), undefined, col);
+    if (slab) {
+      const u = out.length;
+      quad(out, T(-hw, la, za), T(hw, la, za), T(hw, lb, zb), T(-hw, lb, zb), undefined, col);
+      if (under >= 0) {
+        const at = run - dm.hypot(zb - za, yb - ya);
+        out[u].lm = { k: under, uv: [-hw, at, hw, at, hw, run], pack: true };
+        out[u + 1].lm = { k: under, uv: [-hw, at, hw, run, -hw, run], pack: true };
+      }
+    }
   }
   const yEnd = pts[pts.length - 1][1];
   const yLow = p.open ? yEnd - p.open.slab : 0;
@@ -1074,12 +1095,73 @@ function sweep(
   }
 }
 
+/**
+ * One lightmap chart for a small or a slender piece (ArenaDef.packed): its faces by the way they look, each of the six laid flat
+ * beside the others. On its own every face of a strap or a rope took a chart with its margin, and an arena full of them had no
+ * texels left for its floors.
+ */
+const GAP = 1;
+function packLm(out: Tri[], n0: number, p: Prim): void {
+  if (n0 === out.length || p.t === "mesh" || p.t === "ramp") return;
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = n0; i < out.length; i++) {
+    if (out[i].lm) return;
+    for (const v of [out[i].a, out[i].b, out[i].c])
+      [v.x, v.y, v.z].forEach((q, k) => {
+        lo[k] = Math.min(lo[k], q);
+        hi[k] = Math.max(hi[k], q);
+      });
+  }
+  const d = hi.map((q, k) => q - lo[k]);
+  const [a, b] = d.slice().sort((x, y) => y - x);
+  if (!p.bundle && a >= 8 && b >= 0.5) return;
+  const least = a < 0.5 ? 0.4 : b < 0.5 ? 0.45 : 0.7;
+  const k = CHART++;
+  // (each way of looking: the longer of its two sides along u)
+  const cells = [0, 1, 2].map((ax) => {
+    const [g, h] = [0, 1, 2].filter((q) => q !== ax).sort((x, y) => d[y] - d[x] || x - y);
+    return { g, h, w: Math.max(least, d[g]), t: Math.max(least, d[h]) };
+  });
+  const wide = Math.max(...cells.map((c) => c.w)),
+    side = wide < 2;
+  const at: [number, number][] = [];
+  let y = 0;
+  for (const c of cells) {
+    // (a texel between any two: the light on a face against a window ran over onto its neighbour)
+    at.push([0, y], side ? [wide + GAP, y] : [0, y + c.t + GAP]);
+    y += side ? c.t + GAP : 2 * (c.t + GAP);
+  }
+  for (let i = n0; i < out.length; i++) {
+    const t = out[i];
+    const n = [
+      (t.b.y - t.a.y) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.y - t.a.y),
+      (t.b.z - t.a.z) * (t.c.x - t.a.x) - (t.b.x - t.a.x) * (t.c.z - t.a.z),
+      (t.b.x - t.a.x) * (t.c.y - t.a.y) - (t.b.y - t.a.y) * (t.c.x - t.a.x),
+    ];
+    const m = n.map(Math.abs),
+      ax = m[1] >= m[0] && m[1] >= m[2] ? 1 : m[0] >= m[2] ? 0 : 2;
+    const c = cells[ax],
+      [u0, v0] = at[ax * 2 + (n[ax] > 0 ? 0 : 1)];
+    const uv = [t.a, t.b, t.c].flatMap((v) => {
+      const q = [v.x, v.y, v.z];
+      return [
+        u0 + ((q[c.g] - lo[c.g]) / Math.max(d[c.g], 1e-4)) * c.w,
+        v0 + ((q[c.h] - lo[c.h]) / Math.max(d[c.h], 1e-4)) * c.t,
+      ];
+    });
+    t.lm = { k, uv: uv as [number, number, number, number, number, number], pack: true };
+  }
+}
+
 /** The arena's collision triangles (movers last) and, unless `colOnly`, its deco. */
 function buildTris(def: ArenaDef, colOnly: boolean) {
   const col: Tri[] = [];
   const deco: Tri[] = [];
   const moving = new Map<string, Tri[]>();
   CHART = 0;
+  let piece = 0;
+  const bundle: { id: string; from: number; out: Tri[] | null } = { id: "", from: 0, out: null };
   for (const p of def.prims) {
     if (p.fixture || (colOnly && p.deco && !p.mover)) continue;
     let out = p.deco ? deco : col;
@@ -1088,16 +1170,37 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
       out = moving.get(p.mover)!;
     }
     const n0 = out.length;
+    piece++;
     addPrim(out, p);
     if (p.ghost || p.mover) for (let i = n0; i < out.length; i++) out[i].hidden = true;
+    if (def.packed && !colOnly) for (let i = n0; i < out.length; i++) out[i].fuse = piece;
+    if (p.courses && !colOnly) for (let i = n0; i < out.length; i++) out[i].span = p.courses;
+    if (def.packed && !colOnly && !p.ghost && !p.mover && !p.courses) {
+      // (a bundle: pieces one after the other that share a chart)
+      if (p.bundle && p.bundle === bundle.id && bundle.out === out) {
+        for (let i = bundle.from; i < n0; i++) out[i].lm = undefined;
+        packLm(out, bundle.from, p);
+      } else {
+        packLm(out, n0, p);
+        bundle.from = n0;
+      }
+      [bundle.id, bundle.out] = [p.bundle ?? "", out];
+    }
     if (p.tint) for (let i = n0; i < out.length; i++) out[i].tint = p.tint;
     if (!colOnly && (p.skin || p.tag)) for (let i = n0; i < out.length; i++) out[i].part = [p.skin, p.tag];
-    if (p.t === "lathe" || p.t === "sweep" || p.t === "poly" || p.t === "patch") {
+    // (in a packed arena every piece counts from its own foot, not each of its triangles)
+    if (
+      p.t === "lathe" ||
+      p.t === "sweep" ||
+      p.t === "poly" ||
+      p.t === "patch" ||
+      (def.packed && !colOnly && !p.courses)
+    ) {
       let lo = Infinity,
         hi = -Infinity;
       for (let i = n0; i < out.length; i++)
         for (const v of [out[i].a, out[i].b, out[i].c]) ((lo = Math.min(lo, v.y)), (hi = Math.max(hi, v.y)));
-      for (let i = n0; i < out.length; i++) out[i].span = [lo, hi];
+      if (!p.courses) for (let i = n0; i < out.length; i++) out[i].span = [lo, hi];
     }
   }
   const dynFrom = col.length;

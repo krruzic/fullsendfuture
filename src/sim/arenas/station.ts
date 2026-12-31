@@ -10,6 +10,7 @@ import * as dm from "../dmath.ts";
 import { boostPad, Mat, type ArenaDef, type Prim } from "../arena.ts";
 import type { TrainsDef } from "../trains.ts";
 import { boostRamp, kicker, named, ramp, type P2, type P3 } from "./kit.ts";
+import { REVEAL, stationDress } from "./stationDress.ts";
 
 const RAD = Math.PI / 180;
 /** The hall's floor over the platforms', the slab, the platforms' depth over the track beds. */
@@ -24,7 +25,7 @@ export const HE = 70,
 /** The tracks' beds, from the middle out. */
 export const TRACK = { in: 38, out: 46 };
 /** Raised floors of the hall, over HALL. */
-export const SILL = { e0: -HE, e1: -58, n0: -44, n1: -8, h: 10 };
+export const SILL = { e0: -HE, e1: -58, n0: -44, n1: -8, h: 8 };
 export const LEDGE = { e0: 57, e1: HE, n0: 3, n1: HN, h: 8 };
 export const CATWALK = { e0: -40, e1: 40, n0: 61, n1: HN, h: 12 };
 export const MEZZ = { e0: -22, e1: 22, n0: -HN, n1: -61, h: 6, stair: 25 };
@@ -65,7 +66,7 @@ export const KICK = { h: 1.6, len: 9, w: 8 };
 export const BOOSTS: { e: number; n: number; to: number; launch: number; at: string }[] = [
   { e: 32, n: 8, to: 0, launch: 30, at: "catwalk" },
   { e: 17, n: 26, to: 90, launch: 24, at: "ledge" },
-  { e: -17, n: -26, to: -90, launch: 26, at: "sill" },
+  { e: -17, n: -26, to: -90, launch: 24, at: "sill" },
   { e: 0, n: 47, to: 180, launch: 22, at: "rotunda" },
 ];
 
@@ -89,6 +90,7 @@ type Look = {
   topMat?: Mat;
   deco?: boolean;
   ghost?: boolean;
+  courses?: [number, number];
   tint?: string;
   tag?: string;
 };
@@ -161,14 +163,16 @@ function longWall(side: 1 | -1): Prim[] {
   const W = WINDOWS,
     e0 = side < 0 ? -HE - 2 : HE,
     e1 = e0 + 2;
-  const wall: Look = { mat: Mat.Wall, skin: "hallwall", deco: true };
+  // (the stone itself stands back from the face that stops the cars: pilasters and frames come up to it)
+  const [w0, w1] = side < 0 ? [e0, e1 - REVEAL] : [e0 + REVEAL, e1];
+  const wall: Look = { mat: Mat.Wall, skin: "hallwall", deco: true, courses: [HALL, HALL + W.wall] };
   const out: Prim[] = [bx(e0, e1, HALL, HALL + W.wall, -HN, HN, { mat: Mat.Wall, ghost: true })];
   const r = W.w / 2;
   let from = -HN;
   for (const n of W.n) {
-    out.push(bx(e0, e1, HALL, HALL + W.wall, from, n - r, wall));
+    out.push(bx(w0, w1, HALL - SLAB, HALL + W.wall, from, n - r, wall));
     from = n + r;
-    out.push(bx(e0, e1, HALL, HALL + windowFoot(side, n), n - r, n + r, wall));
+    out.push(bx(w0, w1, HALL - SLAB, HALL + windowFoot(side, n), n - r, n + r, wall));
     // the arch: the wall over it in slices
     const k = 12;
     for (let i = 0; i < k; i++) {
@@ -184,8 +188,8 @@ function longWall(side: 1 | -1): Prim[] {
         [-e, top, b[0]],
         [-e, top, a[0]],
       ];
-      const A = f(e0),
-        B = f(e1);
+      const A = f(w0),
+        B = f(w1);
       out.push({
         t: "hull",
         p: [0, 0, 0],
@@ -194,7 +198,7 @@ function longWall(side: 1 | -1): Prim[] {
       });
     }
   }
-  out.push(bx(e0, e1, HALL, HALL + W.wall, from, HN, wall));
+  out.push(bx(w0, w1, HALL - SLAB, HALL + W.wall, from, HN, wall));
   return out;
 }
 
@@ -207,6 +211,15 @@ export function jumpAt(j: (typeof JUMPS)[number]): { lip: P2; foot: P2; dir: P2 
   const q = square ? 0 : r[0] * f[0] > 0 ? -1 : 1;
   const lip: P2 = [j.e + (q * r[0] * KICK.w) / 2, j.n + (q * r[1] * KICK.w) / 2];
   return { lip, foot: [lip[0] - f[0] * KICK.len, lip[1] - f[1] * KICK.len], dir: f };
+}
+
+/** Where a jump's signal stands: beside the kicker, on the side away from the track. */
+export function signalAt(j: (typeof JUMPS)[number]): P2 {
+  const { lip, dir } = jumpAt(j);
+  const mid = (TRACK.in + TRACK.out) / 2;
+  const at2 = (s: number): P2 => [lip[0] - dir[0] * 3.2 + dir[1] * s * 4.7, lip[1] - dir[1] * 3.2 - dir[0] * s * 4.7];
+  const [a, b] = [at2(1), at2(-1)];
+  return Math.abs(Math.abs(a[0]) - mid) >= Math.abs(Math.abs(b[0]) - mid) - 0.01 ? a : b;
 }
 
 /** The rake on a platform's edge where a jump lands: how far it reaches over the bed, how deep, half its length. */
@@ -228,13 +241,22 @@ STATION_TRAINS.jumps = JUMPS.map((j) => {
   return { foot: at(foot[0], 0, foot[1]), lip: at(lip[0], KICK.h, lip[1]) };
 });
 
+/** A ramp's kerbs: none along a wall, and only up to its `last` joint, where the cheeks begin (inside those they showed as a
+ * dark line at the wall's foot). */
+const kerbs = (list: Prim[], last = Infinity): Prim[] =>
+  list.flatMap((p) => {
+    if (p.t !== "sweep" || p.skin !== "edge") return [p];
+    if (p.path.every((q) => Math.abs(q[0]) > HE - 0.5 || Math.abs(q[2]) > HN - 0.5)) return [];
+    return [{ ...p, path: p.path.slice(0, last + 1) }];
+  });
+
 export function station(): ArenaDef {
   const prims: Prim[] = [];
-  const conc: Look = { mat: Mat.Wall, skin: "platwall" };
+  const conc: Look = { mat: Mat.Wall, skin: "platwall", courses: [0, HALL - SLAB] };
   const holes = [...STAIRS.map((s) => s.hole), ...WELLS];
 
   // ── the platforms ──
-  const plat: Look = { mat: Mat.Struct, topMat: Mat.Deck, skin: "platform" };
+  const plat: Look = { mat: Mat.Struct, topMat: Mat.Floor, skin: "platform" };
   prims.push(bx(-HE, -TRACK.out, -BED - 1, 0, -PN, PN, plat), bx(-TRACK.in, TRACK.in, -BED - 1, 0, -PN, PN, plat));
   // (the east one narrows to the north: a bottle)
   const EAST: P2[] = [
@@ -255,7 +277,7 @@ export function station(): ArenaDef {
   // the beds
   for (const s of [-1, 1] as const) {
     const [a, b] = s < 0 ? [-TRACK.out, -TRACK.in] : [TRACK.in, TRACK.out];
-    prims.push(bx(a, b, -BED - 1, -BED, -TN, TN, { mat: Mat.Struct, topMat: Mat.Prop2, tint: "#7a3a30", skin: "bed" }));
+    prims.push(bx(a, b, -BED - 1, -BED, -TN, TN, { mat: Mat.Struct, topMat: Mat.Prop2, skin: "bed" }));
   }
   // walls: the long sides, the ends with the tunnels' mouths in them
   prims.push(bx(-HE - 2, -HE, 0, HALL - SLAB, -PN, PN, conc));
@@ -298,8 +320,14 @@ export function station(): ArenaDef {
       [-TRACK.out, -TRACK.in],
       [TRACK.in, TRACK.out],
     ]) {
-      prims.push(bx(a, b, 4.6, HALL - SLAB, n0, n1, { mat: Mat.Wall, skin: "tunnel" }));
-      prims.push(bx(a, b, -BED, 4.6, s < 0 ? -TN - 1 : TN, s < 0 ? -TN : TN + 1, { mat: Mat.Wall, skin: "tunnel" }));
+      prims.push(bx(a, b, 4.6, HALL - SLAB, n0, n1, { mat: Mat.Wall, skin: "tunnel", courses: [0, HALL - SLAB] }));
+      prims.push(
+        bx(a, b, -BED, 4.6, s < 0 ? -TN - 1 : TN, s < 0 ? -TN : TN + 1, {
+          mat: Mat.Wall,
+          skin: "tunnel",
+          courses: [0, HALL - SLAB],
+        }),
+      );
     }
   }
 
@@ -309,10 +337,13 @@ export function station(): ArenaDef {
     prims.push(
       ...named(
         "stair",
-        ramp(-(e0 + e1) / 2, (n0 + n1) / 2, S.up > 0 ? 0 : 180, e1 - e0, n1 - n0, HALL, {
-          shape: "ease",
-          ...(S.hollow ? { open: { u: 0.69, slab: 0.6 } } : {}),
-        }),
+        kerbs(
+          ramp(-(e0 + e1) / 2, (n0 + n1) / 2, S.up > 0 ? 0 : 180, e1 - e0, n1 - n0, HALL, {
+            shape: "ease",
+            ...(S.hollow ? { open: { u: 0.69, slab: 0.6 } } : {}),
+          }),
+          5,
+        ),
       ),
     );
   }
@@ -345,6 +376,7 @@ export function station(): ArenaDef {
           faces: [A, B, ...[0, 1, 2, 3].map((k): P3[] => [A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]])],
           mat: Mat.Wall,
           skin: "cheek",
+          courses: [0, HALL - SLAB],
           tag: "stair",
         });
       }
@@ -353,7 +385,7 @@ export function station(): ArenaDef {
 
   // ── the slab between them, its beams (none over a track: the fast jumps come close) ──
   prims.push(
-    ...slab(HALL - SLAB, HALL, [-HE, HE, -HN, HN], holes, { mat: Mat.Trim, topMat: Mat.Floor, skin: "hallfloor" }),
+    ...slab(HALL - SLAB, HALL, [-HE, HE, -HN, HN], holes, { mat: Mat.Trim, topMat: Mat.Deck, skin: "hallfloor" }),
     bx(HE, 76, HALL - SLAB, HALL, -PN, PN, { mat: Mat.Trim, skin: "hallfloor" }),
   );
   for (let n = -64; n <= 64; n += 8)
@@ -362,7 +394,7 @@ export function station(): ArenaDef {
       [-TRACK.in + 1, TRACK.in - 1],
       [TRACK.out + 1, n < 14 ? HE : 66],
     ]) {
-      const cuts = holes.filter((h) => n + 0.3 > h[2] && n - 0.3 < h[3]).map((h): P2 => [h[0], h[1]]);
+      const cuts = holes.filter((h) => n + 0.3 > h[2] && n - 0.3 < h[3]).map((h): P2 => [h[0] - 0.15, h[1] + 0.15]);
       for (const [p, q] of spans(a, b, cuts))
         if (q - p > 1)
           prims.push(bx(p, q, HALL - SLAB - 0.8, HALL - SLAB, n - 0.3, n + 0.3, { mat: Mat.Trim, skin: "beam" }));
@@ -432,7 +464,29 @@ export function station(): ArenaDef {
   prims.push(...longWall(-1), ...longWall(1));
   for (const s of [-1, 1]) {
     const [n0, n1] = s < 0 ? [-HN - 2, -HN] : [HN, HN + 2];
-    prims.push(bx(-HE - 2, HE + 2, HALL, HALL + VAULT.crown + 1, n0, n1, { mat: Mat.Wall, skin: "endwall" }));
+    prims.push(bx(-HE - 2, HE + 2, HALL, HALL + VAULT.crown + 0.2, n0, n1, { mat: Mat.Wall, ghost: true }));
+    // (drawn, it ends with the vault: its corners stood over the roof outside)
+    const line: P2[] = [
+      [HE + 2, HALL],
+      [HE + 2, HALL + VAULT.foot],
+      ...Array.from({ length: 29 }, (_, i): P2 => {
+        const u = 1 - i / 14;
+        return [HE * u, HALL + VAULT.foot + 0.2 + (VAULT.crown - VAULT.foot) * (1 - u * u)];
+      }),
+      [-HE - 2, HALL + VAULT.foot],
+      [-HE - 2, HALL],
+    ];
+    const A = line.map(([e, y]): P3 => at(e, y, n0)),
+      B = line.map(([e, y]): P3 => at(e, y, n1));
+    prims.push({
+      t: "hull",
+      p: [0, 0, 0],
+      faces: [A, B, ...A.map((_, q): P3[] => [A[q], A[(q + 1) % A.length], B[(q + 1) % A.length], B[q]])],
+      mat: Mat.Wall,
+      skin: "endwall",
+      deco: true,
+      courses: [HALL, HALL + VAULT.crown],
+    });
   }
   // the vault (drawn only: nothing flies that high)
   const arch: P2[] = [];
@@ -441,15 +495,21 @@ export function station(): ArenaDef {
       u = e / HE;
     arch.push([e, HALL + VAULT.foot + (VAULT.crown - VAULT.foot) * (1 - u * u)]);
   }
-  prims.push({
-    t: "sweep",
-    path: [at(0, 0, -HN), at(0, 0, HN)],
-    prof: arch,
-    mat: Mat.Trim,
-    skin: "vault",
-    deco: true,
-  });
-  const stone: Look = { mat: Mat.Brick, topMat: Mat.Floor, skin: "dais" };
+  // (28 steps of 5 m: the middle fourteen are plaster under the painting, src/view/stationDress.ts)
+  for (const [a, b, skin] of [
+    [0, 7, "vault"],
+    [7, 21, "crown"],
+    [21, 28, "vault"],
+  ] as const)
+    prims.push({
+      t: "sweep",
+      path: [at(0, 0, -HN), at(0, 0, HN)],
+      prof: arch.slice(a, b + 1),
+      mat: Mat.Trim,
+      skin,
+      deco: true,
+    });
+  const stone: Look = { mat: Mat.Brick, topMat: Mat.Deck, skin: "dais" };
   const deckOf = (D: { e0: number; e1: number; n0: number; n1: number; h: number }, y0 = HALL) =>
     bx(D.e0, D.e1, y0, HALL + D.h, D.n0, D.n1, stone);
   prims.push(
@@ -465,10 +525,20 @@ export function station(): ArenaDef {
     prims.push(
       ...named(
         "mezzanine stair",
-        ramp(-s * (MEZZ.e1 + MEZZ.stair / 2), (MEZZ.n0 + MEZZ.n1) / 2, s * 90, MEZZ.n1 - MEZZ.n0, MEZZ.stair, MEZZ.h, {
-          shape: "ease",
-          y: HALL,
-        }),
+        kerbs(
+          ramp(
+            -s * (MEZZ.e1 + MEZZ.stair / 2),
+            (MEZZ.n0 + MEZZ.n1) / 2,
+            s * 90,
+            MEZZ.n1 - MEZZ.n0,
+            MEZZ.stair,
+            MEZZ.h,
+            {
+              shape: "ease",
+              y: HALL,
+            },
+          ),
+        ),
       ),
     );
   // the rotunda
@@ -483,7 +553,7 @@ export function station(): ArenaDef {
         h: 0.8,
         seg: 40,
         mat: Mat.Brick,
-        topMat: Mat.Floor,
+        topMat: Mat.Deck,
       } as Prim,
       { t: "cyl", p: at(0, HALL + R.h, 0), r: R.lantern, h: R.top - R.h, seg: 20, mat: Mat.Rail } as Prim,
     ]),
@@ -499,10 +569,17 @@ export function station(): ArenaDef {
     [31, 34, 6, 5, "newsstand"],
   ] as const)
     prims.push(bx(e - w / 2, e + w / 2, HALL, HALL + 3.4, n - d / 2, n + d / 2, { mat: Mat.Prop2, tag: name }));
-  for (const b of BOOSTS) prims.push(...boostRamp(-b.e, b.n, -b.to, { launch: b.launch, y: HALL, tint: "#ffb020" }));
+  // the boost ramps in the hall's own materials: a lift platform, two luggage ramps, a parcel conveyor (stationGoods.ts has
+  // what stands on and behind them)
+  for (const b of BOOSTS) {
+    const kind = b.at === "catwalk" ? "ramp lift" : b.at === "rotunda" ? "ramp parcels" : "ramp marble";
+    for (const p of boostRamp(-b.e, b.n, -b.to, { launch: b.launch, y: HALL, tint: "#d8a850" }))
+      prims.push(p.t === "hull" ? { ...p, skin: kind } : p);
+  }
   prims.push(boostPad(50, 0, 0, 5, 12, HALL), boostPad(-50, 0, 180, 5, 12, HALL));
-  // (capped: flat out there is no room left behind the jump)
-  prims.push(boostPad(52, 6, 0, 5, 12, 0, 28), boostPad(-52, -6, 180, 5, 12, 0, 28));
+
+  const dress = stationDress();
+  prims.push(...dress.prims);
 
   const spawn = (e: number, n: number, to: number, y = 0): { p: P3; yaw: number } => ({
     p: at(e, y + 1.2, n),
@@ -511,8 +588,13 @@ export function station(): ArenaDef {
   return {
     name: "station",
     size: 2 * TN,
-    prims,
+    // (a ramp is one surface: its road, its flanks and its underside)
+    prims: prims.map((p) =>
+      p.t === "ramp" ? { ...p, strip: true, soffit: true, courses: p.p[1] < 1 ? [0, HALL] : [HALL, HALL + MEZZ.h] } : p,
+    ),
+    lights: dress.lights,
     storeys: [0, HALL],
+    packed: true,
     trains: STATION_TRAINS,
     fence: { hx: 74.4, hz: HN },
     boards: { y: HALL + VAULT.foot, hx: HE + 1, hz: HN + 1, band: false },

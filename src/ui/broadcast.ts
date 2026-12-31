@@ -114,7 +114,7 @@ export function sponsorItems(seed: number, n = 3): TickerItem[] {
 
 /** An arena's line plan (white, tinted by `color` through a mask). */
 export function planEl(index: number, color?: string, cls = "plan"): HTMLSpanElement {
-  const pos = `${(index / 8) * 100}% 0`;
+  const pos = `${(index / 9) * 100}% 0`;
   return h("span", {
     class: cls,
     style: `${color ? `background:${color};` : ""}-webkit-mask-position:${pos};mask-position:${pos}`,

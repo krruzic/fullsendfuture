@@ -2830,3 +2830,42 @@ sample are unchanged; src/view/fx/boom.ts adds a layer on the car `explode` even
 - 2026-12-29 Station, phase 1 (hidden arena, `?arena=station`): the trains keep no state, they are worked out from the clock and the seed, so there is nothing to desync. A train is one moving box that rays stop at, not collision triangles: nobody may
   stand on it (owner: no riding), so a car needs no contact with it, only an end. The track bed has a floor for shots that the CPU drivers' graph is told to ignore. The nine arenas' sims hash the same as before.
 - 2026-12-29 Both trailers shot again in the current game (docs/handoff/trailer.md): same edits, music and voice; the earlier films are kept beside them.
+- 2026-12-29 Three ways to make a laid mine easier to see wait for the owner's pick behind `?mineglow` (F9): a beacon, a ring at the distance that sets it off, an aerial in its owner's colour (docs/handoff/mineglow.md). The current look stays the
+  default. Up to 64 mines are drawn, not 32: past that they were live and could not be seen.
+- 2026-12-29 Laid mines are lit as beacons (A of the three, the owner's pick) on every preset; `?mineglow` still compares. A match holds at most 64 live mines (`weapons.mine.live`), which is also what the view draws: a 65th makes the oldest fizzle out.
+  A sim change: builds from before and after it desync online once that many are out. MINEFIELD's own 24 and Gun Game's 4 a car stay under it.
+- 2026-12-29 Pixel cost, round 4 (docs/handoff/perf4-gpu.md): on the 3400G at 1200x676 with four views a frame waits for the main thread now, so 1% less GPU time did not show in it. Two changes that are strictly less GPU work went in; four that trade
+  reads for branches wait on `perf4-gpu-held` until the machine can measure them one by one.
+- 2026-12-29 HUD for a TV across the room (owner: "way too small", then of everything bigger: "way too cluttered"): most small text is gone, not enlarged. No weapon name, shield / invisibility timers, pickup cards, hp number or rules over the
+  views; what is left has 24 px capitals at 1080p. The first cut was too lean: the WRECKED card says who, with what and BACK IN, the speed says MPH over a ramp and health is a green bar, so the two are told apart. docs/style.md "HUD".
+- 2026-12-29 The rules are shown in the opening (a card top right, one by one; the opening is as long as reading them takes, up to 6.2 s), on the loading card and in the pause, not over the battle. The record book is laid out for the same distance, with fewer columns.
+- 2026-12-29 Performance round 4, main thread (docs/handoff/perf4-cpu.md): +10% on the 3400G where the main thread is the limit. No sim worker, no OffscreenCanvas, no WebGPU port, no Rust / WASM: each was looked at, the reasons are there. `tools/instr.ts` counts instructions for whoever changes the frame next.
+- 2026-12-30 Performance round 4, geometry (docs/handoff/perf4-geo.md): instances, decals, wheels, parked cars and lamps are culled per view; +0.8 to +2.7% on the 3400G, Plaza -1.0%. Triangles are never reordered where colour or normals are written: at equal depth the later one shows.
+- 2026-12-29 The WRECKED card is the old one grown up (owner: "the old one I liked, it just had really small text"; "take that as the baseline to improve"): readable sizes, the killer's shape, the weapon's picture large at
+  the left (the owner's pick of three).
+
+## Ten arenas, spread through the city (2026-12-30)
+
+- STATION is on every list (`HIDDEN_ARENAS` is gone); it is still built only when first asked for. Records need no change (counted by arena name; an older
+  build that opens a save with STATION chosen falls back to its default arena). Online: builds that differ already refuse each other.
+- Where they stand (tools/venuemap/mapdata.py VENUES). The owner's: the Station in the rail yard south-east of downtown, the Dungeon under the
+  industrial south-east, the Stadium in the north-west by the university. HIRISE out of downtown to the inner west (ours, he
+  approved it), Plaza to the inner south-west, a neighbourhood's own square (his). Downtown has the core to itself.
+- Every arena named on the map is one of ours; no real place or company is named anywhere but Calgary.
+- 2026-12-29 The render scale on HIGH and ULTRA goes by whether frames come on time (src/view/pacer.ts), not by a GPU budget: the old rule wanted under 7.2 ms to leave
+  the floor where the 3400G holds 60 Hz up to 14.5. The game's step is the refresh a frame is for, not when the main thread got to it. docs/handoff/perf4-scale.md.
+- 2026-12-30 What the views show is drawn by our own code (src/view/own.ts), three.js only the first time: +5.5% frames in Plaza and +2.0% in HIRISE on the 3400G
+  with four views, none in Melee (the graphics card's limit), the same picture. Every arena since its uploads were mended (level in Tundra, 0.3% slower in Station and Dungeon). `?draw=three` goes back. docs/handoff/ownpath.md.
+- 2026-12-30 Pixel cost, measured one by one on the 3400G (docs/handoff/perf4-gpu.md): the lift's lamp after a car's other lights (+2.6% in HIRISE in its first version; reworked since for an identical picture), arena samples that weigh nothing not read (+0.6% in
+  the Dungeon). The metallic flakes' branch gave nothing and is dropped; the surroundings' grain waits.
+- 2026-12-30 The HUD's weapon pictures are flat pictograms in the pickup's colour, oversized and cut off by the plate (the owner's pick of three), one set for the plate, the WRECKED card and the kill feed; drawn anew for it, since the models' own silhouettes are blobs.
+- 2026-12-30 Downtown's shop rows stand clear of what meets their walls (src/sim/arenas/downtownShops.ts SHOP_ROWS; test/surround.ts walks along every front): the streets between the
+  terraces climbed over three to four fronts on each side and the corner beds stood across the end ones. Whole shops are fitted to the clear stretch, the rest is the building's brick. Street
+  lamps stand between two shops. On the street wall no door, painted sign or window row is cut by a stair hut, a bed or a tower any more. Drawn only: the sim is bit-identical.
+- 2026-12-30 Posts, trunks and corners no longer snag a car (the owner: "you can get 'stuck' on them ... like a wheel is jammed"; test/posts.ts). The body is six spheres with 2 m of open flank
+  between the front and the rear pair and a notch between the front two: a thin post slipped in, and the front and rear spheres stopped the car on it both ways. Now upright convex edges (found in the
+  collision mesh: CollisionWorld.posts) also meet the hull round the four low spheres (car.ts collidePosts). A hit still stops the car, but pressed on, the nose or tail moves past at `car.postSlide`, and nothing
+  rubs on the edge (`postFriction`). Posts are no fatter: they collide as drawn. Flat walls are bit-identical, car-to-car is untouched. Changes the sim: old and new builds don't pair online.
+- 2026-12-30 Station: what stands outside the hall is drawn only where a window shows it (src/view/openings.ts), headlights' depth maps only what is in the beam, the arena's shader back to four waves
+  on Raven: 2565 -> 1170 k triangles and 402 -> 315 draws a frame with four views. The town outside is lit as three.js lights it again. Not yet confirmed on the 3400G. docs/handoff/station-perf.md.
+- 2026-12-30 `pnpm check --release` also goes from arena to arena in one page (tools/leakcheck.ts): our draw path had drawn a freed arena and held on to its memory, which no check of single arenas could show.

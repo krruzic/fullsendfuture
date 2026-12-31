@@ -7,6 +7,8 @@
 import * as THREE from "three";
 import type { DayState } from "./state.ts";
 
+/** The arena's hour (clocks in it). */
+export const DAY_NOW = { hour: 12 };
 /** Shared by reference: one write a frame. */
 export const DAY_U = {
   /** The sky's light and the ground's on the surroundings, the key's, toward the key; w of dyKey: 1 = the designed look. */
@@ -176,6 +178,7 @@ const g = new THREE.Color();
 /** The hour's light into all of it. `scale`: the bake's units to the surroundings'. */
 export function relit(S: DayState, at: number): void {
   const U = DAY_U;
+  DAY_NOW.hour = S.hour;
   // (what stands out there has the albedos of real walls and roads; a full noon on them burnt them out to white)
   const scale =
     at * (1 - 0.45 * Math.min(1, Math.max(0, (S.height + 2) / 14)) * (1 - S.sig)) * (1 - 0.3 * S.night * (1 - S.sig));

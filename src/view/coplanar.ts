@@ -72,13 +72,16 @@ export function coplanarGroups(
   use: (i: number) => boolean,
 ): { planes: (Plane | null)[]; near: (i: number) => number[] } {
   const planes = tris.map((t, i) => (use(i) ? planeOf(t) : null));
-  const nkey = (p: Plane) => `${Math.round(p.n.x * 60)},${Math.round(p.n.y * 60)},${Math.round(p.n.z * 60)}`;
-  const buckets = new Map<string, number[]>();
-  const keys: string[] = [];
+  // (a normal's three steps of -60..60 in one number, the plane's offset in millimetres under it: up to 2 km)
+  const D = 2 ** 22;
+  const nkey = (p: Plane) =>
+    ((Math.round(p.n.x * 60) + 64) * 16384 + (Math.round(p.n.y * 60) + 64) * 128 + Math.round(p.n.z * 60) + 64) * D +
+    D / 2;
+  const buckets = new Map<number, number[]>();
+  const keys = new Float64Array(tris.length);
   planes.forEach((p, i) => {
     if (!p) return;
-    const k = `${nkey(p)}|${Math.round(p.d * 1000)}`;
-    keys[i] = nkey(p);
+    const k = (keys[i] = nkey(p)) + Math.round(p.d * 1000);
     let b = buckets.get(k);
     if (!b) buckets.set(k, (b = []));
     b.push(i);
@@ -90,7 +93,7 @@ export function coplanarGroups(
       hi = proj(p.ax, { x: b[1], y: b[3], z: b[5] });
     return [Math.floor(lo[0] / CELL), Math.floor(hi[0] / CELL), Math.floor(lo[1] / CELL), Math.floor(hi[1] / CELL)];
   };
-  const grids = new Map<string, Map<number, number[]>>();
+  const grids = new Map<number, Map<number, number[]>>();
   for (const [k, list] of buckets) {
     if (list.length < 32) continue;
     const g = new Map<number, number[]>();
@@ -131,7 +134,7 @@ export function coplanarGroups(
     };
     let r: number[] | null = null;
     for (const dd of [-1, 0, 1]) {
-      const k = keys[i] + "|" + (d0 + dd);
+      const k = keys[i] + d0 + dd;
       const g = grids.get(k);
       if (g) {
         r ??= range(p);
@@ -151,14 +154,6 @@ export function coplanarGroups(
   return { planes, near };
 }
 
-function inTri(p: [number, number], a: [number, number], b: [number, number], c: [number, number]): boolean {
-  const s = (u: [number, number], v: [number, number]) => (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]);
-  const d1 = s(a, b),
-    d2 = s(b, c),
-    d3 = s(c, a);
-  const e = 1e-7;
-  return (d1 >= -e && d2 >= -e && d3 >= -e) || (d1 <= e && d2 <= e && d3 <= e);
-}
 /** Sample points inside a triangle (barycentric grid, kept off the edges). */
 const SAMPLES: [number, number][] = [];
 for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4 - i; j++) SAMPLES.push([(i + 0.15) / 4.45, (j + 0.15) / 4.45]);
@@ -168,17 +163,25 @@ const same = (u: { x: number; y: number; z: number }, v: { x: number; y: number;
 /** Two triangles sharing an edge with their third corners on opposite sides of it (a mesh's neighbours: no
  * overlap). Sharing an edge on the same side, they do overlap. */
 function edgeMates(s: Tri, t: Tri, n: { x: number; y: number; z: number }): boolean {
-  const sv = [s.a, s.b, s.c],
-    tv = [t.a, t.b, t.c];
-  const shared = sv.filter((u) => tv.some((v) => same(u, v)));
-  if (shared.length !== 2) return false;
-  const [u, v] = shared;
-  const ws = sv.find((w) => !same(w, u) && !same(w, v))!,
-    wt = tv.find((w) => !same(w, u) && !same(w, v))!;
-  const side = (w: { x: number; y: number; z: number }) => {
-    const e = { x: v.x - u.x, y: v.y - u.y, z: v.z - u.z },
-      f = { x: w.x - u.x, y: w.y - u.y, z: w.z - u.z };
-    return (e.y * f.z - e.z * f.y) * n.x + (e.z * f.x - e.x * f.z) * n.y + (e.x * f.y - e.y * f.x) * n.z;
+  // (which corner of t each of s's is, as bits)
+  const at = (u: V): number => (same(u, t.a) ? 1 : same(u, t.b) ? 2 : same(u, t.c) ? 4 : 0);
+  const a = at(s.a),
+    b = at(s.b),
+    c = at(s.c);
+  if ((a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0) !== 2) return false;
+  const u = a ? s.a : s.b,
+    v = c ? s.c : s.b,
+    ws = !a ? s.a : !b ? s.b : s.c,
+    left = 7 & ~(a | b | c),
+    wt = left & 1 ? t.a : left & 2 ? t.b : t.c;
+  const side = (w: V) => {
+    const ex = v.x - u.x,
+      ey = v.y - u.y,
+      ez = v.z - u.z,
+      fx = w.x - u.x,
+      fy = w.y - u.y,
+      fz = w.z - u.z;
+    return (ey * fz - ez * fy) * n.x + (ez * fx - ex * fz) * n.y + (ex * fy - ey * fx) * n.z;
   };
   return side(ws) * side(wt) < 0;
 }
@@ -278,12 +281,41 @@ export function fixCoplanar(
     pc.set(i, out);
     return out;
   };
+  // (packed arenas: a piece's whole face moves, not one triangle of it: the step between the two was a line across a wall)
+  const pieces = new Map<number, number[]>();
+  tris.forEach((t, i) => {
+    if (!t.fuse || !planes[i] || t.hidden) return;
+    const g = pieces.get(t.fuse);
+    if (g) g.push(i);
+    else pieces.set(t.fuse, [i]);
+  });
+  const faceOf = (i: number): number[] => {
+    const p = planes[i]!;
+    return (pieces.get(tris[i].fuse!) ?? [i]).filter((j) => {
+      const q = planes[j]!;
+      return Math.abs(q.d - p.d) < 0.002 && q.n.x * p.n.x + q.n.y * p.n.y + q.n.z * p.n.z > 0.99999;
+    });
+  };
   const fix = (i: number) => {
+    if (!planes[i] || tris[i].hidden) return;
+    if (!tris[i].fuse) return fixOne(i);
+    if (!partners(i).some((j) => level[j] === level[i])) return;
+    const all = faceOf(i);
+    if (all.length < 2) return fixOne(i);
+    const ps = all.flatMap((q) => partners(q));
+    let k = 1;
+    while (ps.some((j) => level[j] === k)) k++;
+    for (const q of all) if (!tris[q].hidden) raise(q, k);
+  };
+  const fixOne = (i: number) => {
     if (!planes[i] || tris[i].hidden) return;
     const ps = partners(i);
     if (!ps.some((j) => level[j] === level[i])) return;
     let k = 1;
     while (ps.some((j) => level[j] === k)) k++;
+    raise(i, k);
+  };
+  const raise = (i: number, k: number) => {
     level[i] = k;
     const p = planes[i]!,
       t = tris[i];
@@ -328,11 +360,25 @@ export function hideCovered(
     const A = proj(p.ax, t.a),
       B = proj(p.ax, t.b),
       C = proj(p.ax, t.c);
-    const ct = cov.map((j) => [proj(p.ax, tris[j].a), proj(p.ax, tris[j].b), proj(p.ax, tris[j].c)] as const);
+    const inside = (j: number, x: number, y: number): boolean => {
+      const q = tris[j];
+      const ax = coord(p.ax, q.a, 0),
+        ay = coord(p.ax, q.a, 1),
+        bx = coord(p.ax, q.b, 0),
+        by = coord(p.ax, q.b, 1),
+        cx = coord(p.ax, q.c, 0),
+        cy = coord(p.ax, q.c, 1);
+      const d1 = (bx - ax) * (y - ay) - (by - ay) * (x - ax),
+        d2 = (cx - bx) * (y - by) - (cy - by) * (x - bx),
+        d3 = (ax - cx) * (y - cy) - (ay - cy) * (x - cx);
+      const e = 1e-7;
+      return (d1 >= -e && d2 >= -e && d3 >= -e) || (d1 <= e && d2 <= e && d3 <= e);
+    };
     const covered = SAMPLES.every(([u, v]) => {
       const w = 1 - u - v;
-      const q: [number, number] = [A[0] * w + B[0] * u + C[0] * v, A[1] * w + B[1] * u + C[1] * v];
-      return ct.some(([a, b, c]) => inTri(q, a, b, c));
+      const x = A[0] * w + B[0] * u + C[0] * v,
+        y = A[1] * w + B[1] * u + C[1] * v;
+      return cov.some((j) => inside(j, x, y));
     });
     if (covered) {
       onHide?.(i, cov);

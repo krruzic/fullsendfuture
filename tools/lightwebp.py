@@ -5,7 +5,7 @@ A direction map (*.d.png: rgb = direction, a = AO; --dir before the pair's input
 a texel or two apart and turn sharply from one to the next, so lossy WebP (half-size colour) or a half-size copy gives
 faces their neighbour's light (off by up to 200 of 255). The MOBILE copy keeps the size and has its values in steps of 8:
 half the bytes, no more than 4 of 255 off anywhere.
-A day layer of plain numbers (*.s.png: the sky's light, where it comes from; *.k.png: four bounces; --flat) keeps its size
+A day layer of plain numbers (*.s.png: the sky's light, where it comes from; *.k.png: four bounces; *.f.png: four sets of bad lamps; --flat) keeps its size
 on both; the directions in steps of 8 as above, the bounces in steps of 3 (they are roots: 1 % of the light at most).
 Usage: python3 tools/lightwebp.py <in.png> <out.webp> [<in.png> <out.webp> ...] (vite.config.ts runs it on build)."""
 import sys
@@ -40,7 +40,7 @@ def conv(pair):
     if pair[0].startswith("--flat="):
         im = Image.open(pair[0][7:]).convert("RGBA")
         step = lambda n: [min(255, (v + n // 2) // n * n) for v in range(256)]
-        im = im.point(step(3) * 4 if pair[0].endswith(".k.png") else list(range(256)) + step(8) * 3)
+        im = im.point(step(3) * 4 if pair[0].endswith((".k.png", ".f.png")) else list(range(256)) + step(8) * 3)
         im.save(pair[1], "WEBP", lossless=True, quality=100, method=6, exact=True)
         return
     im = Image.open(pair[0])

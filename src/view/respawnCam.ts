@@ -18,7 +18,7 @@ export interface CamShot {
 export type Flight = (u: number) => CamShot;
 
 /** Heights to stay under in the arenas with a roof whose lamps, beams and trusses the collision world doesn't have. */
-const CEILINGS: Record<string, number> = { melee: 22, dungeon: 19 };
+const CEILINGS: Record<string, number> = { melee: 22, dungeon: 19, station: 29 };
 export const flyCeil = (arena: string): number => CEILINGS[arena] ?? Infinity;
 
 const TAU = Math.PI * 2;

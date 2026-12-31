@@ -128,7 +128,15 @@ export class CarViews {
   /** Wheels flying loose in the world. */
   private loose: { w: WheelView; f: Flying }[] = [];
   /** Set before each sync (src/app/game.ts). */
-  hour: LampHour = { unit: 1, lamps: 1 };
+  private now: LampHour = { unit: 1, lamps: 1 };
+  private dark: LampHour | null = null;
+  get hour(): LampHour {
+    return this.now;
+  }
+  set hour(h: LampHour) {
+    this.now = h;
+    this.dark = null;
+  }
   /** Four a car, in the cars' order. */
   readonly wheelParts: WheelPart[] = [];
 
@@ -305,7 +313,14 @@ export class CarViews {
         fy = 2 * (b.q.y * b.q.z - b.q.w * b.q.x),
         fz = 1 - 2 * (b.q.x * b.q.x + b.q.y * b.q.y);
       const ahead = b.vel.x * fx + b.vel.y * fy + b.vel.z * fz;
-      v.lamps.update(car.alive, ahead, b.reversing && ahead < 0.5, time, dt, this.hour);
+      v.lamps.update(
+        car.alive,
+        ahead,
+        b.reversing && ahead < 0.5,
+        time,
+        dt,
+        b.pos.y < (this.hour.under ?? -1e4) ? (this.dark ??= { ...this.hour, lamps: 1 }) : this.hour,
+      );
       v.lights?.follow(v.lamps.level);
       v.lights?.update(dt, this.alarm(world, car), car.alive);
       if (!car.alive) {
@@ -441,14 +456,25 @@ export class CarViews {
     this.views.forEach((v, i) => v.weapon.update(this.world.cars[i], this.world.time, 0));
   }
 
+  /** What a car's shield and weapons need the first time they show: each kind's model, and the bubble round car `i` with
+   * it (10 ms and more in one frame on a slow machine). */
+  makeReady(i: number, kinds: readonly string[]): void {
+    for (const k of kinds) {
+      this.views[i].weapon.build(k);
+      this.fitOf(i, k, false);
+    }
+  }
+
   private hulls = new Map<string, number[]>();
   private fits = new Map<string, Fit>();
   /** The shield bubble round car i as it is now: its body, wheels and weapon, and its wings when they are out. */
   shieldFit(i: number, wings: number): Fit {
+    return this.fitOf(i, this.views[i].weapon.kind, wings > 0.02);
+  }
+
+  private fitOf(i: number, kind: string, out: boolean): Fit {
     const v = this.views[i],
-      car = this.world.cars[i],
-      kind = v.weapon.kind,
-      out = wings > 0.02;
+      car = this.world.cars[i];
     const key = `${i} ${kind} ${out}`;
     let fit = this.fits.get(key);
     if (fit) return fit;
@@ -485,7 +511,7 @@ export class CarViews {
           }
         }
       }),
-      ...part(`${i} ${kind}`, (p) => v.weapon.points(p)),
+      ...part(`${i} ${kind}`, (p) => v.weapon.points(p, kind)),
       ...(out
         ? part(`${i} wings`, (p) =>
             pushPoints(p, v.wings[0].geometry, wingMatrix(car.model, 1, 1, new THREE.Matrix4())),

@@ -78,6 +78,8 @@ export const PLANS: Record<string, DayPlan> = {
   plaza: { own: 5.3, key: [-0.9, 0.34, 0.28], by: "sun", tilt: 36 },
   roadkill: { own: 6.35, key: [0.8, 0.36, -0.5], by: "sun", tilt: 38 },
   hirise: { own: 3, key: [0.45, 0.5, 0.74], by: "moon" },
+  // (the plan's west is +x: the evening comes in by the west windows, the morning by the east ones)
+  station: { own: 17.6, key: [0.93, 0.205, 0.28], by: "sun", tilt: 34 },
 };
 
 const rad = Math.PI / 180;
@@ -168,6 +170,9 @@ export function allDay(arena: string, l: LampLike): boolean {
       return is("#ffb46e") && l.power === 9000;
     case "hirise":
       return !["pole", "flood", "city", "avi", "sign", "head", "tail"].includes(l.tag ?? "");
+    case "station":
+      // (all but the hall's own: down there it is never day)
+      return l.tag !== "hall";
   }
   return true;
 }

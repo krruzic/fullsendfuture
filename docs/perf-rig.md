@@ -11,6 +11,7 @@ the frames cost. Works from any worktree. The address lives in `docs/perf.local.
     node tools/perf3400.ts --modes=cpu,calls,profile        the main thread's: per pass, GL calls, V8's profile
     node tools/perf3400.ts --modes=clean --over=0.15        next to no pixels: the main thread's own limit
     node tools/perf3400.ts --modes=vsync                    what a player sees: real time, late refreshes
+    node tools/perf3400.ts --modes=settle --views=2         the pacer left free, two views: seconds, GPU and late frames a size
     node tools/perf3400.ts --vs=. --eval="R.reflect=()=>{}" what a thing costs: this tree with it off, against itself
     node tools/perf3400.ts --config=high ...                stock HIGH instead of the owner's settings
     node tools/perf3400.ts --status                         who has the machine, who waits
@@ -35,6 +36,9 @@ is not there.
 - The machine's GPU stands at its top clock (1400 MHz; it is set so there) and the rig keeps the screen awake.
 
 ## Reading it
+
+- **`settle` runs from before round 4 did not test the game's pacer**: the rig's own GPU query had taken the place of the
+  game's, so the pacer thought the browser had no timer and went by the frame rate alone. Fixed in tools/perf3400/probe.js.
 
 - `clean` has no vsync. Trust its **mean**; its p95 / p99 / worst are mostly the browser's queue filling and draining, which
   a player with vsync does not get. For stutter use `vsync`, or `perGpu` in the JSON of a `gpu` run.

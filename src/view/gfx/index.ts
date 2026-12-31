@@ -26,19 +26,31 @@ export class SceneGfx {
   clear(): void {
     this.now = null;
     this.casters.clear();
+    this.shadows.clear();
     this.screen.clear();
   }
 
   /** The arena is in the scene and its meshes in the culler: those within it are solid to the passes. `baked`: its light
    * map is the one without the key; `day`: which follows the hour (src/view/day). */
+  /** `beams`: headlights are on at every hour, and their maps are cut to what is in the beam. */
   /** `cast`: meshes that only throw shade (src/view/trees.ts); `userData.solid`: that are in the depth pass too. */
-  setArena(arena: Arena, mesh: THREE.Mesh, cull: Culler, baked: boolean, day = false, cast: THREE.Mesh[] = []): void {
+  setArena(
+    arena: Arena,
+    mesh: THREE.Mesh,
+    cull: Culler,
+    baked: boolean,
+    day = false,
+    cast: THREE.Mesh[] = [],
+    beams = false,
+  ): void {
     this.screen.setLevel(GFX);
     this.screen.clear();
     const B = mesh.geometry.boundingBox!;
     const reach = Math.max(B.max.x - B.min.x, B.max.z - B.min.z) * 0.15;
     const within = B.clone().expandByVector(new THREE.Vector3(reach, 60, reach));
+    // (decals, and what moves in its vertex shader, throw no shade and are not in the depth passes)
     const dressing = cull.items
+      .filter((i) => !i.open && !i.beyond && !i.mesh.userData.reach && i.mesh.parent !== mesh)
       .map((i) => i.mesh)
       .filter((m) => {
         const mat = m.material as THREE.Material;
@@ -49,7 +61,7 @@ export class SceneGfx {
     cull.leave();
     if (this.screen.on) for (const m of [mesh, ...dressing]) cull.join(m, this.screen.solid(m));
     if (this.screen.on) for (const m of cast) if (m.userData.solid) this.screen.solid(m);
-    this.shadows.setArena(arena, mesh, [...dressing, ...cast], GFX.shadows, baked, day);
+    this.shadows.setArena(arena, mesh, [...dressing, ...cast], GFX.shadows, baked, day, beams ? cull : null);
   }
 
   /** What the frame about to be drawn shows (the game's own objects, before their matrices are worked out). */
@@ -77,12 +89,12 @@ export class SceneGfx {
   }
 
   /** Before the frame's first view: matrices up to date, `scene` still the last frame's picture,
-   * `over` how much finer than the screen it is. */
-  begin(scene: THREE.Texture, w: number, h: number, over: number): void {
+   * `over` how much finer than the screen it is, `cams` the views' (ready). */
+  begin(scene: THREE.Texture, w: number, h: number, over: number, cams: readonly THREE.Camera[]): void {
     const N = this.now;
     if (!N) return;
     this.casters.sync(N.world, N.cars, N.fx);
-    this.shadows.update(N.cars, N.dt, MOMENT_U);
+    this.shadows.update(N.cars, N.dt, MOMENT_U, this.screen.on ? cams : []);
     this.screen.begin(
       N.cars.views.map((v) => v.root),
       scene,

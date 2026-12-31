@@ -16,6 +16,7 @@ import type { World } from "../../sim/world.ts";
 import type { Action } from "../../app/controls.ts";
 import type { FpsLevel } from "../../app/fps.ts";
 import { RulesHud } from "../../app/rulesHud.ts";
+import { ruleList, ruleRows } from "../ruleList.ts";
 import { PCOL } from "../broadcast.ts";
 import { glyphEl, h } from "../dom.ts";
 import type { Nav, Screen } from "../screen.ts";
@@ -54,7 +55,7 @@ const NOTE: Partial<Record<PauseRow, string>> = {
   photo: "Fly round · take a picture",
   restart: "Same cars · same arena",
   cars: "Seg 03 · driver intros",
-  arena: "Seg 02 · nine to pick from",
+  arena: "Seg 02 · ten to pick from",
   options: "Sound · picture",
   howto: "Your buttons",
   quit: "Off air",
@@ -508,7 +509,8 @@ export class PauseScreen implements Screen {
           me: i === this.seat,
         }));
     entries.sort((a, b) => b.score - a.score);
-    const key = JSON.stringify([B.mode, B.target, B.big, B.hot, entries]);
+    const rules = ruleList(w.rules);
+    const key = JSON.stringify([B.mode, B.target, B.big, B.hot, entries, rules]);
     if (key === this.boardKey) return;
     this.boardKey = key;
     this.board.replaceChildren(
@@ -518,6 +520,7 @@ export class PauseScreen implements Screen {
         h("span", "", h("i", "", B.mode), h("b", "", B.target)),
         B.big ? h("em", B.hot ? "hot" : "", B.big) : null,
       ),
+      ...(rules.length ? [h("div", `pz-rl${rules.length > 6 ? " many" : ""}`, ...ruleRows(rules, 14))] : []),
       ...entries.map((e, k) =>
         h(
           "div",

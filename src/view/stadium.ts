@@ -12,6 +12,7 @@
 // game loop); three sections in eight wear a player's colour and go up for his kills; phones and cameras flash.
 import { DAY_GLSL, DAY_U } from "./day/relight.ts";
 import * as THREE from "three";
+import type { Herd } from "./herds.ts";
 import { HOOP } from "../sim/arenas/battle.ts";
 import { GLOW, glsl } from "./glow.ts";
 import type { GameEvent, World } from "../sim/world.ts";
@@ -1776,6 +1777,8 @@ function flagMesh(
   });
   const m = new THREE.Mesh(geo, mat);
   m.frustumCulled = false;
+  // (the cloth hangs from its foot: its length, its height and how far that drops)
+  m.userData.reach = 8;
   return m;
 }
 
@@ -2115,6 +2118,7 @@ void main(){
   });
   const m = new THREE.Mesh(geo, mat);
   m.frustumCulled = false;
+  m.userData.herd = { at: "aSeat", r: 1.1, y0: -0.6, y1: 2.4, far: NEAR + 30 } satisfies Herd;
   return m;
 }
 

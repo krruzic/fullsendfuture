@@ -11,6 +11,8 @@ import { TEX, assetUrl, keep } from "./assets.ts";
 import { LayerMix } from "./day/layers.ts";
 import { PLANS } from "./day/plan.ts";
 import type { DayState } from "./day/state.ts";
+import { FLICK } from "./stationFlicker.ts";
+import { FLICKS } from "../sim/arenas/stationDress.ts";
 
 export interface Lightmap {
   tex: THREE.Texture;
@@ -22,6 +24,8 @@ export interface Lightmap {
   dir: THREE.Texture | null;
   /** An arena with a day and a night: what `tex` and `dir` are mixed from, by the hour. */
   mix: LayerMix | null;
+  /** The lamps that flicker (arenas with `under`): a set a channel, square roots. */
+  flick: THREE.Texture | null;
   /** Baked light (linear rgb, before exposure) on the surface below p, or null off the map. */
   /** `dir`: set to where that light comes from (toward it, world), when the bake has it. */
   lightAt(p: { x: number; y: number; z: number }, out: THREE.Color, dir?: THREE.Vector3): THREE.Color | null;
@@ -45,15 +49,25 @@ interface Layers {
   meta: Baked["meta"] & { tint: [number, number, number] };
   mix: LayerMix;
   /** CPU copies: the lamps' at half size, the others at a quarter. */
-  px: Record<"a" | "n" | "d" | "s" | "k", Uint8ClampedArray>;
+  px: Record<"a" | "n" | "d" | "s" | "k", Uint8ClampedArray> & { f?: Uint8ClampedArray };
+  flick: THREE.Texture | null;
 }
+/** Arenas with lamps that flicker, a map of their own (tools/bake.ts). */
+const BAD = new Set(["station"]);
+/** The most that map holds (tools/blender/bake_light.py FLICK_TOP). */
+const FLICK_TOP = 4;
+/** Each set's colour at level 1, brought to the map's units. */
+export const FLICK_COLORS = FLICKS.map((s) => {
+  const c = new THREE.Color(s.color);
+  return c.multiplyScalar(FLICK_TOP / (0.3 * c.r + 0.55 * c.g + 0.15 * c.b));
+});
 let layered: { key: string; data: Promise<Layers> } | null = null;
 
 function bakeLayers(name: string, S: number): Promise<Layers> {
   const prod = import.meta.env.PROD;
   const key = `${name}${TEX.lite && prod ? ".m" : ""}`;
   if (layered?.key === key) return layered.data;
-  void layered?.data.then((l) => l.mix.dispose()).catch(() => undefined);
+  void layered?.data.then((l) => (l.mix.dispose(), l.flick?.dispose())).catch(() => undefined);
   const part = async (k: string, size: number) => {
     const bmp = await image(`light/${key}.${k}.${prod ? "webp" : "png"}`);
     const g = new OffscreenCanvas(size, size).getContext("2d")!;
@@ -63,19 +77,20 @@ function bakeLayers(name: string, S: number): Promise<Layers> {
     return { px, width, tex: await upload(dataTex(bmp)) };
   };
   const data = (async (): Promise<Layers> => {
-    const [meta, a, n, d, s, k] = await Promise.all([
+    const [meta, a, n, d, s, k, f] = await Promise.all([
       fetch(assetUrl(`light/${name}.json`)).then((r) => r.json() as Promise<Layers["meta"]>),
       part("a", S),
       part("n", S),
       part("d", S >> 1),
       part("s", S >> 1),
       part("k", S >> 1),
+      BAD.has(name) ? part("f", S >> 1) : null,
     ]);
     const mix = new LayerMix({
       ...{ a: a.tex, n: n.tex, d: d.tex, s: s.tex, k: k.tex },
       ...{ size: a.width, half: d.width, range: meta.range, tint: meta.tint },
     });
-    return { meta, mix, px: { a: a.px, n: n.px, d: d.px, s: s.px, k: k.px } };
+    return { meta, mix, px: { a: a.px, n: n.px, d: d.px, s: s.px, k: k.px, f: f?.px }, flick: f?.tex ?? null };
   })();
   layered = { key, data };
   data.catch(() => {
@@ -172,6 +187,15 @@ function mixedAt(L: Layers, S: number, u: number, v: number, H: DayState, out: T
   out.r += H.sky.r * sky + H.bounce.r * t[0] * b;
   out.g += H.sky.g * sky + H.bounce.g * t[1] * b;
   out.b += H.sky.b * sky + H.bounce.b * t[2] * b;
+  const f = L.px.f;
+  if (f)
+    for (let i = 0; i < 4; i++) {
+      const v = sq(f[j + i]) * FLICK[i],
+        c = FLICK_COLORS[i];
+      out.r += c.r * v;
+      out.g += c.g * v;
+      out.b += c.b * v;
+    }
   if (!dir) return;
   const w = wl / Math.max(0.3 * out.r + 0.5 * out.g + 0.2 * out.b, 1e-4);
   const g = (c: number) => (d[j + c] * w + s[j + 1 + c] * (1 - w)) / 127.5 - 1;
@@ -208,6 +232,7 @@ export async function loadLightmap(
       exposure: meta.exposure ?? 1,
       base: base || !!L,
       mix: L?.mix ?? null,
+      flick: L?.flick ?? null,
       lightAt(p, out, dirOut) {
         const hit = arena.world.raycast({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 30);
         if (!hit) return null;

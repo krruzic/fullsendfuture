@@ -18,8 +18,10 @@ import { makeMeleeDress } from "./env/meleeDress.ts";
 import { makeRoadkillDress } from "./roadkillDress.ts";
 import { type Crowd, makeStadium } from "./stadium.ts";
 import { makeStadiumGround } from "./stadiumGround.ts";
+import { makeStationDress } from "./stationDress.ts";
 import { makeSurround } from "./surround.ts";
 import { THEMES } from "./themes.ts";
+import { lin } from "./env/kit.ts";
 import { tundraLightBanks } from "./env/tundraBanks.ts";
 
 export function makeProps(
@@ -57,6 +59,28 @@ export function makeProps(
         hook.update(w);
         dress.update(w);
         mood.update(w.time);
+      },
+    };
+  }
+  if (def.name === "station" && arena) {
+    const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
+    const lite =
+      !!q?.has("envlite") ||
+      !!q?.has("fxlite") ||
+      (typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
+    const th = THEMES.station;
+    const dress = makeStationDress(
+      arena,
+      { fog: [fog.r, fog.g, fog.b], haze: lin(th.skyHorizon), density: fogDensity },
+      lite,
+    );
+    root.add(dress.root);
+    const hook = root.userData.crowd as { handle(w: World, ev: unknown): void; update(w: World): void } | undefined;
+    root.userData.crowd = {
+      handle: (w: World, ev: unknown) => hook?.handle(w, ev),
+      update(w: World) {
+        hook?.update(w);
+        dress.update(w);
       },
     };
   }

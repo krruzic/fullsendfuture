@@ -55,6 +55,11 @@ export const LAYERS: Record<string, Layer[]> = {
     { as: "solid", y: [-1, 9], under: 9, tag: "corkscrew", min: 40 },
     { as: "open", y: [PIT, 22], min: 300 },
   ],
+  // (the hall under its vault: what stands in it, the ways down)
+  station: [
+    { as: "solid", y: [13, 21], under: 20, min: 120 },
+    { as: "open", y: [PIT, 7.9], under: 20, min: 90 },
+  ],
 };
 
 const N = 100;
@@ -218,7 +223,7 @@ export function glyphOf(id: string, def: ArenaDef): Glyph {
   return out;
 }
 
-const all = (): [string, Glyph][] => Object.entries(BATTLE_ARENAS).map(([id, def]) => [id, glyphOf(id, def)]);
+const all = (): [string, Glyph][] => Object.keys(BATTLE_ARENAS).map((id) => [id, glyphOf(id, BATTLE_ARENAS[id])]);
 
 /** src/ui/venueGlyphs.ts, as it should be. */
 export function glyphFile(): string {
@@ -239,5 +244,5 @@ export function sheet(): string {
     const [x, z = x] = g.wall;
     return `<g transform="translate(${60 + i * 120} 60)"><rect x="${-x}" y="${-z}" width="${2 * x}" height="${2 * z}" rx="${g.wall[1] ? 0 : x}" stroke-width="4"/><path d="${g.solid}" fill="#f2efe8" fill-rule="evenodd" stroke="none"/><path d="${g.open}" stroke-width="3"/></g>`;
   };
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 120" fill="none" stroke="#f2efe8"><rect width="1080" height="120" fill="#0a0b0f" stroke="none"/>${all().map(one).join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" fill="none" stroke="#f2efe8"><rect width="1200" height="120" fill="#0a0b0f" stroke="none"/>${all().map(one).join("")}</svg>`;
 }

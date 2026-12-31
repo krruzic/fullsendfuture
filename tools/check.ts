@@ -5,7 +5,8 @@
 //                           the typecheck is always whole. Prints what it chose.
 //   pnpm check --release    everything, plus the release gate: no arena may ship a draft lightmap (pnpm bake --draft), and
 //                           every shader of every quality preset in every arena links in Chromium on OpenGL within the
-//                           preset's budget of uniforms (tools/shadercheck.ts; the light presets on SwiftShader too)
+//                           preset's budget of uniforms (tools/shadercheck.ts; the light presets on SwiftShader too), and
+//                           nothing of an arena is used or held after the next has taken its place (tools/leakcheck.ts)
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -111,7 +112,10 @@ const run = (jobs: Job[]) =>
             if (code) bad++;
             const secs = ((Date.now() - t0) / 1000).toFixed(0);
             const tail = out.trim().split("\n");
-            const last = j.name === "tests" || j.name.startsWith("shaders") ? `: ${tail[tail.length - 1]}` : "";
+            const last =
+              j.name === "tests" || j.name.startsWith("shaders") || j.name.startsWith("arenas")
+                ? `: ${tail[tail.length - 1]}`
+                : "";
             console.log(`${code ? "FAIL" : "ok  "} ${j.name} (${secs} s)${code ? "" : last}`);
             if (code) console.log(out.trim());
             done();
@@ -123,7 +127,7 @@ await run(jobs);
 if (release) {
   // (after the rest, one at a time: they take the graphics card)
   const shaders = (name: string, ...a: string[]): Job => ({ name, cmd: [...NODE, "tools/shadercheck.ts", ...a] });
-  await run([shaders("shaders (OpenGL, five presets, nine arenas)", "--angle=gl")]);
+  await run([shaders("shaders (OpenGL, five presets, ten arenas)", "--angle=gl")]);
   await run([
     shaders(
       "shaders (SwiftShader, LOW and MOBILE)",
@@ -132,5 +136,6 @@ if (release) {
       "--arenas=stadium,downtown,dungeon",
     ),
   ]);
+  await run([{ name: "arenas one after the other (OpenGL, five presets)", cmd: [...NODE, "tools/leakcheck.ts"] }]);
 }
 process.exitCode = bad ? 1 : 0;

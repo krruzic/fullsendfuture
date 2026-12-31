@@ -15,7 +15,18 @@ const only = opt("only", ""),
 const base = opt("url", "") || (await captureUrl());
 const RULES = JSON.parse(readFileSync("data/rules.json", "utf8")) as { presets: { id: string }[] };
 const CARS = (JSON.parse(readFileSync("data/cars.json", "utf8")) as { cars: { id: string }[] }).cars.map((c) => c.id);
-const ARENAS = ["plaza", "melee", "stadium", "tundra", "atomic", "downtown", "roadkill", "dungeon", "hirise"];
+const ARENAS = [
+  "plaza",
+  "melee",
+  "stadium",
+  "tundra",
+  "atomic",
+  "downtown",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 
 type Case = { name: string; query: Record<string, string>; front: boolean };
 const cases: Case[] = [];

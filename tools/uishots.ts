@@ -173,7 +173,18 @@ for (const [name, w, hh] of SIZES) {
   await fe(`fe.go("setup")`);
   await shot("06-setup", 4500);
   // every arena's card
-  for (const id of ["melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise", "random"]) {
+  for (const id of [
+    "melee",
+    "tundra",
+    "atomic",
+    "downtown",
+    "plaza",
+    "roadkill",
+    "dungeon",
+    "hirise",
+    "station",
+    "random",
+  ]) {
     await fe(`fe.screens.setup.pickArena("${id}")`);
     await shot(`06-setup-${id}`, 700);
   }

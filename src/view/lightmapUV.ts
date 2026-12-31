@@ -6,6 +6,8 @@
 // arenaHash() fingerprints the drawn geometry so a stale bake is ignored. Hidden (ghost, collision-only) faces are
 // left out of both, so collision proxies can change without a rebake.
 
+import { ownJoints } from "./flush.ts";
+
 export interface LmTri {
   a: { x: number; y: number; z: number };
   b: { x: number; y: number; z: number };
@@ -13,7 +15,9 @@ export interface LmTri {
   /** Not drawn: no space. */
   hidden?: boolean;
   /** Own chart (curved pieces): key and corner coordinates in metres. */
-  lm?: { k: number; uv: number[] };
+  lm?: { k: number; uv: number[]; pack?: boolean };
+  /** Coplanar faces that meet along part of an edge go into one chart. */
+  fuse?: number;
   /** A ramp's road (with `lm`: in one chart, which the hash has to know). */
   road?: boolean;
 }
@@ -170,6 +174,7 @@ export const THIN_CHARTS = new Map([
   ["roadkill", 1],
   ["tundra", 3],
   ["atomic", 3],
+  ["station", 3],
 ]);
 
 /**
@@ -243,6 +248,9 @@ export function layoutLightmap(
       else parent[find(i)] = find(j);
     }
   }
+  if (tris.some((t) => t.fuse))
+    for (const j of ownJoints(tris))
+      if (j.cos > 0.99999 && !tris[j.i].lm && !tris[j.j].lm) parent[find(j.i)] = find(j.j);
   const groups = new Map<number, number[]>();
   const deep = buriedSet(tris, normals);
   const visible: boolean[] = tris.map((t, i) => {
@@ -310,7 +318,19 @@ export function layoutLightmap(
         max[1] = Math.max(max[1], uv[k * 2 + 1]);
       }
     const X = { x: 1, y: 0, z: 0 };
-    charts.push({ tris: g, own: true, u: X, v: X, min, max, weight: 1, w: 0, h: 0, x: 0, y: 0 });
+    // (packed arenas: the narrowest band of a curved piece gets three texels, or in the half-size maps it lay between two of
+    // them and was never baked: a brass rim went black)
+    let band = Infinity;
+    if (thin && tris[g[0]].fuse && !tris[g[0]].lm!.pack)
+      for (const i of g) {
+        const q = tris[i].lm!.uv;
+        for (const k of [0, 1]) {
+          const e = Math.max(q[k], q[k + 2], q[k + 4]) - Math.min(q[k], q[k + 2], q[k + 4]);
+          if (e > 0.12) band = Math.min(band, e);
+        }
+      }
+    const weight = band < 1.4 ? Math.min(2.4, 1.4 / band) : 1;
+    charts.push({ tris: g, own: true, u: X, v: X, min, max, weight, w: 0, h: 0, x: 0, y: 0 });
   }
   // largest density that fits: binary search on texels per metre
   const pack = (dens: number, mode = 0): boolean => {

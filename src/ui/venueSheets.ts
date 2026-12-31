@@ -26,6 +26,7 @@ const CLOSE: SheetDef["lines"] = {
   taxiway: [1.2, 0.5],
   grid: [1.8, 0.88],
   tertiary: [1.9, 0.88],
+  yard: [1.1, 0.85],
   rail: [1.1, 0.55],
   secondary: [3, 1],
   ramp: [2.2, 1],
@@ -40,6 +41,7 @@ const CITY: SheetDef["lines"] = {
   taxiway: [1.1, 0.5],
   grid: [1.2, 0.8],
   tertiary: [1.6, 0.85],
+  yard: [0.7, 0.4],
   rail: [1, 0.5],
   secondary: [2.6, 1],
   ramp: [1.8, 1],
@@ -58,9 +60,9 @@ export const SHEETS: SheetDef[] = [
     lines: { river: [3, 1], secondary: [0.8, 0.5], primary: [1.7, 1], trunk: [2.8, 1], motorway: [3.4, 1] },
     gap: 0,
   },
-  { id: "city", box: [-7.5, -10.8, 17.8, 11.6], km: 92, lines: CITY, gap: 1.6 },
-  { id: "core", box: [-5.2, -4, 6, 3.4], km: 165, lines: CLOSE, gap: 1.9 },
-  { id: "roadkill", box: [-3.2, -9.6, 7.2, -4], km: 130, lines: CLOSE, gap: 1.9 },
+  { id: "city", box: [-10.7, -10.8, 17.8, 11.6], km: 92, lines: CITY, gap: 1.6 },
+  { id: "west", box: [-8.2, -4.5, 3.8, 4.7], km: 165, lines: CLOSE, gap: 1.9 },
+  { id: "south", box: [-3.2, -9.6, 11, 0.8], km: 130, lines: CLOSE, gap: 1.9 },
   // (in the mountains one small road is all there is: it is drawn as a main one)
   {
     id: "tundra",
@@ -170,6 +172,7 @@ export function drawSheet(c: Ctx, L: Streets, d: SheetDef, scale: number): void 
   fill("water");
   cut(() => fill("island"));
   for (const key of ["street", "taxiway", "grid", "tertiary"]) put(key);
+  put("yard");
   if (T.rail) {
     put("rail");
     c.lineCap = "butt";

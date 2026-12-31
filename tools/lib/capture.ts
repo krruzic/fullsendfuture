@@ -81,7 +81,18 @@ export async function launchBrowser(opts: CaptureLaunch = {}): Promise<Browser> 
 }
 
 const AGENT = join(ROOT, ".agent/capture");
-const WATCHED = ["src", "data", "tools", "site", "public", "assets", "index.html", "vite.config.ts", "package.json"];
+const WATCHED = [
+  "src",
+  "data",
+  "tools",
+  "site",
+  "public",
+  "assets",
+  "index.html",
+  "vite.config.ts",
+  "vite.three.ts",
+  "package.json",
+];
 const SKIP = new Set(["node_modules", "__pycache__", "runs", "gen"]);
 
 /** Newest modification time under the files the page is built from (ms). */

@@ -8,6 +8,9 @@
 import * as THREE from "three";
 import type { World } from "../../sim/world.ts";
 import type { CarViews } from "../cars.ts";
+import { placesOf } from "../cull.ts";
+import { forReuse } from "../reuse.ts";
+import { wear, type Dress } from "../wear.ts";
 import type { WheelPart } from "../wheelBatch.ts";
 import { tyreGeometry } from "../tyres.ts";
 
@@ -28,9 +31,10 @@ attribute vec4 w0; attribute vec4 w1; attribute vec4 w2; attribute float wCar;
 attribute float part; uniform vec4 uPart[${4 * PARTS * 3}];
 #endif
 mat4 casterMatrix(out int car, out int sub) {
-  sub = gl_InstanceID & 1;
+  // (the second corner: this one has only its second map to go to)
+  sub = (gl_InstanceID + int(modelMatrix[1][3] + 0.5)) & 1;
   #ifdef WHEELS
-    car = int(wCar + 0.5);
+    car = int(wCar * 0.5 + 0.25); sub = int(wCar + 0.5) & 1;
     return transpose(mat4(w0, w1, w2, vec4(0.0, 0.0, 0.0, 1.0)));
   #elif defined(RIG)
     int at = int(modelMatrix[0][3] + 0.5) * ${PARTS} + int(part + 0.5);
@@ -39,7 +43,7 @@ mat4 casterMatrix(out int car, out int sub) {
   #else
     mat4 M = modelMatrix;
     car = int(M[0][3] + 0.5);
-    M[0][3] = 0.0;
+    M[0][3] = M[1][3] = 0.0;
     #ifdef USE_INSTANCING
       M = M * instanceMatrix; sub = 0;
     #endif
@@ -62,8 +66,17 @@ export function trio(p: THREE.ShaderMaterialParameters): Trio {
   return [make({}), make({}), make({ WHEELS: "" }), rigs];
 }
 
+/** How often a stand-in is drawn is its own; its geometry may be another car's too. */
+function instances(this: THREE.Object3D): void {
+  ((this as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = this.userData.times as number;
+}
+
+/** As the atlas draws it, and as a view's depth pass does. */
+type Passes = [atlas: Dress, view: Dress];
+
 interface Slot {
   mesh: THREE.Mesh;
+  as: Passes;
   src: THREE.Mesh;
   used: boolean;
   /** Whether its original shows this frame (stowed wings and spent missiles are there, and do not). */
@@ -73,6 +86,7 @@ interface Slot {
 /** One car's small parts; its geometry is that of the parts it has now. */
 interface Rig {
   mesh: THREE.Mesh;
+  as: Passes;
   parts: { m: THREE.Mesh; on: boolean }[];
   /** The parts' geometries, by number. */
   key: string;
@@ -81,17 +95,32 @@ interface Rig {
 
 interface Wheels {
   mesh: THREE.Mesh;
-  geo: THREE.InstancedBufferGeometry;
+  /** The atlas's, and the views' own (each view's wheels are others): each a stretch of one buffer, sent in one go. */
+  sets: { geo: THREE.InstancedBufferGeometry; n: number; full: boolean }[];
   buf: THREE.InstancedInterleavedBuffer;
+  base: THREE.BufferGeometry;
 }
+
+/** Wheels a set has room for: four cars', in two maps; and the sets. */
+const WHEELS = 32,
+  SETS = 5;
+/** Numbers a wheel in a buffer: three rows of its matrix, its car and map. */
+const WHEEL = 13;
+const pv = new THREE.Matrix4(),
+  frustum = new THREE.Frustum(),
+  ball = new THREE.Sphere();
 
 export class Casters {
   readonly scene = new THREE.Scene();
   /** The cars' share of it, and the effects'. */
   private slots = new Map<THREE.Mesh, Slot>();
   private geos = new Map<THREE.BufferGeometry, THREE.InstancedBufferGeometry>();
+  /** The same by their places alone, in an order of their own: a depth map wants no more. */
+  private maps = new Map<THREE.BufferGeometry, THREE.InstancedBufferGeometry>();
   private bare = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   private wheels = new Map<string, Wheels>();
+  /** The frame's wheels: which part, whose. */
+  private rolling: { p: WheelPart; car: number }[] = [];
   private rigs: Rig[] = [];
   private merged = new Map<string, THREE.InstancedBufferGeometry>();
   private body: THREE.Object3D | null = null;
@@ -106,14 +135,17 @@ export class Casters {
 
   /** The last match's things go, with the buffers' other users (src/app/game.ts disposeTree). */
   clear(): void {
-    for (const g of [...this.geos.values(), ...this.bare.values(), ...this.merged.values()]) g.dispose();
-    for (const w of this.wheels.values()) w.geo.dispose();
+    for (const g of [...this.maps.values(), ...this.geos.values(), ...this.bare.values(), ...this.merged.values()])
+      g.dispose();
+    for (const w of this.wheels.values()) for (const { geo } of w.sets) geo.dispose();
     this.geos.clear();
+    this.maps.clear();
     this.bare.clear();
     this.merged.clear();
     this.rigs = [];
     this.slots.clear();
     this.wheels.clear();
+    this.rolling = [];
     this.scene.clear();
   }
 
@@ -134,23 +166,65 @@ export class Casters {
     for (const v of cars.views) if (v.weapon.root.parent === cars.root) this.take(v.weapon.root, LOOSE, true, cars);
     if (fx) this.take(fx, LOOSE, true, cars);
     for (const s of this.slots.values()) if (!s.used) s.mesh.visible = false;
-    this.putWheels(cars);
+    this.roll(cars);
   }
 
-  /** Before a view's depth pass: only what that view shows of the cars. */
-  forView(): void {
+  /** `m` drawn once a map in `bits`. */
+  private times(m: THREE.Mesh, on: boolean, bits: number): void {
+    m.visible = on && ((m as THREE.InstancedMesh).isInstancedMesh ? (bits & 1) > 0 : bits > 0);
+    m.matrixWorld.elements[7] = bits === 2 ? 1 : 0;
+    m.userData.times = bits === 3 ? 2 : 1;
+  }
+
+  /** Before view `i`'s depth pass: only what that view shows of the cars. */
+  forView(i: number, cam: THREE.Camera): void {
     for (const s of this.slots.values()) {
       if (!s.used) continue;
       const car = Math.round(s.mesh.matrixWorld.elements[3]);
-      s.mesh.visible = s.on && car < LOOSE && !!this.cars[car]?.visible;
+      if (!s.on || car === LOOSE) {
+        s.mesh.visible = false;
+        continue;
+      }
+      if (!(s.src as THREE.InstancedMesh).isInstancedMesh) s.as[1].geo = this.pair(s.src.geometry);
+      wear(s.mesh, s.as[1]);
+      this.times(s.mesh, !!this.cars[car]?.visible, 1);
     }
-    this.rigs.forEach((r, i) => (r.mesh.visible = r.on && !!this.cars[i]?.visible));
+    this.rigs.forEach((r, i) => {
+      wear(r.mesh, r.as[1]);
+      this.times(r.mesh, r.on && !!this.cars[i]?.visible, 1);
+    });
+    // (there already, unless this view has a moment of its own)
+    this.viewWheels(i, cam);
+    this.showWheels(1 + i);
   }
 
-  /** Instances a stand-in: one for a view, two for the atlas. */
-  instances(n: number): void {
-    for (const g of this.geos.values()) g.instanceCount = n;
-    for (const r of this.rigs) (r.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n;
+  private viewWheels(i: number, cam: THREE.Camera): void {
+    frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.putWheels(1 + i, (_car, p, base) => {
+      if (!base.boundingSphere) base.computeBoundingSphere();
+      ball.copy(base.boundingSphere!).applyMatrix4(p.o.matrixWorld);
+      // (the pass's own projection is a fraction of a pixel off the view's)
+      ball.radius = ball.radius * 1.05 + 0.05;
+      return frustum.intersectsSphere(ball) ? 1 : 0;
+    });
+  }
+
+  /** Before the atlas: `used`: which of its two maps a car (or what is loose) has this frame, a bit each. The wheels of
+   * the views to come (`cams`) go to the card with the atlas's. */
+  forAtlas(used: readonly number[], cams: readonly THREE.Camera[]): void {
+    for (const s of this.slots.values())
+      if (s.used) {
+        if (s.on && !(s.src as THREE.InstancedMesh).isInstancedMesh) s.as[0].geo = this.map(s.src.geometry);
+        wear(s.mesh, s.as[0]);
+        this.times(s.mesh, s.mesh.visible, used[Math.round(s.mesh.matrixWorld.elements[3])]);
+      }
+    this.rigs.forEach((r, i) => {
+      wear(r.mesh, r.as[0]);
+      this.times(r.mesh, r.on, used[i]);
+    });
+    this.putWheels(0, (car) => used[car]);
+    cams.forEach((c, i) => this.viewWheels(i, c));
+    this.showWheels(0);
   }
 
   private take(o: THREE.Object3D, car: number, on: boolean, cars: CarViews): void {
@@ -176,8 +250,15 @@ export class Casters {
       mesh.matrixAutoUpdate = mesh.frustumCulled = false;
       mesh.matrixWorld.elements[3] = car;
       mesh.userData.rig = true;
+      mesh.onBeforeRender = instances;
       this.scene.add(mesh);
-      r = this.rigs[car] = { mesh, parts: [], key: "", on: false };
+      r = this.rigs[car] = {
+        mesh,
+        as: [{ geo: mesh.geometry }, { geo: mesh.geometry }],
+        parts: [],
+        key: "",
+        on: false,
+      };
     }
     if (r.parts.length >= PARTS) return false;
     r.parts.push({ m, on });
@@ -207,7 +288,7 @@ export class Casters {
     r.key = key;
     let g = this.merged.get(key);
     if (!g) this.merged.set(key, (g = this.merge(r.parts.map((p) => p.m.geometry))));
-    r.mesh.geometry = g;
+    r.mesh.geometry = r.as[0].geo = r.as[1].geo = g;
   }
 
   private merge(parts: THREE.BufferGeometry[]): THREE.InstancedBufferGeometry {
@@ -249,8 +330,9 @@ export class Casters {
         ? new THREE.InstancedMesh(this.plain(m.geometry), this.blank, 0)
         : new THREE.Mesh(undefined, this.blank);
       mesh.matrixAutoUpdate = mesh.frustumCulled = false;
+      if (!inst) mesh.onBeforeRender = instances;
       this.scene.add(mesh);
-      s = { mesh, src: m, used: true, on };
+      s = { mesh, as: [{ geo: mesh.geometry }, { geo: mesh.geometry }], src: m, used: true, on };
       this.slots.set(m, s);
     }
     s.used = true;
@@ -258,11 +340,11 @@ export class Casters {
     if (!on) return;
     if (inst) {
       const p = s.mesh as THREE.InstancedMesh;
-      p.geometry = this.plain(m.geometry);
+      p.geometry = s.as[0].geo = s.as[1].geo = this.plain(m.geometry);
       p.instanceMatrix = inst.instanceMatrix;
       p.count = inst.count;
       if (!inst.count) p.visible = false;
-    } else s.mesh.geometry = this.pair(m.geometry);
+    }
     s.mesh.matrixWorld.copy(m.matrixWorld);
     s.mesh.matrixWorld.elements[3] = car;
   }
@@ -279,6 +361,22 @@ export class Casters {
     return p;
   }
 
+  private map(g: THREE.BufferGeometry): THREE.InstancedBufferGeometry {
+    let p = this.maps.get(g);
+    if (p) return p;
+    // (a small part is not worth a second set of numbers, least of all made in the middle of a battle)
+    const big = (g.index?.count ?? 0) > 4500 && !g.groups.length;
+    const at = big ? placesOf(g) : null;
+    if (!at) return this.pair(g);
+    const order = Uint32Array.from(at);
+    forReuse(order, 0, order.length / 3);
+    p = new THREE.InstancedBufferGeometry();
+    p.setIndex(new THREE.BufferAttribute(order, 1));
+    p.setAttribute("position", g.attributes.position);
+    this.maps.set(g, p);
+    return p;
+  }
+
   private pair(g: THREE.BufferGeometry): THREE.InstancedBufferGeometry {
     let p = this.geos.get(g);
     if (p) return p;
@@ -292,47 +390,79 @@ export class Casters {
     return p;
   }
 
-  private putWheels(cars: CarViews): void {
-    const parts: readonly WheelPart[] = cars.wheelParts;
-    const n = new Map<string, number>();
-    parts.forEach((p, k) => {
-      let w = this.wheels.get(p.tyre);
-      if (!w) this.wheels.set(p.tyre, (w = this.makeWheels(p.tyre, parts.length)));
+  private roll(cars: CarViews): void {
+    this.rolling = [];
+    for (const w of this.wheels.values()) for (const q of w.sets) q.full = false;
+    cars.wheelParts.forEach((p, k) => {
+      if (!this.wheels.has(p.tyre)) this.wheels.set(p.tyre, this.makeWheels(p.tyre));
       for (let o: THREE.Object3D | null = p.o; o && o !== cars.root; o = o.parent) if (!o.visible) return;
       const own = p.o.parent !== cars.root;
       const car = own ? Math.floor(k / 4) : LOOSE;
       if (own && !this.shown[car]) return;
-      const i = n.get(p.tyre) ?? 0;
-      n.set(p.tyre, i + 1);
-      const e = p.o.matrixWorld.elements,
-        d = w.buf.array;
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[i * 13 + r * 4 + c] = e[c * 4 + r];
-      d[i * 13 + 12] = car;
+      this.rolling.push({ p, car });
     });
-    for (const [t, w] of this.wheels) {
-      const c = n.get(t) ?? 0;
-      w.mesh.visible = c > 0;
-      w.geo.instanceCount = c * 2;
+  }
+
+  /** Set `set`, if it is not there yet: every wheel once for each of the maps `maps` gives it (a bit each). */
+  private putWheels(set: number, maps: (car: number, p: WheelPart, base: THREE.BufferGeometry) => number): void {
+    for (const [tyre, w] of this.wheels) {
+      const q = w.sets[set],
+        d = w.buf.array,
+        from = set * WHEELS;
+      if (q.full) continue;
+      let n = 0;
+      for (const { p, car } of this.rolling) {
+        if (p.tyre !== tyre) continue;
+        const e = p.o.matrixWorld.elements,
+          bits = maps(car, p, w.base);
+        for (let sub = 0; sub < 2; sub++) {
+          if (!(bits & (1 << sub))) continue;
+          const o = (from + n++) * WHEEL;
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[o + r * 4 + c] = e[c * 4 + r];
+          d[o + 12] = car * 2 + sub;
+        }
+      }
+      q.n = n;
+      q.full = true;
+      if (!n) continue;
+      // (from the first of them to the last in one: it is 8 KB at most)
+      const was = w.buf.updateRanges[0],
+        lo = Math.min(was?.start ?? Infinity, from * WHEEL),
+        hi = Math.max(was ? was.start + was.count : 0, (from + n) * WHEEL);
+      w.buf.clearUpdateRanges();
+      w.buf.addUpdateRange(lo, hi - lo);
       w.buf.needsUpdate = true;
     }
   }
 
-  private makeWheels(tyre: string, cap: number): Wheels {
+  private showWheels(set: number): void {
+    for (const { mesh, sets } of this.wheels.values()) {
+      const q = sets[set];
+      mesh.visible = q.n > 0;
+      wear(mesh, q);
+      q.geo.instanceCount = q.n;
+    }
+  }
+
+  private makeWheels(tyre: string): Wheels {
     const base = tyreGeometry(tyre);
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.index = base.index;
-    geo.setAttribute("position", base.attributes.position);
-    geo.setAttribute("normal", base.attributes.normal);
-    // (each wheel's numbers serve two instances: one a map)
-    const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 13), 13, 2);
+    const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(SETS * WHEELS * WHEEL), WHEEL, 1);
     buf.setUsage(THREE.DynamicDrawUsage);
-    for (let r = 0; r < 3; r++) geo.setAttribute(`w${r}`, new THREE.InterleavedBufferAttribute(buf, 4, r * 4));
-    geo.setAttribute("wCar", new THREE.InterleavedBufferAttribute(buf, 1, 12));
-    const mesh = new THREE.Mesh(geo, this.blank);
+    const sets = Array.from({ length: SETS }, (_, k) => {
+      const geo = new THREE.InstancedBufferGeometry(),
+        from = k * WHEELS * WHEEL;
+      geo.index = base.index;
+      geo.setAttribute("position", base.attributes.position);
+      geo.setAttribute("normal", base.attributes.normal);
+      for (let r = 0; r < 3; r++) geo.setAttribute(`w${r}`, new THREE.InterleavedBufferAttribute(buf, 4, from + r * 4));
+      geo.setAttribute("wCar", new THREE.InterleavedBufferAttribute(buf, 1, from + 12));
+      return { geo, n: 0, full: false };
+    });
+    const mesh = new THREE.Mesh(sets[0].geo, this.blank);
     mesh.matrixAutoUpdate = mesh.frustumCulled = false;
     mesh.userData.wheels = true;
     this.scene.add(mesh);
-    return { mesh, geo, buf };
+    return { mesh, sets, buf, base };
   }
 
   /** The pass's materials. */

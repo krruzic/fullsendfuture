@@ -1,8 +1,8 @@
 """The broadcast front end's small art kit (public/ui2), from art we already have (no new generation):
 - brands/<id>.webp: the 28 made-up sponsors (runs/gen/ads/logo1.png, logo2.png: 4 x 4 grids in brands.md order),
   for the ticker and sponsor bugs;
-- plans.png: the nine arena plans as white line art on transparent (eight from public/ui/arenas_l.png, HIRISE's
-  drawn here), 9 x 256 px;
+- plans.png: the arena plans as white line art on transparent (eight from public/ui/arenas_l.png, HIRISE's
+  drawn here), 10 x 256 px (STATION's drawn here too);
 - liveries.png: the eight livery masks as white on transparent (assets/cars/liveries_atlas.webp), 8 x 192 x 96.
 Usage: python3 tools/ui2kit.py"""
 import os
@@ -75,10 +75,45 @@ def hirise_plan():
     return out
 
 
+def station_plan():
+    """The tenth: the two tracks right through, the hall's walls, the rotunda between the stairs."""
+    from PIL import ImageDraw
+
+    S = 4
+    im = Image.new("L", (256 * S, 256 * S), 0)
+    d = ImageDraw.Draw(im)
+    k = 236 / 178 * S
+    P = lambda e, n: (128 * S + e * k, 128 * S - n * k)
+    w = 4 * S
+    for c in (-42, 42):
+        for g in (-2.6, 2.6):
+            d.line([P(c + g, -89), P(c + g, 89)], fill=255, width=S * 2)
+        for i in range(-14, 15):
+            d.line([P(c - 4.4, i * 6.2), P(c + 4.4, i * 6.2)], fill=255, width=S * 2)
+    for e0, e1 in ((-72, -48), (-36, 36), (48, 72)):
+        for n in (-75, 75):
+            d.line([P(e0, n), P(e1, n)], fill=255, width=w + S)
+    for e in (-72, 72):
+        d.line([P(e, -75), P(e, 75)], fill=255, width=w + S)
+    d.ellipse([P(-14, 14), P(14, -14)], outline=255, width=w)
+    d.ellipse([P(-5, 5), P(5, -5)], fill=255)
+    for e0, e1, n0, n1 in ((-25, -11, 17, 40), (11, 25, -40, -17)):
+        d.rectangle([P(e0, n1), P(e1, n0)], outline=255, width=w)
+        for i in range(1, 6):
+            n = n0 + (n1 - n0) * i / 6
+            d.line([P(e0, n), P(e1, n)], fill=255, width=S * 2)
+    d.rectangle([P(-26, 73), P(26, 62)], outline=255, width=w)
+    d.rectangle([P(-22, -62), P(22, -73)], outline=255, width=w)
+    a = im.resize((256, 256), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (256, 256), (255, 255, 255, 0))
+    out.putalpha(a)
+    return out
+
+
 def plans():
     src = Image.open("public/ui/arenas_l.png").convert("RGBA")
     s = src.height
-    sheet = Image.new("RGBA", (256 * 9, 256))
+    sheet = Image.new("RGBA", (256 * 10, 256))
     for i in range(8):
         a = np.asarray(src.crop((i * s, 0, i * s + s, s))).astype(float)
         w = np.clip((a[..., :3].min(axis=2) - 120) / 100, 0, 1) * (a[..., 3] / 255)
@@ -87,6 +122,7 @@ def plans():
         o[..., 3] = (w * 255).astype(np.uint8)
         sheet.paste(Image.fromarray(o).resize((256, 256), Image.Resampling.LANCZOS), (i * 256, 0))
     sheet.paste(hirise_plan(), (8 * 256, 0))
+    sheet.paste(station_plan(), (9 * 256, 0))
     sheet.save(f"{OUT}/plans.png", optimize=True)
 
 

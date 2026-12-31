@@ -147,6 +147,9 @@ export class Bot {
   private pivotAt = -99;
   /** The boost ramp it is lined up on and committed to (-1: none). */
   private rampGo = -1;
+  /** The jump over a track it has made up its mind to take, and until when (nothing nearer by turns it round again). */
+  private crossing = -1;
+  private crossUntil = -99;
   /** Run-ups to items in the air: the item, the node each starts at, its length. */
   private runs: { item: V3; node: number; len: number; ahead: number }[];
   /** When it was last on one. */
@@ -301,6 +304,7 @@ export class Bot {
       this.goal = null;
       this.mode = "drive";
       this.strikes = 0;
+      this.crossing = -1;
       this.crumbs = [];
       this.anchor = this.spot = { ...b.pos };
       this.anchorT = this.spotT = w.time;
@@ -848,6 +852,7 @@ export class Bot {
       const [x, y, z] = w.spec.arena.spawns[this.rng.int(w.spec.arena.spawns.length)].p;
       best = { kind: "roam", node: nav.nearest({ x, y, z }), id: -1 };
     }
+    if (this.crossing >= 0 && this.goal && w.time < this.crossUntil) return;
     const g = best as Goal;
     if (!this.goal || this.goal.node !== g.node || this.goal.kind !== g.kind) {
       this.goal = g;
@@ -906,6 +911,48 @@ export class Bot {
     return this.aimAt;
   }
 
+  /** On the way up a boost ramp, or over a track by its kicker: where to steer; null: not from here, not now. */
+  private takeRamp(w: World, car: Car, r: number): V3 | null {
+    const b = car.body;
+    const R = this.nav.ramps[r];
+    const s = (b.pos.x - R.foot.x) * R.dir.x + (b.pos.z - R.foot.z) * R.dir.z;
+    const lat = (b.pos.x - R.foot.x) * R.dir.z - (b.pos.z - R.foot.z) * R.dir.x;
+    // (beside the wedge or past its foot off the strip: not on its way; the ordinary aim brings it round. A jump over a
+    // track is as wide as three cars)
+    const wide = R.speed ? 2 : 0;
+    if (s > -3 && Math.abs(lat) > 1.5 + wide) return null;
+    const f = fwdOf(b.q);
+    const facing = f.x * R.dir.x + f.z * R.dir.z;
+    // a jump over a track: with the speed for it by the lip, and no train there before it is across; else another plan
+    const up = R.speed ? dm.hypot(R.lip.x - R.foot.x, R.lip.z - R.foot.z) : 0;
+    const pace = R.speed ? dot(b.vel, R.dir) : 0;
+    const fast = !R.speed || pace * pace + 23 * Math.max(0, up - s) > R.speed * R.speed;
+    if (R.speed) {
+      const land = this.nav.pos(R.land);
+      const busy = s > -20 && w.trackBusy(R.foot, land, 1.3 + Math.max(0, up - s) / Math.max(9, pace));
+      if (busy && (this.rampGo !== r || pace * pace < 40 * (up - s))) {
+        this.rampGo = this.crossing = -1;
+        if (this.goal) this.banned.set(this.goal.node, w.time + 5);
+        this.decideAt = 0;
+        return null;
+      }
+      if (this.crossing !== r) [this.crossing, this.crossUntil] = [r, w.time + 5];
+    }
+    const lined = fast && Math.abs(lat) < (R.speed ? 2 : 1) + 0.3 * Math.max(0, -s) && facing > (R.speed ? 0.9 : 0.8);
+    // (committed while it stays in the funnel: a knock that puts it beside the wedge calls it off)
+    if (this.rampGo === r && Math.abs(lat) > 1.5 + wide + 0.3 * Math.max(0, -s)) this.rampGo = -1;
+    if (lined || this.rampGo === r) {
+      if (lined && s > -14) this.rampGo = r;
+      if (R.speed && this.rampGo === r) this.runTick = this.leapTick = w.tick;
+      const on = clamp(s + Math.max(7, len(b.vel) * 0.4), -6, 16);
+      return { x: R.foot.x + R.dir.x * on, y: R.foot.y, z: R.foot.z + R.dir.z * on };
+    }
+    // (at the staging point: turn in toward the foot. A jump over a track takes less room: from 10 m behind it any car
+    // has the speed at the lip)
+    const back = R.speed ? (s < -6 && Math.abs(lat) < 5 ? 0 : 11) : s < -10 && Math.abs(lat) < 6 ? 0 : 16;
+    return { x: R.foot.x - R.dir.x * back, y: R.foot.y, z: R.foot.z - R.dir.z * back };
+  }
+
   /** Where to steer: the enemy itself when it's close and in sight, else a few nodes down the goal's field. */
   private aimPoint(w: World, car: Car): V3 | null {
     this.direct = false;
@@ -914,6 +961,12 @@ export class Bot {
     const b = car.body;
     const nav = this.nav;
     const feet = { x: b.pos.x, y: b.pos.y - 0.9, z: b.pos.z };
+    // (on its way over a track: that first)
+    if (this.crossing >= 0) {
+      const to = w.time < this.crossUntil ? this.takeRamp(w, car, this.crossing) : null;
+      if (to) return to;
+      this.crossing = -1;
+    }
     const H = w.match.hill;
     if (g.kind === "hill" && H && dm.hypot(b.pos.x - H.pos.x, b.pos.z - H.pos.z) < H.r * 1.5) {
       // in the zone: circle its centre
@@ -978,40 +1031,9 @@ export class Bot {
       // behind the foot first (crossing the strip sideways just drove past it)
       const r = nav.rampOf[n];
       if (r >= 0 && nx === nav.ramps[r].land) {
-        const R = nav.ramps[r];
-        const s = (b.pos.x - R.foot.x) * R.dir.x + (b.pos.z - R.foot.z) * R.dir.z;
-        const lat = (b.pos.x - R.foot.x) * R.dir.z - (b.pos.z - R.foot.z) * R.dir.x;
-        // (beside the wedge or past its foot off the strip: not on its way; the ordinary aim brings it round)
-        // (a jump over a track is as wide as three cars)
-        const wide = R.speed ? 2 : 0;
-        if (s > -3 && Math.abs(lat) > 1.5 + wide) break;
-        const f = fwdOf(b.q);
-        const facing = f.x * R.dir.x + f.z * R.dir.z;
-        // a jump over a track: with the speed for it by the lip, and no train there before it is across; else another plan
-        const up = R.speed ? dm.hypot(R.lip.x - R.foot.x, R.lip.z - R.foot.z) : 0;
-        const pace = R.speed ? dot(b.vel, R.dir) : 0;
-        const fast = !R.speed || pace * pace + 18 * Math.max(0, up - s) > R.speed * R.speed;
-        if (R.speed && s > -20 && w.trackBusy(R.foot, nav.pos(R.land), 1.3 + Math.max(0, up - s) / Math.max(9, pace))) {
-          if (this.rampGo !== r || pace * pace < 40 * (up - s)) {
-            this.rampGo = -1;
-            this.banned.set(g.node, w.time + 5);
-            this.decideAt = 0;
-            break;
-          }
-        }
-        const lined =
-          fast && Math.abs(lat) < (R.speed ? 2 : 1) + 0.3 * Math.max(0, -s) && facing > (R.speed ? 0.9 : 0.8);
-        // (committed while it stays in the funnel: a knock that puts it beside the wedge calls it off)
-        if (this.rampGo === r && Math.abs(lat) > 1.5 + wide + 0.3 * Math.max(0, -s)) this.rampGo = -1;
-        if (lined || this.rampGo === r) {
-          if (lined && s > -14) this.rampGo = r;
-          if (R.speed && this.rampGo === r) this.runTick = this.leapTick = w.tick;
-          const on = clamp(s + Math.max(7, len(b.vel) * 0.4), -6, 16);
-          return { x: R.foot.x + R.dir.x * on, y: R.foot.y, z: R.foot.z + R.dir.z * on };
-        }
-        // (at the staging point: turn in toward the foot)
-        const back = s < -10 && Math.abs(lat) < 6 ? 0 : 16;
-        return { x: R.foot.x - R.dir.x * back, y: R.foot.y, z: R.foot.z - R.dir.z * back };
+        const to = this.takeRamp(w, car, r);
+        if (to) return to;
+        break;
       }
       this.rampGo = -1;
       const leap = nav.leaps.get(n)?.find((l) => l.to === nx);

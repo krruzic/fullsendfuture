@@ -127,6 +127,20 @@ type ArenaCfg = {
   /** Where the layers with an `age` stand: decks [x0, z0, x1, z1, underside] that keep the rain off and the soot in, the
    * lanes under them where traffic queues [x, z, reach], the joints across the first deck (x). */
   age?: { decks: number[][]; lanes: number[][]; joints: number[] };
+  /** A floor of inlaid stone (tools/station_floor.py): the picture of its edges (two pages side by side) over rect [x0, z0, w, d] at
+   * height y; `base` the field's layer, `second` one that some of its slabs are cut from [layer, share]; `stones` the layers in
+   * the order they lie over each other; `mean` the colour (linear) of the field and of each, for edges finer than a pixel. */
+  inlay?: {
+    map: string;
+    rect: [number, number, number, number];
+    y: number;
+    reach: number;
+    base: string;
+    second: [string, number];
+    stones: string[];
+    mean: [number, number, number][];
+    brass: [number, number, number];
+  };
   /** This arena's own settings for shared layers (by name: tint, gain, vary, m ...), over data's shared.layers. */
   shared?: Record<string, Partial<Layer>>;
 };
@@ -224,6 +238,16 @@ export interface TexTable {
     ice: THREE.Vector4;
     edge: THREE.Vector4;
   };
+  /** arenaView.ts uInlay*: null: none. */
+  inlay: {
+    map: string;
+    rect: THREE.Vector4;
+    at: THREE.Vector4;
+    second: THREE.Vector2;
+    layers: THREE.Vector4;
+    mean: THREE.Vector3[];
+    brass: THREE.Vector3;
+  } | null;
   /** Overgrowth: moss layer (-1 none), amount, puddles, streak strength. */
   grow: THREE.Vector4;
   /** Glow-material lens colour (linear rgb) and strength; 0 = the material's layer as before. */
@@ -414,6 +438,19 @@ export function texTable(name: string): TexTable {
     edge: band(a.edge?.layer, a.edge?.w, a.edge?.mats),
     patchSoft: a.patchSoft ?? 0.07,
     mass: new THREE.Vector2(idx(a.mass?.[0]), idx(a.mass?.[1])),
+    inlay: a.inlay
+      ? {
+          map: a.inlay.map,
+          rect: new THREE.Vector4(a.inlay.rect[0], a.inlay.rect[1], 1 / a.inlay.rect[2], 1 / a.inlay.rect[3]),
+          at: new THREE.Vector4(a.inlay.y, a.inlay.reach, idx(a.inlay.base), 0),
+          second: new THREE.Vector2(known(a.inlay.second[0]), a.inlay.second[1]),
+          layers: new THREE.Vector4(...(a.inlay.stones.map(known) as [number, number, number, number])),
+          mean: a.inlay.mean.map((c, i) =>
+            new THREE.Vector3(...c).multiplyScalar(a.layers[i ? a.inlay!.stones[i - 1] : a.inlay!.base].gain ?? 1),
+          ),
+          brass: new THREE.Vector3(...a.inlay.brass),
+        }
+      : null,
     ground0: a.groundMap
       ? {
           layer: known(a.groundMap.layer),
@@ -596,7 +633,7 @@ export async function loadArenaArrays(gl: THREE.WebGLRenderer, name: string): Pr
   // (the mountains on its horizon, Tundra's pines)
   const ridge = ridgeOf(name),
     pines = name === "tundra" ? "pines.ktx2" : null;
-  const cards = ["plaza", "hirise", "roadkill", "stadium", "melee"].includes(name) ? "cards.ktx2" : null;
+  const cards = ["plaza", "hirise", "roadkill", "stadium", "melee", "station"].includes(name) ? "cards.ktx2" : null;
   const green = name === "plaza" ? "green.ktx2" : null;
   for (const f of [ridge, pines, cards, green]) if (f) mine.add(f);
   const hall = name === "tundra" ? ["tundra_hall_alb.ktx2", "tundra_hall_nrm.ktx2", "tundra_roof_n.ktx2"] : [];

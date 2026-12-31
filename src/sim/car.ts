@@ -6,10 +6,11 @@
 //            manual gearboxes scale it by the gear's rev band (src/sim/gearbox.ts)
 //   air      gravity, tiny drag; wings: the stick spins the car up (angular acceleration, like Rush 2049), plus a
 //            little lift and flight-path alignment (our battle-mode difference; 0 = Rush exact)
-//   body     six spheres pushed out of the world with impulses (walls, roofs, landings on the nose)
+//   body     six spheres pushed out of the world with impulses (walls, roofs, landings on the nose); posts and corners,
+//            which fit between the spheres, meet the hull round the four low ones
 // Frame: body +Z forward, +Y up, +X left. All numbers come from Tuning (data/tuning.json).
 import * as dm from "./dmath.ts";
-import { CollisionWorld, Surface, type Contact } from "./collide.ts";
+import { CollisionWorld, EDGE, Surface, type Contact } from "./collide.ts";
 import {
   add,
   addScaled,
@@ -660,7 +661,7 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
   if (spin > c.maxSpin) b.w = scale(b.w, c.maxSpin / spin);
   b.pos = addScaled(b.pos, b.vel, dt);
   b.q = qIntegrate(b.q, b.w, dt);
-  collideBody(b, world, T, I);
+  collideBody(b, inp, world, T, I, dt);
 }
 
 /** What a boost ramp pushes this car up to along its slope: the ramp's launch speed plus a share of the approach's. */
@@ -821,12 +822,13 @@ function stability(
 const contactsScratch: Contact[] = [];
 
 /** Pushes the body spheres out of the world with impulses. */
-function collideBody(b: CarBody, world: CollisionWorld, T: Tuning, I: V3): void {
+function collideBody(b: CarBody, inp: DriveInput, world: CollisionWorld, T: Tuning, I: V3, dt: number): void {
   const c = T.car;
   const up = upOf(b.q);
   b.bodyContact = false;
   const sx = c.width / 1.9,
     sz = c.length / 4.4;
+  const edge = c.postHull > 0 ? collidePosts(b, world, T, I, sx, sz) : null;
   for (let i = 0; i < BODY_SPHERES.length; i++) {
     const [x, y, z, rs] = BODY_SPHERES[i];
     const r = c.bodyRadius * rs;
@@ -839,6 +841,9 @@ function collideBody(b: CarBody, world: CollisionWorld, T: Tuning, I: V3): void 
     for (const ct of contactsScratch) if (ct.depth > best.depth) best = ct;
     b.bodyContact = true;
     const n = best.normal;
+    if (edge && dot(n, edge.n) > 0.5) edge.touch = true;
+    // (a post has no side to rub along)
+    const rub = edge && edge.deep > -0.05 && dot(n, edge.n) > 0.9 ? c.postFriction : c.friction;
     b.pos = addScaled(b.pos, n, best.depth * 0.9);
     let p = addScaled(center, n, -r);
     // landing (bellyWindow s after touching down): a belly / corner hit from below with the wheels down acts through
@@ -870,8 +875,174 @@ function collideBody(b: CarBody, world: CollisionWorld, T: Tuning, I: V3): void 
       const t = scale(vt, 1 / vtl);
       const rt = cross(rr, t);
       const dt2 = 1 / c.mass + dot(t, cross(applyInvInertia(b.q, I, rt), rr));
-      const jt = Math.min(vtl / dt2, c.friction * j);
+      const jt = Math.min(vtl / dt2, rub * j);
       impulseAt(b, T, I, p, scale(t, -jt));
     }
   }
+  if (edge?.touch) slideOff(b, inp, world, T, I, edge, dt);
+}
+
+const postScratch: number[] = [];
+/** How far (m) off the hull an edge still counts as what the nose or tail stands against (a flat side beside it touches). */
+const REACH = 0.4;
+
+/** What upright edges the nose or tail stands against: the way off the nearest one and where it is, and the outermost
+ * ones to its left and right (how far off the end's middle, + left, and where). */
+interface PostEdge {
+  n: V3;
+  p: V3;
+  nose: boolean;
+  touch: boolean;
+  x0: number;
+  p0: V3;
+  x1: number;
+  p1: V3;
+  /** How far the nearest one is in the hull (< 0: off it). */
+  deep: number;
+}
+
+/**
+ * Posts, trunks and corners against the hull round the four low spheres (the rounded slab they span): between the
+ * spheres there is 2 m of open flank and a notch in the nose, and whatever slipped in there was held by the front and
+ * the rear one in turn. A flat wall meets a sphere no later than it meets the hull, so this only acts on upright edges
+ * that reach between them; the spheres keep the hull's corners.
+ */
+function collidePosts(b: CarBody, world: CollisionWorld, T: Tuning, I: V3, sx: number, sz: number): PostEdge | null {
+  const c = T.car;
+  const [bx, by, bz] = BODY_SPHERES[0];
+  const hx = bx * sx,
+    hz = bz * sz,
+    r = c.bodyRadius;
+  const near = world.posts(b.pos, dm.hypot(hx, hz) + r + REACH, postScratch);
+  if (!near.length) return null;
+  const E = world.edges;
+  const up = upOf(b.q);
+  const v = rotInv(b.q, b.vel);
+  let depth = 0,
+    n: V3 | null = null,
+    p: V3 = b.pos;
+  let endDepth = -REACH,
+    edge: PostEdge | null = null;
+  for (const i of near) {
+    const o = i * EDGE;
+    if (E[o + 4] < b.pos.y - 3 || E[o + 1] > b.pos.y + 3) continue;
+    // the edge's point at the slab's height
+    const lo = { x: E[o], y: E[o + 1], z: E[o + 2] };
+    const d = { x: E[o + 3] - lo.x, y: E[o + 4] - lo.y, z: E[o + 5] - lo.z };
+    const rise = dot(d, up);
+    const l = len(d);
+    if (rise < 0.7 * l) continue;
+    const at = addScaled(lo, d, clamp((dot(sub(b.pos, lo), up) + by) / rise, 0, 1));
+    const q = rotInv(b.q, sub(at, b.pos));
+    const dy = q.y - by;
+    if (Math.abs(dy) >= r) continue;
+    const re = Math.sqrt(r * r - dy * dy);
+    const ax = Math.abs(q.x) - hx,
+      az = Math.abs(q.z) - hz;
+    if (ax >= re + REACH || az >= re + REACH) continue;
+    const corner = ax > 0 && az > 0;
+    // the side it came in by: past the slab's core, the one it crossed last
+    let side = ax > 0;
+    if (ax <= 0 && az <= 0) {
+      const inX = v.x * Math.sign(q.x),
+        inZ = v.z * Math.sign(q.z);
+      const tx = inX > 0.5 ? (re - ax) / inX : Infinity,
+        tz = inZ > 0.5 ? (re - az) / inZ : Infinity;
+      side = tx === tz ? ax > az : tx < tz;
+    }
+    const deep = re - (corner ? Math.sqrt(ax * ax + az * az) : side ? ax : az);
+    const push = !corner && deep > depth;
+    const end = (corner ? az > 0.3 * ax : !side) && (!edge || deep > endDepth || edge.nose === q.z > 0);
+    if (!push && !end) continue;
+    let m = rot(b.q, {
+      x: side || corner ? -Math.sign(q.x) * (corner ? ax : 1) : 0,
+      y: 0,
+      z: !side || corner ? -Math.sign(q.z) * (corner ? az : 1) : 0,
+    });
+    m = norm(flatten(m, scale(d, 1 / l)));
+    // (a push only square on to the solid; the far edges of its near side count for how wide it is)
+    const facing = m.x * E[o + 6] + m.z * E[o + 7];
+    if (facing < 0.2) continue;
+    if (push && facing >= E[o + 8]) ((depth = deep), (n = m), (p = at));
+    if (!end) continue;
+    if (!edge || edge.nose !== q.z > 0)
+      edge = { n: m, p: at, nose: q.z > 0, touch: false, x0: q.x, p0: at, x1: q.x, p1: at, deep };
+    else if (deep > endDepth) ((edge.n = m), (edge.p = at), (edge.deep = deep));
+    endDepth = Math.max(endDepth, deep);
+    if (q.x < edge.x0) ((edge.x0 = q.x), (edge.p0 = at));
+    if (q.x > edge.x1) ((edge.x1 = q.x), (edge.p1 = at));
+  }
+  if (n) {
+    const hit = pushOff(b, world, T, I, sx, sz, n, p, depth);
+    if (edge && hit && dot(n, edge.n) > 0.5) edge.touch = true;
+  }
+  return edge;
+}
+
+/**
+ * Driven against a post or a corner (or backed into one), that end of the car moves sideways past it instead of
+ * standing there: away from the side it is on, or near the middle the way the stick points. The hit itself still stops
+ * the car. The end of a wall lets go on its open side.
+ */
+function slideOff(b: CarBody, inp: DriveInput, world: CollisionWorld, T: Tuning, I: V3, e: PostEdge, dt: number): void {
+  const c = T.car;
+  const ahead = dot(b.vel, fwdOf(b.q));
+  const driven = e.nose
+    ? !b.reversing && (ahead > 1 || (inp.throttle > 0.1 && inp.brake < 0.1))
+    : b.reversing || ahead < -1;
+  if (!driven || c.postSlide <= 0) return;
+  const off = (e.x0 + e.x1) / 2 - b.steer * 0.6;
+  const v = pointVel(b, e.p);
+  if (dot(v, e.n) > 0.3) return;
+  const left = norm(flatten(flatten(leftOf(b.q), e.n), upOf(b.q)));
+  // (only where there is room beside it: never along a wall)
+  const open = (k: number) => {
+    const from = add(addScaled(k < 0 ? e.p0 : e.p1, e.n, 0.3), scale(left, 0.5 * k));
+    const hit = world.raycast(from, scale(e.n, -1), 0.6);
+    return !hit || dot(hit.normal, e.n) < 0.9;
+  };
+  // (on the rounded corner of the hull: only the way the corner already leads)
+  const lead = dot(e.n, leftOf(b.q));
+  const l = lead > -0.3 && open(1),
+    r = lead < 0.3 && open(-1);
+  if (!l && !r) return;
+  const way = l && r ? (off > 0 ? -1 : 1) : l ? 1 : -1;
+  const t = scale(left, way);
+  const want = c.postSlide * (l && r ? clamp(Math.abs(off) / 0.3, 0.5, 1) : 1) - dot(v, t);
+  if (want <= 0) return;
+  const rr = sub(e.p, b.pos);
+  const give = 1 / c.mass + dot(t, cross(applyInvInertia(b.q, I, cross(rr, t)), rr));
+  impulseAt(b, T, I, e.p, scale(t, Math.min(want, c.postSlideAccel * dt) / give));
+}
+
+/** Pushes the car off an edge at p along n; false when a sphere has it already. */
+function pushOff(
+  b: CarBody,
+  world: CollisionWorld,
+  T: Tuning,
+  I: V3,
+  sx: number,
+  sz: number,
+  n: V3,
+  p: V3,
+  depth: number,
+): boolean {
+  const c = T.car;
+  // (a wall's own edge while the car lies along it: the spheres' business)
+  for (let i = 0; i < 4; i++) {
+    const [x, y, z] = BODY_SPHERES[i];
+    contactsScratch.length = 0;
+    world.sphere(add(b.pos, rot(b.q, { x: x * sx, y, z: z * sz })), c.bodyRadius, contactsScratch);
+    for (const ct of contactsScratch) if (ct.depth > depth - 0.02 && dot(ct.normal, n) > 0.95) return false;
+  }
+  b.bodyContact = true;
+  b.pos = addScaled(b.pos, n, depth * 0.9);
+  const rr = sub(p, b.pos);
+  const vn = dot(pointVel(b, p), n);
+  if (vn >= 0) return true;
+  b.impact = Math.max(b.impact, -vn);
+  const rn = cross(rr, n);
+  const j = (-(1 + c.restitution) * vn) / (1 / c.mass + dot(n, cross(applyInvInertia(b.q, I, rn), rr)));
+  impulseAt(b, T, I, p, scale(n, j));
+  return true;
 }

@@ -22,7 +22,7 @@ export function sceneTests(test: Test, ok: (c: unknown, m: string) => void, eq: 
       rules: { kills: 2, ammo: "infinite", spawnWeapon: "rocket", meteors: "heavy", lava: true, time: 2 },
     });
 
-  for (const arena of ["stadium", "hirise"])
+  for (const arena of ["stadium", "hirise", "station"])
     test(`a battle recorded and shown again is the same battle (${arena})`, () => {
       const a = battle(arena, 5),
         b = battle(arena, 5);

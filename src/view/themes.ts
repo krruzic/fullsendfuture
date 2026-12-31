@@ -48,6 +48,10 @@ export interface Theme {
   grime: number;
   headlights: string;
   headlightPower: number;
+  /** A level that is dark at any hour, under this height (m; it ends over the last metre): what is left there of the readability
+   * floor (`fill`; `flat` on the presets whose headlights have no shadows to feel one's way by), and how many times
+   * the headlights' night strength they have there. */
+  under?: { y: number; fill: number; flat: number; head: number };
   /** Rim light on cars (reads against the dark), and the least light a car gets. */
   rim: string;
   rimPower: number;
@@ -669,24 +673,41 @@ export const THEMES: Record<string, Theme> = {
   // 10: the terminal: honey stone and marble upstairs, tile and concrete under it
   station: {
     ...base,
-    floor: "#d8ccb0",
-    wall: "#b89a6c",
-    deck: "#7c8084",
-    metal: "#e6dcc4",
-    brick: "#c9ad7c",
     accents: ["#ffb648", "#2fb7a8"],
-    exposure: 1.3,
-    fill: 0.3,
-    fillColor: "#ffe9cc",
-    ambient: 3.2,
-    hemiSky: "#d8ccb8",
-    dim: 0,
+    rest: 0.75,
+    dim: 1.0,
+    toe: 0.4,
+    headlightPower: 9,
+    under: { y: 7.6, fill: 0.5, flat: 0.95, head: 3 },
+    contrast: 1.1,
+    reflect: 1.15,
+    keySpec: 0.95,
+    adapt: [0.3, 0.26],
+    exposure: 1.1,
+    fill: 0.24,
+    fillColor: "#8f9cc8",
     neonA: "#ffb648",
-    stars: 0.2,
+    skyTop: "#1c2444",
+    skyHorizon: "#6a5c70",
+    glow: "#a87a60",
+    stars: 0.3,
+    sky: {
+      sun: { dir: [0.9, 0.05, 0.26], color: "#ffd0a0", glow: 0.4 },
+      clouds: { cover: 0.42, dark: "#6a6488", lit: "#c8a8a8", speed: 0.6 },
+    },
     skyline: false,
     groundY: -12,
-    fog: "#2a241c",
-    fogDensity: 0.0016,
+    fog: "#3c3430",
+    fogDensity: 0.0014,
+    sun: "#ffc890",
+    sunIntensity: 0.9,
+    hemiSky: "#a8a0b0",
+    hemiGround: "#4a3a28",
+    rim: "#ffd8a8",
+    saturation: 0.72,
+    gain: "#fff8ee",
+    lift: "#1a1c34",
+    air: { color: "#54483c", density: 0.0012, y0: 0, h: 60, max: 0.4 },
     probes: [
       { p: [0, 13, 24], box: [-70, 8, -75, 70, 42, 75] },
       { p: [0, 3, 12], box: [-74, -1.2, -75, 74, 7.2, 75] },

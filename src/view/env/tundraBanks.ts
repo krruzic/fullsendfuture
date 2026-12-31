@@ -206,6 +206,7 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
       }`,
   });
   const rm = new THREE.Mesh(roof, roofMat);
+  rm.userData.reach = 0.01 + DEEP * push.reduce((m, _, i) => (i % 3 ? m : Math.max(m, Math.hypot(push[i], push[i + 1], push[i + 2]))), 0); // prettier-ignore
   rm.visible = false;
   void loadImage("textures/tundra_roof.webp", { srgb: true, flipY: true, aniso: 16, arena: true }).then((t) => {
     tRoof.value = t;

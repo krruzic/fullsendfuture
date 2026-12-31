@@ -3,11 +3,10 @@
 // hill as an off-screen target, and the world markers: chips over the hill and the IT / Juggernaut / bomb cars (the marks
 // on the ground are the arena's: src/view/rulesView.ts). Reads the World (src/sim/mutators.ts MatchState).
 import * as THREE from "three";
-import { ruleSummary } from "../sim/rules.ts";
-import type { GameEvent, World } from "../sim/world.ts";
+import type { World } from "../sim/world.ts";
 import { RING_WARN } from "../view/rulesView.ts";
 import type { HudCtx } from "./hudGl.ts";
-import { SLAB, blit, capH, labelW, type SpriteCache } from "./hudKit.ts";
+import { SLAB, blit, labelW, put, type SpriteCache } from "./hudKit.ts";
 
 type Rect = { x: number; y: number; w: number; h: number };
 export interface Strap {
@@ -42,7 +41,7 @@ const JUGG = "#ffb020";
 const LAST = "#ff4a3a";
 const BOMB = "#ff4a20";
 const SPELL = "#7fe8ff";
-const MODE: Record<string, string> = {
+export const MODE: Record<string, string> = {
   frag: "BATTLE",
   stock: "LAST CAR STANDING",
   koth: "KING OF THE HILL",
@@ -52,17 +51,7 @@ const MODE: Record<string, string> = {
 };
 
 export class RulesHud {
-  summary: string[] = [];
-  private world: World | null = null;
   private v = new THREE.Vector3();
-
-  handle(world: World, events: readonly GameEvent[]): void {
-    void events;
-    if (world !== this.world) {
-      this.world = world;
-      this.summary = ruleSummary(world.rules);
-    }
-  }
 
   bug(world: World, name: (i: number) => string): BugInfo {
     const M = world.match;
@@ -87,8 +76,7 @@ export class RulesHud {
       hot = s <= 10;
     } else if (!stock && kills > 0) big = String(kills);
     const extras: BugInfo["extras"] = [];
-    if (M.spell)
-      extras.push({ text: `ROULETTE: ${M.spell.label} ${Math.ceil(M.spell.until - world.time)}`, color: SPELL });
+    if (M.spell) extras.push({ text: `${M.spell.label} ${Math.ceil(M.spell.until - world.time)}`, color: SPELL });
     const team = R.teams ? "TEAM " : "";
     return {
       mode: team + (MODE[R.mode] ?? "BATTLE"),
@@ -193,18 +181,16 @@ export class RulesHud {
 
   /** A small slab with coloured text over a point (cached). */
   chip(g: HudCtx, kit: SpriteCache, text: string, color: string, x: number, y: number, k: number) {
-    const px = Math.round(k * 2.6);
-    const h = Math.ceil(k * 4.4);
+    const px = Math.round(k * 6.1);
+    const h = Math.ceil(k * 7);
     const key = `rc|${text}|${color}|${px}`;
-    const w = kit.get(key)?.w ?? Math.ceil(labelW(kit, "jb", px, text) + k * 2.4);
+    const w = kit.get(key)?.w ?? Math.ceil(labelW(kit, "bs", px, text) + k * 2.4);
     const s = kit.panel(key, w, h, (c) => {
       c.fillStyle = SLAB;
       c.fillRect(0, 0, w, h);
       c.fillStyle = color;
       c.fillRect(0, h - Math.max(2, k * 0.5), w, Math.max(2, k * 0.5));
-      c.font = `700 ${px}px HudJB, monospace`;
-      c.fillStyle = color;
-      c.fillText(text, k * 1.2, h / 2 + capH("jb", px) / 2 - k * 0.2);
+      put(c, "bs", px, color, text, w / 2, h / 2 - k * 0.2, "c", "m");
     });
     blit(g, s, x - w / 2, y - h);
   }

@@ -362,9 +362,16 @@ export class ChaseCam {
     const dir = this.v3.set(-Math.sin(yawNow) * Math.cos(el), Math.sin(el), -Math.cos(yawNow) * Math.cos(el));
     const L = this.len.x / Math.cos(this.elev.x);
     const hard = this.clearLen(world, pivot, dir, L, r);
-    const soft = Math.min(hard, this.clearLen(world, pivot, dir, L, r + C.softPad));
+    let soft = Math.min(hard, this.clearLen(world, pivot, dir, L, r + C.softPad));
+    // (two players' wide views stand further back, and this hall is full of columns: what the boom is about to swing behind pulls it in already, or it popped there)
+    const columns = !!world.pits?.length && aspect > 2.5 && alive && !cut;
+    if (columns && Math.abs(this.yaw.v + this.swing.v) > 0.4) {
+      const y = yawNow + clamp((this.yaw.v + this.swing.v) * 0.14, -0.7, 0.7);
+      const d = new THREE.Vector3(-Math.sin(y) * Math.cos(el), Math.sin(el), -Math.cos(y) * Math.cos(el));
+      soft = Math.min(soft, this.clearLen(world, pivot, d, L, r));
+    }
     if (cut) this.boom.set(hard);
-    else if (soft < this.boom.x) this.boom.to(soft, C.pullIn, dt);
+    else if (soft < this.boom.x) this.boom.to(soft, C.pullIn * (columns ? 1.7 : 1), dt);
     else this.boom.to(soft, alive ? C.letOut : Math.max(C.letOut, WIDE.rate * this.wide), dt);
     // the hard clamp only when the camera itself would touch geometry there (a pillar passing between the camera and
     // the car is pulled in on the spring: a few frames of occlusion beat a pop)

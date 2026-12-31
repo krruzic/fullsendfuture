@@ -37,6 +37,8 @@ const ACCENTS: Record<string, { band: boolean; panels: number; roofs: number; po
   plaza: { band: false, panels: 3, roofs: 1, poles: 0 },
   // (a stone hall: its walls carry banners, no printed sponsor panels)
   dungeon: { band: false, panels: 0, roofs: 0, poles: 0 },
+  // (it has its own posters)
+  station: { band: false, panels: 0, roofs: 0, poles: 0 },
   // (the station's long walls are rows of modules with their own windows and numbers)
   tundra: { band: false, panels: 0, roofs: 0, poles: 0 },
 };

@@ -321,6 +321,8 @@ export type GameEvent =
   | { type: "wheelOff"; car: number; wheel: number; pos: V3 }
   | { type: "mine"; pos: V3; owner: number }
   | { type: "disarm"; car: number; pos: V3 }
+  /** The oldest mine made room for a new one (weapons.mine.live). */
+  | { type: "fizzle"; owner: number; pos: V3 }
   | { type: "sonic"; pos: V3; owner: number }
   | { type: "boost"; car: number }
   | { type: "shift"; car: number; gear: number; up: boolean; clean: boolean }
@@ -465,10 +467,6 @@ export class World {
   carBase(car: Pick<Car, "id" | "model" | "parts">): Tuning {
     this.tunings.check(this.T);
     return this.tunings.get(car.id, car.model, car.parts);
-  }
-
-  newId(): number {
-    return this.nextId++;
   }
 
   ruleEvent(what: RuleWhat, car: number, text: string, pos?: V3): void {
@@ -1229,7 +1227,7 @@ export class World {
         let vel = scale(car.body.vel, 0.25);
         if (v < 0) vel = addScaled(vel, fwd, 0.75 * v);
         vel = add(addScaled(vel, fwd, -kick), scale(upOf(car.body.q), M.ejectUp));
-        this.mines.push({ id: this.nextId++, owner: car.id, pos: at, vel, born: this.time, resting: false });
+        this.layMine(car.id, at, vel);
         this.emit({ type: "mine", pos: { ...at }, owner: car.id });
         break;
       }
@@ -1242,6 +1240,17 @@ export class World {
         this.release(car);
       }
     }
+  }
+
+  /** A new live mine (owner -1: nobody's). With `weapons.mine.live` out already the oldest goes, harmlessly: by when it
+   * was laid, then by id. */
+  layMine(owner: number, pos: V3, vel: V3): void {
+    while (this.mines.length > 0 && this.mines.length >= this.T.weapons.mine.live) {
+      const old = this.mines.reduce((a, m) => (m.born < a.born || (m.born === a.born && m.id < a.id) ? m : a));
+      this.mines.splice(this.mines.indexOf(old), 1);
+      this.emit({ type: "fizzle", owner: old.owner, pos: { ...old.pos } });
+    }
+    this.mines.push({ id: this.nextId++, owner, pos, vel, born: this.time, resting: false });
   }
 
   /** Where a mine leaves the dropper: its cradle, or short of the wall (or the floor) the tail is pushed into. */

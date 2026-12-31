@@ -186,7 +186,9 @@ async function throughCard(browser: Browser, list: string[]): Promise<void> {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("  page error:", String(e)));
   const cdp = await ctx.newCDPSession(page);
-  await page.goto(`${url}?attract=${list[0] === "melee" ? "atomic" : "melee"}${phone ? "&touch" : ""}`);
+  await page.goto(
+    `${url}?attract=${list[0] === "melee" ? "atomic" : "melee"}${phone ? "&touch" : ""}${list.includes("station") ? "&arena=station&menu=title" : ""}`,
+  );
   await page.waitForFunction(() => !document.querySelector("#boot"), null, { timeout: 300000 });
   await page.evaluate((q) => {
     const fe = (window as unknown as { fe: Fe }).fe;

@@ -12,8 +12,8 @@
  "unit": 2,
  "venues": {
   "stadium": [
-   51.0335,
-   -114.056
+   51.0704,
+   -114.1214
   ],
   "melee": [
    51.121,
@@ -32,20 +32,24 @@
    -114.0655
   ],
   "plaza": [
-   51.0515,
-   -114.079
+   51.0237,
+   -114.1085
   ],
   "roadkill": [
    50.9875,
    -114.0439
   ],
   "dungeon": [
-   51.0425,
-   -114.036
+   50.9955,
+   -113.978
   ],
   "hirise": [
-   51.046,
-   -114.0925
+   51.04,
+   -114.137
+  ],
+  "station": [
+   51.0305,
+   -114.0262
   ]
  },
  "layers": [
@@ -57,6 +61,7 @@
   "grid",
   "street",
   "ramp",
+  "yard",
   "rail",
   "river",
   "water",
@@ -77,5 +82,5 @@
   "source": "Terrain Tiles (Mapzen / AWS Open Data), terrarium zoom 12",
   "credit": "Contains information licensed under the Open Government Licence – Canada; SRTM and GMTED2010 courtesy of the U.S. Geological Survey"
  },
- "baked": "2026-12-29"
+ "baked": "2026-12-30"
 }

@@ -5,6 +5,8 @@
 //   raycast(o, d, maxT)    nearest front-face hit along a ray (2D DDA over the grid, mailboxed triangles)
 //   sphere(c, r)           contacts of a sphere: face contacts push along the face normal, edge / vertex contacts
 //                          along the closest-point direction
+//   posts(c, r)            the upright convex edges near a point (posts, trunks, column corners): what fits between a
+//                          car's body spheres (car.ts collidePosts)
 // Each triangle carries a surface id (road, wall, ice, ...) for grip and effects.
 // Movers (lift platforms): the triangles from `dynFrom` on can be shifted vertically as groups (`moveTris`); they
 // stay in their grid cells (the grid is on the ground plane) and report their vertical speed in hits / contacts.
@@ -41,7 +43,11 @@ export interface Contact {
   vy?: number;
 }
 
-const Y_MARGIN = 1e-3;
+const MARGIN = 1e-3;
+
+/** Upright convex edges (CollisionWorld.edges), EDGE numbers each: the low end, the high end, the way out of the solid
+ * (x, z) and the least cosine to it of a normal the edge can push along. */
+export const EDGE = 9;
 
 export interface Box {
   x0: number;
@@ -67,10 +73,9 @@ export class CollisionWorld {
   readonly minZ: number;
   readonly cols: number;
   readonly rows: number;
-  /** Lowest and highest vertex of each triangle (kept up to date for movers): rays skip triangles they pass over or
-   * under before the intersection test (a floor's cell holds every storey above it). */
-  private minY: Float64Array;
-  private maxY: Float64Array;
+  /** The box round each triangle, x0, x1, y0, y1, z0, z1 (kept up to date for movers): rays and balls skip what is not
+   * near them before the intersection test (a floor's cell holds every storey above it, and what is beside the ray). */
+  private box: Float64Array;
   private cells: Int32Array[];
   private stamp: Uint32Array;
   private stampNo = 0;
@@ -81,6 +86,8 @@ export class CollisionWorld {
   pits: Box[] = [];
   /** The jumps made over them, for the drivers: the foot's and the lip's middle, and the way they throw (unit, x and z). */
   jumps: { foot: V3; lip: V3; dir: V3 }[] = [];
+  /** (built when first asked for: the view's worlds never do) */
+  private upright: { edges: Float64Array; cells: Map<number, number[]>; stamp: Uint32Array } | null = null;
   /** Rest heights of the movers' vertices (3 per triangle from dynFrom) and their vertical speed per triangle. */
   private restY: Float64Array;
   private dynVy: Float64Array;
@@ -104,8 +111,7 @@ export class CollisionWorld {
     this.surfaces = new Uint8Array(n);
     this.dirs = new Float32Array(n * 2);
     this.stamp = new Uint32Array(n);
-    this.minY = new Float64Array(n);
-    this.maxY = new Float64Array(n);
+    this.box = new Float64Array(n * 6);
     let minX = Infinity,
       minZ = Infinity,
       maxX = -Infinity,
@@ -121,8 +127,12 @@ export class CollisionWorld {
         minZ = Math.min(minZ, p.z);
         maxZ = Math.max(maxZ, p.z);
       });
-      this.minY[i] = Math.min(t.a.y, t.b.y, t.c.y);
-      this.maxY[i] = Math.max(t.a.y, t.b.y, t.c.y);
+      this.box[i * 6] = Math.min(t.a.x, t.b.x, t.c.x);
+      this.box[i * 6 + 1] = Math.max(t.a.x, t.b.x, t.c.x);
+      this.box[i * 6 + 2] = Math.min(t.a.y, t.b.y, t.c.y);
+      this.box[i * 6 + 3] = Math.max(t.a.y, t.b.y, t.c.y);
+      this.box[i * 6 + 4] = Math.min(t.a.z, t.b.z, t.c.z);
+      this.box[i * 6 + 5] = Math.max(t.a.z, t.b.z, t.c.z);
       const nn = norm(cross(sub(t.b, t.a), sub(t.c, t.a)));
       this.normals[i * 3] = nn.x;
       this.normals[i * 3 + 1] = nn.y;
@@ -158,8 +168,8 @@ export class CollisionWorld {
       const j = i - this.dynFrom;
       for (let k = 0; k < 3; k++) this.verts[i * 9 + k * 3 + 1] = this.restY[j * 3 + k] + dy;
       const v = this.verts;
-      this.minY[i] = Math.min(v[i * 9 + 1], v[i * 9 + 4], v[i * 9 + 7]);
-      this.maxY[i] = Math.max(v[i * 9 + 1], v[i * 9 + 4], v[i * 9 + 7]);
+      this.box[i * 6 + 2] = Math.min(v[i * 9 + 1], v[i * 9 + 4], v[i * 9 + 7]);
+      this.box[i * 6 + 3] = Math.max(v[i * 9 + 1], v[i * 9 + 4], v[i * 9 + 7]);
       this.dynVy[j] = vy;
     }
   }
@@ -171,12 +181,156 @@ export class CollisionWorld {
     return Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.minZ) / this.cell)));
   }
 
+  /** The upright convex edges of what stands still, EDGE numbers each. */
+  get edges(): Float64Array {
+    return (this.upright ??= this.findEdges()).edges;
+  }
+
+  /** Indices of the upright edges in the grid cells within r of c, into `out`. */
+  posts(c: V3, r: number, out: number[]): number[] {
+    const { cells, stamp } = (this.upright ??= this.findEdges());
+    out.length = 0;
+    const no = ++this.stampNo;
+    const c0 = this.col(c.x - r),
+      c1 = this.col(c.x + r),
+      r0 = this.row(c.z - r),
+      r1 = this.row(c.z + r);
+    for (let row = r0; row <= r1; row++)
+      for (let col = c0; col <= c1; col++) {
+        const list = cells.get(row * this.cols + col);
+        if (!list) continue;
+        for (const i of list)
+          if (stamp[i] !== no) {
+            stamp[i] = no;
+            out.push(i);
+          }
+      }
+    return out;
+  }
+
+  /** Is edge `o` inside a wall: another solid's face carrying on past it (blocks set side by side)? */
+  private flush(e: number[], o: number): boolean {
+    const up = Math.min(0.8, (e[o + 4] - e[o + 1]) / 2) / (e[o + 4] - e[o + 1]);
+    const cone = e[o + 8] + 0.2,
+      wide = Math.sqrt(Math.max(0, 1 - cone * cone));
+    const x = e[o] + (e[o + 3] - e[o]) * up,
+      y = e[o + 1] + (e[o + 4] - e[o + 1]) * up,
+      z = e[o + 2] + (e[o + 5] - e[o + 2]) * up;
+    // its two faces look along the way out turned by the cone's half angle either way: just behind the one's plane, just
+    // off the other, is air unless something stands there
+    for (const k of [1, -1]) {
+      const ax = e[o + 6] * cone - e[o + 7] * wide * k,
+        az = e[o + 7] * cone + e[o + 6] * wide * k,
+        bx = e[o + 6] * cone + e[o + 7] * wide * k,
+        bz = e[o + 7] * cone - e[o + 6] * wide * k;
+      const from = { x: x - ax * 0.01 + bx * 0.03, y, z: z - az * 0.01 + bz * 0.03 };
+      const hit = this.raycast(from, { x: ax, y: 0, z: az }, 0.03, true);
+      if (hit && hit.normal.x * ax + hit.normal.z * az > 0.9) return true;
+    }
+    return false;
+  }
+
+  private findEdges() {
+    const v = this.verts,
+      nm = this.normals;
+    const ids = new Map<number, number>();
+    const idOf = (o: number) => {
+      const k =
+        (Math.round((v[o] - this.minX) * 200) * 4e5 + Math.round((v[o + 2] - this.minZ) * 200)) * 4e4 +
+        Math.round((v[o + 1] + 60) * 200);
+      let id = ids.get(k);
+      if (id === undefined) ids.set(k, (id = ids.size));
+      return id;
+    };
+    // each steep edge with the wall faces that meet in it: triangle * 3 + its corner opposite
+    const at = new Map<number, number[]>();
+    for (let i = 0; i < this.dynFrom; i++) {
+      if (Math.abs(nm[i * 3 + 1]) > 0.5) continue;
+      for (let k = 0; k < 3; k++) {
+        const p = i * 9 + k * 3,
+          q = i * 9 + ((k + 1) % 3) * 3;
+        const dx = v[q] - v[p],
+          dy = v[q + 1] - v[p + 1],
+          dz = v[q + 2] - v[p + 2];
+        if (dy * dy < 3 * (dx * dx + dz * dz) || Math.abs(dy) < 0.05) continue;
+        const a = idOf(p),
+          b = idOf(q);
+        const key = Math.min(a, b) * 67108864 + Math.max(a, b);
+        const l = at.get(key);
+        const f = i * 3 + ((k + 2) % 3);
+        if (l) l.push(f);
+        else at.set(key, [f]);
+      }
+    }
+    const out: number[] = [];
+    for (const l of at.values()) {
+      let convex = false,
+        seam = false,
+        sx = 0,
+        sz = 0;
+      for (const f of l) {
+        const i = Math.floor(f / 3) * 3;
+        sx += nm[i];
+        sz += nm[i + 2];
+        for (const g of l) {
+          if (g === f) continue;
+          const j = Math.floor(g / 3) * 3;
+          const c = nm[i] * nm[j] + nm[i + 1] * nm[j + 1] + nm[i + 2] * nm[j + 2];
+          // (two solids side by side: the edge is inside their one wall)
+          if (c < -0.999) seam = true;
+          if (c > 0.999) continue;
+          // the other face's far corner lies behind this one
+          const o = Math.floor(g / 3) * 9 + (g % 3) * 3,
+            p = Math.floor(f / 3) * 9;
+          const h = (v[o] - v[p]) * nm[i] + (v[o + 1] - v[p + 1]) * nm[i + 1] + (v[o + 2] - v[p + 2]) * nm[i + 2];
+          if (h < -1e-4) convex = true;
+        }
+      }
+      const s = Math.sqrt(sx * sx + sz * sz);
+      if (!convex || seam || s < 1e-6) continue;
+      sx /= s;
+      sz /= s;
+      let least = 1;
+      for (const f of l) {
+        const i = Math.floor(f / 3) * 3;
+        least = Math.min(least, nm[i] * sx + nm[i + 2] * sz);
+      }
+      const t = Math.floor(l[0] / 3) * 9,
+        far = l[0] % 3;
+      let p = t + ((far + 1) % 3) * 3,
+        q = t + ((far + 2) % 3) * 3;
+      if (v[p + 1] > v[q + 1]) [p, q] = [q, p];
+      out.push(v[p], v[p + 1], v[p + 2], v[q], v[q + 1], v[q + 2], sx, sz, least - 0.2);
+      if (this.flush(out, out.length - EDGE)) out.length -= EDGE;
+    }
+    const edges = Float64Array.from(out);
+    const cells = new Map<number, number[]>();
+    const n = edges.length / EDGE;
+    for (let i = 0; i < n; i++) {
+      const o = i * EDGE;
+      const c0 = this.col(Math.min(edges[o], edges[o + 3])),
+        c1 = this.col(Math.max(edges[o], edges[o + 3])),
+        r0 = this.row(Math.min(edges[o + 2], edges[o + 5])),
+        r1 = this.row(Math.max(edges[o + 2], edges[o + 5]));
+      for (let r = r0; r <= r1; r++)
+        for (let c = c0; c <= c1; c++) {
+          const k = r * this.cols + c;
+          const l = cells.get(k);
+          if (l) l.push(i);
+          else cells.set(k, [i]);
+        }
+    }
+    return { edges, cells, stamp: new Uint32Array(n) };
+  }
+
   normal(i: number): V3 {
     return { x: this.normals[i * 3], y: this.normals[i * 3 + 1], z: this.normals[i * 3 + 2] };
   }
 
   /** Ray-triangle (Möller-Trumbore), front faces only. Returns t or -1. */
   private rayTri(i: number, o: V3, d: V3, maxT: number, twoSided: boolean): number {
+    if (!twoSided && d.x * this.normals[i * 3] + d.y * this.normals[i * 3 + 1] + d.z * this.normals[i * 3 + 2] >= 0)
+      return -1;
     const v = this.verts;
     const ax = v[i * 9],
       ay = v[i * 9 + 1],
@@ -187,8 +341,6 @@ export class CollisionWorld {
     const e2x = v[i * 9 + 6] - ax,
       e2y = v[i * 9 + 7] - ay,
       e2z = v[i * 9 + 8] - az;
-    if (!twoSided && d.x * this.normals[i * 3] + d.y * this.normals[i * 3 + 1] + d.z * this.normals[i * 3 + 2] >= 0)
-      return -1;
     const px = d.y * e2z - d.z * e2y,
       py = d.z * e2x - d.x * e2z,
       pz = d.x * e2y - d.y * e2x;
@@ -227,27 +379,40 @@ export class CollisionWorld {
     const tDX = Math.abs(d.x) > 1e-12 ? cs / Math.abs(d.x) : Infinity;
     const tDZ = Math.abs(d.z) > 1e-12 ? cs / Math.abs(d.z) : Infinity;
     let tEnter = 0;
-    // the heights the ray covers up to the nearest hit so far (a margin far above the intersection's rounding)
+    // the box round the ray up to the nearest hit so far (a margin far above the intersection's rounding)
     const stamps = this.stamp,
-      minY = this.minY,
-      maxY = this.maxY;
-    let yEnd = o.y + d.y * best;
-    let yLo = (o.y < yEnd ? o.y : yEnd) - Y_MARGIN,
-      yHi = (o.y > yEnd ? o.y : yEnd) + Y_MARGIN;
+      box = this.box;
+    const ox = o.x,
+      oy = o.y,
+      oz = o.z,
+      dx = d.x,
+      dy = d.y,
+      dz = d.z;
+    let xLo = (dx < 0 ? ox + dx * best : ox) - MARGIN,
+      xHi = (dx > 0 ? ox + dx * best : ox) + MARGIN,
+      yLo = (dy < 0 ? oy + dy * best : oy) - MARGIN,
+      yHi = (dy > 0 ? oy + dy * best : oy) + MARGIN,
+      zLo = (dz < 0 ? oz + dz * best : oz) - MARGIN,
+      zHi = (dz > 0 ? oz + dz * best : oz) + MARGIN;
     for (let guard = 0; guard < 4096; guard++) {
       const list = this.cells[r * this.cols + c];
       for (let k = 0; k < list.length; k++) {
         const i = list[k];
         if (stamps[i] === stamp) continue;
         stamps[i] = stamp;
-        if (maxY[i] < yLo || minY[i] > yHi) continue;
+        const b = i * 6;
+        if (box[b + 3] < yLo || box[b + 2] > yHi) continue;
+        if (box[b + 1] < xLo || box[b] > xHi || box[b + 5] < zLo || box[b + 4] > zHi) continue;
         const t = this.rayTri(i, o, d, best, twoSided);
         if (t >= 0 && t < best) {
           best = t;
           bestI = i;
-          yEnd = o.y + d.y * best;
-          yLo = (o.y < yEnd ? o.y : yEnd) - Y_MARGIN;
-          yHi = (o.y > yEnd ? o.y : yEnd) + Y_MARGIN;
+          if (dx < 0) xLo = ox + dx * best - MARGIN;
+          else xHi = ox + dx * best + MARGIN;
+          if (dy < 0) yLo = oy + dy * best - MARGIN;
+          else yHi = oy + dy * best + MARGIN;
+          if (dz < 0) zLo = oz + dz * best - MARGIN;
+          else zHi = oz + dz * best + MARGIN;
         }
       }
       const tExit = Math.min(tMaxX, tMaxZ);
@@ -339,10 +504,13 @@ export class CollisionWorld {
       r1 = this.row(c.z + r);
     const v = this.verts,
       nm = this.normals,
-      stamps = this.stamp;
+      stamps = this.stamp,
+      box = this.box;
     const cx = c.x,
       cy = c.y,
       cz = c.z;
+    // (the box round the ball)
+    const R = r + MARGIN;
     const deep = -r * 0.9;
     for (let row = r0; row <= r1; row++)
       for (let col = c0; col <= c1; col++) {
@@ -351,6 +519,9 @@ export class CollisionWorld {
           const i = list[k];
           if (stamps[i] === stamp) continue;
           stamps[i] = stamp;
+          const b = i * 6;
+          if (box[b + 3] < cy - R || box[b + 2] > cy + R) continue;
+          if (box[b + 1] < cx - R || box[b] > cx + R || box[b + 5] < cz - R || box[b + 4] > cz + R) continue;
           const nx = nm[i * 3],
             ny = nm[i * 3 + 1],
             nz = nm[i * 3 + 2];

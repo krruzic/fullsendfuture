@@ -30,8 +30,9 @@ const VIEWS: Record<string, [km: number, right: number, down: number]> = {
   downtown: [165, 0, 30],
   plaza: [165, 0, 34],
   roadkill: [130, 10, 6],
-  dungeon: [165, 0, 30],
+  dungeon: [130, 0, 24],
   hirise: [165, -20, 34],
+  station: [130, -30, -16],
 };
 /** RANDOM drifts at the city sheet's own scale. */
 export const DRIFT_Z = 92;
@@ -85,7 +86,7 @@ export function flight(a: Cam, b: Cam, width: number): Flight {
 }
 
 /** RANDOM's round of the city, closed: past every venue but Tundra. */
-const ROUND = ["downtown", "plaza", "hirise", "stadium", "roadkill", "atomic", "dungeon", "melee"].map(
+const ROUND = ["downtown", "station", "roadkill", "dungeon", "atomic", "melee", "stadium", "hirise", "plaza"].map(
   (id) => PLACES[id],
 );
 const LEGS = ROUND.map((p, i) => Math.hypot(...([0, 1].map((k) => ROUND[(i + 1) % ROUND.length][k] - p[k]) as Point)));

@@ -45,7 +45,18 @@ const IMG = fileURLToPath(new URL("../img", import.meta.url));
 mkdirSync(IMG, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 
-const ARENAS = ["stadium", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise", "melee"];
+const ARENAS = [
+  "stadium",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "melee",
+  "station",
+];
 /** Four seats: car and livery (special, special2, special3: a car's own skins, docs/cars.md). */
 const seats = (...c: [string, string][]) =>
   `cars=${c.map((x) => x[0]).join()}&livery=${c.map((x) => x[1]).join()}` +
@@ -76,6 +87,8 @@ const RIDES: Record<string, Ride> = {
   viaduct: ramp(-76, 0, 34, 180),
   chasm: ramp(22, 0, 31, 180),
   roof: ramp(32, 24, 7, -90),
+  // onto the Station's clock
+  clock: ramp(0, 8, 47, 180),
   // Atomic's bowl, 6 m up the bank
   bowl: { pos: [104, 1, -30], yaw: 14, v: 38, drive: "bank" },
 };
@@ -105,6 +118,8 @@ const CARDS: Record<string, Card> = {
   dungeon: { hour: 0, car: ["hauler", "special2"], ride: "chasm", t: 2.1, ring: [101, 9, 2.5], up: 0.7 },
   // off the roof's ramp at nightfall, the city round it
   hirise: { hour: 18.6, car: ["freighter", "special"], ride: "roof", t: 2.2, ring: [11, 11, -1.5], up: 0.4 },
+  // in the hall, on the way to the clock's top
+  station: { hour: 17.6, car: ["monarch", "special"], ride: "clock", t: 2.2, ring: [56, 9, 2.5] },
 };
 
 const browser: Browser = await launchBrowser({

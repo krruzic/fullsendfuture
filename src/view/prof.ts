@@ -14,6 +14,11 @@ export class Prof {
   on = false;
   /** Time the GPU though the profiler is off (Renderer.pace). */
   timing = false;
+  /** One frame in so many, then (not a divisor of what the picture does every few frames: day/index.ts DAY_COST). */
+  every = 1;
+  private turn = 0;
+  /** Queries made at another size than the picture has now. */
+  private old = 0;
   private paceNs = 0;
   private paceN = 0;
   private last = 0;
@@ -55,15 +60,17 @@ export class Prof {
     const disjoint = gl.getParameter(this.ext.GPU_DISJOINT_EXT);
     while (this.pending.length && gl.getQueryParameter(this.pending[0], gl.QUERY_RESULT_AVAILABLE)) {
       const q = this.pending.shift()!;
+      const old = this.old > 0;
+      if (old) this.old--;
       if (!disjoint) {
         const ns = gl.getQueryParameter(q, gl.QUERY_RESULT) as number;
         this.gpuNs += ns;
         this.gpuN++;
-        this.paceNs += ns;
-        this.paceN++;
+        if (!old) this.feed(ns);
       }
       this.free.push(q);
     }
+    if (!this.on && this.turn++ % this.every) return;
     if (this.pending.length > 8) return;
     const q = this.free.pop() ?? gl.createQuery();
     if (!q) return;
@@ -78,7 +85,22 @@ export class Prof {
     this.active = false;
   }
 
-  /** The GPU's mean ms a frame since the last call; -1: no timer here. */
+  /** The browser tells the GPU's time. */
+  get timed(): boolean {
+    return !this.gl || !!this.ext;
+  }
+  /** The picture has another size from here on: what is still to come back was drawn at the old one. */
+  stale(): void {
+    this.old = this.pending.length;
+    this.paceNs = this.paceN = 0;
+  }
+  /** One frame's time for the pacing (tools/perf3400/probe.js, which has the frame's query to itself). */
+  feed(ns: number): void {
+    this.paceNs += ns;
+    this.paceN++;
+  }
+
+  /** The GPU's mean ms a frame since the last call; -1: nothing came back. */
   takeGpu(): number {
     const ms = this.paceN ? this.paceNs / this.paceN / 1e6 : -1;
     this.paceNs = this.paceN = 0;

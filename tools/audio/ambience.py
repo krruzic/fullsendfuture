@@ -201,6 +201,7 @@ def check():
         print(f"{k:10}{kb / 1024:6.0f} kB", "MISSING " + ",".join(miss) if miss else "")
 
 
-if "--check" not in sys.argv:
-    build()
-check()
+if __name__ == "__main__":
+    if "--check" not in sys.argv:
+        build()
+    check()

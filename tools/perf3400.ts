@@ -3,14 +3,14 @@
 // battle in four views that is the same battle frame for frame on every run, and prints what the frames cost.
 //   node tools/perf3400.ts [--commit=<rev|worktree>] [--vs=<rev|worktree>] [--config=owner|high] [--arenas=a,b|all]
 //     [--runs=3] [--modes=clean,vsync,cpu,gpu,fine,deep,calls,trace,profile] [--frames=1500] [--warm=300] [--seed=7]
-//     [--daytime=night] [--over=1] [--query=aa=off] [--label=x] [--eval="rb.hud.canvas.style.display = 'none'"]
+//     [--views=2] [--daytime=night] [--over=1] [--query=aa=off] [--label=x] [--rest=45] [--flags="--use-angle=vulkan"] [--eval="rb.hud.canvas.style.display = 'none'"]
 //   node tools/perf3400.ts --status
 // --commit: "." (this worktree as it stands, the default), a worktree's path or name, or any git revision.
-// --vs: the one to compare with: the two take turns, run by run, and the table says how much faster the first is and how
+// --rest: seconds the machine stands idle between two runs. --vs: the one to compare with: the two take turns, run by run, and the table says how much faster the first is and how
 // sure that is. Modes: clean (no vsync, a step of 1/60 s a frame: the frame's true cost), vsync (what a player sees, in
 // real time), cpu / gpu (per pass and view), fine (the GPU per kind of thing in the views), deep (and per
 // object of the surroundings), calls (GL calls per pass),
-// trace (Chromium's own trace), profile (V8's, on a readable build), settle (vsync with the render scale left free).
+// trace (Chromium's own trace; vtrace: with vsync, over --warm and --frames), profile (V8's, on a readable build), settle (vsync with the render scale left free).
 // --eval: a line of script run in the page as the battle starts (rb: the game, R: its renderer), on the first side only:
 // with --vs=. it says what something costs by switching it off, before anyone writes code.
 // The render scale is pinned (PIN) in every mode but settle. The machine is locked for the run: others queue.
@@ -44,7 +44,18 @@ if (argv.includes("--status")) {
   process.exit(0);
 }
 
-const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+const ARENAS = [
+  "stadium",
+  "melee",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 const CONFIGS: Record<string, object> = {
   // (the owner's: video HIGH, reflections off, ambient occlusion HIGH, shadows LOW)
   owner: { quality: "high", shadows: 1, ao: 2, refl: 0, fps: 1 },
@@ -65,6 +76,7 @@ const seed = opt("seed", "7"),
   daytime = opt("daytime"),
   more = opt("query");
 const over = Number(opt("over", String(PIN[config])));
+const views = Number(opt("views", "4"));
 
 interface Result {
   mode: string;
@@ -98,7 +110,18 @@ const PROBE = readFileSync(join(ROOT, "tools/perf3400/probe.js"), "utf8");
 const UNCAPPED = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
 const CATS = [
   ...["toplevel", "gpu", "viz", "cc", "blink", "v8", "disabled-by-default-v8.gc", "devtools.timeline"],
-  ...["disabled-by-default-devtools.timeline", "disabled-by-default-gpu.service", "blink.user_timing"],
+  ...[
+    "disabled-by-default-devtools.timeline",
+    "disabled-by-default-gpu.service",
+    "blink.user_timing",
+    "loading",
+    "media",
+    "audio",
+    "base",
+    "ipc",
+    "mojom",
+    "disabled-by-default-v8.compile",
+  ],
 ];
 
 /** ms of CPU a frame, by thread kind. */
@@ -113,7 +136,7 @@ function perThread(a: Sample, b: Sample, n: number): Record<string, number> {
 }
 
 async function play(build: string, arena: string, mode: string, run: number, change: string): Promise<Result> {
-  const real = mode === "vsync" || mode === "settle";
+  const real = mode === "vsync" || mode === "settle" || mode === "vtrace";
   const pin = mode !== "settle";
   const cfg = {
     mode: mode === "trace" || mode === "profile" || real ? "clean" : mode,
@@ -126,7 +149,7 @@ async function play(build: string, arena: string, mode: string, run: number, cha
   };
   let b: Browser | null = null;
   try {
-    b = await launch(build, real ? [] : UNCAPPED);
+    b = await launch(build, [...(real ? [] : UNCAPPED), ...opt("flags").split(" ").filter(Boolean)]);
     const { cdp } = b;
     await cdp.send("Runtime.addBinding", { name: "rigEvent" });
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -159,14 +182,22 @@ async function play(build: string, arena: string, mode: string, run: number, cha
     failed.catch(() => undefined);
     const q = new URLSearchParams({ watch: "", arena, seed, kills: "0", time: "20", ...(daytime ? { daytime } : {}) });
     if (pin) q.set("over", String(over));
+    // (that is a dev URL, past the menus and the settings kept: the config by its switches)
+    if (views < 4) {
+      const c = CONFIGS[config] as Record<string, number | string>;
+      for (const k of ["shadows", "ao", "refl"]) q.set(k, ["off", "low", "high"][c[k] as number]);
+      q.set("quality", String(c.quality));
+      q.set("players", String(views));
+      q.set("bots", String(4 - views));
+    }
     for (const [k, v] of new URLSearchParams(more)) q.set(k, v);
     await cdp.send("Page.navigate", { url: b.url(q.toString()) });
     await Promise.race([begin, failed]);
-    const file = join(ROOT, "runs/perf3400", `${label}-${arena}-${run}`);
-    if (mode === "trace")
+    const file = join(ROOT, "runs/perf3400", `${label}-${arena}-${build.slice(0, 6)}-${run}`);
+    if (mode === "trace" || mode === "vtrace")
       await cdp.send(
         "Tracing.start",
-        { transferMode: "ReturnAsStream", traceConfig: { includedCategories: CATS } },
+        { transferMode: "ReturnAsStream", traceConfig: { includedCategories: CATS, traceBufferSizeInKb: 900000 } },
         "",
       );
     if (mode === "profile") {
@@ -178,7 +209,7 @@ async function play(build: string, arena: string, mode: string, run: number, cha
     await Promise.race([end, failed]);
     const s1 = await sample();
     if (mode === "profile") save(`${file}.cpuprofile`, (await cdp.send("Profiler.stop")).profile);
-    if (mode === "trace") {
+    if (mode === "trace" || mode === "vtrace") {
       const got = new Promise<string>((ok) =>
         cdp.listen((m) => m.method === "Tracing.tracingComplete" && ok(m.params.stream)),
       );
@@ -241,12 +272,14 @@ try {
   }
   for (const mode of modes)
     for (const arena of arenas)
-      for (let run = 0; run < (["clean", "vsync"].includes(mode) ? runs : 1); run++)
+      for (let run = 0; run < (["clean", "vsync", "vtrace"].includes(mode) ? runs : 1); run++)
         // (the two sides take turns, and turns at going first)
         for (let k = 0; k < ids.length; k++) {
           const i = (k + run) % ids.length;
           const id = mode === "profile" ? ids[i].read : ids[i].id,
             change = i ? "" : opt("eval");
+          // (nothing runs meanwhile: the browser of the last run is closed)
+          if (results.length) await new Promise((r) => setTimeout(r, Number(opt("rest", "0")) * 1000));
           let r: Result;
           try {
             r = await play(id, arena, mode, run, change);
@@ -263,6 +296,14 @@ try {
               `(p95 ${pct(d, 0.95).toFixed(1)}, p99 ${pct(d, 0.99).toFixed(1)}, worst ${Math.max(...d).toFixed(0)}), js ${mean(r.js).toFixed(2)}, ` +
               `gpu ${mean(r.gpu.filter((x) => x >= 0)).toFixed(2)}, ${r.size[1]}x${r.size[2]}, ${r.machine.sclk[1]} MHz ${r.machine.gpu[1]} C`,
           );
+          if (r.overT)
+            for (const x of [...new Set(r.overT)].sort()) {
+              const at = d.map((_, n) => n).filter((n) => r.overT![n] === x);
+              say(
+                `  scale ${x.toFixed(3)}: ${(at.reduce((s, n) => s + d[n], 0) / 1000).toFixed(1)} s, ` +
+                  `gpu ${mean(at.map((n) => r.gpu[n]).filter((g) => g >= 0)).toFixed(2)}, late ${((at.filter((n) => d[n] > 25).length / Math.max(1, at.length)) * 100).toFixed(1)}%`,
+              );
+            }
           save(join(ROOT, "runs/perf3400", `${label}.json`), { argv, config, over, sides, results });
         }
 } finally {

@@ -1044,6 +1044,8 @@ export function building(
     /** A shop row's bay (m): piers stand on the shop party lines of the `awnings` faces only, and the awnings
      * themselves are left to the arena's dressing (per shop: src/view/downtownFronts.ts). */
     shopBay?: number;
+    /** The party lines themselves (local, along the `awnings` faces), where the shops don't fill the face. */
+    shopLines?: number[];
   } = {},
 ): Prim[] {
   const mat = o.mat ?? Mat.Metal;
@@ -1114,8 +1116,10 @@ export function building(
     if (o.shopBay && !shopSide) continue;
     // (the shader fits whole shop bays to the face the same way: floor(len / bay + 0.5))
     const n = o.shopBay ? Math.max(1, Math.floor(len / o.shopBay + 0.5)) : Math.max(1, Math.round(len / 8));
-    for (let k = 1; k < n; k++) {
-      const t = k / n - 0.5;
+    const along = o.shopLines
+      ? o.shopLines.filter((s) => Math.abs(s) < len / 2 - 0.5).map((s) => (yaw === 90 ? -s : s) / len)
+      : Array.from({ length: n - 1 }, (_, k) => (k + 1) / n - 0.5);
+    for (const t of along) {
       const [lx, lz] = [dm.cos(yaw * RAD) * t * len, -dm.sin(yaw * RAD) * t * len];
       out.push(
         ...xf(

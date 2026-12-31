@@ -36,6 +36,10 @@ export class Day {
   readonly sky: SkyDome;
   private last = -1e9;
   private frame = 0;
+  /** Frames of this match so far. */
+  get frames(): number {
+    return this.frame;
+  }
   private keyAt = new THREE.Vector3();
   private floods = -1;
   private lamps = -1;

@@ -1,6 +1,6 @@
 # Arena design notes
 
-The nine battle arenas (src/sim/arenas/battle.ts; HIRISE in src/sim/arenas/hirise.ts) are built from the kit (src/sim/arenas/kit.ts: perimeter walls
+The ten battle arenas (src/sim/arenas/battle.ts; HIRISE in src/sim/arenas/hirise.ts, the Station in station.ts) are built from the kit (src/sim/arenas/kit.ts: perimeter walls
 with a curved cove at the foot, ribs and a coping; ramps with edge beams, piers and handrails; decks on legs with
 fascias, capitals and railings; kickers with cheeks and a lip plate) and themed set pieces (src/sim/arenas/props.ts).
 Collision stays simple (boxes, wedges, cylinders, convex prisms; set pieces collide as drawn, see "Prop collision"); the detail is
@@ -59,6 +59,10 @@ can drive out); tyre holes (closed); the gaps between a railing's rails. Soft by
 foliage (you drive under the branches; the trunk collides), overhead trusses and pipes, lamp heads and wall-mounted
 lamps, the billboard catwalk. test/hitbox.ts checks every arena's pieces against their drawn bounds and every prop
 type's faces against its surface.
+
+Posts need no fattening: a car meets anything thinner than itself with the hull round its body spheres (src/sim/car.ts
+`collidePosts`, tuning `car.postHull`, `postSlide`, `postFriction`), so a lamp post or a trunk can collide at its drawn
+radius. Moving platforms' edges are left out (the lift's cage).
 
 ## Pickups you can get
 
@@ -682,10 +686,9 @@ the corkscrew, pole lamps + moon + sky on the roof; `denoise` in data/lights.jso
 small lamps under low ceilings left sampling noise that read as static) and bake levels kept high with `exposure`
 0.33 (RGBM steps showed at low levels).
 
-## 10. STATION: the terminal (in the making: hidden)
+## 10. STATION: the terminal
 
-`?arena=station`; on no list until the owner approves it (`HIDDEN_ARENAS` in src/sim/arenas/battle.ts: a named lookup finds it, a walk
-over all arenas does not). It is STATION wherever the game names it; the signs inside it say MERIDIAN TERMINAL. Plan and
+It is STATION wherever the game names it; the signs inside it say MERIDIAN TERMINAL. Plan and
 state of the build: docs/handoff/station.md. src/sim/arenas/station.ts is written in the plan's directions (e east, n north; the game's
 x is -e).
 

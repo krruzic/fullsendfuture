@@ -6,6 +6,7 @@
 // view, as three.js would. (The blob shadows can't be merged like this: they share their render order with floor decals
 // and skid marks that three.js sorts between them.)
 import * as THREE from "three";
+import { wear } from "./wear.ts";
 import { rimTexture } from "./carModels.ts";
 import { tyreBatchMaterial, tyreGeometry } from "./tyres.ts";
 
@@ -122,7 +123,7 @@ class Batch {
     buf.clearUpdateRanges();
     buf.addUpdateRange(0, this.n * STRIDE);
     buf.needsUpdate = true;
-    this.mesh.geometry = geo;
+    wear(this.mesh, this.v);
   }
 }
 

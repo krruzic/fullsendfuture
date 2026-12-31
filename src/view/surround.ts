@@ -19,6 +19,7 @@ import { roadkill } from "./env/roadkill.ts";
 import { melee } from "./env/melee.ts";
 import { dungeon } from "./env/dungeon.ts";
 import { hirise, hiriseBoards } from "./env/hirise.ts";
+import { stationOut } from "./env/stationOut.ts";
 import { stadiumOut, stadiumOutBoards } from "./env/stadiumOut.ts";
 
 export interface EnvCtx {
@@ -44,11 +45,12 @@ const BUILD: Record<string, (c: EnvCtx) => Surround> = {
   hirise,
   dungeon,
   stadium: stadiumOut,
+  station: stationOut,
 };
 
 /** Heights above which surroundings may hang over the play space (Melee's hangar roof: wing flights top out ~18 m;
  * its lowest fixture is at 23.5 m). Elsewhere nothing goes over it. */
-export const SURROUND_CLEAR: Record<string, number> = { melee: 23 };
+export const SURROUND_CLEAR: Record<string, number> = { melee: 23, station: 29 };
 
 export function hasSurround(name: string): boolean {
   return name in BUILD;

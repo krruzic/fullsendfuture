@@ -7,7 +7,8 @@
 import type { Tree } from "./cullTree.ts";
 import type { Occluder } from "./occluders.ts";
 
-/** Hidden triangles worth drawing to save a run. */
+/** Hidden triangles worth drawing to save a run. (24 draws some 5% less of the static scene, but on RADV a few pixels then
+ * came out differently now and then: docs/handoff/perf4-geo.md.) */
 const GAP = 128;
 /** Frames a walk is meant to last. */
 const AHEAD = 24;
@@ -32,10 +33,38 @@ export const GUARD = UMBRA + OCCLUDERS * 13 * 4;
  * plane, 19..24 last frame's position and forward, 25 1 when there was one. */
 export const CAMERA = 26;
 
+/** Boxes that are asked about one by one (src/view/herds.ts): middle and half sizes, six numbers each; and for lights,
+ * which are a few pixels wide at least, half their side (0: none). */
+export interface Boxes {
+  box: Float64Array;
+  size: Float64Array;
+  /** 1: outside the building, seen through its openings alone (Openings). */
+  beyond: Uint8Array;
+}
+
+/** A building shut but for some openings (the Station's hall and its windows): from inside it, what stands outside is seen
+ * through one of them or not at all. */
+export interface Openings {
+  /** Where one is inside: boxes (least x, y, z, most x, y, z), each convex by itself. */
+  inside: number[][];
+  /** Each opening's corners in order (xyz each), in the plane of the wall's inner face. */
+  holes: number[][];
+}
+/** How far (m) before that plane things outside may begin. */
+const SILL = 1;
+/** How often one of them is halved: they are many and small. */
+const HALVES = 2;
+
 export interface Source {
   tree: Tree;
   /** Back faces are culled by the GPU anyway (front-sided material). */
   oneSided: boolean;
+  /** Drawn a little nearer than it is, or through everything: nothing hides it. */
+  open?: boolean;
+  /** Part of what headlights are stopped by. */
+  solid?: boolean;
+  /** Stands outside the building (Openings). */
+  beyond?: boolean;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -92,6 +121,30 @@ function tangent(
   return mx * (fx - ax) + my * (fy - ay) + mz * (fz - az) >= r - 1e-9;
 }
 
+/** The same edge from the other side: the plane through it that has both balls on its outer side, so that nothing seen
+ * past the edge into the opening is cut. False: neither end gives one (an eye next to the edge). */
+function fringe(a: number[], u: number[], i: number[], G: Float64Array): boolean {
+  const r = G[6];
+  for (const [e, f] of [
+    [0, 3],
+    [3, 0],
+  ]) {
+    let q = [G[e] - a[0], G[e + 1] - a[1], G[e + 2] - a[2]];
+    const along = q[0] * u[0] + q[1] * u[1] + q[2] * u[2];
+    q = q.map((v, k) => v - along * u[k]);
+    const l = Math.hypot(q[0], q[1], q[2]);
+    if (l < r * 1.05) return false;
+    q = q.map((v) => v / l);
+    let m = [u[1] * q[2] - u[2] * q[1], u[2] * q[0] - u[0] * q[2], u[0] * q[1] - u[1] * q[0]];
+    if (m[0] * i[0] + m[1] * i[1] + m[2] * i[2] < 0) m = m.map((v) => -v);
+    const sn = r / l,
+      cs = Math.sqrt(1 - sn * sn);
+    for (let k = 0; k < 3; k++) plane[k] = m[k] * cs - q[k] * sn;
+    if (plane[0] * (G[f] - a[0]) + plane[1] * (G[f + 1] - a[1]) + plane[2] * (G[f + 2] - a[2]) <= 1e-9 - r) return true;
+  }
+  return false;
+}
+
 export class Walker {
   private occBox: Float64Array;
   private best = new Int32Array(OCCLUDERS);
@@ -107,6 +160,8 @@ export class Walker {
   constructor(
     readonly sources: Source[],
     private occluders: Occluder[],
+    private boxes: Boxes = { box: new Float64Array(0), size: new Float64Array(0), beyond: new Uint8Array(0) },
+    private openings: Openings | null = null,
   ) {
     this.most = sources.reduce((s, x) => s + x.tree.leaf.reduce((a, b) => a + b, 0), 0);
     this.masks = new Int32Array(sources.reduce((s, x) => Math.max(s, x.tree.n + 1), 1));
@@ -123,19 +178,134 @@ export class Walker {
   }
 
   /** Works out the guard volume round camera `C` into G, the runs (first triangle, how many) into `runs`, and into `at`
-   * the number of the run each mesh's begin with (and, last, of all). */
-  run(C: Float64Array, G: Float64Array, runs: Int32Array, at: Int32Array): void {
+   * the number of the run each mesh's begin with (and, last, of all). `lamp`: for a lamp's depth map, where only what is
+   * solid counts, and its back faces too. Into `shut` for every box whether nothing in it can be seen (1). */
+  run(C: Float64Array, G: Float64Array, runs: Int32Array, at: Int32Array, shut: Uint8Array, lamp = false): void {
     this.guard(C, G);
-    this.sides.set(G.subarray(SIDES, SIDES + 16));
-    this.umbra.set(G.subarray(UMBRA));
-    for (let i = 0; i < OCCLUDERS; i++) this.ends[i] = G[ENDS + i];
+    this.aim(G);
+    this.lookOut(G, lamp);
     let n = 0;
     this.sources.forEach((s, i) => {
       at[i] = n;
-      n = this.walk(s, G, runs, n);
+      if (!lamp || s.solid) n = this.walk(s, G, runs, n, lamp);
     });
     at[this.sources.length] = n;
+    if (!lamp) this.look(C, G, shut);
   }
+
+  /** The eye is inside the building, wherever in its guard volume; then per opening it may see through, planes (inward) round
+   * what shows there, and where each one's end. */
+  private within = false;
+  private outs: number[] = [];
+  private outEnds: number[] = [];
+  private lookOut(G: Float64Array, lamp: boolean): void {
+    const O = this.openings,
+      r = G[6];
+    this.outs = [];
+    this.outEnds = [];
+    this.within =
+      !lamp &&
+      !!O?.inside.some((b) =>
+        [0, 1, 2].every((k) => Math.min(G[k], G[3 + k]) - r > b[k] && Math.max(G[k], G[3 + k]) + r < b[3 + k]),
+      );
+    if (!O || !this.within) return;
+    for (const P of O.holes) {
+      const n = P.length / 3,
+        lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity],
+        c = [0, 0, 0];
+      for (let j = 0; j < P.length; j++) {
+        const k = j % 3;
+        lo[k] = Math.min(lo[k], P[j]);
+        hi[k] = Math.max(hi[k], P[j]);
+        c[k] += P[j] / n;
+      }
+      const h = lo.map((v, k) => (hi[k] - v) / 2 + 0.02);
+      if (
+        this.covered((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, h[0], h[1], h[2], this.all, SPLITS)
+      )
+        continue;
+      const a = P.slice(0, 3),
+        e = P.slice(3, 6).map((v, k) => v - a[k]),
+        f = P.slice(6, 9).map((v, k) => v - a[k]);
+      let N = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      const l = Math.hypot(N[0], N[1], N[2]);
+      // (away from the eye)
+      const s = N[0] * (a[0] - G[0]) + N[1] * (a[1] - G[1]) + N[2] * (a[2] - G[2]) < 0 ? -1 / l : 1 / l;
+      N = N.map((v) => v * s);
+      this.outs.push(N[0], N[1], N[2], SILL - (N[0] * a[0] + N[1] * a[1] + N[2] * a[2]));
+      for (let j = 0; j < n; j++) {
+        const p = P.slice(j * 3, j * 3 + 3),
+          q = P.slice(((j + 1) % n) * 3, ((j + 1) % n) * 3 + 3);
+        let u = q.map((v, k) => v - p[k]);
+        const ul = Math.hypot(u[0], u[1], u[2]);
+        u = u.map((v) => v / ul);
+        let i = [N[1] * u[2] - N[2] * u[1], N[2] * u[0] - N[0] * u[2], N[0] * u[1] - N[1] * u[0]];
+        if (i[0] * (c[0] - p[0]) + i[1] * (c[1] - p[1]) + i[2] * (c[2] - p[2]) < 0) i = i.map((v) => -v);
+        // (no plane: that side is left open)
+        if (!fringe(p, u, i, G)) continue;
+        this.outs.push(plane[0], plane[1], plane[2], -(plane[0] * p[0] + plane[1] * p[1] + plane[2] * p[2]));
+      }
+      this.outEnds.push(this.outs.length);
+    }
+  }
+
+  /** Whether none of the openings shows anything of a box that stands outside. */
+  private unseen(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): boolean {
+    if (!this.within) return false;
+    const { outs: U, outEnds: E } = this;
+    let p = 0;
+    for (let o = 0; o < E.length; o++) {
+      let shows = true;
+      for (; p < E[o]; p += 4) {
+        const a = U[p],
+          b = U[p + 1],
+          c = U[p + 2];
+        const h = (a < 0 ? -a : a) * hx + (b < 0 ? -b : b) * hy + (c < 0 ? -c : c) * hz;
+        if (a * cx + b * cy + c * cz + U[p + 3] >= -h) continue;
+        shows = false;
+        break;
+      }
+      if (shows) return false;
+      p = E[o];
+    }
+    return true;
+  }
+
+  private look(C: Float64Array, G: Float64Array, shut: Uint8Array): void {
+    const { box, size, beyond } = this.boxes;
+    // (kit.ts sparks: 1.6 pixels of 540. The view's angle may open by as much as the guard's sides are turned out before
+    // the answer is another)
+    const wide = 1.42 * 0.0063 * Math.tan(Math.min(1.5, Math.atan(C[17]) + 0.25));
+    for (let c = 0; c < size.length; c++) {
+      const k = c * 6,
+        x = box[k],
+        y = box[k + 1],
+        z = box[k + 2],
+        hx = box[k + 3],
+        hy = box[k + 4],
+        hz = box[k + 5];
+      let grow = 0;
+      if (size[c]) {
+        const far = Math.max(Math.hypot(x - G[0], y - G[1], z - G[2]), Math.hypot(x - G[3], y - G[4], z - G[5]));
+        grow = Math.max(1.42 * size[c], wide * (far + G[6] + Math.hypot(hx, hy, hz)));
+      }
+      shut[c] =
+        (beyond[c] && this.unseen(x, y, z, hx + grow, hy + grow, hz + grow)) ||
+        this.covered(x, y, z, hx + grow, hy + grow, hz + grow, this.all, HALVES)
+          ? 1
+          : 0;
+    }
+  }
+
+  /** Takes guard volume G as the one covered() is about. */
+  private aim(G: Float64Array): void {
+    this.sides.set(G.subarray(SIDES, SIDES + 16));
+    this.umbra.set(G.subarray(UMBRA));
+    for (let i = 0; i < OCCLUDERS; i++) this.ends[i] = G[ENDS + i];
+    this.all = 15 | (((1 << G[OCC]) - 1) << 4);
+  }
+  private all = 15;
 
   /** A guard volume a few frames of the camera's present motion wide, and its umbras. */
   private guard(e: Float64Array, G: Float64Array): void {
@@ -260,7 +430,7 @@ export class Walker {
   }
 
   /** Writes what tree `it` shows as runs from number `at` on; returns where they end. */
-  private walk(it: Source, G: Float64Array, runs: Int32Array, at: number): number {
+  private walk(it: Source, G: Float64Array, runs: Int32Array, at: number, lamp: boolean): number {
     const { n, box, cone, skip, first, count, leaf } = it.tree;
     const ex = G[0],
       ey = G[1],
@@ -269,8 +439,10 @@ export class Walker {
       fy = G[4],
       fz = G[5],
       R = G[6],
-      one = it.oneSided;
-    const occ = G[OCC];
+      one = it.oneSided && !lamp,
+      through = !!it.beyond && this.within;
+    if (through && !this.outEnds.length) return at;
+    const occ = it.open ? 0 : G[OCC];
     const P = this.sides,
       U = this.umbra,
       ends = this.ends;
@@ -330,6 +502,7 @@ export class Walker {
         }
         if (d >= h) mask ^= bit;
       }
+      if (!out && through) out = this.unseen(cx, cy, cz, hx, hy, hz);
       if (!out)
         for (let m = mask >> 4; m; m &= m - 1) {
           const o = 31 - Math.clz32(m & -m),

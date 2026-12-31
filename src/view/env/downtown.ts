@@ -945,7 +945,7 @@ export function downtown(c: EnvCtx): Surround {
     ),
   );
   root.add(...b.meshes(mat));
-  root.add(...vehicles(cars, plan, c.air, c.time, HILL_GLSL));
+  root.add(...vehicles(cars, plan, c.air, c.time, HILL_GLSL, hillY));
   root.add(labels(signsL, c.air));
 
   // the train: four cars; lit windows between dark posts, doors, a stripe, roof units, bogies, lamps at each end
@@ -1046,7 +1046,7 @@ export function downtown(c: EnvCtx): Surround {
     p0: [s.p0[0], s.p0[1] - hillY(s.p0[2]), s.p0[2]],
     p1: s.p1 ? [s.p1[0], s.p1[1] - hillY(s.p1[2]), s.p1[2]] : undefined,
   });
-  root.add(sparks([...lights.map(rel), ...moving], c.air, c.time, HILL_GLSL));
+  root.add(sparks([...lights.map(rel), ...moving], c.air, c.time, HILL_GLSL, hillY));
   root.add(ranges([{ r: 890, y0: -30, h: 210, len: 1500, off: 0.3, haze: 0.4 }], c.air, { light: [0.34, 0.26, 0.34] }));
 
   // the train's run (s along the line from its west end): cruise in, brake to the platform, stand, pull out

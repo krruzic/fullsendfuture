@@ -335,55 +335,6 @@ export function onColor(hex: string): string {
   return l > 0.5 ? INK : PAPER;
 }
 
-const ICONS = [
-  "gatling",
-  "grenade",
-  "invis",
-  "mine",
-  "missile",
-  "plasma",
-  "ram",
-  "repair",
-  "rocket",
-  "shield",
-  "sonic",
-];
-const images = new Map<string, HTMLImageElement>();
-for (const k of ICONS) {
-  const im = new Image();
-  im.src = `icons/weapons/${k}.png`;
-  images.set(k, im);
-}
-
-/** Whether a weapon / power-up has a picture (the pea shooter is drawn). */
-export function hasIcon(kind: string): boolean {
-  const im = images.get(kind);
-  return kind === "pea" || !!(im && im.complete && im.naturalWidth);
-}
-
-/** The weapon / power-up picture (the menus' pickup renders) at x, y, size s; the pea shooter is drawn. */
-export function drawIcon(g: CanvasRenderingContext2D, kind: string, x: number, y: number, s: number): void {
-  if (kind === "pea") {
-    g.fillStyle = "#ffe9a0";
-    for (const [cx, r, a] of [
-      [0.66, 0.2, 1],
-      [0.34, 0.12, 0.55],
-      [0.12, 0.07, 0.3],
-    ]) {
-      g.globalAlpha = a;
-      g.beginPath();
-      g.arc(x + s * cx, y + s * 0.5, s * r, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-    return;
-  }
-  const im = images.get(kind);
-  if (!im || !im.complete || !im.naturalWidth) return;
-  g.imageSmoothingQuality = "high";
-  g.drawImage(im, x, y, s, s);
-}
-
 /** The ∞ sign as a stroked lemniscate (the numeral face has none), w wide, centred on x, y. */
 export function infinity(g: CanvasRenderingContext2D, x: number, y: number, w: number, color: string): void {
   const a = w / 2.3;

@@ -96,8 +96,12 @@ const BEGIN = THREE.ShaderChunk.lights_fragment_begin
     /(getDirectionalLightInfo[^]*?)RE_Direct\( directLight[^;]*;/,
     "$1litSun = directLight.color; litSunL = directLight.direction;",
   )
+  .replace(
+    /(getPointLightInfo[^]*?)(RE_Direct\( directLight[^;]*;)/,
+    "$1\n#if NUM_POINT_LIGHTS == 1\n// (the point light: below)\n#else\n$2\n#endif\n",
+  )
   .replace("( isOrthographic ) ? vec3( 0, 0, 1 ) :", "");
-if (!BEGIN.includes("litSunL") || BEGIN.includes("isOrthographic"))
+if (!BEGIN.includes("litSunL") || !BEGIN.includes("the point light: below") || BEGIN.includes("isOrthographic"))
   throw new Error("three.js changed lights_fragment_begin: src/view/gfx/lit.ts");
 
 /** Every light that moves or has a shadow, through one call of the material's lighting: written out once for each kind
@@ -176,6 +180,13 @@ if (litOn != 0) {
   #endif
   #endif
 }
+#if NUM_POINT_LIGHTS == 1
+// The lift's lamp (HIRISE), three.js's own point light, for the few cars it reaches
+// (after the others: worked out before them it held the whole material, two waves a SIMD instead of three)
+getPointLightInfo(pointLights[0], geometryPosition, directLight);
+if (directLight.color.r + directLight.color.g + directLight.color.b > 0.0)
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#endif
 #endif`;
 
 const OCCLUDE = /* glsl */ `#include <aomap_fragment>

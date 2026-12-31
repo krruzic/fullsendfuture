@@ -1,0 +1,5 @@
+A 2x2 grid of four seamless-looking surface scans, separated by solid pure black gutters about 60 px wide. Each cell is a perfectly flat, front-on, evenly lit macro texture scan: no perspective, no shadows, no vignette, no lighting gradient, no glossy reflections. Every cell must be EVEN across its whole area: no single eye-catching mark, so that it can be repeated without anyone noticing. No text, no objects, no people. Photorealistic, very high detail, neutral white balance.
+Top left: polished cream marble slab, warm ivory with fine honey-gold and soft grey veining spread evenly in all directions, no joints, no tiles, about 2 metres across.
+Top right: polished deep green serpentine marble with fine white and pale green veins spread evenly, no joints, about 2 metres across.
+Bottom left: finely sawn honey-coloured limestone, warm golden sandstone tone, tiny fossils and pores, very faint horizontal bedding, no joints, no blocks, about 2 metres across.
+Bottom right: smooth warm off-white lime plaster with an old satin paint finish, very faint trowel clouds, hairline crazing, about 3 metres across.

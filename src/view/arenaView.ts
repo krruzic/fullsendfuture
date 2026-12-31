@@ -30,7 +30,8 @@ import {
   texTable,
   usesShops,
 } from "./arenaTextures.ts";
-import { fetchLightmap, loadLightmap, type Lightmap } from "./lightmap.ts";
+import { fetchLightmap, FLICK_COLORS, loadLightmap, type Lightmap } from "./lightmap.ts";
+import { FLICK, flicker } from "./stationFlicker.ts";
 import { arenaGeo, arenaGeometry } from "./arenaPrep.ts";
 import { noiseTexture } from "./noise.ts";
 import { foldUniforms } from "./foldUniforms.ts";
@@ -38,6 +39,7 @@ import { LightGrid } from "./lightGrid.ts";
 import { floorPaint } from "./floorPaint.ts";
 import { LAWN_REACH, LAWN_ROWS, LAWN_SIZE, lawnMap } from "./lawn.ts";
 import { SEAM_N, SEAM_Y, type SeamMap } from "./seams.ts";
+import { ROW_HI, ROW_LO, ROW_STEP } from "./shopBays.ts";
 import { MAX_PROBES, PROBE_GLSL, type ProbeSet } from "./probes.ts";
 import { ownKeys } from "./gfx/keys.ts";
 import type { Day } from "./day/index.ts";
@@ -58,7 +60,7 @@ attribute vec3 aTuv; // curved pieces: unrolled (u along, v across) metres, z = 
 attribute vec3 aTint;
 attribute vec2 aSpan; // side faces: the face's extent along the wall (u min, max), for facade cells
 attribute vec2 aCanv; // awnings: the wall's tangent (aSpan = the wall's span), so stripes follow its shops
-attribute float aShop; // shop walls: the first bay's offset into the shop atlas (src/view/shopPick.ts)
+attribute float aShop; // shop walls: the first bay's offset into the shop atlas, the row's ends (src/view/shopBays.ts)
 flat varying float vShop;
 flat varying vec2 vSpan;
 flat varying vec3 vTint;
@@ -124,6 +126,7 @@ uniform vec4 uSnow; // lying snow: layer (-1 none), drift height at wall feet (m
 uniform mediump sampler2D tPaint; uniform vec4 uPaint; uniform float paintOn; uniform vec2 uPaintRef; // floor paint map: x0, z0, 1/w, 1/d; the floor's mean albedo, texels a metre
 uniform vec4 uPaintStrip[3]; uniform vec4 uPaintStripTo[3]; // painted decks: world rect; map x, z, swap, deck y
 uniform vec4 uPaintBox; uniform vec3 uPaintCell; // container markings: map x0, z0, scale, columns; cell w, h, end x
+uniform float inlayOn; uniform vec4 uInlay; uniform vec4 uInlayAt; uniform vec2 uInlay2; uniform vec4 uInlayL; uniform vec3 uInlayC[5]; uniform vec3 uInlayB; // inlaid marble (textures.json inlay): its map is in tLawn
 uniform mediump sampler2D tLawn; uniform float lawnOn; uniform vec3 uLawn; uniform vec3 uLawnD; uniform vec4 uLawnP; uniform vec3 uLawnL; // lawns (src/view/lawn.ts): the map's place, the raised one's outline, layers: grass, bed, worn
 uniform mediump sampler2D tSeam; uniform float seamOn; uniform vec2 uSeam; uniform vec2 uSeamR; uniform vec4 uSeamE; // where two grounds meet (src/view/seams.ts): the map's x0 = z0, 1 / size; its reach (m), a step of it; built edges: joint, dirt, course (m), its layer
 uniform float uSeamK[${SLOTS}]; uniform vec3 uSeamL; // 1 lies under, 2 over, 3 on top; the layers of those (-1: not drawn)
@@ -143,6 +146,9 @@ uniform vec4 uPick[8]; uniform vec3 uPickC[8];
 uniform vec4 uBoom[4]; uniform vec2 uBoomY[4]; uniform vec2 uPickY[8];
 uniform highp usampler2D tLights; uniform vec4 uLightMap; // which of those reach here (src/view/lightGrid.ts): bits 0 cars, 4 pickups, 12 explosions, 16 and 24 the cars' shadows
 uniform vec4 uCoreP; uniform vec4 uSweep; uniform vec4 uSweepC; uniform vec2 uSweepO; // theme corePulse, beacons
+#ifdef UNDER
+uniform mediump sampler2D tFlick; uniform vec3 uFlick[4]; uniform vec4 uBelow; // lamps that flicker, a set a channel; the dark level's own readability floor, its top
+#endif
 uniform mediump sampler2D tLmD; uniform float dirOn; // light direction (world) + ambient occlusion (src/view/lightmap.ts)
 uniform vec4 uPbr[${SLOTS}]; // roughness, metalness, roughness contrast, the texture's own mean roughness
 uniform float uMirror; uniform vec4 uLook; // reflections, highlights of the baked light, relief under it, emissive gain
@@ -197,6 +203,13 @@ void fetchL(float L, vec2 tuv, vec2 gx, vec2 gy, out mediump vec4 A, out vec3 N)
     vec3 c = vec3(tuv, L);
     A = textureGrad(tAlb, c, gx, gy); N = textureGrad(tNrm, c, gx, gy).rgb;
   }
+}
+
+mediump vec4 layerA(float L, vec2 t, vec2 gx, vec2 gy) {
+  return L >= 99.5 ? textureGrad(sAlb, vec3(t, L - 100.0), gx, gy) : textureGrad(tAlb, vec3(t, L), gx, gy);
+}
+vec3 layerN(float L, vec2 t, vec2 gx, vec2 gy) {
+  return (L >= 99.5 ? textureGrad(sNrm, vec3(t, L - 100.0), gx, gy) : textureGrad(tNrm, vec3(t, L), gx, gy)).rgb;
 }
 
 // Stochastic sampling for surfaces without structure (asphalt, dirt, concrete, snow: textures.json bomb "hex"): the
@@ -282,6 +295,12 @@ float bldg(float ix) {
   float bi = floor(b);
   return fract(b) < h21(vec2(bi, vSpan.x)) * 0.45 ? bi - 1.0 : bi;
 }
+// the stretch of a shop wall its shops stand on (src/view/shopBays.ts shopRow()): past it the wall is plain brick
+vec2 shopRow() {
+  float c = floor(vShop / ${ROW_LO}.0);
+  return vSpan + vec2(mod(c, ${ROW_HI / ROW_LO}.0), -floor(c / ${ROW_HI / ROW_LO}.0)) * ${ROW_STEP};
+}
+bool offRow(float u) { vec2 r = shopRow(); return u < r.x || u > r.y; }
 // the same over a shop row: a building is two shops (now and then one or three), its party walls on shop lines
 float bldgS(float shop) {
   float b = shop * 0.5 + floor(h21(vSpan * 0.71) * 7.0);
@@ -291,7 +310,7 @@ float bldgS(float shop) {
 
 // a whole building on a face of its own (textures.json skins "kind"; src/sim/arenas/downtownWall.ts): one grid of
 // openings, the prim's tint its brick. ty 1 tenement, 2 blind gable, 3 warehouse (its layers follow the tenement's:
-// lit window, dark window, loading door)
+// lit window, dark window, loading door), 3.5 one without loading doors (under 4: half a layer up is the next one)
 float gOwn = 0.0;
 // a window whose lamps are out: the sheets have the lit room painted in, so by day it is glass with a dim room in it
 void unlit(inout mediump vec4 A) {
@@ -308,7 +327,7 @@ void building(float L, float ty, float W, vec2 id, vec2 f, float vy, float nV, f
   float k = 0.0;
   if (!blind && id.y < nV - 0.5) {
     float share = 0.3 + 0.35 * rb;
-    if (gnd) k = ty > 2.5 && h < 0.45 ? 8.0 : 0.0;
+    if (gnd) k = ty > 2.5 && ty < 3.25 && h < 0.45 ? 8.0 : 0.0;
     else if (ty > 2.5) k = h < share ? 6.0 : 7.0;
     else k = h < share ? (h < share * 0.3 ? 1.0 : h < share * 0.55 ? 2.0 : h < share * 0.85 ? 4.0 : 5.0) : 3.0;
   }
@@ -335,12 +354,15 @@ void building(float L, float ty, float W, vec2 id, vec2 f, float vy, float nV, f
 }
 
 void facade(float L, float vr, float sc, float u, float v0, bool band, out mediump vec4 A, out vec3 N) {
-  float W = vSpan.y - vSpan.x;
+  bool over = uFac.x > 0.5 && vr >= 0.0 && !band && v0 > 0.0;
   float ch = vr < 0.0 ? uShop.y : sc;
+  // (a wall with storeys over its shops keeps its windows on the whole face)
+  bool low = over && vEdge.x - v0 + vEdge.y < sc;
+  vec2 S = vr < 0.0 || low ? shopRow() : vSpan;
+  float W = S.y - S.x;
   float cw = W / max(1.0, floor(W / (vr < 0.0 ? uShop.x : sc) + 0.5));
   // over a shop row the bays are a whole number to a shop, so piers, windows and party walls stand on the shop lines
   float shopCw = W / max(1.0, floor(W / uShop.x + 0.5));
-  bool over = uFac.x > 0.5 && vr >= 0.0 && !band && v0 > 0.0;
   float per = max(1.0, floor(shopCw / sc + 0.5));
   if (over) cw = shopCw / per;
   // (exact storeys on a wall with no base band count from the world's zero: the terraces are whole storeys up)
@@ -349,7 +371,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
   float nV = band ? 1.0 : uFac.z > 0.5 ? floor(Hf / ch + 0.01) : floor(Hf / ch + 0.35);
   if (!band && Hf < uFac.y) nV = 0.0;
   float chv = band || nV < 0.5 || uFac.z > 0.5 ? ch : min(Hf / nV, ch * 1.15);
-  vec2 c = vec2((vSpan.y - u) / cw, vy / chv);
+  vec2 c = vec2((S.y - u) / cw, vy / chv);
   vec2 id = floor(c), f = fract(c);
   // (c's gradient, v flipped as t below; vPos.y and vEdge.x differ by a constant on a wall)
   vec2 gx = vec2(-gUx.x / cw, -gEx.x / chv), gy = vec2(-gUy.x / cw, -gEy.x / chv);
@@ -357,7 +379,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
   vec2 t = vec2(f.x, 1.0 - f.y);
   if (vr < 0.0) {
     // walking along the face steps 7 fronts through the atlas (coprime with 16): no two neighbours alike
-    float k = mod(id.x * 7.0 + vShop + id.y * 3.0, uShop.w);
+    float k = mod(id.x * 7.0 + mod(vShop, 16.0) + id.y * 3.0, uShop.w);
     vec2 o = vec2(mod(k, uShop.z), floor(k / uShop.z));
     vec2 fuv = (o + clamp(t, 0.002, 0.998)) / uShop.z;
     A = textureGrad(sShop, fuv, gx / uShop.z, gy / uShop.z) * shopOn;
@@ -388,14 +410,17 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
       N = vec3(0.5, 0.5, mix(N.z, 0.08, gl));
     }
   } else if (fract(L) > 0.06) {
-    building(floor(L), floor(fract(L) * 8.0 + 0.5), W, id, f, vy, nV, ch, cw, h, t, gx, gy, A, N);
+    building(floor(L), floor(fract(L) * 16.0 + 0.5) * 0.5, W, id, f, vy, nV, ch, cw, h, t, gx, gy, A, N);
   } else {
     float k = band ? min(floor(h * vr), vr - 1.0) : id.y < nV - 0.5 ? 1.0 + min(floor(h * (vr - 1.0)), vr - 2.0) : 0.0;
+    // (below the storeys, where a shop row stops: the plain module's lower half over and over, without its string course)
+    bool foot = over && id.y < -0.5;
+    if (foot) { k = 0.0; t.y = min(1.0 - fract(vy * 0.5) * 0.5, 0.985); }
     // a long wall as a row of buildings (uBlock: bays per building, the shortest wall that gets them): each its own
     // brick, height (the party wall of the one behind shows above its cornice) and share of lit rooms
     vec3 bt = vec3(1.0);
     float corn = 0.0, joint = 0.0, lit = 1.0, bk = 0.0;
-    if (uBlock.x > 0.5 && !band && W > uBlock.y) {
+    if (uBlock.x > 0.5 && !band && vSpan.y - vSpan.x > uBlock.y) {
       float bi = over ? bldgS(floor(id.x / per)) : bldg(id.x);
       float bl = over ? bldgS(floor((id.x - 1.0) / per)) : bldg(id.x - 1.0), br = over ? bldgS(floor((id.x + 1.0) / per)) : bldg(id.x + 1.0);
       float r0 = h21(vec2(bi * 3.1 + 1.0, vSpan.y + 5.0)), r1 = h21(vec2(bi * 7.7 + 2.0, vSpan.x + 9.0));
@@ -403,7 +428,7 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
       bk = r0 < 0.34 ? 0.0 : r0 < 0.5 ? 1.0 : r0 < 0.66 ? 2.0 : r0 < 0.84 ? 3.0 : 4.0;
       lit = 0.5 + 1.1 * h21(vec2(bi + 4.0, vSpan.x));
       joint = (bl != bi ? 1.0 - smoothstep(0.0, 0.03, f.x) : 0.0) + (br != bi ? smoothstep(0.985, 1.0, f.x) * 0.6 : 0.0);
-      if (nV < 0.5) lit = 0.0;
+      if (nV < 0.5 || foot) lit = 0.0;
       else if (id.y > nS - 0.5) { k = 0.0; bk = 5.0; bt = vec3(0.55, 0.52, 0.56) * (0.8 + 0.4 * r0); lit = 0.0; joint *= 0.3; }
       else if (id.y > nS - 1.5 && uFac.z < 0.5) corn = smoothstep(0.9, 0.91, f.y);
       else if (id.y > nS - 1.5) corn = smoothstep(0.93, 0.94, f.y);
@@ -420,8 +445,8 @@ void facade(float L, float vr, float sc, float u, float v0, bool band, out mediu
     fetchL(L + k, t, gx, gy, A, N);
     // a storey too low for rooms (the head of a one-storey shop row): a brick parapet with a sunk panel over each
     // shop, framed by a header course
-    if (over && nV < 0.5 && uFac.w > 0.5) {
-      float px = fract((vSpan.y - u) / shopCw) * shopCw, py = vy;
+    if (over && nV < 0.5 && uFac.w > 0.5 && !offRow(u)) {
+      float px = fract((S.y - u) / shopCw) * shopCw, py = vy;
       vec2 lo = vec2(0.8, 0.5), hi = vec2(shopCw - 0.8, Hf - 1.3);
       vec2 dd = min(vec2(px, py) - lo, hi - vec2(px, py));
       float din = min(dd.x, dd.y);
@@ -456,7 +481,7 @@ vec3 awning() {
   float cw = W / max(1.0, floor(W / uShop.x + 0.5));
   float cx = (vSpan.y - u) / cw;
   float id = floor(cx), f = fract(cx);
-  float k = mod(id * 7.0 + vShop, uShop.w);
+  float k = mod(id * 7.0 + mod(vShop, 16.0), uShop.w);
   vec3 a = uAwnA[int(k)], b = uAwnB[int(k)];
   float ns = max(2.0, floor(cw / 0.45 + 0.5));
   float st = step(0.5, fract(f * ns * 0.5));
@@ -558,7 +583,7 @@ void main() {
     float sL = uSkin[sk * 3 - 3 + (n.y > 0.5 ? 0 : n.y < -0.5 ? 2 : 1)];
     if (sL >= 0.0) { L = sL; baseL = -1.0; }
   }
-  if (side && baseL >= 0.0 && vEdge.x < uBaseH[m]) L = baseL;
+  if (side && baseL >= 0.0 && vEdge.x < uBaseH[m] && !(HAS_FACADE && vShop >= 16.0 && offRow(uv.x))) L = baseL;
   if (side && uCap.x >= 0.0 && vEdge.y < uCap.y && vEdge.x > 1.0 && hasMat(uCap.z, m) && fract(L) < 0.06) L = uCap.x;
   if (n.y > 0.5 && uEdgeT.x >= 0.0 && bnd < uEdgeT.y && hasMat(uEdgeT.z, m)) L = uEdgeT.x;
   if (m == 0 && n.y > 0.5 && uZone.y >= 0.0 && length(vPos.xz - uZoneC) < uZone.x) L = uZone.y;
@@ -569,6 +594,27 @@ void main() {
       vec4 r = uZoneR[i], q = uZoneP[i];
       if (vPos.x >= r.x && vPos.x < r.z && vPos.z >= r.y && vPos.z < r.w && vPos.y > q.y && vPos.y < q.z && hasMat(q.w, m)) L = q.x;
     }
+  // an inlaid floor: which stone lies here, brass strips between them, how trodden it is; the edges are distances, so what a
+  // pixel holds of two stones is known
+  mediump vec3 inlaid = vec3(0.0);
+  mediump float brassy = 0.0, trod = 0.0;
+  if (HAS_INLAY && n.y > 0.9 && m == 6 && sk > 0 && L == uInlayAt.z && abs(vPos.y - uInlayAt.x) < 0.05) {
+    vec2 at = (vPos.xz - uInlay.xy) * uInlay.zw, gx = gPx.xz * uInlay.zw * vec2(0.5, 1.0), gy = gPy.xz * uInlay.zw * vec2(0.5, 1.0);
+    at.x = clamp(at.x, 0.0005, 0.9995) * 0.5;
+    vec3 a = textureGrad(tLawn, at, gx, gy).rgb, b = textureGrad(tLawn, at + vec2(0.5, 0.0), gx, gy).rgb;
+    float px = max(length(gPx.xz), length(gPy.xz)) + 1e-4, far = uInlayAt.y / 0.498;
+    vec4 on = clamp(0.5 + (vec4(a.r, a.b, b.r, b.g) - 0.502) * far / px, 0.0, 1.0);
+    brassy = clamp(0.5 + (a.g - 0.502) * far / px, 0.0, 1.0);
+    trod = b.b;
+    int top = 0;
+    vec3 mean = uInlayC[0];
+    for (int i = 0; i < 4; i++) {
+      mean = mix(mean, uInlayC[i + 1], on[i]);
+      if (on[i] > 0.5) { top = i + 1; L = uInlayL[i]; }
+    }
+    if (top == 0 && h21(floor(vPos.xz / 2.4) * 1.7 + 5.3) < uInlay2.y) L = uInlay2.x;
+    inlaid = mean - uInlayC[top];
+  }
   // flush pavements: their layer inside the rects, a kerb course along the street side, a dirty gutter beyond it
   mediump float gutter = 0.0;
   if (uStrip.x >= 0.0 && n.y > 0.5 && hasMat(uStrip.z, m)) {
@@ -794,12 +840,19 @@ void main() {
       bool fac = HAS_FACADE && side && vr != 0.0 && vTuv.z < 0.5 && vSpan.y > vSpan.x;
       bool band = L == baseL;
       float bm = fac ? 0.0 : uBomb[slot];
-      if (fac) facade(L, vr, uScale[slot], uv.x, band || baseL < 0.0 ? 0.0 : uBaseH[m], band, A, N);
+      // (another state that covers this one whole: what is under it is not read. Not beside an inlaid floor's numbers: 84
+      // registers instead of 64 on Raven, three waves a SIMD instead of four)
+      bool bare0 = HAS_BLEND && !HAS_INLAY && !fac && ((over & 127u) == 127u || (over >> 16 & 127u) == 127u);
+      if (bare0) { A = vec4(0.0); N = vec3(0.5, 0.5, 0.0); }
+      else if (fac) facade(L, vr, uScale[slot], uv.x, band || baseL < 0.0 ? 0.0 : uBaseH[m], band, A, N);
       else if (HAS_PAVE && bm > 3.5 && bm < 4.5) paveL(L, uPave[slot], uScale[slot], uv, uVary[slot], dirt, A, N);
       else if (HAS_HEX && bm > 2.5 && bm < 3.5) hexL(L, uPave[slot].xyz, uv, inv, A, N);
       else {
-        fetchL(L, uv * inv, gUx * inv, gUy * inv, A, N);
-      if (HAS_TWICE && bm > 0.5) {
+        // (of two samples the one that weighs nothing is not read)
+        float w = HAS_TWICE && bm > 0.5 ? twice : 0.0;
+        if (w < 1.0) fetchL(L, uv * inv, gUx * inv, gUy * inv, A, N);
+        else { A = vec4(0.0); N = vec3(0.0); }
+      if (HAS_TWICE && w > 0.0) {
         // a second sample rotated ~127 degrees and shifted, blended in by noise: no two patches repeat
         // (bomb 2 / 5, for layers with a grain such as planks or strips: shifted along the grain only (v / u), so the
         // seams stay put)
@@ -807,7 +860,6 @@ void main() {
         mat2 R = grain ? mat2(1.0, 0.0, 0.0, 1.0) : mat2(-0.6, 0.8, -0.8, -0.6);
         mediump vec4 A2; vec3 N2;
         fetchL(L, R * (uv * inv) + (bm > 4.5 ? vec2(0.43, 0.0) : grain ? vec2(0.0, 0.43) : vec2(0.31, 0.57)), R * gUx * inv, R * gUy * inv, A2, N2);
-        float w = twice;
         vec2 n2 = transpose(R) * (N2.rg * 2.0 - 1.0);
         A = mix(A, A2, w);
         N = mix(N, vec3(n2 * 0.5 + 0.5, N2.b), w);
@@ -895,6 +947,7 @@ void main() {
         // other states of the same ground in patches the size of the place, not the texture (churned dirt and mud in
         // packed clay, patch repairs in asphalt, drifts on a track): the darker / rougher texel wins the edge
         for (int i = 0; i < 2; i++) {
+          if (i == 0 && (over >> 16 & 127u) == 127u) continue;
           uint o = over >> (i * 16) & 65535u;
           float w = float(o & 127u) / 127.0, bL = float(o >> 8);
           if (w <= 0.0) continue;
@@ -920,14 +973,16 @@ void main() {
         // moss / damp grown over the stone in noisy patches: thicker at wall feet and along the edges of floors
         int gs = int(uGrow.x + 0.5);
         float gsc = uScale[gs];
-        mediump vec4 A2; vec3 N2;
-        fetchL(uGrow.x, uv / gsc, gUx / gsc, gUy / gsc, A2, N2);
         float bias = side ? 0.34 * (1.0 - smoothstep(0.2, 3.2, vEdge.x)) - 0.1 * smoothstep(6.0, 14.0, vEdge.x)
           : n.y > 0.0 ? 0.3 * (1.0 - smoothstep(0.0, 2.6, bnd)) : -0.04;
-        float gm = damp + bias + (dot(A2.rgb, vec3(0.33)) - 0.2) * 0.25;
-        float w = smoothstep(0.66, 0.84, gm) * uGrow.y;
-        A.rgb = mix(A.rgb, A2.rgb * (uTint[gs] / uTint[slot]), w) * (1.0 - 0.25 * smoothstep(0.5, 0.7, gm) * uGrow.y);
-        N = mix(N, N2, w);
+        // (its colour only where it could be, its relief only where it is)
+        if (damp + bias > 0.3) {
+          mediump vec4 A2 = layerA(uGrow.x, uv / gsc, gUx / gsc, gUy / gsc);
+          float gm = damp + bias + (dot(A2.rgb, vec3(0.33)) - 0.2) * 0.25;
+          float w = smoothstep(0.66, 0.84, gm) * uGrow.y;
+          A.rgb = mix(A.rgb, A2.rgb * (uTint[gs] / uTint[slot]), w) * (1.0 - 0.25 * smoothstep(0.5, 0.7, gm) * uGrow.y);
+          if (w > 0.0) N = mix(N, layerN(uGrow.x, uv / gsc, gUx / gsc, gUy / gsc), w);
+        }
       }
       alb = A.rgb;
       nt = vec3(N.rg * 2.0 - 1.0, 0.0);
@@ -1220,6 +1275,13 @@ void main() {
       retro = a * isPaint;
     }
   }
+  if (HAS_INLAY) {
+    alb = max(alb + inlaid, 0.0);
+    alb = mix(alb, uInlayB * (0.8 + 0.4 * nz1.g), brassy);
+    metal = mix(metal, 0.92, brassy);
+    rough = mix(mix(rough, rough * 0.5, trod), 0.2, brassy);
+    alb *= 1.0 + 0.08 * trod;
+  }
   if (uGrow.z > 0.0 && m == 0 && n.y > 0.9) {
     // standing water in the hollows of the floor, the stone round it dark with damp to a ragged edge, and the pale line
     // the lime left where it dried back from; the water is a mirror, the damp only smoother than the dry stone
@@ -1327,6 +1389,18 @@ void main() {
   } else {
     irr = ambient * mix(0.5, 1.0, nw.y * 0.5 + 0.5) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
   }
+  mediump float below = 0.0;
+  #ifdef UNDER
+  // a level where most lamps are dead, and some come and go (src/view/stationFlicker.ts)
+  {
+    below = 1.0 - smoothstep(uBelow.w - 1.0, uBelow.w, vPos.y);
+    if (below > 0.0) {
+      mediump vec4 f = texture2D(tFlick, vLm);
+      f *= f;
+      irr += (uFlick[0] * f.x + uFlick[1] * f.y + uFlick[2] * f.z + uFlick[3] * f.w) * lmExp;
+    }
+  }
+  #endif
   #if SHADOWS > 0
   irr = lampShade(irr, shade, vPos, n, kd, kl, lmExp);
   #endif
@@ -1379,8 +1453,13 @@ void main() {
   irr += uKeyC[0].rgb * lmExp * (1.0 - uKeyP[0].w) * max(dot(nw, uKeyP[0].xyz), 0.0) * ao * ao * 0.7;
   #endif
   // (where the bake is all but black, under a deck or a pad: what bounces about there, so a floor is never a hole)
-  irr += open * bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
-  irr += open * fill * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
+  irr += (1.0 - below) * open * bounce * (0.7 + 0.3 * nw.y) * (1.0 - smoothstep(0.02, 0.18, dot(irr, vec3(0.3, 0.5, 0.2))));
+  #ifdef UNDER
+  mediump vec3 floors = mix(fill, uBelow.rgb, below);
+  #else
+  #define floors fill
+  #endif
+  irr += open * floors * (0.55 + 0.45 * nw.y) * (0.25 + 0.75 * ao * ao) * (1.0 + 3.0 * snowLip);
   // show lighting (themes.ts show: the Stadium's screens): big soft coloured sources, no shadow; w = ref distance^2
   for (int i = 0; i < 2; i++) {
     if (uShowP[i].w <= 0.0) continue;
@@ -1411,6 +1490,10 @@ void main() {
     vec3 d = vPos - uCar[i].xyz;
     float dist = length(d);
     vec3 dn = d / max(dist, 0.001);
+    #ifdef UNDER
+    // (over the beam's cut, or too far off: what follows comes to nothing. Lights on at every hour, and a floor over them)
+    if (dn.y - uCarF[i].y >= 0.2101 || dist >= ${BEAM.range.toFixed(1)}) continue;
+    #endif
     // (two lamps, uCarF.w to either side: a pool each, one where they meet)
     #ifdef LITE
     float ca = dot(dn, uCarF[i].xyz), spot = smoothstep(${BEAM.cone.toFixed(2)}, 0.97, ca) * (0.5 + 0.5 * smoothstep(0.93, 0.995, ca));
@@ -1429,6 +1512,10 @@ void main() {
     beam += att;
     dyn += uHead * uCarC[i] * att * (0.3 * smoothstep(0.0, 8.0, dist) * (1.0 + 3.5 * max(nw.y, 0.0)) + 0.32 * max(dot(nw, -dn), 0.0));
   }
+  #ifdef UNDER
+  // (as strong as they have to be to reach into the dark, two cars nose to nose burnt the floor between them white)
+  dyn /= 1.0 + 0.26 * below * dyn.g;
+  #endif
   for (int i = 0; i < 8; i++) {
     if ((reach & (16 << i)) == 0) continue;
     vec3 d = uPick[i].xyz - vPos;
@@ -1579,10 +1666,15 @@ void main() {
     col += uGlintC.rgb * uGlint.w * (lit * streak + spark * 2.2);
   }
   // road paint and hazard stripes are retroreflective: in the headlights they answer straight back
+  #ifdef UNDER
+  col += alb * uHead * beam * retro * 1.6 / (1.0 + 0.16 * below * uHead.g * beam);
+  #else
   col += alb * uHead * beam * retro * 1.6;
+  #endif
   col += emit * uLook.w;
   //@RULED
-  float fog = (1.0 - exp(-fogDensity * max(length(cameraPosition - vPos) - fogNear, 0.0)));
+  // (the hour's fog has its light from the sky)
+  float fog = (1.0 - exp(-fogDensity * max(length(cameraPosition - vPos) - fogNear, 0.0))) * (1.0 - 0.85 * below);
   // (the surroundings' own fog, env/kit.ts: no seam at the wall's top)
   gl_FragColor = vec4(mix(col, mix(fogCol, skyHor, smoothstep(120.0, 600.0, deep)), fog), 1.0);
 }`;
@@ -1631,6 +1723,7 @@ const ALL_FEATS = {
   ICE: true,
   BAKED: false,
   GROUND: true,
+  INLAY: true,
   MASS: true,
   AGE: true,
 };
@@ -1638,6 +1731,7 @@ const ALL_FEATS = {
 /** What the ice's own draw has of it. */
 const ICE_ONLY = {
   MASS: true,
+  INLAY: false,
   BLEND: false,
   SEAM: false,
   BAKED: false,
@@ -1656,6 +1750,7 @@ function featsOf(
       uCeil: { value: number };
       uZone: { value: THREE.Vector2 };
       lawnOn: { value: number };
+      inlayOn: { value: number };
       seamOn: { value: number };
       uIceMap: { value: THREE.Vector4 };
       uSeamE: { value: THREE.Vector4 };
@@ -1684,6 +1779,7 @@ function featsOf(
       slots.some((i) => u.uBlend.value[i].y !== 0 || u.uBlend.value[i].w !== 0),
     AWNING: awning,
     LAWN: u.lawnOn.value > 0,
+    INLAY: u.inlayOn.value > 0,
     SEAM: u.seamOn.value > 0,
     EDGE: u.uSeamE.value.x > 0,
     ICE: u.uIceMap.value.x >= 0,
@@ -1915,6 +2011,8 @@ const DAILY = [
   "uSweepC",
 ];
 const LIVE = [
+  "uFlick",
+  "uBelow",
   "uShowC",
   "uScrC",
   "uCar",
@@ -1969,6 +2067,9 @@ export function buildArenaMesh(
     sNrm: { value: null as THREE.Texture | null },
     tLm: { value: null as THREE.Texture | null },
     tLmD: { value: null as THREE.Texture | null },
+    tFlick: { value: null as THREE.Texture | null },
+    uFlick: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    uBelow: { value: new THREE.Vector4(0, 0, 0, th.under?.y ?? -1e4) },
     dirOn: { value: 0 },
     uPbr: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4(0.8, 0, 1, 0.8)) },
     uLook: {
@@ -2054,6 +2155,13 @@ export function buildArenaMesh(
     uPaintCell: { value: new THREE.Vector3(1, 1, 1) },
     tLawn: { value: null as THREE.Texture | null },
     lawnOn: { value: 0 },
+    inlayOn: { value: 0 },
+    uInlay: { value: new THREE.Vector4() },
+    uInlayAt: { value: new THREE.Vector4() },
+    uInlay2: { value: new THREE.Vector2() },
+    uInlayL: { value: new THREE.Vector4() },
+    uInlayC: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()) },
+    uInlayB: { value: new THREE.Vector3() },
     uLawn: { value: new THREE.Vector3() },
     uLawnD: { value: new THREE.Vector3() },
     uLawnP: { value: new THREE.Vector4() },
@@ -2137,6 +2245,8 @@ export function buildArenaMesh(
   }
   const sweep = th.beacons && !LITE_PROPS() ? lin(th.beacons.color).multiplyScalar(th.beacons.power) : null;
   const head = u.uHead.value.clone();
+  /** What `under` takes its share of: the theme's own floor and bounce, whatever the hour. */
+  const floor = u.fill.value.clone().add(u.bounce.value.clone().multiplyScalar(0.6));
   const showTmp: [number, number, number] = [0, 0, 0];
   const name = texName(arena.def.theme ?? arena.def.name);
   let loaded: Promise<unknown> = Promise.resolve();
@@ -2144,6 +2254,15 @@ export function buildArenaMesh(
     mesh: null as unknown as THREE.Mesh,
     update: (time) => {
       u.time.value = time;
+      if (th.under) {
+        flicker(time);
+        u.uFlick.value.forEach((v, i) => {
+          const c = FLICK_COLORS[i];
+          v.set(c.r, c.g, c.b).multiplyScalar(FLICK[i]);
+        });
+        const f = GFX.shadows ? th.under.fill : th.under.flat;
+        u.uBelow.value.set(floor.r * f, floor.g * f, floor.b * f, th.under.y);
+      }
       const sh = th.show;
       if (sh)
         u.uShowC.value.forEach((c, i) => {
@@ -2356,6 +2475,19 @@ export function buildArenaMesh(
   }
   const lawn = gl ? lawnMap(name) : null;
   let lawnLoad: Promise<void> | undefined;
+  const inl = gl && hasTextures(name) ? texTable(name).inlay : null;
+  if (inl) {
+    lawnLoad = loadImage(`textures/${inl.map}.webp`, { aniso: 8, arena: true })
+      .then((t) => void (u.tLawn.value = t))
+      .catch(() => void (u.inlayOn.value = 0));
+    u.inlayOn.value = 1;
+    u.uInlay.value = inl.rect;
+    u.uInlayAt.value = inl.at;
+    u.uInlay2.value = inl.second;
+    u.uInlayL.value = inl.layers;
+    u.uInlayC.value = inl.mean;
+    u.uInlayB.value = inl.brass;
+  }
   if (lawn) {
     lawnLoad = lawn.tex
       .then((t) => {
@@ -2397,6 +2529,7 @@ export function buildArenaMesh(
     u.lmOn.value = 1;
     u.lmRange.value = lm.range;
     u.lmExp.value = lm.exposure;
+    u.tFlick.value = lm.flick;
     if (lm.dir) ((u.tLmD.value = lm.dir), (u.dirOn.value = 1));
   };
   const lmLoad = light();
@@ -2427,7 +2560,7 @@ export function buildArenaMesh(
     // compiled trimmed, by compose())
     fragmentShader: NOFOLD ? passes(frag, 0, has) : waitFrag,
     // (phones: one roughness level per reflection, no pickup glints)
-    defines: LITE_PROPS() ? { LITE: "" } : {},
+    defines: { ...(LITE_PROPS() ? { LITE: "" } : {}), ...(th.under ? { UNDER: "" } : {}) },
     uniforms: u,
     vertexColors: true,
   });
@@ -2470,7 +2603,7 @@ export function buildArenaMesh(
       ["sShop", u.shopOn.value > 0],
       ["sRoom", u.roomOn.value > 0],
       ["tPaint", u.paintOn.value > 0],
-      ["tLawn", u.lawnOn.value > 0],
+      ["tLawn", u.lawnOn.value > 0 || u.inlayOn.value > 0],
       ["tSeam", u.seamOn.value > 0],
       ["tGround", u.uGroundK.value.x >= 0],
       ["tModel", u.modelOn.value > 0],

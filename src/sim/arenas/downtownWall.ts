@@ -27,6 +27,12 @@ export interface WallBuilding {
   /** Gables: the painted sign. */
   sign?: [string, string];
   tank?: boolean;
+  /** The bay its street door stands in, from `a` (the middle one unless something stands in front of it). */
+  door?: number;
+  /** No openings: only a strip of it shows over a tower's roof, which would cut its windows. */
+  blank?: boolean;
+  /** Warehouses: no loading doors at the ground (a stair bulkhead stands against it). */
+  shut?: boolean;
 }
 
 const RED = "#b85a48",
@@ -38,7 +44,13 @@ const RED = "#b85a48",
   PLUM = "#94707c",
   SLATE = "#8494a4";
 
-type Row = [number, Kind, number, string, { escape?: boolean; sign?: [string, string]; tank?: boolean }?];
+type Row = [
+  number,
+  Kind,
+  number,
+  string,
+  Partial<Pick<WallBuilding, "escape" | "sign" | "tank" | "door" | "blank" | "shut">>?,
+];
 /** Runs of buildings from `a` on: width, type, storeys, brick. */
 function run(side: Side, a: number, ground: (mid: number) => number, rows: Row[]): WallBuilding[] {
   return rows.map(([w, kind, n, tint, o], i) => {
@@ -52,26 +64,27 @@ export const WALL_BUILDINGS: WallBuilding[] = [
   ...run("w", -130, sideGround, [
     [24, "tenement", 8, BUFF, { escape: true }],
     [20, "tenement", 7, OX],
-    [28, "warehouse", 8, UMBER, { tank: true }],
+    [28, "warehouse", 8, UMBER, { tank: true, door: 1, shut: true }],
     [24, "tenement", 7, GREY, { escape: true }],
     [28, "tenement", 8, RED, { escape: true, tank: true }],
     [16, "gable", 9, CREAM, { sign: ["NOVA COLA", "TASTE THE SUPERNOVA"] }],
-    [32, "warehouse", 7, PLUM],
+    [32, "warehouse", 7, PLUM, { shut: true }],
     [24, "tenement", 8, CREAM, { escape: true }],
-    [24, "tenement", 9, OX, { tank: true }],
-    [40, "warehouse", 8, SLATE],
+    // (the party wall stands at the tower's corner)
+    [19, "tenement", 9, OX, { tank: true, door: 1 }],
+    [45, "warehouse", 8, SLATE, { blank: true }],
   ]),
   ...run("e", -130, sideGround, [
     [28, "warehouse", 7, RED],
     [16, "gable", 9, BUFF, { sign: ["ZEPHYR OIL", "SMOOTH AS THE WIND"], tank: true }],
-    [28, "tenement", 8, GREY, { escape: true }],
+    [28, "tenement", 8, GREY, { escape: true, door: 1 }],
     [24, "tenement", 7, OX, { escape: true }],
     [32, "warehouse", 8, BUFF, { tank: true }],
-    [24, "tenement", 7, RED, { escape: true }],
+    [24, "tenement", 7, RED, { escape: true, door: 1 }],
     [20, "tenement", 9, CREAM],
     [28, "tenement", 8, PLUM, { escape: true }],
-    [20, "gable", 9, UMBER, { sign: ["GLIDEWAX", "SHINE AT ANY SPEED"] }],
-    [40, "warehouse", 8, GREY],
+    [15, "gable", 9, UMBER, { sign: ["GLIDEWAX", "SHINE AT ANY SPEED"], door: 0 }],
+    [45, "warehouse", 8, GREY, { blank: true }],
   ]),
   ...run("s", -70, (x) => (Math.abs(x) < 43 ? 0 : 8), [
     [27, "tenement", 8, UMBER],
@@ -81,11 +94,11 @@ export const WALL_BUILDINGS: WallBuilding[] = [
     [27, "tenement", 7, BUFF],
   ]),
   ...run("n", -70, () => 16, [
-    [27, "tenement", 8, OX],
+    [27, "tenement", 8, OX, { blank: true }],
     [28, "warehouse", 9, BUFF, { tank: true }],
     [30, "tenement", 8, RED, { escape: true }],
     [28, "tenement", 9, GREY, { escape: true }],
-    [27, "tenement", 8, UMBER],
+    [27, "tenement", 8, UMBER, { blank: true }],
   ]),
 ];
 
@@ -101,7 +114,7 @@ export const wallTop = (q: WallBuilding) => q.n * 4 + q.top;
 /** The street doors' lamps (baked light: battle.ts; the lenses: src/view/downtownDress.ts). None at the bottom street's
  * shop corners or behind the top terrace's towers. */
 export const wallLamps = () =>
-  WALL_BUILDINGS.filter((q) => (q.side === "e" || q.side === "w" ? q.b < 86 : Math.abs(q.a + q.b) < 80)).map((q) => ({
+  WALL_BUILDINGS.filter((q) => (q.side === "e" || q.side === "w" ? q.b < 84 : Math.abs(q.a + q.b) < 80)).map((q) => ({
     q,
     u: wallDoor(q),
     y: q.ground + 3.1,
@@ -110,7 +123,7 @@ export const wallLamps = () =>
 export const wallDoor = (q: WallBuilding) => {
   const w = q.b - q.a,
     bays = Math.max(1, Math.round(w / 4));
-  return q.a + (w / bays) * (Math.floor(bays / 2) + 0.5);
+  return q.a + (w / bays) * ((q.door ?? Math.floor(bays / 2)) + 0.5);
 };
 
 export function downtownWall(): Prim[] {
@@ -141,7 +154,7 @@ export function downtownWall(): Prim[] {
     add(q, mid, H / 2, face - (T - back) / 2, w, H, T - back, {
       mat: Mat.Brick,
       topMat: Mat.Deck,
-      skin: q.kind,
+      skin: q.blank ? "gable" : q.shut ? "warehouse shut" : q.kind,
       tint: q.tint,
     });
     const trim = (u: number, y: number, ww: number, h: number, o: number, skin = "cornice") =>
@@ -168,7 +181,7 @@ export function downtownWall(): Prim[] {
     add(q, q.a + 0.28, (g + eave) / 2, face + 0.09, 0.14, eave - g, 0.14, { mat: Mat.Rail });
     add(q, q.a + 0.28, eave - 0.4, face + 0.14, 0.36, 0.4, 0.28, { mat: Mat.Rail });
     // the street door (hidden behind the shop blocks on the bottom of the side walls' north end)
-    if (q.kind !== "warehouse" && !(q.side === "n" && Math.abs(mid) > 43)) {
+    if (q.kind !== "warehouse" && !q.blank) {
       const u = wallDoor(q);
       add(q, u, g + 1.15, face + 0.03, 1.2, 2.3, 0.06, { mat: Mat.Rail, skin: "door" });
       trim(u, g + 2.5, 1.7, 0.3, 0.12);
@@ -210,7 +223,7 @@ export function downtownWall(): Prim[] {
       }
     }
     // air conditioners on a few sills (the shader's windows: two to a bay, at its quarters)
-    if (q.kind === "tenement")
+    if (q.kind === "tenement" && !q.blank)
       for (let k = 0; k < 4; k++) {
         const b0 = (i * 3 + k * 5 + 3) % bays,
           f = g / 4 + 2 + ((i + k * 2) % Math.max(1, q.n - g / 4 - 2));

@@ -6,6 +6,7 @@
 // draw of soft sprites on segments; steam and snow one instanced particle draw. Distance fades toward the arena's
 // fog near and the sky's horizon far (atmospheric depth).
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import { airFollows, DAY_GLSL, DAY_U, DAYLIGHT } from "../day/relight.ts";
 import { GLOW } from "../glow.ts";
 import { dressing, TEX } from "../assets.ts";
@@ -103,6 +104,8 @@ type Opt = {
   fac?: [number, number];
   ao?: number[];
   sub?: number;
+  /** Lit from within or by a lamp of its own: this much of its colour, on top, while the lamps are on. */
+  lit?: number;
   /** The material (envTex.ts) where the colour doesn't carry one. */
   tex?: EnvLayer;
   /** Where the texture starts across a -> b and a -> d (m): faces that go on round a curve. */
@@ -154,6 +157,10 @@ const FLAT = [0, 1, 2, 0, 2, 3],
 export class Builder {
   private sec: Verts[];
   tris = 0;
+  /** How open to the hour's light what is being built is (1: out of doors; a room behind glass less). */
+  shade = 1;
+  /** Quads no longer than this (m) get one light, their middle's (0: every corner its own). */
+  small = 0;
   /** Trees and people to draw as cards (ranges.ts cards()). */
   cards: Card[] = [];
   /** sectors: how many draws it is cut into (fewer where there is little to cull). */
@@ -169,7 +176,7 @@ export class Builder {
   // (per bake: Melee builds its hangar under one bake and the airfield under another with the same builder; with one
   // set of bins the second bake's lamps were never binned and the apron's masts lit nothing)
   private binsOf = new WeakMap<Bake, { bins: Map<number, Lamp[]>; binned: number }>();
-  private near(x: number, z: number): Lamp[] | undefined {
+  protected near(x: number, _y: number, z: number): readonly Lamp[] | undefined {
     const all = this.bake.lamps;
     if (!all) return undefined;
     let st = this.binsOf.get(this.bake);
@@ -194,6 +201,12 @@ export class Builder {
     return [LIT[0], LIT[1], LIT[2]];
   }
 
+  /** What the lamps alone give there (things drawn by a shader of their own). */
+  lampsAt(p: V3, n: V3): V3 {
+    this.lightAt(p[0], p[1], p[2], n[0], n[1], n[2]);
+    return [PART[0], PART[1], PART[2]];
+  }
+
   /** The light at a point facing n, into LIT. */
   private lightAt(px: number, py: number, pz: number, nx: number, ny: number, nz: number): void {
     const B = this.bake;
@@ -214,7 +227,7 @@ export class Builder {
       g += kg = B.key.col[1] * d;
       b += kb = B.key.col[2] * d;
     }
-    for (const L of this.near(px, pz) ?? NO_LAMPS) {
+    for (const L of this.near(px, py, pz) ?? NO_LAMPS) {
       const dx = L.p[0] - px,
         dy = L.p[1] - py,
         dz = L.p[2] - pz;
@@ -336,6 +349,8 @@ export class Builder {
     // (thin steel was given a light of its own to save its bake: with a day it takes the hour's like the rest)
     if (day && o.emit && o.tex && Math.max(alb[0], alb[1], alb[2]) <= 0.55) o = { ...o, emit: false };
     const lamp = o.emit && Math.max(alb[0], alb[1], alb[2]) > 0.55;
+    const one = !o.emit && hu < this.small && hv < this.small;
+    if (one) this.lightAt((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, nx, ny, nz);
     let at = 0;
     for (let j = 0; j <= nv; j++)
       for (let i = 0; i <= nu; i++, at += 12) {
@@ -350,9 +365,10 @@ export class Builder {
         if (o.emit) {
           for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k];
         } else {
-          const occ = ao ? wa * ao[0] + wb * ao[1] + wc * ao[2] + wd * ao[3] : wa * 1 + wb * 1 + wc * 1 + wd * 1;
-          this.lightAt(GRID[at], GRID[at + 1], GRID[at + 2], nx, ny, nz);
-          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k] * (day ? PART[k] : LIT[k]) * occ;
+          const own = ao ? wa * ao[0] + wb * ao[1] + wc * ao[2] + wd * ao[3] : wa * 1 + wb * 1 + wc * 1 + wd * 1;
+          const occ = own * this.shade;
+          if (!one) this.lightAt(GRID[at], GRID[at + 1], GRID[at + 2], nx, ny, nz);
+          for (let k = 0; k < 3; k++) GRID[at + 3 + k] = alb[k] * ((day ? PART[k] * own : LIT[k] * occ) + (o.lit ?? 0));
           GRID[at + 11] = occ * PART[3];
         }
         GRID[at + 6] = lay + 1;
@@ -412,7 +428,15 @@ export class Builder {
     d: number,
     yaw: number,
     alb: V3,
-    o: { faces?: string; fac?: [number, number]; top?: V3; emit?: boolean; sub?: number; tex?: EnvLayer } = {},
+    o: {
+      faces?: string;
+      fac?: [number, number];
+      top?: V3;
+      emit?: boolean;
+      sub?: number;
+      tex?: EnvLayer;
+      lit?: number;
+    } = {},
   ): void {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
@@ -425,7 +449,7 @@ export class Builder {
       az: V3 = [s, 0, c];
     const faces = o.faces ?? "xXzZY";
     const f = (k: number) => (o.fac ? ([o.fac[0], o.fac[1] + k * 0.137] as [number, number]) : undefined);
-    const base = { emit: o.emit, sub: o.sub, tex: o.tex };
+    const base = { emit: o.emit, sub: o.sub, tex: o.tex, lit: o.lit };
     if (faces.includes("Z"))
       this.quad(P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), alb, az, { ...base, fac: f(0) });
     if (faces.includes("z"))
@@ -449,7 +473,7 @@ export class Builder {
     prof: [number, number][],
     seg: number,
     alb: V3,
-    o: { top?: V3; emit?: boolean; fac?: [number, number]; tex?: EnvLayer } = {},
+    o: { top?: V3; emit?: boolean; fac?: [number, number]; tex?: EnvLayer; lit?: number } = {},
   ) {
     const chord = 2 * Math.max(...prof.map((p) => p[0])) * Math.sin(Math.PI / seg);
     let up = prof[0][1];
@@ -470,6 +494,7 @@ export class Builder {
           sub: 40,
           fac: o.fac,
           tex: o.tex,
+          lit: o.lit,
           uv0: [i * chord, up],
         });
       }
@@ -821,6 +846,104 @@ export const relitUniforms = () => {
   };
 };
 
+/** Dressed stone (COURSED: the Station's outside), in the arena's own layers: its light is worked out again for the surface's
+ * relief, as a share of what the vertex has. hwLedge: heights rain drips from and soot gathers under (terminal, tower). */
+const HEWN_GLSL = /* glsl */ `
+uniform sampler2DArray hwAlb; uniform sampler2DArray hwNrm; uniform vec3 hwL; uniform float hwFoot; uniform float hwBand;
+uniform vec4 hwTower; uniform float hwLedge[16];
+uniform vec3 hwSun; uniform vec3 hwKey; uniform vec3 hwSky; uniform vec3 hwGround;
+vec3 hwLight(vec3 n, vec3 face) {
+  float up = 0.5 + 0.5 * n.y;
+  vec3 day = dySky * up + dyGround * (1.0 - up) + dyKey.rgb * max(dot(n, dyDir), 0.0);
+  vec3 own = hwSky * up + hwGround * (1.0 - up) + hwKey * max(dot(n, hwSun), 0.0);
+  // (the lamps are at the walls' feet)
+  return mix(day, own, dyKey.w) + dyLamp.x * vec3(0.5, 0.4, 0.27) * max(dot(n, normalize(face * 0.7 + vec3(0.0, -0.75, 0.0))), 0.0) + 0.03;
+}
+vec3 hewn(vec3 lit, float layer, vec3 Wx, vec3 Wy) {
+  vec3 n0 = cross(Wx, Wy);
+  n0 *= inversesqrt(max(dot(n0, n0), 1e-20));
+  vec3 v = vW - cameraPosition;
+  if (dot(n0, v) > 0.0) n0 = -n0;
+  vec3 an = abs(n0);
+  bool lies = an.y > 0.72, alongZ = an.x > an.z;
+  vec2 q = lies ? vW.xz : vec2(alongZ ? vW.z : vW.x, vW.y);
+  vec2 qx = lies ? Wx.xz : vec2(alongZ ? Wx.z : Wx.x, Wx.y), qy = lies ? Wy.xz : vec2(alongZ ? Wy.z : Wy.x, Wy.y);
+  vec3 T = !lies && alongZ ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), B = lies ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  vec2 px = abs(qx) + abs(qy);
+  float st = floor(vFac.w * 0.25 + 0.001), h = floor((vFac.w - 4.0 * st) * 20.0 + 0.5) / 20.0;
+  if (st > 2.5) { st = vW.y < hwBand ? 1.0 : 0.0; if (st > 0.5) h = 0.65; }
+  bool plain = st < 0.5 && h < 0.05;
+  vec2 bump = vec2(0.0), off = vec2(0.0);
+  vec3 tint = vec3(1.0);
+  if (st < 1.5 && h > 0.05) {
+    // ashlar: a tall course, a low one; every block cut from its own piece of the bed
+    bool rust = st > 0.5;
+    float per = rust ? h : h * 1.5, r0 = floor(q.y / per), y = q.y - r0 * per;
+    bool low = !rust && y > h;
+    float row = r0 * 2.0 + (low ? 1.0 : 0.0), rh = low ? h * 0.5 : h, fy = low ? y - h : y;
+    float len = (rust ? h * 2.0 : low ? h * 1.35 : h * 1.75) * (0.88 + 0.24 * h11(row + 0.5));
+    float bx = q.x / len + 0.5 * row + 0.3 * h11(row + 7.5), ix = floor(bx), fx = (bx - ix) * len;
+    vec2 id = vec2(ix, row), e = vec2(min(fx, len - fx), min(fy, rh - fy));
+    vec2 sd = vec2(fx < len * 0.5 ? -1.0 : 1.0, fy < rh * 0.5 ? -1.0 : 1.0);
+    float near = 1.0 - smoothstep(0.12, 0.5, max(px.x / len, px.y / rh));
+    float a = h21(id + 3.0), b = h21(id + 11.0);
+    off = vec2(a * 7.0, b * 5.0);
+    tint = mix(vec3(1.0), (0.84 + 0.28 * a) * mix(vec3(1.05, 0.99, 0.91), vec3(0.98, 1.0, 1.04), b), near);
+    float jw = rust ? 0.085 : 0.02;
+    vec2 g = 1.0 - smoothstep(vec2(0.0), jw + px, e);
+    vec2 thin = jw / (jw + px);
+    bump += sd * g * thin * (rust ? 1.3 : 0.7);
+    tint *= 1.0 - (rust ? 0.62 : 0.42) * max(g.x * g.x * thin.x, g.y * g.y * thin.y);
+    bump += (vec2(h21(id + 5.0), h21(id + 8.0)) - 0.5) * 0.09 * near;
+    #ifndef LITE
+    if (rust) {
+      // the face left as the pick left it, inside a drafted margin
+      float in_ = smoothstep(jw, jw + 0.07, min(e.x, e.y)) * (1.0 - smoothstep(0.02, 0.07, max(px.x, px.y)));
+      vec2 p = q * 11.0 + off * 3.0;
+      float c0 = n2(p), c1 = n2(p + vec2(0.25, 0.0)), c2 = n2(p + vec2(0.0, 0.25));
+      bump += vec2(c0 - c1, c0 - c2) * 1.5 * in_;
+      tint *= 1.0 - 0.2 * in_ * smoothstep(0.55, 0.2, c0);
+    }
+    #endif
+  }
+  vec3 A, avg; vec2 N;
+  vec3 at; vec2 gx, gy;
+  if (st > 1.5) {
+    // the frieze: wheat and winged wheels, as over the hall's own windows
+    float m = h / 0.54;
+    at = vec3(q.x / m, 1.28 - clamp(vFac.y / h, 0.0, 1.0) * 0.54, hwL.y);
+    gx = vec2(qx.x, -qx.y) / m; gy = vec2(qy.x, -qy.y) / m;
+  } else {
+    at = vec3((q.x + off.x) / 2.4, -(q.y + off.y) / 2.4, hwL.x);
+    gx = vec2(qx.x, -qx.y) / 2.4; gy = vec2(qy.x, -qy.y) / 2.4;
+  }
+  A = textureGrad(hwAlb, at, gx, gy).rgb;
+  N = textureGrad(hwNrm, at, gx, gy).rg * 2.0 - 1.0;
+  avg = textureLod(hwAlb, vec3(0.5, 0.5, at.z), 11.0).rgb;
+  // (its colour is the piece's own; of the picture's only a little, under a blue sky its yellow went green)
+  vec3 rel = A / max(avg, 0.02);
+  rel = mix(vec3(dot(rel, vec3(0.3, 0.5, 0.2))), rel, 0.35);
+  vec3 c = hwL.z > 0.5 ? lit * rel : lit;
+  bump += hwL.z * N * (st > 1.5 ? 1.5 : 1.1);
+  c *= tint * (0.86 + 0.28 * n2(q * 0.13 + 5.0)) * (0.94 + 0.12 * n2(q * 0.9));
+  if (!lies) {
+    // rain: down from each cornice and sill in runs; soot in their shelter and up from the street
+    bool tw = vW.x > hwTower.x && vW.z > hwTower.y;
+    float du = 40.0;
+    for (int i = 0; i < 8; i++) { float l = hwLedge[tw ? i + 8 : i] - vW.y; if (l > 0.0 && !(plain && i == 0 && !tw)) du = min(du, l); }
+    float run = smoothstep(0.42, 0.82, n2(vec2(q.x * 1.9, q.y * 0.05))) * (0.6 + 0.4 * n2(vec2(q.x * 7.0, q.y * 0.2)));
+    float dirt = 0.62 * run * exp(-du / 3.6) + 0.42 * exp(-du / 0.45);
+    float up = vW.y - hwFoot + 2.4 * (n2(q * vec2(0.5, 0.35)) - 0.5);
+    dirt += 0.46 * (1.0 - smoothstep(-0.5, 5.5, up)) * (0.7 + 0.3 * n2(q * 2.3));
+    c *= mix(vec3(1.0), vec3(0.36, 0.32, 0.27), clamp(dirt, 0.0, 0.8));
+  } else if (n0.y > 0.0) c *= 0.82 + 0.25 * n2(q * 0.7);
+  vec3 n = normalize(n0 + T * bump.x + B * bump.y);
+  c *= clamp(hwLight(n, n0) / hwLight(n0, n0), 0.2, 2.4);
+  vec3 sun = mix(dyDir, hwSun, dyKey.w);
+  c += mix(dyKey.rgb, hwKey, dyKey.w) * 0.035 * tint * pow(max(dot(reflect(normalize(v), n), sun), 0.0), 9.0) * step(0.0, dot(n0, sun));
+  return c;
+}`;
+
 /** The static pieces' shader: baked vertex colour (or emissive), procedural facade windows, air. */
 export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -870,6 +993,9 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
       ${SURF_GLSL}
       ${FACADE_GLSL}
       float near0(float px) { return 1.0 - smoothstep(0.1, 0.3, px); }
+      #ifdef COURSED
+      ${HEWN_GLSL}
+      #endif
       void main() {
         vec3 grain = envTex(vCol.a - 1.0, vFac.xy);
         vec3 c = vCol.a > 0.5 ? vCol.rgb * grain : vCol.rgb;
@@ -890,6 +1016,13 @@ export function envMaterial(a: Air, time: { value: number }): THREE.ShaderMateri
         }
         vec2 fx = dFdx(vFac.xy), fy = dFdy(vFac.xy);
         vec3 Wx = dFdx(vW), Wy = dFdy(vW);
+        #ifdef COURSED
+        // dressed stone (env/masonry.ts): the hall's own limestone, laid out over the world, so its courses go on from piece to
+        // piece and round the corners. vFac.w: the height of a course (0: smooth, moulded) + 4 x how it is dressed
+        // (0 ashlar, 1 rusticated, 2 the carved frieze so high, 3 ashlar over a rusticated foot)
+        if (k == 27) c = hewn(vCol.rgb, vCol.a, Wx, Wy);
+        else
+        #endif
         if (k >= 40) c = facade(k, c, vFac.xy, vFac.w, fx, fy, Wx, Wy, vW, sky);
         else if (k >= 20) c = surf(k, c, vFac, vW, time);
         else if (k == 3 && shopOn > 0.5) {
@@ -1022,6 +1155,8 @@ export function sparks(
   time: { value: number },
   /** GLSL `float envLift(vec3 p)`: metres added to each sprite's height where it is (lights riding a hillside). */
   lift = "",
+  /** The same here, by z. */
+  rise?: (z: number) => number,
 ): THREE.Mesh {
   const n = list.length;
   const g = new THREE.InstancedBufferGeometry();
@@ -1083,6 +1218,7 @@ export function sparks(
     }),
   );
   m.frustumCulled = false;
+  m.userData.herd = { spark: true, time, lift: rise } satisfies Herd;
   return m;
 }
 

@@ -459,7 +459,7 @@ h1 {
 }
 .arenas ol {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: clamp(10px, 1.2vw, 20px);
   margin: 0;
   padding: 0;
@@ -561,15 +561,6 @@ footer a:hover {
   }
   .arenas ol {
     grid-template-columns: repeat(2, 1fr);
-  }
-  /* nine cards in two columns: the last one runs the full width, as tall as the others */
-  .arenas li:last-child {
-    grid-column: 1 / -1;
-  }
-  .arenas li:last-child img {
-    aspect-ratio: 32 / 9;
-    /* HIRISE's signs are in the upper half of its card */
-    object-position: 50% 20%;
   }
 }
 @media (max-width: 760px) {

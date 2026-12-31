@@ -24,9 +24,12 @@ export class LightGrid {
   readonly tex: THREE.DataTexture;
   /** x0, z0, cells per metre along x and z: the cell of p is floor((p.xz - xy) * zw). */
   readonly map = new THREE.Vector4();
-  private cells = new Uint32Array(N * N);
-  private shades = new Uint32Array(N * N);
-  private last = new Uint32Array(N * N);
+  // (signed: a number with the top bit set is no small integer to the engine, and each would be boxed)
+  private cells = new Int32Array(N * N);
+  private shades = new Int32Array(N * N);
+  /** What the texture has, and the same bits as the cells hold them. */
+  private sent = new Uint32Array(N * N);
+  private last = new Int32Array(this.sent.buffer);
   /** The arena's lowest point, and a length that crosses all of it. */
   private floor: number;
   private long: number;
@@ -44,7 +47,7 @@ export class LightGrid {
     this.map.set(x0, z0, 1 / this.cx, 1 / this.cz);
     this.floor = box.min.y - 0.5;
     this.long = 2 * box.min.distanceTo(box.max);
-    this.tex = new THREE.DataTexture(this.last, N, N, THREE.RedIntegerFormat, THREE.UnsignedIntType);
+    this.tex = new THREE.DataTexture(this.sent, N, N, THREE.RedIntegerFormat, THREE.UnsignedIntType);
     this.tex.internalFormat = "R32UI";
     this.tex.unpackAlignment = 4;
     this.tex.needsUpdate = true;
@@ -70,8 +73,9 @@ export class LightGrid {
       const dz = map.y + (j + 0.5) * cz - z;
       for (let i = i0; i <= i1; i++) {
         const dx = map.x + (i + 0.5) * cx - x;
-        const d = Math.hypot(dx, dz);
-        if (d > R) continue;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > R * R) continue;
+        const d = Math.sqrt(d2);
         if (f && d > 2 * r && up < need) {
           // the best cosine any height over this cell can have: along the axis on the plan, straight up or down off it
           const a = Math.max(0, (dx * f.x + dz * f.z + flat * r) / (d - r));
@@ -140,8 +144,8 @@ export class LightGrid {
   end(): void {
     const { cells, shades, last } = this;
     let diff = 0;
-    for (let i = 0; i < cells.length; i++) {
-      const v = (cells[i] | shades[i]) >>> 0;
+    for (let i = 0; i < N * N; i++) {
+      const v = cells[i] | shades[i];
       diff |= v ^ last[i];
       last[i] = v;
     }

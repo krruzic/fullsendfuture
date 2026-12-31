@@ -4,6 +4,7 @@
 // rendered again several times each way: a pixel that also changes between two uncut renders is the build's own
 // noise and not counted. The moves (chase, glide) are frame after frame, so that lists kept from an earlier frame
 // are what is tested; the walks printed say how many were made for how many poses. Failing poses are saved as on | off | difference x16 in runs/culltest/.
+// (Reflections off: they are made from the last picture, whatever that was.)
 // --ids: the culled meshes' materials output a flat colour made from each triangle's own number and corner instead of
 // their shading (discards kept) and every other mesh is hidden: which triangle owns each pixel, exact whatever the
 // shaders do.
@@ -13,7 +14,7 @@
 // counted apart, not a failure) only when such a triangle through that pixel is found among the culled meshes, and at
 // most three pixels differ in the picture.
 // Usage: node --experimental-transform-types tools/culltest.ts [arena ...] [--ids] [--drive=160] [--free=200] [--orbit=40]
-//   [--chase=480] [--glide=800] [--seed=1] [--query=...]. Exit code 1 on any difference.
+//   [--chase=480] [--glide=800] [--seed=1] [--query=...] [--show=3: failing poses saved] [--most=20: stop after]. Exit code 1 on any difference.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
 import { ALL, openArena, poses } from "./lib/cullpage.ts";
@@ -29,6 +30,8 @@ const n = {
   chase: Number(opt("chase", "480")),
   glide: Number(opt("glide", "800")),
 };
+const show = Number(opt("show", "3")),
+  most = Number(opt("most", "20"));
 mkdirSync("runs/culltest", { recursive: true });
 const base = await captureUrl();
 const browser = await launchBrowser();
@@ -37,7 +40,7 @@ try {
   for (const arena of arenas) {
     const t0 = Date.now();
     const q = opt("query", "");
-    const { page, errors } = await openArena(browser, base, arena, q ? "&" + q : "");
+    const { page, errors } = await openArena(browser, base, arena, `&refl=off${q ? "&" + q : ""}`);
     if (argv.includes("--ids"))
       await page.evaluate(() => {
         type M = { vertexShader?: string; fragmentShader?: string; needsUpdate: boolean };
@@ -68,7 +71,12 @@ try {
       });
     const list = await poses(page, n, Number(opt("seed", "1")));
     // (the game's own frames in between would move view 0's camera about)
-    await page.evaluate(() => ((window as unknown as { rb: { mode: string } }).rb.mode = "idle"));
+    // (nor are the reflections to be taken anew between two pictures)
+    await page.evaluate(() => {
+      const rb = (window as unknown as { rb: { mode: string; renderer: { reflect(): void } } }).rb;
+      rb.mode = "idle";
+      rb.renderer.reflect = () => undefined;
+    });
     let fails = 0,
       noisy = 0,
       worst = 0,
@@ -78,7 +86,7 @@ try {
       walks = 0,
       cuts = 0;
     // (a wreck is told after a few)
-    for (let i = 0; i < list.length && fails < 20; i += 20) {
+    for (let i = 0; i < list.length && fails < most; i += 20) {
       const res = await page.evaluate(
         async ({ batch, coplanar }) => {
           type Cam = {
@@ -93,11 +101,12 @@ try {
               rb: {
                 cams: { cam: Cam }[];
                 carViews: { setViewer(w: unknown, c: number): void };
-                fx: { setViewer(c: number): void };
+                fx: { setViewer(c: number, cam: Cam, h: number, unit: number): void };
                 world: unknown;
                 renderer: {
                   width: number;
                   height: number;
+                  unit: number;
                   cull: { on: boolean; walks: number; cuts: number };
                   render(v: unknown[], before?: () => void): void;
                   gl: { getContext(): WebGL2RenderingContext; info: { render: { triangles: number } } };
@@ -116,7 +125,7 @@ try {
             const hh = Math.min(h, Math.round(w / aspect));
             R.render([{ cam, rect: { x: 0, y: 0, w, h: hh }, flash: 0 }], () => {
               rb.carViews.setViewer(rb.world, 0);
-              rb.fx.setViewer(0);
+              rb.fx.setViewer(0, cam, hh, R.unit);
             });
             tri = R.gl.info.render.triangles;
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -193,6 +202,8 @@ try {
             cam.fov = q.fov;
             cam.position.set(...q.p);
             cam.lookAt(...q.to);
+            // (the first picture from a new place still has something of the last one's in it)
+            shoot(cam, q.aspect, false, bufs[1]);
             shoot(cam, q.aspect, true, bufs[0]);
             shoot(cam, q.aspect, false, bufs[1]);
             let diff = 0,
@@ -272,7 +283,7 @@ try {
         fails++;
         worst = Math.max(worst, r.diff);
         const pose = list[i + k];
-        if (fails <= 3) {
+        if (fails <= show) {
           console.log(
             `  ${arena} pose ${i + k} (${pose.kind}): ${r.diff} px differ, up to ${r.max}/255: ${JSON.stringify(pose)}`,
           );

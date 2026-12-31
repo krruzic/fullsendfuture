@@ -4,6 +4,7 @@
 // once for the matrices and the balls round the meshes, and each view once for what of it shows (vite.three.ts calls
 // `project` in the place of the walk; without that three.js walks as ever). The same things in the same order.
 import * as THREE from "three";
+import type { OwnPath } from "./own.ts";
 
 /** Goes up with every change to any tree. */
 let trees = 0;
@@ -20,13 +21,27 @@ const plain = P.updateMatrixWorld;
 /** What a node is to a drawing: nothing (a joint), a mesh of one material, or something to ask three.js about. */
 const JOINT = 0,
   MESH = 1,
-  OTHER = 2;
+  OTHER = 2,
+  /** An InstancedMesh: to be asked about, unless src/view/own.ts draws. */
+  MANY = 3;
+/** (a number a node has: its transform's own objects never change, and reading them off nodes of a dozen kinds costs more
+ * than all that is done with them) */
+interface Placed {
+  p: THREE.Vector3;
+  q: THREE.Quaternion;
+  s: THREE.Vector3;
+}
 
 type Push = (o: THREE.Mesh, g: THREE.BufferGeometry, m: THREE.Material, group: number, z: number) => void;
 
 export class Flat {
+  /** Who draws what shows, while a view of the picture is drawn (null: three.js). */
+  drawer: OwnPath | null = null;
   private nodes: THREE.Object3D[] = [];
   private kind = new Uint8Array(0);
+  private placed: Placed[] = [];
+  /** Works its matrices out in a way of its own. */
+  private own = new Uint8Array(0);
   /** The node after a node's last descendant; its parent; the nearest THREE.Group above it (-1: none). */
   private skip = new Int32Array(0);
   private up = new Int32Array(0);
@@ -69,7 +84,8 @@ export class Flat {
       const joint = o.type === "Object3D" || o.type === "Group" || o === this.scene;
       const simple =
         m.isMesh && !Array.isArray(m.material) && (m as { boundingSphere?: unknown }).boundingSphere === undefined;
-      kind.push(joint ? JOINT : simple && o !== roams ? MESH : OTHER);
+      const many = (m as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material);
+      kind.push(joint ? JOINT : simple && o !== roams ? MESH : many ? MANY : OTHER);
       skip.push(0);
       const below = (o as THREE.Group).isGroup ? i : g;
       for (const c of o.children) visit(c, i, below);
@@ -79,6 +95,8 @@ export class Flat {
     const n = nodes.length;
     this.nodes = nodes;
     this.kind = Uint8Array.from(kind);
+    this.placed = nodes.map((o) => ({ p: o.position, q: o.quaternion, s: o.scale }));
+    this.own = Uint8Array.from(nodes, (o) => (o.updateMatrixWorld !== plain ? 1 : 0));
     this.skip = Int32Array.from(skip);
     this.up = Int32Array.from(up);
     this.group = Int32Array.from(group);
@@ -92,7 +110,7 @@ export class Flat {
    * What is hidden and has `userData.idle` (pools of things that wait for their turn) is left until it shows. */
   sync(): void {
     if (this.at !== trees) this.build();
-    const { nodes, skip, up, was, moved, kind, round, sphere } = this;
+    const { nodes, skip, up, was, moved, kind, round, sphere, placed, own: strange } = this;
     for (let i = 0; i < nodes.length; i++) {
       const o = nodes[i],
         above = up[i];
@@ -103,7 +121,7 @@ export class Flat {
         i = skip[i] - 1;
         continue;
       }
-      if (o.updateMatrixWorld !== plain) {
+      if (strange[i] === 1) {
         o.updateMatrixWorld(true);
         for (let k = i; k < skip[i]; k++) round[k] = null;
         for (let k = i; k < skip[i]; k++) if (kind[k] === MESH) this.bound(k);
@@ -112,9 +130,7 @@ export class Flat {
       }
       const v = i * 16;
       if (o.matrixAutoUpdate) {
-        const p = o.position,
-          q = o.quaternion,
-          s = o.scale;
+        const { p, q, s } = placed[i];
         if (
           was[v] !== p.x ||
           was[v + 1] !== p.y ||
@@ -193,24 +209,27 @@ export class Flat {
     push: Push,
     ask: (o: THREE.Object3D, group: number) => void,
   ): void {
-    const { nodes, kind, skip, group, ball, round, sphere } = this;
+    const { nodes, kind, skip, group, ball, round, sphere, drawer } = this;
     const e = pv.elements,
       layers = cam.layers.mask;
+    drawer?.begin();
     for (let i = 0; i < nodes.length; i++) {
-      const o = nodes[i];
-      if (o.visible === false) {
+      const k = kind[i];
+      // (meshes are looked at in a place of their own: V8 then knows what it reads)
+      if (k !== MESH) {
+        const o = nodes[i];
+        if (o.visible === false) i = skip[i] - 1;
+        else if (k === MANY && drawer !== null) this.many(o as THREE.InstancedMesh, i, layers, frustum, e, drawer);
+        else if (k === OTHER || k === MANY) ask(o, group[i] < 0 ? 0 : nodes[group[i]].renderOrder);
+        continue;
+      }
+      const m = nodes[i] as THREE.Mesh;
+      if (m.visible === false) {
         i = skip[i] - 1;
         continue;
       }
-      const k = kind[i];
-      if (k === JOINT) continue;
-      const g = group[i] < 0 ? 0 : nodes[group[i]].renderOrder;
-      if (k === OTHER) {
-        ask(o, g);
-        continue;
-      }
-      if ((o.layers.mask & layers) === 0) continue;
-      const m = o as THREE.Mesh,
+      if ((m.layers.mask & layers) === 0) continue;
+      const g = group[i] < 0 ? 0 : nodes[group[i]].renderOrder,
         mat = m.material as THREE.Material;
       // (another geometry since the frame began: a batch's own for this view)
       if (m.geometry.boundingSphere !== round[i] || round[i] === null) this.bound(i);
@@ -223,8 +242,30 @@ export class Flat {
         sphere.radius = ball[b + 3];
         if (!frustum.intersectsSphere(sphere)) continue;
       }
+      if (drawer !== null) {
+        if (mat.visible) drawer.push(m, mat, g, e[2] * x + e[6] * y + e[10] * z + e[14], 0);
+        continue;
+      }
       const geo = touch(m);
       if (mat.visible) push(m, geo, mat, g, e[2] * x + e[6] * y + e[10] * z + e[14]);
     }
+  }
+
+  private many(
+    m: THREE.InstancedMesh,
+    i: number,
+    layers: number,
+    frustum: THREE.Frustum,
+    e: number[],
+    drawer: OwnPath,
+  ): void {
+    const mat = m.material as THREE.Material;
+    if ((m.layers.mask & layers) === 0 || !mat.visible) return;
+    if (m.boundingSphere === null) m.computeBoundingSphere();
+    const s = this.sphere.copy(m.boundingSphere!).applyMatrix4(m.matrixWorld);
+    if (m.frustumCulled && !frustum.intersectsSphere(s)) return;
+    const { x, y, z } = s.center,
+      g = this.group[i];
+    drawer.push(m, mat, g < 0 ? 0 : this.nodes[g].renderOrder, e[2] * x + e[6] * y + e[10] * z + e[14], 2);
   }
 }

@@ -30,6 +30,15 @@ export interface DayLook {
   floor?: number;
   /** How much brighter by day what stands round it is than its night colours say (1.15). */
   round?: number;
+  /** The low sun of the morning and of the evening: what its light is multiplied by. */
+  am?: V3;
+  pm?: V3;
+  /** At a sunlit designed look: the share of the dusk's lamps that is on (1); how much the bounce of its key counts (1). */
+  own?: { lamps?: number; bounce?: number };
+  /** Hours in which the designed look goes over into the day's (NEAR). */
+  near?: number;
+  /** The moon stands still, here: for a hall that has windows on two sides only. */
+  moonAt?: V3;
   /** City light on the night's horizon (0). */
   city?: number;
   /** Where the designed look is no night: what the night is. Theme colours as themes.ts has them. */
@@ -88,6 +97,31 @@ export const LOOKS: Record<string, DayLook> = {
       fog: "#1e1c34",
       sky: ["#6a7ab4", 2.2],
       moon: ["#a8bcf0", 1.5],
+    },
+  },
+  station: {
+    sun: 1.45,
+    sky: 5.5,
+    // (cool gold in the morning by the east windows, deep gold in the evening by the west ones)
+    am: [0.72, 0.57, 0.38],
+    pm: [1.4, 1.06, 0.74],
+    own: { lamps: 0.3, bounce: 1.0 },
+    near: 1.6,
+    moonAt: [-0.86, 0.4, 0.32],
+    cover: 0.36,
+    cirrus: 0.6,
+    haze: 1.2,
+    city: 0.8,
+    open: 0.3,
+    fog: 0.5,
+    floor: 0.1,
+    night: {
+      top: "#141a38",
+      horizon: "#3c4468",
+      glow: "#6a5c60",
+      fog: "#1c1c2c",
+      sky: ["#6078b0", 1.2],
+      moon: ["#7fa6ff", 2.4],
     },
   },
   hirise: { sun: 0.85, sky: 0.85, cover: 0.42, inside: 1.25, open: 0.7, round: 1.9, city: 1, floor: 0.26 },
@@ -312,7 +346,10 @@ function baseOf(def: ArenaDef, th: Theme): Base {
   };
   // (where the designed look is one of a low sun, the moon waits until the last of it is gone)
   if (P.by === "sun") {
-    const last = onPath(pathOf(def.name), sunAt(P.own + (P.own < 12 ? -NEAR : NEAR)));
+    const last = onPath(
+      pathOf(def.name),
+      sunAt(P.own + (P.own < 12 ? -(LOOKS[def.name]?.near ?? NEAR) : (LOOKS[def.name]?.near ?? NEAR))),
+    );
     b.low[P.own < 12 ? 0 : 1] = Math.min(LOW, (Math.asin(last[1]) * 180) / Math.PI);
   }
   bases.set(def.name, b);
@@ -346,14 +383,15 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
   const path = pathOf(def.name);
   S.hour = hour;
   S.sun.set(...onPath(path, sunAt(hour)));
-  S.moon.set(...onPath(path, moonAt(hour)));
+  S.moon.set(...(K.moonAt ?? onPath(path, moonAt(hour))));
+  if (K.moonAt) S.moon.normalize();
   const el = (S.height = (Math.asin(S.sun.y) * 180) / Math.PI);
   const am = hour < 12;
   const nightly = P.by === "moon" || P.by === "lamps";
   // how much of it is the designed look: all night long where that is a night, else round its own hour
   let away = Math.abs(hour - P.own);
   away = Math.min(away, 24 - away);
-  const sig = (S.sig = nightly ? smooth(-3, -13, el) : 1 - smooth(0.1, NEAR, away));
+  const sig = (S.sig = nightly ? smooth(-3, -13, el) : 1 - smooth(0.1, K.near ?? NEAR, away));
   const day = smooth(-5, 11, el),
     night = (S.night = 1 - smooth(-12, 1, el));
   // (the grade opens up toward the day: its levels are set by the light instead)
@@ -381,6 +419,11 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
     const glow = P.by === "lamps" ? 0 : smooth(LOW, -1, el) * (1 - up);
     const level = (K.sun ?? 1) * (up * mix(2.0, 3.3, smooth(2, 28, el)) + glow * 0.5);
     k.color.copy(warm).multiplyScalar(level * U);
+    const lean = am ? K.am : K.pm;
+    if (lean) {
+      const q = 1 - smooth(26, 48, el);
+      k.color.setRGB(k.color.r * mix(1, lean[0], q), k.color.g * mix(1, lean[1], q), k.color.b * mix(1, lean[2], q));
+    }
     lifted(S.sun, mix(14, 7, up), k.dir);
     k.size = mix(0.12, 0.026, up);
   } else {
@@ -399,8 +442,9 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
     k.size = mix(k.size, B.keySize, sig);
   }
   S.bounce.copy(k.color);
+  if (K.own?.bounce) S.bounce.multiplyScalar(mix(1, K.own.bounce, sig));
   // which of the four baked places the bounce comes from
-  const deg = el > low ? sunAt(hour) : moonAt(hour);
+  const deg = el > low ? sunAt(hour) : K.moonAt ? 0 : moonAt(hour);
   const D = B.bounces.map((b) => b.deg);
   const sh = [0, 0, 0, 0];
   if (deg <= D[0]) sh[0] = 1;
@@ -450,7 +494,7 @@ export function stateAt(def: ArenaDef, th: Theme, hour: number, S: DayState): Da
 
   // ── lamps ── (on in the last of the light, off once the sun is up; the lenses one by one, by this same number)
   S.lamps = P.by === "lamps" ? S.floods : am ? 1 - smooth(-0.5, 4.5, el) : 1 - smooth(-1, 5, el);
-  if (!nightly) S.lamps = mix(S.lamps, 1, sig);
+  if (!nightly) S.lamps = mix(S.lamps, K.own?.lamps ?? 1, sig);
   S.inside = mix(K.inside ?? 1, 1, Math.max(night, sig));
   S.signs = mix(1, 0.55, day * (1 - sig));
   S.windows = mix(am ? smooth(9, -8, el) : smooth(12, -7, el), 1, sig) * 0.88 + 0.12;

@@ -318,9 +318,9 @@ export class RoofWeapon {
   }
 
   /** Every point of the weapon on its mount, in the car's frame (for the shield's size). */
-  points(out: number[]): void {
-    const m = this.mount,
-      b = this.cur;
+  points(out: number[], kind: string): void {
+    const m = weaponMountOf(this.model, kind),
+      b = this.build(kind);
     if (!m || !b) return;
     const at = new THREE.Matrix4().makeScale(m.scale, m.scale, m.scale).setPosition(...m.at);
     for (const [name, o] of Object.entries(b.parts)) {
@@ -333,19 +333,20 @@ export class RoofWeapon {
     }
   }
 
+  /** A kind's model for this car, made once: in the scene from when it is first shown (what is there is walked every frame). */
+  build(kind: string): Built | null {
+    let b = this.built.get(kind) ?? null;
+    if (b || !(b = instance(kind, this.mat))) return b;
+    if (kind === "mine") loadMines(b, (this.mines = minesMaterial(this.ring, this.shared)));
+    this.built.set(kind, b);
+    return b;
+  }
+
   private show(kind: string): void {
     if (this.cur) this.cur.root.visible = false;
-    let b = this.built.get(kind);
-    if (!b) {
-      const n = instance(kind, this.mat);
-      if (n) {
-        b = n;
-        if (kind === "mine") loadMines(b, (this.mines = minesMaterial(this.ring, this.shared)));
-        this.built.set(kind, b);
-        this.inner.add(b.root);
-      }
-    }
-    this.cur = b ?? null;
+    const b = this.build(kind);
+    this.cur = b;
+    if (b && !b.root.parent) this.inner.add(b.root);
     if (b) b.root.visible = true;
     this.mat.userData.u.uGlow.value.set(glowOf(kind));
     this.kind = kind;

@@ -214,6 +214,14 @@
     "maxSpin": 9,
     "bodyRadius": 0.55,
     "bodyRadius_": "body collision spheres (6: corners low, roof front and back)",
+    "postHull": 1,
+    "postHull_": "1 = posts, trunks and corners meet the hull round the four low body spheres (they used to slip in between them and hold the car); 0 = the spheres only",
+    "postFriction": 0,
+    "postFriction_": "friction of the body on a post or a corner's edge (walls: friction): a glancing hit slides round it",
+    "postSlide": 3,
+    "postSlide_": "m/s at which the nose or tail, still pressed on a post or corner after the hit, moves sideways past it (half of it at dead centre); 0 = off",
+    "postSlideAccel": 80,
+    "postSlideAccel_": "m/s^2 it gets there with (the tyres hold against it)",
     "restitution": 0.15,
     "friction": 0.35,
     "roofCrashSpeed": 12,
@@ -562,6 +570,8 @@
       "eject": 3.5,
       "eject_": "m/s the dropper on the rear bumper kicks a mine out behind (more on a car so short that a parked one would disarm its own)",
       "ejectUp": 1.2,
+      "live": 64,
+      "live_": "live mines a match may hold, whoever laid them (and as many as the view draws): one more and the oldest fizzles out",
       "color": "#ff3a2a"
     },
     "plasma": {

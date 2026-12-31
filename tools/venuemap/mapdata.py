@@ -22,13 +22,16 @@ OUT.mkdir(parents=True, exist_ok=True)
 CITY = (50.86, -114.30, 51.22, -113.72)
 VALLEY = (50.95, -115.60, 51.17, -115.12)  # the mountains round Tundra: every road, and contour lines
 REGION = (50.60, -115.75, 51.50, -113.50)
-# where the nine arenas stand (src/ui/venues.ts reads them from calgary.json); small streets are kept within NEAR metres
-# of one. Road Kill stands between its two junctions, not on one
+# where the ten arenas stand (src/ui/venues.ts reads them from calgary.json); small streets are kept within NEAR metres
+# of one. Road Kill stands between its two junctions, not on one; the Station
+# at the north end of the rail yard, so its tracks show
 VENUES = {
-    "stadium": (51.0335, -114.0560), "melee": (51.1210, -114.0120), "tundra": (51.0620, -115.4050),
-    "atomic": (51.0300, -113.9000), "downtown": (51.0475, -114.0655), "plaza": (51.0515, -114.0790),
-    "roadkill": (50.9875, -114.0439), "dungeon": (51.0425, -114.0360), "hirise": (51.0460, -114.0925),
+    "stadium": (51.0704, -114.1214), "melee": (51.1210, -114.0120), "tundra": (51.0620, -115.4050),
+    "atomic": (51.0300, -113.9000), "downtown": (51.0475, -114.0655), "plaza": (51.0237, -114.1085),
+    "roadkill": (50.9875, -114.0439), "dungeon": (50.9955, -113.9780), "hirise": (51.0400, -114.1370),
+    "station": (51.0305, -114.0262),
 }
+YARD = (51.005, -114.05, 51.045, -113.99)
 NEAR = 7500
 # the map's origin: downtown; positions are metres east and north of it
 LAT0, LON0 = 51.0475, -114.0700
@@ -163,7 +166,7 @@ def join(lines):
 
 RIVERS = ("Bow River", "Elbow River", "Kananaskis River", "Ghost River", "Spray River")
 LAYERS = [
-    "motorway", "trunk", "primary", "secondary", "tertiary", "grid", "street", "ramp", "rail", "river", "water", "island",
+    "motorway", "trunk", "primary", "secondary", "tertiary", "grid", "street", "ramp", "yard", "rail", "river", "water", "island",
     "runway", "taxiway", "contour", "contour5",
 ]
 SMALL = 'way[highway~"^(tertiary|tertiary_link|residential|unclassified|living_street)$"]'
@@ -203,6 +206,9 @@ def layers():
 
     line = lambda d: [e for e in d["elements"] if e["type"] == "way"]
     L["rail"] = [thin(metres(l), eps(l, 5)) for l in join([rings(e)[0] for e in line(overpass("rail", "way[railway=rail][!service]", REGION))])]
+    # the tracks of the yard the Station stands in (no other yard shows close up)
+    d = overpass("yard", "way[railway=rail][service=yard]", YARD)
+    L["yard"] = [l for l in (thin(metres(l), 4) for l in join([rings(e)[0] for e in line(d)])) if length(l) > 250]
     river = [e for e in line(overpass("river", "way[waterway=river]", REGION)) if e["tags"].get("name") in RIVERS]
     L["river"] = [thin(metres(l), eps(l, 8)) for l in join([rings(e)[0] for e in river])]
     d = overpass("water", "way[natural=water];relation[natural=water]", REGION)

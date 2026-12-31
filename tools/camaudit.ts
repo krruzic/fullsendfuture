@@ -51,6 +51,8 @@ const TAG = flag("tag") ?? (OLD ? "before" : "after");
 const ASPECTS = [16 / 9, 32 / 9];
 // --trace=arena,seed,car,aspect(1|2),t0,t1: print that camera's every frame in the window
 const TRACE = flag("trace")?.split(",");
+/** --where=snap: where in the arena that issue comes up (6 m cells). */
+const WHERE = flag("where");
 const LOOK_EVERY = 17;
 const LOOK_FOR = 1.2;
 
@@ -410,6 +412,13 @@ async function audit(name: string, seed: number): Promise<void> {
             `${tags.join(",")} | ${issues.map(([i, v]) => `${i}:${v.toFixed(1)}`).join(" ")}`,
         );
       }
+      if (WHERE)
+        for (const [is] of issues)
+          if (is === WHERE)
+            bump(
+              detail,
+              `at ${key} ${[p.pos.x, p.pos.y, p.pos.z].map((v) => Math.round(v / 6) * 6).join(",")} ${tags[0]}`,
+            );
       tr.prevRel = rel;
       tr.prevFwd = camFwd.clone();
       tr.lastLook = look;

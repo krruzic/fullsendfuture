@@ -1,0 +1,46 @@
+[
+ {
+  "out": "runs/gen/audio/pa/audition-alice.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear and evenly paced, polite, completely deadpan] Attention, please. The five forty-one from Gleichen is now arriving on track two. Please stand clear of the platform edge. ... And of the train. ... If you see an unattended vehicle, please leave it burning. Meridian Terminal thanks you for your patience.",
+   "voice": "Alice",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA audition Alice"
+ },
+ {
+  "out": "runs/gen/audio/pa/audition-matilda.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear and evenly paced, polite, completely deadpan] Attention, please. The five forty-one from Gleichen is now arriving on track two. Please stand clear of the platform edge. ... And of the train. ... If you see an unattended vehicle, please leave it burning. Meridian Terminal thanks you for your patience.",
+   "voice": "Matilda",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA audition Matilda"
+ },
+ {
+  "out": "runs/gen/audio/pa/audition-daniel.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear and evenly paced, polite, completely deadpan] Attention, please. The five forty-one from Gleichen is now arriving on track two. Please stand clear of the platform edge. ... And of the train. ... If you see an unattended vehicle, please leave it burning. Meridian Terminal thanks you for your patience.",
+   "voice": "Daniel",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA audition Daniel"
+ },
+ {
+  "out": "runs/gen/audio/pa/audition-lily.mp3",
+  "model": "elevenlabs/tts/eleven-v4",
+  "input": {
+   "text": "[calm railway station announcer, clear and evenly paced, polite, completely deadpan] Attention, please. The five forty-one from Gleichen is now arriving on track two. Please stand clear of the platform edge. ... And of the train. ... If you see an unattended vehicle, please leave it burning. Meridian Terminal thanks you for your patience.",
+   "voice": "Lily",
+   "stability": 0.6,
+   "language_code": "en"
+  },
+  "purpose": "station: PA audition Lily"
+ }
+]

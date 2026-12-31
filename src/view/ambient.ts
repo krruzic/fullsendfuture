@@ -173,6 +173,34 @@ function sources(name: string, arena: Arena): Source[] {
       col = mul(lin("#c8ccd8"), 0.12);
     for (const [x, z] of FANS) steam([x, y, z], col, { r: 0.8, go: [0.7, 3.4, 0.3], life: 2.6, grow: 1.3, n: 5, k: 0.09 }); // prettier-ignore
   }
+  if (name === "station") {
+    // out of the clock's works under the rotunda, leaks on the platforms' pipes, a breath from each tunnel
+    const col = mul(lin("#e8ead8"), 0.2);
+    for (const [x, z] of [
+      [4.6, 2.2],
+      [-4.4, -2.6],
+    ])
+      steam([x, 0.4, z], col, { r: 0.3, go: [0.3, 3.6, 0.2], life: 3.6, n: 10, k: 0.34 });
+    for (const [x, y, z, go] of [
+      [69.6, 5.6, -58, -1],
+      [69.6, 5.6, 47, -1],
+      [-73.6, 5.6, -62, 1],
+      [-65.6, 5.6, 54, 1],
+      [-22, 5.7, 74.6, 0],
+    ])
+      steam([x, y, z], col, {
+        r: 0.12,
+        go: [go * 1.6, -2.4, go ? 0.3 : -1.6],
+        life: 1.3,
+        grow: 5,
+        n: 9,
+        k: 0.5,
+        gust: 1,
+      });
+    for (const x of [42, -42])
+      for (const z of [-80, 80])
+        steam([x, -0.6, z], col, { r: 1.4, go: [0, 2.6, -z * 0.03], life: 7, grow: 1.6, n: 6, k: 0.2 });
+  }
   if (name === "tundra") {
     // off the crests, down the wind the snow falls on
     const col = mul(lin("#dce8ff"), 0.34);
@@ -648,7 +676,13 @@ export function makeAmbient(arena: Arena): Ambient | null {
   if (name === "plaza") root.add(leaves(air(), time));
   if (name === "melee") root.add(motes(air(), time));
   const perches =
-    name === "downtown" ? ledges(arena, 3, 5, 60, 118) : name === "plaza" ? ledges(arena, 8, 4, 96, 96) : [];
+    name === "downtown"
+      ? ledges(arena, 3, 5, 60, 118)
+      : name === "plaza"
+        ? ledges(arena, 8, 4, 96, 96)
+        : name === "station"
+          ? ledges(arena, 12, 5, 68, 72)
+          : [];
   const flock = ["downtown", "plaza", "roadkill", "hirise", "atomic"].includes(name) ? 13 : 0;
   const birds = perches.length || flock ? new Birds(air(), name === "roadkill" ? 7 : 0, flock, perches) : null;
   if (birds) root.add(birds.mesh);

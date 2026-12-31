@@ -63,7 +63,7 @@ function assetVersions(): Record<string, string> {
   return out;
 }
 /** light/<arena>.png -> light/<arena>.m.webp, light/<arena>.d.png (.a, .n, .s, .k) -> light/<arena>.m.d.webp */
-const mobileLight = (png: string) => png.replace(/((?:\.[adnsk])?)\.png$/, ".m$1.webp");
+const mobileLight = (png: string) => png.replace(/((?:\.[adnskf])?)\.png$/, ".m$1.webp");
 /** Bumped when the build's own encodings of public/ files change (the light maps' WebP settings). */
 const LIGHT_CODEC = "1";
 /** The same for the light direction maps (tools/lightwebp.py --dir). */
@@ -84,7 +84,7 @@ function release(dist: string): void {
   const pngs = walk(join(dist, "light")).filter((f) => f.endsWith(".png"));
   const keys = (png: string) => {
     const h =
-      createHash("sha1").update(readFileSync(png)).digest("hex") + (/\.[dsk]\.png$/.test(png) ? `.d${DIR_CODEC}` : "");
+      createHash("sha1").update(readFileSync(png)).digest("hex") + (/\.[dskf]\.png$/.test(png) ? `.d${DIR_CODEC}` : "");
     return [join(cache, h + ".webp"), join(cache, h + ".m.webp")];
   };
   // (the maps without the key light, <arena>.b.*, belong to the live shadows, which MOBILE leaves out)
@@ -92,7 +92,7 @@ function release(dist: string): void {
   for (const png of pngs)
     for (const key of keys(png).slice(0, base(png) ? 1 : 2))
       if (!existsSync(key))
-        todo.push(/\.d\.png$/.test(png) ? `--dir=${png}` : /\.[sk]\.png$/.test(png) ? `--flat=${png}` : png, key);
+        todo.push(/\.d\.png$/.test(png) ? `--dir=${png}` : /\.[skf]\.png$/.test(png) ? `--flat=${png}` : png, key);
   if (todo.length) execFileSync("python3", ["tools/lightwebp.py", ...todo], { stdio: "inherit" });
   for (const png of pngs) {
     const [full, half] = keys(png);

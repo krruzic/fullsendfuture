@@ -165,6 +165,61 @@ export function gungameTests(test: Test, ok: Ok, eq: Eq): void {
     eq(t.over?.team, 0, "the next rung wins it");
   });
 
+  test("mines: a 65th takes the oldest away, nothing goes off, two worlds agree", () => {
+    const run = () => {
+      const w = make(2, {});
+      const cap = w.T.weapons.mine.live;
+      // (two a tick: the first two were laid at the same moment)
+      for (let i = 0; i < cap; i++) {
+        w.layMine(i % 3 ? -1 : 0, v3(-60 + (i % 8) * 4, 0.5, 40 + Math.floor(i / 8) * 4), v3());
+        if (i % 2) step(w);
+      }
+      step(w, 60);
+      eq(w.mines.length, cap, "all of them live");
+      const ids = w.mines.map((m) => m.id);
+      // (whatever order they are kept in)
+      w.mines.reverse();
+      const seen: string[] = [];
+      const hp = w.cars.map((c) => c.hp);
+      const watch = (n: number, cmd = {}) => {
+        for (let k = 0; k < n; k++) {
+          step(w, 1, cmd);
+          seen.push(...w.events.map((e) => e.type));
+        }
+      };
+      w.give(w.cars[0], "mine");
+      watch(35, { fire: true });
+      eq(w.mines.length, cap, "still as many");
+      ok(!w.mines.some((m) => m.id === ids[0]), "the first laid is gone");
+      ok(
+        w.mines.some((m) => m.id === ids[1]),
+        "the one of the same tick stays",
+      );
+      w.layMine(-1, v3(80, 0.5, 80), v3());
+      ok(!w.mines.some((m) => m.id === ids[1]) && w.mines.some((m) => m.id === ids[2]), "then the next oldest");
+      watch(60);
+      eq(seen.filter((t) => t === "fizzle").length, 1, "one fizzle for the one laid in a step");
+      ok(!seen.includes("explode"), "nothing goes off");
+      eq(w.cars.map((c) => c.hp).join(), hp.join(), "nobody is hurt");
+      return worldHash(w);
+    };
+    eq(JSON.stringify(run()), JSON.stringify(run()), "the same twice");
+  });
+
+  test("mines: a car at Gun Game's limit gives up its own oldest, not the match's", () => {
+    const w = make(2, GUN);
+    w.cars[0].score = GUN_LADDER.indexOf("mine");
+    w.give(w.cars[0], "mine");
+    const { live } = w.T.weapons.mine,
+      own = w.T.modes.gunMines;
+    for (let i = 0; i < live; i++) w.layMine(i < live - own ? 1 : 0, v3(-60 + (i % 8) * 4, 0.5, 40 + i), v3());
+    const [first, mine] = [w.mines[0].id, w.mines[live - own].id];
+    step(w, 35, { fire: true });
+    eq(w.mines.length, live, "as many as before");
+    eq(w.mines.filter((m) => m.owner === 0).length, own, "its own at the limit");
+    ok(w.mines.some((m) => m.id === first) && !w.mines.some((m) => m.id === mine), "its own oldest went");
+  });
+
   test("gun game: mines out are capped, the WEAPONS list trims the ladder, teams are refused", () => {
     const w = make(2, GUN);
     w.cars[0].score = GUN_LADDER.indexOf("mine");

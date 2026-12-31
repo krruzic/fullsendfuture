@@ -78,8 +78,10 @@ export function trainRun(def: TrainsDef, T: P, seed: number, n: number): TrainRu
   }
   const brake = (T.speed * T.speed) / (2 * T.brake);
   const stand = start + (D.z + D.stop - brake) / T.speed + T.speed / T.brake;
-  const go = stand + T.stand;
-  return { n, track, express, in: start, stand, go, out: go + Math.sqrt((2 * (D.z + def.length - D.stop)) / T.accel) };
+  const leave = Math.sqrt((2 * (D.z + def.length - D.stop)) / T.accel);
+  // (however long it is told to stand, it is gone before the next one can come)
+  const go = stand + Math.min(T.stand, T.every - 2 * T.jitter - (stand - start) - leave - 1);
+  return { n, track, express, in: start, stand, go, out: go + leave };
 }
 
 /** Where that train is at `time`; before `in` it is still in its tunnel, after `out` away in the other one. */

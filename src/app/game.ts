@@ -20,6 +20,8 @@
 // Touch (src/app/touch.ts, mobile.ts): &touch puts the on-screen controls up for a mouse, &safe=l,t,r,b pretends
 // safe-area insets.
 import * as THREE from "three";
+import { buildTree } from "../view/cullTree.ts";
+import type { Watched } from "../view/cull.ts";
 import { FixedLoop } from "@kindling/core";
 import { PerfOverlay, RenderStats } from "@kindling/three";
 import type { Hearing } from "@kindling/audio";
@@ -69,6 +71,7 @@ import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts
 import { Controls, CONTROLS_HELP } from "./controls.ts";
 import { Feel } from "./feel.ts";
 import { switcher, type Blow } from "./hitfx.ts";
+import { mineSwitcher } from "./mineglow.ts";
 import { FpsLine } from "./fps.ts";
 import { Hud } from "./hud.ts";
 import { Sound } from "./sound.ts";
@@ -79,15 +82,19 @@ import { isManual } from "../sim/gearbox.ts";
 import { Mobile, handheld, touchCapable } from "./mobile.ts";
 import { touchDiscs } from "./touchMap.ts";
 import { prof } from "../view/prof.ts";
-import { seedView } from "../view/rand.ts";
+import { seedView, viewSeed } from "../view/rand.ts";
 import { QUALITY } from "../ui/setup.ts";
 import { dressed, TEX } from "../view/assets.ts";
 import { uploadAll, uploadsTo } from "../view/images.ts";
 import { loadRounds } from "../view/fx/rounds.ts";
 import { settled } from "../view/limit.ts";
+import { DRAWN, drive, rest, stage, strike, TICKS } from "./tryout.ts";
+import { Rewind } from "./rewind.ts";
+import { worldHash } from "../sim/netcode.ts";
 import type { AA } from "../view/post.ts";
 import { litTree, relit } from "../view/gfx/lit.ts";
 import { splitSides } from "../view/submit.ts";
+import { openingsOf } from "../view/openings.ts";
 import { GFX, setGfx, type Gfx } from "../view/gfx/settings.ts";
 import { fitPasses } from "../view/caps.ts";
 import { playLight } from "./recover.ts";
@@ -225,6 +232,7 @@ export class Game {
     if (this.mobile) Object.assign(this.renderer.gl.domElement.style, { width: "100%", height: "100%" });
     this.tuner = new Tuner(T, defaultTuning());
     switcher(this.feel);
+    mineSwitcher();
     if (this.params.has("tune")) this.tuner.toggle(true);
     // a dev URL has no options screen: &quality=mobile|low|medium|high|ultra (the perf tools)
     const q = new URLSearchParams(location.search).get("quality");
@@ -240,6 +248,8 @@ export class Game {
 
   /** The preset's id. */
   private quality = "high";
+  /** The theme's dark level (Theme.under): its top. */
+  private under: number | undefined;
   /** The GPU's own texture size limit (the MOBILE preset lowers the renderer's). */
   private maxTex: number | undefined;
 
@@ -308,15 +318,17 @@ export class Game {
     const feed = scr.live(this.renderer.caps.packed);
     feed.rate = rate;
     this.renderer.inset = (views) => feed.frame(this.renderer, views, this.world);
+    this.renderer.insets = feed.places;
   }
 
   /** The passes' own view of the arena that is in the scene. */
   private passesOn(): void {
     const am = this.arenaFx!;
-    this.renderer.gfx.setArena(this.world.arena, am.mesh, this.renderer.cull, !!am.lightmap?.base, !!this.day, [
-      ...(this.trees?.casters ?? []),
-      ...(this.parked?.casters ?? []),
-    ]);
+    const cast = [...(this.trees?.casters ?? []), ...(this.parked?.casters ?? [])];
+    const { gfx, cull } = this.renderer;
+    // (down in the dark headlights are on at every hour)
+    const beams = this.under !== undefined;
+    gfx.setArena(this.world.arena, am.mesh, cull, !!am.lightmap?.base, !!this.day, cast, beams);
     this.day?.rekey(this.renderer.gfx.shadows);
     const flood = this.props?.userData.crowd?.shadows as { root: THREE.Object3D } | undefined;
     if (flood) flood.root.visible = !GFX.shadows;
@@ -400,6 +412,70 @@ export class Game {
     await this.renderer.compile();
   }
 
+  /** The first of everything that happens in a battle, before it starts (src/app/tryout.ts). It happens to a World of its
+   * own, which this one's drawing is lent for that long: nothing of the battle's own takes a step (a rewound one would not
+   * go on the same: the CPU drivers' grid counts what it has searched in a tick). Behind the loading card only. */
+  async tryOut(): Promise<void> {
+    const w = this.world,
+      ours = () => this.world === w && this.left !== w && this.mode === "idle" && !!this.carViews && !!this.rulesView;
+    if (!ours()) return;
+    // (these are kept; a car a task: the card goes on moving)
+    const arms = new Set([...w.pickups.map((p) => p.kind), ...w.cars.map((c) => c.weapon), "pea"]);
+    for (let i = 0; i < w.cars.length; i++) {
+      this.carViews.makeReady(i, [...arms]);
+      await new Promise((r) => setTimeout(r));
+      if (!ours()) return;
+    }
+    const seed = viewSeed(),
+      hash = worldHash(w),
+      { roots, still } = this.rewindable;
+    const twin = new World(w.spec);
+    giveNav(twin.arena.world, arenaGeo(w.spec.arena).nav);
+    const back = new Rewind(
+      [...roots.filter((r) => r !== w), this.cams, this.rulesHud, this.lighting],
+      [...still, w, ...Object.values(w)],
+    );
+    const was = { ...w };
+    const shadows = this.renderer.gfx.shadows.remember();
+    const say = this.announcer?.understudy(w);
+    const bots = this.bots && botAutopilot(0);
+    try {
+      for (let n = 0; n < TICKS; n++) {
+        stage(twin, n);
+        const cmds = twin.cars.map((_, i) => drive(bots?.(twin, i) ?? IDLE, n));
+        this.poses.before(twin);
+        twin.step(cmds);
+        strike(twin, n);
+        Object.assign(w, twin);
+        const ev = [...w.events, ...rest(w, n)];
+        say?.(ev);
+        this.hud.handle(w, ev);
+        this.fx.handle(ev);
+        this.rulesView!.handle(ev);
+        this.ooze?.handle(ev);
+        if (n % DRAWN !== DRAWN - 1) continue;
+        const views = this.views(w.dt * DRAWN);
+        this.fx.update(w.dt * DRAWN, w.time, views[0].cam);
+        this.renderer.gfx.stage(w, this.carViews, this.fx.root, 0);
+        this.renderer.unseen(() =>
+          this.renderer.render(views, (i, picture) => {
+            const car = views[i].car ?? i;
+            if (picture) this.fx.setViewer(car, views[i].cam, views[i].rect.h, this.renderer.unit);
+            return this.carViews.setViewer(w, car);
+          }),
+        );
+        this.hud.rehearse(w, views, this.rulesHud);
+      }
+    } finally {
+      Object.assign(w, was);
+      back.restore();
+      shadows();
+      this.hud.forget();
+      seedView(seed);
+      if (worldHash(w) !== hash) console.error("the try-out: the battle is not what it was");
+    }
+  }
+
   /** What the battle shows sooner or later, drawn once before it starts. */
   private rehearse(): void {
     const roots = [
@@ -415,6 +491,7 @@ export class Game {
     this.renderer.rehearse(
       this.carViews,
       roots.filter((r) => !!r),
+      this.viewCars.length,
     );
   }
 
@@ -437,10 +514,10 @@ export class Game {
     });
     // (a frame that throws must not be the last one)
     let said = "";
-    const frame = () => {
+    const frame = (at?: number) => {
       requestAnimationFrame(frame);
       try {
-        this.frame();
+        this.frame(at);
       } catch (e) {
         if (said !== String(e)) console.error("frame:", e);
         said = String(e);
@@ -487,6 +564,7 @@ export class Game {
     );
     const scene = this.renderer.scene;
     this.renderer.gfx.clear();
+    this.renderer.own?.drop();
     for (const c of [...scene.children])
       if (c.userData.match) {
         scene.remove(c);
@@ -512,13 +590,22 @@ export class Game {
     // (everything made from here on is made to follow it)
     daylight(!!this.day);
     this.renderer.setTheme(theme, this.day);
+    this.under = theme.under?.y;
     const am = buildArenaMesh(this.world.arena, theme, this.renderer.gl, this.day, ruleFeats(this.world.rules));
     am.daily();
     this.arenaFx = am;
     am.mesh.userData.match = true;
     scene.add(am.mesh);
-    this.renderer.cull.clear(arenaGeo(arena).cull.occluders);
+    this.renderer.cull.clear(arenaGeo(arena).cull.occluders, openingsOf(arena.name));
+    if (this.day) this.renderer.cull.dome(this.day.sky.mesh);
     this.renderer.cull.take(am.mesh, arenaGeo(arena).cull.tree);
+    // (Tundra's ice, which has a draw of its own)
+    for (const c of am.mesh.children as THREE.Mesh[]) {
+      const p = c.geometry.attributes.position,
+        ix = c.geometry.index;
+      if (c.geometry === am.mesh.geometry || !p.array.length) continue;
+      this.renderer.cull.take(c, buildTree(p.array, (ix?.count ?? p.count) / 3, ix?.array ?? null));
+    }
     yield;
     const marks = (this.marks = new EdgeMarks(this.world.arena, theme, MARK_REACH[this.quality]));
     marks.root.userData.match = true;
@@ -533,6 +620,8 @@ export class Game {
       this.parked.root.userData.match = true;
       scene.add(this.parked.root);
     }
+    const cull = this.renderer.cull;
+    this.watched = { marks: cull.watch(marks.balls), parked: this.parked ? cull.watch(this.parked.balls) : null };
     const back = makeBackdrop(arena, theme);
     yield;
     const boards = makeBillboards(
@@ -605,6 +694,11 @@ export class Game {
       this.carViews.ready();
       litTree(this.fx.root);
       this.rulesView?.dress(this.carViews);
+      // (what of it was built meanwhile)
+      for (const _ of this.renderer.cull.add(back)) {
+        await new Promise((r) => setTimeout(r));
+        if (!mine()) return;
+      }
       this.passesOn();
       // (before the probes draw everything: or all of it is uploaded and compiled inside that one task)
       await settled(this.warm(), 10000, "the warm-up");
@@ -635,7 +729,14 @@ export class Game {
     yield;
     this.rulesView = new RulesView(this.world, this.fx.systems);
     this.rulesView.attach(this.carViews);
-    this.trains = arena.trains ? new TrainView(this.world) : null;
+    this.trains = arena.trains
+      ? new TrainView(
+          this.world,
+          theme.fogDensity,
+          this.fx.spray.light,
+          this.quality === "low" || this.quality === "mobile",
+        )
+      : null;
     if (this.trains) {
       this.trains.root.userData.match = true;
       scene.add(this.trains.root);
@@ -793,7 +894,6 @@ export class Game {
     if (quiet) return;
     const ev = this.world.events;
     this.hud.handle(this.world, ev);
-    this.rulesHud.handle(this.world, ev);
     if (!this.scene?.recorded) this.happened(ev, cmds);
     this.onEvents?.(this.world, ev);
     // (nobody is driving what a scene shows)
@@ -862,7 +962,7 @@ export class Game {
     const w = this.world;
     const lamps = this.day?.S.lamps ?? 1,
       unit = this.renderer.unit;
-    this.carViews.hour = { unit, lamps };
+    this.carViews.hour = { unit, lamps, under: this.under };
     this.carViews.sync(w, w.time, dt, this.poses.at(w, 1));
     this.rulesView?.update(w.time, dt, unit, this.carViews);
     this.fx.update(dt, w.time);
@@ -899,7 +999,7 @@ export class Game {
     const rect = { x: 0, y: 0, w: r.width, h: r.height };
     r.render([{ cam, rect, flash: 0, level }], (_i, picture) => {
       if (picture) {
-        this.fx.setViewer(viewer);
+        this.fx.setViewer(viewer, cam, rect.h, r.unit);
         for (const o of [this.marks, this.trees, this.parked]) o?.beforeView(cam, 0, rect.h);
       }
       const ghost = this.carViews.setViewer(w, viewer);
@@ -955,9 +1055,9 @@ export class Game {
    * up, so one bad moment (a shader compiling, a busy phone) doesn't cost the picture for the rest of the session;
    * a step up that has to be taken back within 10 s doubles the wait, so it settles instead of hunting.
    */
-  private pace(dt: number): void {
+  private pace(dt: number, ms: number): void {
     if (this.photo) return;
-    if (this.mode === "match" && !this.paused && !this.clip) this.renderer.pace(dt);
+    if (this.mode === "match" && !this.paused && !this.clip) this.renderer.pace(ms);
     if (!this.autoScale || this.mode !== "match" || this.paused || this.clip) return;
     const s = this.slow;
     s.t += dt;
@@ -1045,7 +1145,7 @@ export class Game {
     const poses = scene?.recorded ? this.still.at(w, 1) : this.poses.at(w, alpha);
     // (the cameras' clock runs between ticks as the poses do: the flight to a respawn point follows it)
     const now = w.time - (1 - Math.min(1, alpha)) * w.simDt;
-    this.carViews.hour = { unit: this.renderer.unit, lamps: this.day?.S.lamps ?? 1 };
+    this.carViews.hour = { unit: this.renderer.unit, lamps: this.day?.S.lamps ?? 1, under: this.under };
     this.carViews.sync(w, w.time, dt, poses);
     this.rulesView?.update(w.time, dt, this.renderer.unit, this.carViews);
     this.trains?.update(now);
@@ -1171,25 +1271,33 @@ export class Game {
     this.renderer.render(views, (i, picture) => {
       const car = views[i]?.car ?? i;
       if (picture) {
-        this.fx.setViewer(car);
-        this.marks?.beforeView(views[i].cam, i, views[i].rect.h);
+        this.fx.setViewer(car, views[i].cam, views[i].rect.h, this.renderer.unit);
+        const cull = this.renderer.cull,
+          seen = this.watched;
+        this.marks?.beforeView(views[i].cam, i, views[i].rect.h, seen.marks && cull.known(seen.marks, i));
         this.trees?.beforeView(views[i].cam, i, views[i].rect.h);
-        this.parked?.beforeView(views[i].cam, i, views[i].rect.h);
+        this.parked?.beforeView(views[i].cam, i, views[i].rect.h, seen.parked && cull.known(seen.parked, i));
       }
       return this.carViews.setViewer(w, car);
     });
     return views;
   }
 
+  /** What the culler is asked about one by one (src/view/cull.ts watch). */
+  private watched: { marks: Watched | null; parked: Watched | null } = { marks: null, parked: null };
   private cpuMs = 0;
   /** The frame profiler (src/view/prof.ts; on with ?perf), for tools/perf.ts. */
   prof = prof;
 
-  private frame(): void {
+  /** `at`: the refresh this frame is for, as the browser gives it. The game's time goes by that: the moment the main
+   * thread got round to the frame is up to some ms later, another each time, and what moves would move unevenly. */
+  private frame(at?: number): void {
     const now = performance.now();
     if (this.skipFrame(now)) return;
-    const dt = this.every ?? Math.min(0.1, (now - this.last) / 1000);
-    this.last = now;
+    const from = at ?? now,
+      ms = Math.max(0, from - this.last);
+    const dt = this.every ?? Math.min(0.1, ms / 1000);
+    this.last = from;
     prof.begin();
     this.controls.poll(now / 1000, this.mode === "match" && !this.paused && !this.menuUp?.());
     for (let i = 0; i < 4; i++)
@@ -1206,7 +1314,7 @@ export class Game {
       this.paused || !!this.menuUp?.(),
     );
     this.touchFrame(dt);
-    this.pace(dt);
+    this.pace(dt, ms);
     if (this.paused) this.controls.clearLatches();
     if (this.mode !== "match") this.fps.hide();
     this.feel.frame(dt);

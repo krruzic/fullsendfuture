@@ -2,13 +2,26 @@
 // draws it) noted once, and written back in place, so whoever holds on to one of those objects sees the old state again.
 // Photo mode steps a paused local battle on for a picture and takes it all back (src/app/photo.ts). What never changes in
 // a battle (`still`: the arena, the tuning), textures and what is on the graphics card are left alone; a vertex buffer
-// that was written to since is sent again.
+// or a texture of numbers that was written to since is sent again.
 import type * as THREE from "three";
 
 type Any = Record<string, unknown>;
 type Undo = () => void;
 
 const typed = (o: object): o is Float32Array => ArrayBuffer.isView(o) && !(o instanceof DataView);
+
+// One line that writes to every sort of array makes V8 turn each it touches into an array of objects: a thousand matrices,
+// and the arithmetic on them costs four times as much from then on. So: a line for each sort.
+type Write = (o: unknown[], was: readonly unknown[]) => void;
+const matrix: Write = (o, was) => {
+  for (let i = 0; i < 16; i++) if (!Object.is(o[i], was[i])) o[i] = was[i];
+};
+const numbers: Write = (o, was) => {
+  for (let i = 0; i < was.length; i++) if (!Object.is(o[i], was[i])) o[i] = was[i];
+};
+const things: Write = (o, was) => {
+  for (let i = 0; i < was.length; i++) if (!Object.is(o[i], was[i])) o[i] = was[i];
+};
 
 export class Rewind {
   private undo: Undo[] = [];
@@ -57,13 +70,15 @@ export class Rewind {
     if (Array.isArray(o)) {
       const was = o.slice() as unknown[];
       for (const v of was) if (v && typeof v === "object") todo.push(v);
+      const write = was.every((v) => typeof v === "number") ? (was.length === 16 ? matrix : numbers) : things;
       this.undo.push(() => {
         if (o.length !== was.length) o.length = was.length;
-        for (let i = 0; i < was.length; i++) if (!Object.is(o[i], was[i])) o[i] = was[i];
+        write(o, was);
       });
       return;
     }
     const t = o as Any;
+    if (t.isDataTexture) return this.sent(o as THREE.DataTexture);
     if (t.isTexture || t.isScene || t.isWebGLRenderTarget || (typeof Node !== "undefined" && o instanceof Node)) return;
     if (t.isMaterial) return this.material(o as THREE.Material, todo);
     if (t.isBufferAttribute || t.isInterleavedBuffer) return this.buffer(o as THREE.BufferAttribute, todo);
@@ -77,6 +92,14 @@ export class Rewind {
     todo.push(m.userData.u);
   }
 
+  /** (its numbers are noted where they are worked out) */
+  private sent(x: THREE.DataTexture): void {
+    const was = x.version;
+    this.undo.push(() => {
+      if (x.version !== was) x.needsUpdate = true;
+    });
+  }
+
   private buffer(b: THREE.BufferAttribute & { isInterleavedBuffer?: boolean }, todo: unknown[]): void {
     const live = b as unknown as { isInstancedBufferAttribute?: boolean; usage: number };
     // (35044: STATIC_DRAW)
@@ -85,7 +108,9 @@ export class Rewind {
     const was = b.version;
     this.undo.push(() => {
       if (b.version === was) return;
+      // (all of it, said in so many words: what is hidden now is only sent when it next shows, with the ranges added since)
       b.clearUpdateRanges();
+      b.addUpdateRange(0, b.array.length);
       b.needsUpdate = true;
     });
   }
@@ -96,6 +121,8 @@ export class Rewind {
     const keys: string[] = [],
       was: unknown[] = [];
     for (const k of Object.keys(o)) {
+      // (three.js's own notes, vite.three.ts: what the graphics card was sent is not taken back)
+      if (k.startsWith("__")) continue;
       const d = Object.getOwnPropertyDescriptor(o, k)!;
       if (d.get || d.set || typeof d.value === "function") continue;
       // (an interleaved attribute's `data` is a buffer of its own; a node's parent leads out of what is noted)

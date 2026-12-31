@@ -15,7 +15,8 @@ With `day` in the input (an arena with a day and a night: src/view/day) one run 
 the game to mix by the hour: <out>.a.png the lamps that burn all day and what glows, <out>.n.png the lamps that come on
 at dusk (both RGBM, the key's direct part left out), <out>.d.png direction + AO of those two together, <out>.s.png a
 white sky (r = its light, gba = where that comes from) and <out>.k.png what bounces of a white sun from four places on
-its path (rgba); s and k at half size, as square roots. <out>.json then has `day`: those four directions.
+its path (rgba); s and k at half size, as square roots. Lamps with `flick` (0..3) are in none of these but in <out>.f.png,
+a channel a set, half size, the square root of their light over FLICK_TOP. <out>.json then has `day`: those four directions.
 """
 import json, math, os, struct, sys, time, zlib
 import bpy
@@ -23,6 +24,7 @@ import numpy as np
 from mathutils import Vector
 
 RANGE = 8.0
+FLICK_TOP = 4.0  # (src/view/lightmap.ts)
 T_START = time.time()
 argv = sys.argv[sys.argv.index("--") + 1 :]
 src, out = argv[0], argv[1]
@@ -229,9 +231,10 @@ key_receivers.objects.link(occ)
 
 DAY = D.get("day")
 lamps_of = {"a": [], "n": []}  # day layers: the lights of each
+flicks = {}  # and of each set that flickers
 
 
-def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None, all_day=False):
+def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None, all_day=False, flick=None):
     ld = bpy.data.lights.new("l", kind)
     ld.color = col(color)
     ld.energy = power
@@ -249,7 +252,7 @@ def add_light(kind, p, color, power, radius=0.5, at=None, angle=None, size=None,
         d = to_b(at) - ob.location
         ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(ob)
-    lamps_of["a" if all_day else "n"].append(ob)
+    (flicks.setdefault(flick, []) if DAY and flick is not None else lamps_of["a" if all_day else "n"]).append(ob)
     return ob
 
 
@@ -265,7 +268,7 @@ if moon and not DAY:
     if BASE and not KEY_SPOTS:
         ob.light_linking.receiver_collection = key_receivers
 for l in L.get("lamps", []):
-    add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5), all_day=l.get("allDay"))
+    add_light("POINT", l["p"], l["color"], l["power"], l.get("r", 0.5), all_day=l.get("allDay"), flick=l.get("flick"))
 for i, l in enumerate(L.get("spots", [])):
     ob = add_light("SPOT", l["p"], l["color"], l["power"], l.get("r", 1), at=l["at"], angle=l.get("angle", 40), all_day=l.get("allDay"))
     if (BASE or DAY) and i in KEY_SPOTS:
@@ -639,7 +642,10 @@ def day_layers():
     """The light in layers (see the header)."""
     background = bg.inputs[1]
 
-    def burn(a, n, sky, sun=None):
+    def burn(a, n, sky, sun=None, flick=None):
+        for g, obs in flicks.items():
+            for o in obs:
+                o.hide_render = g != flick
         for g, on in (("a", a), ("n", n)):
             for o in lamps_of[g]:
                 o.hide_render = not on
@@ -686,6 +692,15 @@ def day_layers():
         print(f"layer bounce: mean {px[lit].mean() if lit.any() else 0:.3f}, most {px.max():.3f}")
     scene.cycles.samples = full
     write_png(out + ".k.png", np.stack(four, axis=2))
+    if flicks:
+        sets = []
+        for g in range(4):
+            burn(False, False, 0, flick=g)
+            aim(half["img"], "n0")
+            px = clean(bake_px(S, half["img"], top=FLICK_TOP * 2), S) @ grey
+            print(f"layer flicker {g}: mean {px[px > 0].mean():.3f}, most {px.max():.3f}")
+            sets.append(root(px / FLICK_TOP))
+        write_png(out + ".f.png", np.stack(sets, axis=2))
     meta["day"] = [[round(x, 4) for x in d] for d in DAY]
     # (the colour the arena gives what it throws back)
     meta["tint"] = [round(sum(t[c] for t in tint) / len(DAY), 3) for c in range(3)]

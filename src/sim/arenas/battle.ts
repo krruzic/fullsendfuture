@@ -99,6 +99,7 @@ import {
 import { hirise } from "./hirise.ts";
 import { PLAZA_POST, PLAZA_TREES, plazaBenches, plazaTrunks } from "./plazaGreen.ts";
 import { SEDAN } from "./models/hirise.ts";
+import { LOW_LINES, MID_LINES, SHOP_BAY, STREET_LAMPS } from "./downtownShops.ts";
 import { downtownWall, wallAt, wallLamps } from "./downtownWall.ts";
 import { dungeonDress } from "./dungeonDress.ts";
 import { arch, block, bridgeHead, galleryRib } from "./dungeonStone.ts";
@@ -1427,16 +1428,36 @@ function downtown(): ArenaDef {
     // bottom blocks (roof 8, level with the middle terrace) from the south wall to it, x 43..70: the rooftop
     // route's way down is the roof's open street side
     prims.push(
-      ...xf(building(27, 90, 8, { awnings: [sx > 0 ? "w" : "e"], seed: 2, shopBay: 6.25 }), sx * 56.5, 0, -85),
+      ...xf(
+        building(27, 90, 8, {
+          awnings: [sx > 0 ? "w" : "e"],
+          seed: 2,
+          shopBay: SHOP_BAY,
+          shopLines: LOW_LINES.map((z) => z + 85),
+        }),
+        sx * 56.5,
+        0,
+        -85,
+      ),
     );
     // middle blocks: 8 m buildings on the middle terrace (roof 16, level with the top terrace), a kicker at their
     // south end
     prims.push(
-      ...xf(building(27, 94, 8, { awnings: [sx > 0 ? "w" : "e"], tank: false, shopBay: 6.25 }), sx * 56.5, 8, 13),
+      ...xf(
+        building(27, 94, 8, {
+          awnings: [sx > 0 ? "w" : "e"],
+          tank: false,
+          shopBay: SHOP_BAY,
+          shopLines: MID_LINES.map((z) => z - 13),
+        }),
+        sx * 56.5,
+        8,
+        13,
+      ),
     );
     prims.push(...kicker(sx * 57, -31.5, 180, 0.6, 4, 12, 16));
     // top terrace: tall towers against the north wall (their water towers: src/view/env/downtown.ts)
-    prims.push(...xf(building(27, 45, 14, { awnings: [sx > 0 ? "w" : "e"], shopBay: 6.25 }), sx * 56.5, 16, 107.5));
+    prims.push(...xf(building(27, 45, 14, { awnings: [sx > 0 ? "w" : "e"], shopBay: SHOP_BAY }), sx * 56.5, 16, 107.5));
   }
   // deflectors in the inside corners where a block meets a wall (yaw turns the legs onto the two walls): raised
   // stone beds like the square's, a tree in each (the square's model, smaller; its trunk collides)
@@ -1557,14 +1578,7 @@ function downtown(): ArenaDef {
   prims.push(...xf(billboardTower(10, 16, 6), 0, 16, 122));
   // street lamps along both streets, their posts on the building fronts (no poles to snag a car sliding along)
   for (const x of [-35, 35])
-    for (const [z, y] of [
-      [-110, 0],
-      [-75, 0],
-      [-20, 8],
-      [20, 8],
-      [90, 16],
-      [115, 16],
-    ])
+    for (const [z, y] of STREET_LAMPS)
       lamp(prims, lights, x + (x < 0 ? -7.7 : 7.7), y, z, x < 0 ? 90 : -90, 7, "#ffa24a", 9000, false);
   // boost ramps. THE SKYLINE LOOP: off the west middle roof over Union Square onto the east one, up that roof and back
   // west at its north end (90 m across: these two launch harder; the roof's 27 m keep the run-up slow)
@@ -2788,19 +2802,10 @@ export const BATTLE_ARENAS: Record<string, ArenaDef> = {
 };
 for (const def of Object.values(BATTLE_ARENAS)) def.respawns = RESPAWNS[def.name];
 
-/**
- * Arenas in the making (the Station): played by name (`?arena=station`, any tool given the name), but on no list: not in
- * the menus, RANDOM, the records, nor what walks over "all" arenas. Built when first asked for.
- */
-export const HIDDEN_ARENAS: Record<string, () => ArenaDef> = { station };
-for (const [name, make] of Object.entries(HIDDEN_ARENAS)) {
-  let def: ArenaDef | null = null;
-  Object.defineProperty(BATTLE_ARENAS, name, { enumerable: false, get: () => (def ??= make()) });
-}
-/** With `test` and the hidden ones reachable: for tools that take an arena by name. */
+// (the Station is built when first asked for)
+let stationDef: ArenaDef | null = null;
+Object.defineProperty(BATTLE_ARENAS, "station", { enumerable: true, get: () => (stationDef ??= station()) });
+/** With `more` (the test arena); nothing is built by making it. */
 export function arenaTable(more: Record<string, ArenaDef> = {}): Record<string, ArenaDef> {
-  const t = { ...more, ...BATTLE_ARENAS };
-  for (const name of Object.keys(HIDDEN_ARENAS))
-    Object.defineProperty(t, name, { enumerable: false, get: () => BATTLE_ARENAS[name] });
-  return t;
+  return Object.defineProperties({ ...more }, Object.getOwnPropertyDescriptors(BATTLE_ARENAS));
 }

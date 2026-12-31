@@ -30,6 +30,7 @@ export class Announcer {
   subtitles = false;
   readonly voice: Voice;
   readonly director: Director;
+  private readonly script: Script;
   private moments: Moments;
   private clock = 0;
   private world: World | null = null;
@@ -46,6 +47,7 @@ export class Announcer {
     log: boolean,
   ) {
     this.voice = new Voice(sound);
+    this.script = new Script(undefined, log);
     let saved: string | null = null;
     try {
       saved = localStorage.getItem(KEY);
@@ -53,7 +55,7 @@ export class Announcer {
       // private mode
     }
     this.director = new Director(
-      new Script(undefined, log),
+      this.script,
       (_l, _m, clips) => {
         const secs = this.voice.say(clips);
         this.heard = secs !== null;
@@ -181,6 +183,19 @@ export class Announcer {
     this.clock += w.dt;
     this.moments.step(w, events, this.clock, quiet);
     if (!quiet) this.director.update(this.clock);
+  }
+
+  /** One who follows a battle that is only tried out (src/app/tryout.ts): nothing of it is said or remembered. */
+  understudy(w: World): (events: readonly GameEvent[]) => void {
+    const director = new Director(this.script, () => 0.2);
+    director.mode = this.mode;
+    const moments = new Moments((m) => director.request(m), { skins: this.skins, hour: () => this.hour() });
+    let clock = 0;
+    return (events) => {
+      clock += w.dt;
+      moments.step(w, events, clock, false);
+      director.update(clock);
+    };
   }
 
   /** Every frame. `live`: the battle's ticks keep the time; `views`, `touch`: its layout; `menu`: a menu is up over it. */

@@ -201,6 +201,15 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       repairAt: [14.5, 19.8, 0],
     },
     { arena: "hirise", text: "The car lift stops at every deck, roof included. Everybody can see you waiting for it." },
+    { arena: "station", text: "Green light at a jump: go. Red light: a train is due. The train does not swerve." },
+    { arena: "station", text: "Any touch of a train is a wreck, and so is the live rail. Push somebody else onto it." },
+    {
+      arena: "station",
+      text: "The rockets are on the catwalk behind the departures board. The boost ramp north of the ticket hall gets you up.",
+      when: (r) => placed(r, "rocket") && pads(r),
+      weaponAt: { kind: "rocket", p: [0, 21.2, 69] },
+    },
+    { arena: "station", text: "The departures board tells the truth: which track, and how many seconds you have." },
   ];
 }
 

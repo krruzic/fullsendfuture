@@ -2356,3 +2356,37 @@
 #fe.phone .bctag i {
   width: auto;
 }
+/* (a phone is shorter than the stage: the match card is flatter, the slate smaller) */
+#fe.phone .bccard .hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 24);
+  padding: calc(var(--u) * 8) calc(var(--u) * 24) calc(var(--u) * 10);
+}
+#fe.phone .bccard .md {
+  font-size: calc(var(--u) * 84);
+}
+#fe.phone .bccard .gl {
+  white-space: nowrap;
+  font-size: calc(var(--u) * 40);
+}
+#fe.phone .bccard {
+  width: calc(var(--u) * 760);
+}
+#fe.phone .bccard.many {
+  width: calc(var(--u) * 1000);
+}
+#fe.phone .bccard .ru {
+  height: calc(var(--u) * 52);
+  padding: 0 calc(var(--u) * 24);
+}
+#fe.phone .bcslate {
+  bottom: calc(var(--u) * 50);
+}
+#fe.phone .bcslate .no {
+  font-size: calc(var(--u) * 150);
+}
+#fe.phone .bcslate .nm {
+  font-size: calc(var(--u) * 110);
+}

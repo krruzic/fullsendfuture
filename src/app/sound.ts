@@ -24,6 +24,7 @@ import { engineRpm } from "./audio/rpm.ts";
 import { isManual, revs } from "../sim/gearbox.ts";
 import { pageAudio } from "./audio/page.ts";
 import { Ambience, nightness } from "./audio/ambience.ts";
+import { StationSound } from "./audio/station.ts";
 import type { CrowdCall } from "./audio/crowd.ts";
 import { ARENAS, Spaces, spaceAt } from "./audio/space.ts";
 import workletUrl from "./audio/engine.worklet.ts?worker&url";
@@ -94,6 +95,20 @@ const MAXC = 4;
 type Spot = Place & { room: string };
 const ROOMS = ["roomA", "roomB"];
 
+/**
+ * Parameters that ease are worked out once a block of 128 samples (2.7 ms) instead of for every sample. For a filter that
+ * is a sine, a cosine and a power each time, for a panner two of them: with some thirty in the mix, a quarter of the audio
+ * thread (docs/handoff/perf4-cpu.md). Nothing here moves faster than 50 ms.
+ */
+function stepped(...params: AudioParam[]): void {
+  for (const p of params)
+    try {
+      p.automationRate = "k-rate";
+    } catch {
+      // (a browser that does not let it: every sample, then)
+    }
+}
+
 /** A looping sample (or noise) through gain -> low-pass -> pan, kept running and steered every frame. */
 class Loop {
   src: AudioBufferSourceNode | null = null;
@@ -101,6 +116,7 @@ class Loop {
   readonly lp: BiquadFilterNode;
   readonly pan: StereoPannerNode;
   private level = 0;
+  private hushed = false;
   /** Where each of its parameters is on its way to. */
   private to = new Map<AudioParam, { v: number; tc: number }>();
 
@@ -115,6 +131,7 @@ class Loop {
     this.lp.type = bandpass ? "bandpass" : "lowpass";
     this.lp.frequency.value = bandpass ? 800 : 20000;
     this.pan = ctx.createStereoPanner();
+    stepped(this.lp.frequency, this.lp.Q, this.pan.pan);
     this.gain.connect(this.lp).connect(this.pan).connect(out);
   }
 
@@ -131,7 +148,10 @@ class Loop {
   /** Steers the loop (time constant `tc` seconds); muffled = low-passed (off screen). */
   set(gain: number, pan: number, muffle: boolean, rate = 1, tc = 0.06): void {
     const t = this.ctx.currentTime;
-    if (Math.abs(gain - this.level) > 0.002 || gain === 0) this.gain.gain.setTargetAtTime(gain, t, tc);
+    // (asked for silence every frame it is on its way there already)
+    if (Math.abs(gain - this.level) > 0.002 || (gain === 0 && !this.hushed))
+      this.gain.gain.setTargetAtTime(gain, t, tc);
+    this.hushed = gain === 0;
     this.level = gain;
     this.aim(this.pan.pan, Math.max(-1, Math.min(1, pan)), 0.05);
     if (this.lp.type === "lowpass") this.aim(this.lp.frequency, muffle ? 1500 : 20000, 0.08);
@@ -211,6 +231,8 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private spaces: Spaces | null = null;
   private ambience: Ambience | null = null;
+  /** An arena with trains: theirs and the public address (audio/station.ts). */
+  station: StationSound | null = null;
   private arena = "";
   /** Each car's (then each rocket's) way into the two spaces. */
   private sends: { gain: [GainNode, GainNode]; room: number }[] = [];
@@ -475,6 +497,7 @@ export class Sound {
     if (cmds) for (let i = 0; i < cmds.length; i++) this.cmds[i] = cmds[i];
     this.ambience?.crowd?.handle(world, events);
     if (!this.audio.ready) return;
+    this.station?.handle(world, events, hearing);
     const h = hearing;
     for (const e of events) {
       switch (e.type) {
@@ -563,6 +586,9 @@ export class Sound {
         case "mine":
           this.one("minedrop", 1, this.at(h, e.pos, e.owner), 1, 1);
           break;
+        case "fizzle":
+          this.one("minebeep", 0.5, this.at(h, e.pos, e.owner), 0.45, 1);
+          break;
         case "disarm":
           this.one("minebeep", 0.8, this.at(h, e.pos, e.car), 0.7, 1);
           break;
@@ -612,6 +638,7 @@ export class Sound {
     this.wire();
     this.updateMusic(this.musicManual ? this.musicWant : null, 1);
     this.ambience?.stop();
+    this.station?.stop();
     if (!this.audio.ready) return;
     for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
     for (const p of this.params) p[2].value = 0;
@@ -631,6 +658,10 @@ export class Sound {
     this.spaces?.hour(nightness(hour));
     if (mode === "match") this.ambience?.update(world, this.arena, h, hour, paused);
     else this.ambience?.stop();
+    if (mode === "match" && world.spec.arena.trains && this.spaces) {
+      this.station ??= new StationSound(a.ctx!, a.bus("sfx"), a.bus("sfx"), this.spaces);
+      this.station.update(world, h, this.arena, paused, this.low);
+    } else this.station?.stop();
     const dt = 1 / 60;
     const mute = paused;
     // more players, more engines on one output: each one a little quieter

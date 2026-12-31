@@ -27,6 +27,7 @@ const LAYERS: Record<string, Record<string, Loose>> = {
   tundra: { floor: Loose.Snow, snow: Loose.Snow, ice: Loose.Ice },
   atomic: { floor: Loose.Grit, coolant: Loose.Water },
   roadkill: { floor: Loose.Grit },
+  station: { conc: Loose.Grit, ballast: Loose.Grit },
 };
 
 type Rgb = readonly [number, number, number];

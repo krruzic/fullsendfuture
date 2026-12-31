@@ -365,8 +365,14 @@ export class ParkedCars {
     }
   }
 
-  /** Before view i is drawn: what it shows, near and far. */
-  beforeView(cam: THREE.PerspectiveCamera, i: number, h: number): void {
+  /** Round each of them, for the culler. */
+  get balls(): Float32Array {
+    return Float32Array.from(this.cars.flatMap(({ p }) => [p[0], p[1] + 0.8, p[2], 2.7]));
+  }
+
+  /** Before view i is drawn: what it shows, near and far; `hidden`: which it cannot see (their shade lies a little
+   * nearer than the ground, and is left). */
+  beforeView(cam: THREE.PerspectiveCamera, i: number, h: number, hidden: Uint8Array | null = null): void {
     if (!this.shade) return;
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -380,7 +386,7 @@ export class ParkedCars {
       ball.radius = 2.7;
       if (!frustum.intersectsSphere(ball)) return;
       const d = Math.hypot(p[0] - e[12], p[1] + 0.8 - e[13], p[2] - e[14]) * far;
-      (d < NEAR ? this.near : this.far).get(body)!.put(this.data, k);
+      if (!hidden?.[k]) (d < NEAR ? this.near : this.far).get(body)!.put(this.data, k);
       if (d < 90) this.shade!.put(this.data, k);
     });
     for (const b of all) b.end();

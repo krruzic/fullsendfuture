@@ -74,7 +74,7 @@ export class TitleScreen implements Screen {
       { brand: "zapra" },
       "Sonic blasters flip cars through walls",
       { brand: "pitstop49" },
-      "Nine arenas, nine weapons, one repair: usually out of reach",
+      "Ten arenas, nine weapons, one repair: usually out of reach",
       ...sponsorItems(1, 2),
     ]);
     fe.input.joining = true;
@@ -129,7 +129,7 @@ export class MainScreen implements Screen {
 
   constructor(private fe: FrontEnd) {
     const items = [
-      { label: "Battle", note: () => "1–4 drivers · 9 arenas", activate: () => fe.go("setup") },
+      { label: "Battle", note: () => "1–4 drivers · 10 arenas", activate: () => fe.go("setup") },
       { label: "Online", note: () => "Host or join a room · 4 cars", activate: () => fe.go("online") },
       { label: "Records", note: () => "Tags · stats · rivals", activate: () => fe.go("records") },
       { label: "Options", note: () => "Video · audio · controls", activate: () => fe.go("options") },
@@ -182,7 +182,7 @@ const CREDITS: [string, string[]][] = [
   ["A game in the spirit of", ["San Francisco Rush 2049 (Atari Games, 1999)", "Battle mode, with wings"]],
   ["Made with", ["three.js, TypeScript, Vite", "Kindling: input, audio, sim tools"]],
   ["Cars", ["Greybox to Tripo meshes in Blender", "Paint zones, liveries and rims in code"]],
-  ["Arenas", ["Nine battle arenas from a modular kit", "Painted textures, light baked in Cycles"]],
+  ["Arenas", ["Ten battle arenas from a modular kit", "Painted textures, light baked in Cycles"]],
   ["Map", ["Streets © OpenStreetMap contributors (ODbL)", "Contours: OGL – Canada, U.S. Geological Survey"]],
   ["Sound", ["Effects: ElevenLabs sound effects", "Music: Stable Audio 3 (Stability AI)", "Engines synthesised"]],
   [

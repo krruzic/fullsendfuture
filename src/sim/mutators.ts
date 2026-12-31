@@ -954,14 +954,7 @@ export class Mutators {
       const g = this.ground(s.x + dm.cos(a) * d, s.y + 3, s.z + dm.sin(a) * d, 10);
       if (!g || g.room < 4) continue;
       if (w.spec.arena.spawns.some((sp) => dm.hypot(sp.p[0] - g.p.x, sp.p[2] - g.p.z) < 9)) continue;
-      w.mines.push({
-        id: w.newId(),
-        owner: -1,
-        pos: addScaled(g.p, v3(0, 1, 0), Math.min(3, g.room - 1)),
-        vel: v3(),
-        born: w.time,
-        resting: false,
-      });
+      w.layMine(-1, addScaled(g.p, v3(0, 1, 0), Math.min(3, g.room - 1)), v3());
       return;
     }
   }

@@ -26,7 +26,7 @@ export const FAC = { tex: { value: null as THREE.Texture | null }, on: { value: 
 export const facUniforms = () => ({ sFac: FAC.tex, facOn: FAC.on, facVary: { value: 0 } });
 /** The arenas with buildings round them. */
 export const hasFacades = (arena: string): boolean =>
-  ["downtown", "plaza", "roadkill", "hirise", "atomic", "melee", "stadium"].includes(arena);
+  ["downtown", "plaza", "roadkill", "hirise", "atomic", "melee", "stadium", "station"].includes(arena);
 
 type Col = [number, number, number];
 const h1 = (s: number) => Math.abs(Math.sin(s * 12.9898 + 4.1) * 43758.5453) % 1;

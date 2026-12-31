@@ -143,11 +143,15 @@ export class ArenaLighting {
       const f = fwdOf(c.body.q),
         { body, lamps } = cars.views[i];
       body.updateWorldMatrix(true, false);
+      // (down in the dark they have their night's strength and more, whatever the hour does to the ones above)
+      const U = this.th.under,
+        low = U ? THREE.MathUtils.clamp((U.y - c.body.pos.y) / 2, 0, 1) : 0,
+        more = U ? 1 + low * (U.head / Math.max(this.day?.S.head ?? 1, 0.05) - 1) : 1;
       return {
         pos: lamps.beam.at.clone().applyMatrix4(body.matrixWorld),
         fwd: new THREE.Vector3(f.x, f.y - 0.07, f.z).normalize(),
         half: lamps.beam.half * body.scale.x,
-        on: c.alive && !(c.invisUntil > w.time) ? lamps.on * lamps.beam.power : 0,
+        on: c.alive && !(c.invisUntil > w.time) ? lamps.on * lamps.beam.power * more : 0,
         tint: lamps.beam.tint,
       };
     });
@@ -182,6 +186,14 @@ export class ArenaLighting {
           color: lit.clone().multiplyScalar(0.5),
         });
     });
+    // a train's headlamp, on whatever it comes toward
+    const at = w.trainAt(),
+      rail = at && w.spec.arena.trains?.tracks[at.run.track];
+    if (at && rail) {
+      const pos = new THREE.Vector3(rail.x, 1.9, rail.dir * (at.s + 7)),
+        k = THREE.MathUtils.clamp((rail.z + 14 - Math.abs(pos.z)) / 14, 0, 1);
+      if (k > 0) picks.push({ pos, y: this.near(w, "train", pos, dt), r: 32, color: new THREE.Color(1, 0.86, 0.62).multiplyScalar(3.4 * k) }); // prettier-ignore
+    }
     const lamp = this.lamp?.();
     if (lamp) {
       const pos = lamp.pos.clone();

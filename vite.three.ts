@@ -6,7 +6,12 @@
 //   vertex arrays   found through four nested maps by id, then compared attribute by attribute: remembered on the object
 //   programs        25 questions whether a material needs another one: asked again only when an answer can have changed
 //   state           the same material twice in a row sets nothing twice
+//   the camera      its matrices in one block for all programs
+//   our own path    the places src/view/own.ts takes hold of it by
 //   the scene walk  meshes are asked about first, bare nodes not at all
+//   shapes          what is added to an object later has its place from the start: V8 knows an object by the order its
+//                   members came in, and past four kinds at one place in the code each read is a search (perf4-cpu.md)
+//   materials       what kind a material is and what three.js keeps about it, on one small card of the same shape for all
 import type { Plugin } from "vite";
 
 type Edit = [what: string, from: string, to: string];
@@ -385,6 +390,658 @@ const MAIN: Edit[] = [
   ],
 ];
 
+/** Members the game and the edits below add to three.js's objects. */
+const SHAPES: Edit[] = [
+  [
+    "shape: an object's",
+    `		this.pivot = null;
+`,
+    `		this.pivot = null;
+
+		this._listeners = undefined;
+		this.onBeforeRender = this.onBeforeRender;
+		this.onAfterRender = this.onAfterRender;
+		this.seen = undefined;
+		this.__vao = undefined;
+		this.__program = undefined;
+`,
+  ],
+  [
+    "shape: a material's",
+    `		this._alphaTest = 0;
+`,
+    `		this._alphaTest = 0;
+
+		this._listeners = undefined;
+		this.__card = undefined;
+		this.__note = undefined;
+		this.__by = undefined;
+`,
+  ],
+  [
+    "shape: a geometry's",
+    `		this.drawRange = { start: 0, count: Infinity };
+`,
+    `		this.drawRange = { start: 0, count: Infinity };
+
+		this._listeners = undefined;
+		this.__shape = 0;
+		this.__at = - 1;
+		this.__by = undefined;
+`,
+  ],
+];
+
+const CARDS: Edit[] = [
+  [
+    "card: made",
+    `		function setProgram( camera, scene, geometry, material, object ) {
+`,
+    `		// (its kind never changes; one renderer's properties are not another's)
+		function cardOf( material ) {
+
+			const standard = material.isMeshStandardMaterial === true;
+			const lit = standard || material.isMeshLambertMaterial === true || material.isMeshPhongMaterial === true;
+			const shader = material.isShaderMaterial === true;
+
+			return material.__card = {
+				of: properties, props: properties.get( material ), id: material.id, standard, lit, shader,
+				ortho: lit || shader || material.isMeshToonMaterial === true || material.isMeshBasicMaterial === true,
+				sprite: material.isSpriteMaterial === true
+			};
+
+		}
+
+		function setProgram( camera, scene, geometry, material, object ) {
+`,
+  ],
+  [
+    "card: thrown away with what it holds",
+    `			releaseMaterialProgramReferences( material );
+
+			properties.remove( material );
+`,
+    `			releaseMaterialProgramReferences( material );
+
+			properties.remove( material );
+			material.__card = undefined;
+`,
+  ],
+  [
+    "card: read",
+    `			const fog = scene.fog;
+			const environment = ( material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ) ? scene.environment : null;
+			const colorSpace = ( _currentRenderTarget === null ) ? _this.outputColorSpace : ( _currentRenderTarget.isXRRenderTarget === true ? _currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace );
+			const usePMREM = material.isMeshStandardMaterial || ( material.isMeshLambertMaterial && ! material.envMap ) || ( material.isMeshPhongMaterial && ! material.envMap );
+			const materialProperties = properties.get( material );`,
+    `			let card = material.__card;
+			if ( card === undefined || card.of !== properties ) card = cardOf( material );
+
+			const fog = scene.fog;
+			const environment = card.lit ? scene.environment : null;
+			const colorSpace = ( _currentRenderTarget === null ) ? _this.outputColorSpace : ( _currentRenderTarget.isXRRenderTarget === true ? _currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace );
+			const materialProperties = card.props;`,
+  ],
+  [
+    "card: the long way round",
+    `				known.grids === grids ) ) {
+
+			const envMap`,
+    `				known.grids === grids ) ) {
+
+			const usePMREM = card.standard || ( card.lit && ! material.envMap );
+			const envMap`,
+  ],
+  [
+    "card: whose turn it is",
+    `			if ( material.id !== _currentMaterialId ) {
+
+				_currentMaterialId = material.id;`,
+    `			if ( card.id !== _currentMaterialId ) {
+
+				_currentMaterialId = card.id;`,
+  ],
+  [
+    "uniforms: the camera's, by their places",
+    `				p_uniforms.setValue( _gl, 'projectionMatrix', camera.projectionMatrix );
+
+				p_uniforms.setValue( _gl, 'viewMatrix', camera.matrixWorldInverse );
+
+				const uCamPos = p_uniforms.map.cameraPosition;
+
+				if ( uCamPos !== undefined ) {
+
+					uCamPos.setValue( _gl, _vector3.setFromMatrixPosition( camera.matrixWorld ) );
+
+				}
+`,
+    `				p_uniforms.look( _gl, camera, card.ortho );
+`,
+  ],
+  [
+    "uniforms: (set by them)",
+    `				if ( material.isMeshPhongMaterial ||
+					material.isMeshToonMaterial ||
+					material.isMeshLambertMaterial ||
+					material.isMeshBasicMaterial ||
+					material.isMeshStandardMaterial ||
+					material.isShaderMaterial ) {
+
+					p_uniforms.setValue( _gl, 'isOrthographic', camera.isOrthographicCamera === true );
+
+				}
+
+`,
+    ``,
+  ],
+  [
+    "uniforms: their places",
+    `	place( gl, object ) {
+
+		let own = this.own;
+
+		if ( own === undefined ) own = this.own = [ this.map.modelViewMatrix, this.map.normalMatrix, this.map.modelMatrix ];
+
+		if ( own[ 0 ] !== undefined ) own[ 0 ].setValue( gl, object.modelViewMatrix );
+		if ( own[ 1 ] !== undefined ) own[ 1 ].setValue( gl, object.normalMatrix );
+		if ( own[ 2 ] !== undefined ) own[ 2 ].setValue( gl, object.matrixWorld );
+
+	}
+`,
+    `	// (looked up by name once a program)
+	named() {
+
+		const m = this.map;
+
+		return this.own = {
+			modelView: m.modelViewMatrix, normal: m.normalMatrix, model: m.modelMatrix,
+			projection: m.projectionMatrix, view: m.viewMatrix, eye: m.cameraPosition, ortho: m.isOrthographic,
+			shaded: m.receiveShadow, exposure: m.toneMappingExposure
+		};
+
+	}
+
+	place( gl, object ) {
+
+		const own = this.own === undefined ? this.named() : this.own;
+
+		if ( own.modelView !== undefined ) own.modelView.setValue( gl, object.modelViewMatrix );
+		if ( own.normal !== undefined ) own.normal.setValue( gl, object.normalMatrix.getNormalMatrix( object.modelViewMatrix ) );
+		if ( own.model !== undefined ) own.model.setValue( gl, object.matrixWorld );
+
+	}
+
+	look( gl, camera, ortho ) {
+
+		const own = this.own === undefined ? this.named() : this.own;
+
+		if ( own.projection !== undefined ) own.projection.setValue( gl, camera.projectionMatrix );
+		if ( own.view !== undefined ) own.view.setValue( gl, camera.matrixWorldInverse );
+		if ( own.eye !== undefined ) own.eye.setValue( gl, _eye.setFromMatrixPosition( camera.matrixWorld ) );
+		if ( own.ortho !== undefined && ortho === true ) own.ortho.setValue( gl, camera.isOrthographicCamera === true );
+
+	}
+`,
+  ],
+  [
+    "uniforms: a place to work an eye out",
+    `// Root Container
+
+class WebGLUniforms {`,
+    `// Root Container
+
+const _eye = /*@__PURE__*/ new Vector3();
+
+class WebGLUniforms {`,
+  ],
+  [
+    "uniforms: shadows on it",
+    `				p_uniforms.setValue( _gl, 'receiveShadow', object.receiveShadow );`,
+    `				if ( p_uniforms.own.shaded !== undefined ) p_uniforms.own.shaded.setValue( _gl, object.receiveShadow );`,
+  ],
+  [
+    "uniforms: exposure",
+    `				p_uniforms.setValue( _gl, 'toneMappingExposure', _this.toneMappingExposure );`,
+    `				if ( p_uniforms.own.exposure !== undefined ) p_uniforms.own.exposure.setValue( _gl, _this.toneMappingExposure );`,
+  ],
+  [
+    "card: the light round it",
+    `			if ( ( material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ) && material.envMap === null && scene.environment !== null ) {`,
+    `			if ( card.lit && material.envMap === null && scene.environment !== null ) {`,
+  ],
+  [
+    "card: a shader's own numbers",
+    `			if ( material.isShaderMaterial && material.uniformsNeedUpdate === true ) {`,
+    `			if ( card.shader && material.uniformsNeedUpdate === true ) {`,
+  ],
+  ["card: a sprite", `			if ( material.isSpriteMaterial ) {`, `			if ( card.sprite ) {`],
+  [
+    "a normal matrix: worked out where a shader wants one (place)",
+    `			object.normalMatrix.getNormalMatrix( object.modelViewMatrix );
+
+			material.onBeforeRender(`,
+    `
+			material.onBeforeRender(`,
+  ],
+  [
+    "one material for all: asked for only where there is one",
+    `				if ( material.allowOverride === true && overrideMaterial !== null ) {`,
+    `				if ( overrideMaterial !== null && material.allowOverride === true ) {`,
+  ],
+  // (NaN is no number a uniform had; a list that grew from nothing holds its numbers one by one, each in a box)
+  [
+    "uniforms: what was sent, in a row of numbers",
+    `		this.cache = [];
+		this.type = activeInfo.type;
+		this.setValue = getSingularSetter( activeInfo.type );`,
+    `		const _n = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5b: 9, 0x8b5c: 16 }[ activeInfo.type ];
+		this.cache = _n === undefined ? [] : new Float64Array( _n ).fill( NaN );
+		this.type = activeInfo.type;
+		this.setValue = getSingularSetter( activeInfo.type );`,
+  ],
+  [
+    "attribute: its buffer, from itself",
+    `	function get( attribute ) {
+
+		if ( attribute.isInterleavedBufferAttribute ) attribute = attribute.data;
+
+		return buffers.get( attribute );`,
+    `	function get( attribute ) {
+
+		if ( attribute.isInterleavedBufferAttribute ) attribute = attribute.data;
+		if ( attribute.__in === buffers && attribute.__data !== undefined ) return attribute.__data;
+
+		return attribute.__in === buffers ? ( attribute.__data = buffers.get( attribute ) ) : buffers.get( attribute );`,
+  ],
+  // (the menus' renderer and the battle's share the cars' geometries: each has a buffer of its own)
+  [
+    "attribute: another renderer's buffer is not this one's",
+    `		attribute.__in = buffers;
+`,
+    `		if ( attribute.__in !== buffers ) attribute.__data = undefined;
+		attribute.__in = buffers;
+`,
+  ],
+  [
+    "attribute: gone, that too",
+    `			attribute.__in = undefined;`,
+    `			attribute.__in = undefined;
+			attribute.__data = undefined;`,
+  ],
+];
+
+/**
+ * The camera of a render() in one block that all shaders read, written once a render, not into every program in every view
+ * (three and more calls each, fifty programs, four views). A ring of small buffers: none is written while the graphics
+ * card may still be reading it. A shader with a projection of its own in it (transmission) keeps three.js's way.
+ */
+const CAMERA: Edit[] = [
+  [
+    "camera: in the vertex shader",
+    `			'uniform mat4 projectionMatrix;',
+			'uniform mat4 viewMatrix;',
+			'uniform mat3 normalMatrix;',
+			'uniform vec3 cameraPosition;',`,
+    `			parameters.transmission ? 'uniform mat4 projectionMatrix;\\nuniform mat4 viewMatrix;\\nuniform vec3 cameraPosition;' : CAMERA_BLOCK,
+			'uniform mat3 normalMatrix;',`,
+  ],
+  [
+    "camera: in the fragment shader",
+    `			'uniform mat4 viewMatrix;',
+			'uniform vec3 cameraPosition;',
+			'uniform bool isOrthographic;',
+
+			( parameters.toneMapping`,
+    `			parameters.transmission ? 'uniform mat4 viewMatrix;\\nuniform vec3 cameraPosition;' : CAMERA_BLOCK,
+			'uniform bool isOrthographic;',
+
+			( parameters.toneMapping`,
+  ],
+  [
+    "camera: the block",
+    `// Root Container
+
+const _eye`,
+    `// Root Container
+
+const CAMERA_BLOCK = 'layout(std140) uniform CameraBlock { highp mat4 projectionMatrix; highp mat4 viewMatrix; highp vec3 cameraPosition; };';
+// (past those three.js gives out itself)
+const CAMERA_POINT = 11;
+
+const _eye`,
+  ],
+  [
+    "camera: its numbers are no uniforms of a program",
+    `				addr = gl.getUniformLocation( program, info.name );
+
+			parseUniform( info, addr, this );`,
+    `				addr = gl.getUniformLocation( program, info.name );
+
+			if ( addr === null ) continue;
+
+			parseUniform( info, addr, this );`,
+  ],
+  [
+    "camera: which programs read it",
+    `			shaded: m.receiveShadow, exposure: m.toneMappingExposure
+		};`,
+    `			shaded: m.receiveShadow, exposure: m.toneMappingExposure,
+			block: this.block
+		};`,
+  ],
+  [
+    "camera: tied to its place",
+    `		this.seq = [];
+		this.map = {};
+
+		const n = gl.getProgramParameter( program, gl.ACTIVE_UNIFORMS );`,
+    `		this.seq = [];
+		this.map = {};
+
+		const at = gl.getUniformBlockIndex( program, 'CameraBlock' );
+
+		this.block = at !== gl.INVALID_INDEX;
+		if ( this.block ) gl.uniformBlockBinding( program, at, CAMERA_POINT );
+
+		const n = gl.getProgramParameter( program, gl.ACTIVE_UNIFORMS );`,
+  ],
+  [
+    "camera: written",
+    `		// (its kind never changes; one renderer's properties are not another's)`,
+    `		const _block = new Float32Array( 36 );
+		const _blocks = [];
+		let _blockAt = - 1;
+		let _blockOf = null;
+
+		function sendCamera( camera ) {
+
+			_blockOf = camera;
+
+			const p = camera.projectionMatrix.elements, v = camera.matrixWorldInverse.elements, w = camera.matrixWorld.elements;
+			let same = _blockAt >= 0;
+
+			for ( let i = 0; i < 16; i ++ ) {
+
+				const a = Math.fround( p[ i ] ), b = Math.fround( v[ i ] );
+				if ( _block[ i ] !== a || _block[ 16 + i ] !== b ) ( ( same = false ), ( _block[ i ] = a ), ( _block[ 16 + i ] = b ) );
+
+			}
+
+			for ( let i = 0; i < 3; i ++ ) {
+
+				const a = Math.fround( w[ 12 + i ] );
+				if ( _block[ 32 + i ] !== a ) ( ( same = false ), ( _block[ 32 + i ] = a ) );
+
+			}
+
+			if ( same ) return;
+
+			_blockAt = ( _blockAt + 1 ) % 128;
+
+			let buffer = _blocks[ _blockAt ];
+
+			if ( buffer === undefined ) {
+
+				buffer = _blocks[ _blockAt ] = _gl.createBuffer();
+				_gl.bindBufferBase( _gl.UNIFORM_BUFFER, CAMERA_POINT, buffer );
+				_gl.bufferData( _gl.UNIFORM_BUFFER, _block, _gl.DYNAMIC_DRAW );
+				return;
+
+			}
+
+			_gl.bindBufferBase( _gl.UNIFORM_BUFFER, CAMERA_POINT, buffer );
+			_gl.bufferSubData( _gl.UNIFORM_BUFFER, 0, _block );
+
+		}
+
+		// (its kind never changes; one renderer's properties are not another's)`,
+  ],
+  [
+    "camera: before the first program that reads it",
+    `				p_uniforms.look( _gl, camera, card.ortho );`,
+    `				p_uniforms.look( _gl, camera, card.ortho );
+				if ( p_uniforms.own.block === true && _blockOf !== camera ) sendCamera( camera );`,
+  ],
+  [
+    "camera: another render, another look",
+    `			_currentCamera = null;
+`,
+    `			_currentCamera = null;
+			_blockOf = null;
+`,
+  ],
+  [
+    "camera: a context that came back has none of them",
+    `			_isContextLost = false;
+`,
+    `			_isContextLost = false;
+			_blocks.length = 0;
+			_blockAt = - 1;
+`,
+  ],
+];
+
+/**
+ * What our own path through the scene's draws (src/view/own.ts) needs of three.js: a place in renderScene() to stand in for
+ * its loop, its vertex arrays, state and uniforms by the caches it keeps itself, so either may draw after the other; and
+ * which vertex data has changed, told by the data instead of asked of every geometry in every view.
+ */
+const OWN_CORE: Edit[] = [
+  [
+    "own: vertex data tells when it changes",
+    `class BufferAttribute extends EventDispatcher {
+`,
+    `const _marked = { on: false, list: [] };
+const _mark = ( a ) => {
+
+	if ( _marked.on === true && a.__marked !== true && a.__in !== undefined ) {
+
+		a.__marked = true;
+		_marked.list.push( a );
+
+	}
+
+};
+
+class BufferAttribute extends EventDispatcher {
+
+	static get marked() {
+
+		return _marked;
+
+	}
+`,
+  ],
+  [
+    "own: ... an attribute",
+    `	set needsUpdate( value ) {
+
+		if ( value === true ) this.version ++;
+
+	}
+
+	/**
+	 * Sets the usage of this buffer attribute.`,
+    `	set needsUpdate( value ) {
+
+		if ( value === true ) {
+
+			this.version ++;
+			_mark( this );
+
+		}
+
+	}
+
+	/**
+	 * Sets the usage of this buffer attribute.`,
+  ],
+  [
+    "own: ... several in one",
+    `	set needsUpdate( value ) {
+
+		if ( value === true ) this.version ++;
+
+	}
+
+	/**
+	 * Sets the usage of this interleaved buffer.`,
+    `	set needsUpdate( value ) {
+
+		if ( value === true ) {
+
+			this.version ++;
+			_mark( this );
+
+		}
+
+	}
+
+	/**
+	 * Sets the usage of this interleaved buffer.`,
+  ],
+  [
+    "own: places on an object",
+    `		this.__program = undefined;
+`,
+    `		this.__program = undefined;
+		this.__own = undefined;
+		this.__cull = undefined;
+`,
+  ],
+  [
+    "own: ... on a material",
+    `		this.__note = undefined;
+`,
+    `		this.__note = undefined;
+		this.__own = undefined;
+`,
+  ],
+];
+
+const OWN: Edit[] = [
+  [
+    "own: which kind of buffer it is",
+    `		attribute.__in = buffers;
+`,
+    `		attribute.__in = buffers;
+		attribute.__type = bufferType;
+`,
+  ],
+  [
+    "own: vertex arrays",
+    `	return {
+
+		setup: setup,
+		reset: reset,
+		resetDefaultState: resetDefaultState,`,
+    `	// one that reads its triangles from \`elements\`, kept by who asked for it
+	function make( object, material, program, geometry, elements ) {
+
+		const made = createBindingState( createVertexArrayObject() );
+		bind( made );
+		setupVertexAttributes( object, material, program, geometry );
+		gl.bindBuffer( gl.ELEMENT_ARRAY_BUFFER, elements );
+
+		return made;
+
+	}
+
+	function bind( state ) {
+
+		if ( currentState === state ) return;
+
+		currentState = state;
+		bindVertexArrayObject( state.object );
+
+	}
+
+	function bare() {
+
+		bind( defaultState );
+
+	}
+
+	return {
+
+		make, bind, bare,
+		drop: ( state ) => {
+
+			if ( currentState === state ) bare();
+			gl.deleteVertexArray( state.object );
+
+		},
+		age: () => age,
+		setup: setup,
+		reset: reset,
+		resetDefaultState: resetDefaultState,`,
+  ],
+  [
+    "own: the way in",
+    `			info.programs = programCache.programs;
+`,
+    `			info.programs = programCache.programs;
+
+			_this.__inside = {
+				state, textures, attributes, bindingStates, properties, objects, info,
+				camera: sendCamera, draw: renderObject, environment: environments.get,
+				lights: () => currentRenderState.state.lights.state,
+				forget: () => {
+
+					_currentMaterialId = - 1;
+					_currentCamera = null;
+
+				},
+				refresh: ( material, props, scene, camera ) => {
+
+					const u = props.uniforms, fog = scene.fog;
+
+					if ( material.__card !== undefined && material.__card.lit && material.envMap === null && scene.environment !== null ) u.envMapIntensity.value = scene.environmentIntensity;
+					if ( u.dfgLUT !== undefined ) u.dfgLUT.value = getDFGLUT();
+					if ( fog && material.fog === true ) materials.refreshFogUniforms( u, fog );
+					materials.refreshMaterialUniforms( u, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[ camera.id ] );
+
+				}
+			};
+`,
+  ],
+  [
+    "own: instead of its loop",
+    `			if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );
+			if ( transmissiveObjects.length > 0 ) renderObjects( transmissiveObjects, scene, camera );
+			if ( transparentObjects.length > 0 ) renderObjects( transparentObjects, scene, camera );
+
+			// Ensure`,
+    `			if ( scene.__flat !== undefined && scene.__flat.drawer !== null ) {
+
+				scene.__flat.drawer.run( opaqueObjects, transparentObjects, scene, camera );
+
+			} else {
+
+			if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );
+			if ( transmissiveObjects.length > 0 ) renderObjects( transmissiveObjects, scene, camera );
+			if ( transparentObjects.length > 0 ) renderObjects( transparentObjects, scene, camera );
+
+			}
+
+			// Ensure`,
+  ],
+  [
+    "own: three.js has drawn with this program",
+    `			p_uniforms.place( _gl, object );`,
+    `			p_uniforms.place( _gl, object );
+			p_uniforms.others ++;`,
+  ],
+  [
+    "own: (how often)",
+    `		this.block = at !== gl.INVALID_INDEX;
+`,
+    `		this.block = at !== gl.INVALID_INDEX;
+		this.others = 0;
+`,
+  ],
+];
+
 export function leaner(code: string, edits: Edit[]): string {
   for (const [what, from, to] of edits) {
     const at = code.indexOf(from);
@@ -397,8 +1054,10 @@ export function leaner(code: string, edits: Edit[]): string {
 
 const transform = (code: string, id: string): { code: string; map: null } | null => {
   const file = id.replace(/\\/g, "/").split("?")[0];
-  if (file.endsWith("/three/build/three.module.js")) return { code: leaner(code, MAIN), map: null };
-  if (file.endsWith("/three/build/three.core.js")) return { code: leaner(code, CORE), map: null };
+  if (file.endsWith("/three/build/three.module.js"))
+    return { code: [MAIN, CARDS, CAMERA, OWN].reduce(leaner, code), map: null };
+  if (file.endsWith("/three/build/three.core.js"))
+    return { code: [CORE, SHAPES, OWN_CORE].reduce(leaner, code), map: null };
   return null;
 };
 
@@ -406,7 +1065,8 @@ const transform = (code: string, id: string): { code: string; map: null } | null
 export function leanThree(): Plugin {
   // (its cache is renewed when a plugin's name changes)
   let h = 0;
-  for (const c of JSON.stringify([CORE, MAIN])) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify([CORE, SHAPES, OWN_CORE, MAIN, CARDS, CAMERA, OWN]))
+    h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
   return {
     name: "rush-lean-three",
     enforce: "pre",

@@ -13,7 +13,7 @@ const MASK = /* glsl */ `
 layout(location = 1) out mediump vec4 carMaskOut;
 #endif
 #if defined(LAYER_ADDS) || defined(LAYER_COVERS)
-uniform highp sampler2D packedLevel;
+uniform highp float packedLevel;
 #endif
 void main() {
   scenePixel();
@@ -40,7 +40,7 @@ const ROUND = /* glsl */ `
   // (the last bit of what will be there: not known here. Under a glow, a middling bright place; under what covers,
   // something like the layer's own colour. Never more than the layer itself brings)
   float a = min(gl_FragColor.a, 1.0);
-  vec3 level = vec3(texelFetch(packedLevel, ivec2(0), 0).r);
+  vec3 level = vec3(packedLevel);
 #ifdef LAYER_ADDS
   level *= 0.7;
 #endif
@@ -81,12 +81,12 @@ function tag(m: THREE.Material & { defines?: Record<string, unknown> }, o: THREE
   m.defines = { ...m.defines, [adds ? "LAYER_ADDS" : "LAYER_COVERS"]: "", ...(whole ? { LAYER_WHOLE: "" } : {}) };
 }
 
+type Tagged = THREE.Material & { __by?: Packed };
+
 export class Packed {
   private seen = new WeakSet<THREE.Material>();
-  private level: WebGLTexture;
+  /** How bright a middling place in the scene is: a number each program is told when it is next used. */
   private now = 0;
-  /** Its texture unit: the last of all stages' together, past those a fragment shader's own textures are given. */
-  private unit: number;
 
   /** `scene`: a shader made now draws the scene, not a pass's numbers. */
   constructor(
@@ -94,7 +94,6 @@ export class Packed {
     scene: () => boolean,
   ) {
     const gl = r.getContext() as WebGL2RenderingContext;
-    const unit = (this.unit = (gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) as number) - 1);
     const source = gl.shaderSource.bind(gl);
     gl.shaderSource = (sh, src) => {
       // (three.js's own lines name it always)
@@ -105,7 +104,7 @@ export class Packed {
     };
     const ext = gl.getExtension("OES_draw_buffers_indexed")!;
     // (WebGL draws nothing with a shader that leaves out one of its target's pictures, unless that one is masked off)
-    const masks = new WeakMap<WebGLProgram, boolean>();
+    const known = new WeakMap<WebGLProgram, { writes: boolean; at: WebGLUniformLocation | null; level: number }>();
     let open = true,
       asked = true;
     const mask = (on: boolean) => {
@@ -118,13 +117,17 @@ export class Packed {
     gl.useProgram = (p) => {
       use(p);
       if (!p) return;
-      let w = masks.get(p);
-      if (w === undefined) {
-        masks.set(p, (w = gl.getFragDataLocation(p, "carMaskOut") === 1));
-        const at = gl.getUniformLocation(p, "packedLevel");
-        if (at) gl.uniform1i(at, unit);
+      let k = known.get(p);
+      if (!k) {
+        k = {
+          writes: gl.getFragDataLocation(p, "carMaskOut") === 1,
+          at: gl.getUniformLocation(p, "packedLevel"),
+          level: 0,
+        };
+        known.set(p, k);
       }
-      writes = w;
+      if (k.at && k.level !== this.now) gl.uniform1f(k.at, (k.level = this.now));
+      writes = k.writes;
       mask(asked && writes);
     };
     this.open = () => mask(true);
@@ -144,16 +147,18 @@ export class Packed {
     gl.blendFunc = (src, dst) => gl.blendFuncSeparate(src, dst, src, dst);
     const draw = r.renderBufferDirect;
     r.renderBufferDirect = (cam, scene, geo, mat, obj, group) => {
-      if (!this.seen.has(mat)) this.see(mat, obj);
+      if ((mat as Tagged).__by !== this) this.see(mat, obj);
       draw(cam, scene, geo, mat, obj, group);
     };
-    this.level = gl.createTexture()!;
   }
 
   /** The mask can be written to: before it is cleared. */
   open = (): void => undefined;
 
   private see(m: THREE.Material, o: THREE.Object3D): void {
+    // (the mark on the material is quicker to find at every draw; the set knows what a copy of a material has not had)
+    (m as Tagged).__by = this;
+    if (this.seen.has(m)) return;
     this.seen.add(m);
     tag(m, o);
   }
@@ -168,16 +173,9 @@ export class Packed {
 
   /** Before a frame: how bright a middling place in it is, in the scene's units. */
   begin(level: number): void {
-    const gl = this.r.getContext() as WebGL2RenderingContext,
-      S = this.r.state;
-    S.activeTexture(gl.TEXTURE0 + this.unit);
-    S.bindTexture(gl.TEXTURE_2D, this.level);
-    if (Math.abs(level - this.now) > 0.02 * this.now) {
-      this.now = level;
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([level]));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    }
-    S.activeTexture(gl.TEXTURE0);
+    if (Math.abs(level - this.now) <= 0.02 * this.now) return;
+    this.now = level;
+    // (the program in use may be the next one drawn with: it has to be taken up again to hear of it)
+    this.r.state.useProgram(null as unknown as WebGLProgram);
   }
 }

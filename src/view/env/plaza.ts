@@ -8,6 +8,7 @@
 // cars carrying their head and tail lights; every street lamp is a post with a head. Deco only: nothing inside the
 // air fence (test/surround.ts).
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import { noiseTexture } from "../noise.ts";
 import { building, type Bldg } from "./city.ts";
@@ -363,6 +364,7 @@ export function carMesh(list: Car[], a: Air, time: { value: number }): THREE.Mes
     }),
   );
   m.frustumCulled = false;
+  m.userData.herd = { r: 3, y0: -0.1, y1: 2.6, time } satisfies Herd;
   return m;
 }
 

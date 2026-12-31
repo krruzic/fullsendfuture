@@ -27,7 +27,15 @@ export interface Tree {
   leaf: Uint8Array;
 }
 
-export function buildTree(pos: ArrayLike<number>, nTris: number, index: ArrayLike<number> | null, leaf = LEAF): Tree {
+/** `reach`: how far (m) the vertex shader moves a vertex from its place at most. */
+export function buildTree(
+  pos: ArrayLike<number>,
+  nTris: number,
+  index: ArrayLike<number> | null,
+  leaf = LEAF,
+  reach = 0,
+): Tree {
+  const pad = PAD + reach;
   const V = (t: number, k: number) => (index ? index[t * 3 + k] : t * 3 + k) * 3;
   // per triangle: unit normal (zero for one with no area: it covers nothing and counts for nothing), box
   const nor = new Float32Array(nTris * 3);
@@ -47,14 +55,14 @@ export function buildTree(pos: ArrayLike<number>, nTris: number, index: ArrayLik
       nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz);
     const o = t * 6;
-    if (l === 0) {
+    if (l === 0 && !reach) {
       box.fill(Infinity, o, o + 3);
       box.fill(-Infinity, o + 3, o + 6);
       continue;
     }
-    nor[t * 3] = nx / l;
-    nor[t * 3 + 1] = ny / l;
-    nor[t * 3 + 2] = nz / l;
+    nor[t * 3] = nx / (l || 1);
+    nor[t * 3 + 1] = ny / (l || 1);
+    nor[t * 3 + 2] = nz / (l || 1);
     for (let k = 0; k < 3; k++) {
       const p = pos[a + k],
         q = pos[b + k],
@@ -106,7 +114,7 @@ export function buildTree(pos: ArrayLike<number>, nTris: number, index: ArrayLik
       cy = none ? 0 : (B[1] + B[4]) / 2,
       cz = none ? 0 : (B[2] + B[5]) / 2;
     if (none) nBox.push(0, 0, 0, 0, 0, 0);
-    else nBox.push(cx, cy, cz, (B[3] - B[0]) / 2 + PAD, (B[4] - B[1]) / 2 + PAD, (B[5] - B[2]) / 2 + PAD);
+    else nBox.push(cx, cy, cz, (B[3] - B[0]) / 2 + pad, (B[4] - B[1]) / 2 + pad, (B[5] - B[2]) / 2 + pad);
     // the cone: every triangle faces away from an eye e when the direction from e to the apex is within
     // (90 deg - spread) of the axis; the apex lies behind every triangle's plane
     const l = Math.hypot(ax, ay, az);

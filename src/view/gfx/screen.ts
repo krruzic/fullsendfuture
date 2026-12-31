@@ -266,19 +266,12 @@ export class ScreenPasses {
       magFilter: THREE.NearestFilter,
       depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
     });
-    const plain = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-    this.out = new THREE.WebGLArrayRenderTarget(4, 4, LAYERS, {
-      ...plain,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-    });
+    const plain = { type: THREE.HalfFloatType, format: THREE.RGFormat as THREE.PixelFormat, depthBuffer: false };
+    this.out = this.results(false);
     this.a = new THREE.WebGLRenderTarget(4, 4, plain);
-    this.b = new THREE.WebGLRenderTarget(4, 4, plain);
+    this.b = new THREE.WebGLRenderTarget(4, 4, { ...plain, format: THREE.RGBAFormat });
     this.shared.tDepth.value = this.pre.depthTexture;
     this.shared.tNormal.value = this.pre.texture;
-    SCREEN_U.tScreen.value = this.out.texture;
-    // (a match's teardown frees what its materials hold: not this)
-    this.out.texture.userData.cached = true;
     this.solids.matrixWorldAutoUpdate = false;
     this.solidMat = new THREE.ShaderMaterial({
       // (some of the dressing has no normals: the face's own then)
@@ -302,6 +295,22 @@ export class ScreenPasses {
     this.fs.matrixWorldAutoUpdate = false;
     this.aoBlur = this.pass(aoBlurFrag);
     this.reflBlur = this.pass(reflBlurFrag);
+  }
+
+  /** The picture the lit shaders read: three layers of four numbers with reflections, without them one of the two that
+   * occlusion has (every lit pixel reads four of them, the blur twenty-five). */
+  private results(refl: boolean): THREE.WebGLArrayRenderTarget {
+    const out = new THREE.WebGLArrayRenderTarget(4, 4, refl ? LAYERS : 1, {
+      type: THREE.HalfFloatType,
+      format: refl ? THREE.RGBAFormat : THREE.RGFormat,
+      depthBuffer: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+    // (a match's teardown frees what its materials hold: not this)
+    out.texture.userData.cached = true;
+    SCREEN_U.tScreen.value = out.texture;
+    return out;
   }
 
   private pass(fragmentShader: string, more: Record<string, THREE.IUniform> = {}): THREE.ShaderMaterial {
@@ -335,6 +344,14 @@ export class ScreenPasses {
       this.refl?.dispose();
       this.refl = g.refl ? this.pass(reflFrag(g.refl), this.reflU) : null;
     }
+    if (g.refl > 0 !== this.level.refl > 0) {
+      const { width, height } = this.out;
+      this.out.dispose();
+      this.a.dispose();
+      this.out = this.results(g.refl > 0);
+      this.out.setSize(width, height, this.out.depth);
+      this.a.texture.format = g.refl ? THREE.RGBAFormat : THREE.RGFormat;
+    }
     this.level = { ...g };
     this.last.forEach((l) => (l.ok = false));
     SCREEN_U.uScreen.value.set(0, 0, 0, 0);
@@ -356,7 +373,7 @@ export class ScreenPasses {
       H = this.on ? Math.max(1, Math.ceil(h * this.k)) : 4;
     if (this.pre.width === W && this.pre.height === H) return;
     this.pre.setSize(W, H);
-    this.out.setSize(W, H, LAYERS);
+    this.out.setSize(W, H, this.out.depth);
     this.a.setSize(W, H);
     this.b.setSize(W, H);
     this.last.forEach((l) => (l.ok = false));
@@ -425,9 +442,8 @@ export class ScreenPasses {
     gl.setClearColor(0x808080, 0);
     gl.clear(true, true, false);
     gl.render(this.solids, cam);
-    this.casters.forView();
+    this.casters.forView(i, cam);
     this.casters.use(this.carMats);
-    this.casters.instances(1);
     gl.render(this.casters.scene, cam);
     [P[0], P[8], P[5], P[9]] = keep;
     for (const rt of [this.out, this.a, this.b]) this.aim(rt, x0, y0, x1 - x0, y1 - y0);
@@ -460,9 +476,8 @@ export class ScreenPasses {
   }
 
   private draw(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget, layer = 0): void {
+    // (what they read changes between two draws of one material; three.js sends a material's numbers anew in every render())
     this.tri.material = m;
-    // (what they read changes between two draws of one material)
-    m.uniformsNeedUpdate = true;
     this.gl.setRenderTarget(to, layer);
     this.gl.render(this.fs, this.flat);
   }

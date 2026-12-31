@@ -58,6 +58,10 @@ export class Feed {
   private cut = -1e3;
   private aim = new THREE.Vector3();
   private eyes: THREE.PerspectiveCamera[] = [];
+  /** How many cameras it has. */
+  get places(): number {
+    return this.eyes.length;
+  }
   private lens = new THREE.PerspectiveCamera(24, FW / FH, 0.5, 2400);
   private spots: THREE.Sphere[];
   private frustum = new THREE.Frustum();
@@ -197,6 +201,9 @@ export class Screens {
   ) {
     this.cv.width = W;
     this.cv.height = H;
+    // (kept in ordinary memory: it is drawn anew in the battle, and a canvas the browser keeps on the graphics card is
+    // only copied from there once all that is queued is done: a frame lost on integrated graphics each time)
+    this.cv.getContext("2d", { willReadFrequently: true });
     this.tex = new THREE.CanvasTexture(this.cv);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 4;

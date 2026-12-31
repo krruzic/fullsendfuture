@@ -6,6 +6,7 @@
 //   const t = traffic([{ a, b, n: 26, speed: 30, seed: 1 }, { arc: { c, r, a0, a1 }, n: 6, speed: 16, seed: 2 }], air, time, { sky, lamp });
 //   root.add(t.mesh); lights.push(...t.lights);
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import { airUniforms, rng, type Air, type Spark, type V3 } from "./kit.ts";
 import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 import { HORIZON } from "./horizonTex.ts";
@@ -273,5 +274,6 @@ export function traffic(
     }),
   );
   mesh.frustumCulled = false;
+  mesh.userData.herd = { r: 9.5, y0: -0.1, y1: 4.5, time, arcs: true, phased: true } satisfies Herd;
   return { mesh, lights };
 }

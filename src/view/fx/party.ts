@@ -27,6 +27,7 @@ const PARTY: Record<string, Kind> = {
   roadkill: { paper: 0.4, sky: 0.5, fountain: "#ffb050", with: ["#ffb050", "#ffffff"] },
   dungeon: { paper: 0, sky: 0, fountain: "#b48cff", with: ["#ffb050", "#9a7cff"] },
   hirise: { paper: 0.8, sky: 0.36, fountain: null, with: ["#2b78ff", "#ffffff"] },
+  station: { paper: 1, sky: 0, fountain: "#ffc060", with: ["#e0a030", "#ffffff"] },
 };
 const PLAIN: Kind = { paper: 1, sky: 0, fountain: null, with: ["#ffffff"] };
 

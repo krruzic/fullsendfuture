@@ -28,12 +28,16 @@ function sizeOf(def: ArenaDef): string {
 export function arenaFacts(id: string, def: ArenaDef | undefined, daytime = "cycle"): Fact[] {
   if (!def)
     return [
-      ["ARENAS", "ALL NINE"],
+      ["ARENAS", "ALL TEN"],
       ["REVEALED", "ON THE LOADING CARD"],
     ];
   const info = ARENA_INFO[id];
   const hour = ruleDef("daytime")?.options?.find((o) => o.value === daytime)?.label;
-  const watch = [...(isSlick(def) ? [info.slick ?? "ICE"] : []), ...(hasPit(def) ? ["THE PIT"] : [])];
+  const watch = [
+    ...(isSlick(def) ? [info.slick ?? "ICE"] : []),
+    ...(hasPit(def) ? ["THE PIT"] : []),
+    ...(def.trains ? ["THE TRAINS"] : []),
+  ];
   return [
     ["SURFACE", info.surface],
     ["SIZE", sizeOf(def)],

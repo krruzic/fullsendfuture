@@ -1,9 +1,10 @@
 // The Station (src/sim/arenas/station.ts) and its trains (src/sim/trains.ts): the timetable follows from the clock and the
 // seed, never a train on both tracks, a standing train shuts its jumps; a car in a track bed or touched by a train is
 // wrecked, shield or not, and whoever knocked it there has the kill; shots stop at a train; nobody comes back on a
-// track or facing one close by; two worlds with the same commands stay the same; the arena is on no list.
-import { BATTLE_ARENAS, HIDDEN_ARENAS } from "../src/sim/arenas/battle.ts";
+// track or facing one close by; two worlds with the same commands stay the same; the arena is on the lists.
+import { BATTLE_ARENAS } from "../src/sim/arenas/battle.ts";
 import { BOOSTS, HALL, JUMPS, jumpAt, PN, STATION_TRAINS as D } from "../src/sim/arenas/station.ts";
+import { flickerAt, SETS } from "../src/view/stationFlicker.ts";
 import { Bot } from "../src/sim/bot.ts";
 import { newCarBody } from "../src/sim/car.ts";
 import { qYaw, v3 } from "../src/sim/math.ts";
@@ -215,11 +216,34 @@ export function stationTests(test: T, ok: Ok, eq: Eq): void {
     ok(a.calls.length >= 8, `events: ${a.calls}`);
   });
 
-  test("station: no train at the other arenas; the arena is on no list", () => {
+  test("station: the bad tubes never strobe: under two flashes in any second, the same at the same moment", () => {
+    for (let set = 0; set < SETS; set++) {
+      const ev: number[] = [];
+      let last = flickerAt(set, 0),
+        up = false;
+      for (let t = 0; t < 1200; t += 1 / 60) {
+        const v = flickerAt(set, t);
+        ok(v >= 0 && v <= 1.0001 && v === flickerAt(set, t), `set ${set} at ${t}: ${v}`);
+        if (up ? v > last : v < last) last = v;
+        else if (Math.abs(v - last) > 0.1) {
+          ev.push(t);
+          up = !up;
+          last = v;
+        }
+      }
+      ok(ev.length > 100, `set ${set} hardly flickers: ${ev.length}`);
+      ok(
+        ev.every((t, i) => i < 3 || t - ev[i - 3] > 1),
+        `set ${set}: more than three changes in a second`,
+      );
+    }
+  });
+
+  test("station: no train at the other arenas; the arena is on the lists", () => {
     const w = new World({ arena: BATTLE_ARENAS.melee, players: [{ team: 0 }], seed: 1, tuning: TUNE });
     ok(w.trainAt() === null && !w.arena.world.pits.length, "none");
-    ok("station" in HIDDEN_ARENAS && !Object.keys(BATTLE_ARENAS).includes("station"), "hidden");
-    ok(!ARENA_IDS.includes("station"), "not in the menus");
+    ok(Object.keys(BATTLE_ARENAS).includes("station"), "a battle arena");
+    ok(ARENA_IDS.includes("station"), "in the menus");
     ok(!trainNow(D, P, 1, 0), "none at the start");
   });
 }

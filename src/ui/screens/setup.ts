@@ -1,5 +1,5 @@
-// Tonight's venue (battle setup), in two steps (src/ui/setupFlow.ts). STEP 1, pick the stage: the nine arenas and
-// RANDOM (its window shuffles the nine posters; the loading card reveals what each battle rolled) as
+// Tonight's venue (battle setup), in two steps (src/ui/setupFlow.ts). STEP 1, pick the stage: the ten arenas and
+// RANDOM (its window shuffles the ten posters; the loading card reveals what each battle rolled) as
 // a running order down the left (up / down or LB / RB, or a click), the chosen one orbiting in the venue window (CPU
 // cars fighting in it: pre-rendered loops, public/ui2/arenas from tools/arenaloops.ts, because building an arena live
 // costs 1-3 s of main thread; switching is a class flip, instant), and under it the arena's own colour flooding a
@@ -63,7 +63,7 @@ export class SetupScreen implements Screen {
   readonly flow = new SetupFlow(STAGE_IDS, "stadium");
   private loops = new Map<string, HTMLVideoElement>();
   private rulebook: Rulebook;
-  /** RANDOM's window: three strips, each flicking through the nine posters in turn. */
+  /** RANDOM's window: three strips, each flicking through the ten posters in turn. */
   private shuffle = h("div", "shuffle deco");
   private reels: HTMLImageElement[][] = [];
   private shuffleT = 0;
@@ -273,7 +273,7 @@ export class SetupScreen implements Screen {
       ? "Step 1 / 2 · locked in"
       : guest
         ? "Step 1 / 2 · the host picks"
-        : "Step 1 / 2 · nine to choose from";
+        : "Step 1 / 2 · ten to choose from";
     this.sideT.textContent = rules ? "The arena" : "Pick the arena";
     if (rules) this.menu.index = 0;
     this.goKey = "";
@@ -319,7 +319,7 @@ export class SetupScreen implements Screen {
     this.menu.render();
   }
 
-  /** The nine venue posters (1.4 MB): asked for when the menus open, not with the title. */
+  /** The ten venue posters (1.5 MB): asked for when the menus open, not with the title. */
   warm(): void {
     for (const [id, v] of this.loops) if (!v.poster) v.poster = `ui2/arenas/${id}.webp`;
     if (this.reels.length) return;
@@ -359,7 +359,7 @@ export class SetupScreen implements Screen {
     this.fe.ticker.set(rules ? "RULES" : "ARENA", [
       ...(rules
         ? ["Presets and every last rule are in the rulebook", "Tonight's rules are saved for next time"]
-        : ["Nine arenas on tonight's card", "The rules come next"]),
+        : ["Ten arenas on tonight's card", "The rules come next"]),
       { brand: "crashcove" },
       "Stadium sponsor wall by Crashcove Mutual",
       { brand: "lumenx" },

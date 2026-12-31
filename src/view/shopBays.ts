@@ -4,6 +4,7 @@ import shopsJson from "../../data/shops.json" with { type: "json" };
 import type { Arena } from "../sim/arena.ts";
 import { Mat } from "../sim/arena.ts";
 import { drawnTris } from "./coplanar.ts";
+import { SHOP_ROWS } from "../sim/arenas/downtownShops.ts";
 import { shopAt, shopOffset } from "./shopPick.ts";
 
 type V3 = [number, number, number];
@@ -71,6 +72,64 @@ export function sideSpans(arena: Arena): Float32Array {
   return out;
 }
 
+/** The step a shop row's ends are kept in (m from the face's ends), and what a face's code is made of: the first
+ * bay's offset into the atlas, then the steps at the low and the high end (whole numbers under 2^24: exact in the
+ * attribute; arenaView.ts shopRow()). */
+export const ROW_STEP = 0.05,
+  ROW_LO = 16,
+  ROW_HI = 16 * 1024;
+
+/** The stretch of a wall face (outward normal, plane, foot, extent) its shops stand on, the first one's offset into
+ * the atlas (each front as near as can be to where it would stand on the whole face) and both as one number. */
+function shopRow(arena: Arena, nx: number, nz: number, d: number, foot: number, lo: number, hi: number) {
+  const off = shopOffset(lo, hi, NSHOP);
+  const whole = { lo, hi, code: off, off };
+  if (arena.def.name !== "downtown") return whole;
+  const r = SHOP_ROWS.find((q) =>
+    Math.abs(q.y - foot) > 0.1
+      ? false
+      : q.axis === "x"
+        ? Math.abs(nx) > 0.9 && Math.abs(d + q.at) < 0.1
+        : nz < -0.9 && Math.abs(d + q.at) < 0.1,
+  );
+  if (!r) return whole;
+  // (u = dot(xz, (-nz, nx)))
+  const side = Math.sign(lo + hi);
+  const ends = r.axis === "x" ? [r.a * nx, r.b * nx] : [r.a * side, r.b * side];
+  const a = Math.round((Math.min(...ends) - lo) / ROW_STEP),
+    b = Math.round((hi - Math.max(...ends)) / ROW_STEP);
+  const W = hi - lo;
+  const cw = W / Math.max(1, Math.floor(W / shopsJson.cell.w + 0.5));
+  const first = shopAt(off, Math.round((b * ROW_STEP) / cw), NSHOP);
+  return { lo: lo + a * ROW_STEP, hi: hi - b * ROW_STEP, off: first, code: first + a * ROW_LO + b * ROW_HI };
+}
+
+/** Per vertex, a side face's shop code (shopRow above). */
+export function shopCodes(arena: Arena, spans: Float32Array): Float32Array {
+  const tris = drawnTris(arena);
+  const out = new Float32Array(tris.length * 3);
+  tris.forEach((t, i) => {
+    const lo = spans[i * 6],
+      hi = spans[i * 6 + 1];
+    if (!(hi > lo)) return;
+    const ux = t.b.x - t.a.x,
+      uy = t.b.y - t.a.y,
+      uz = t.b.z - t.a.z,
+      vx = t.c.x - t.a.x,
+      vy = t.c.y - t.a.y,
+      vz = t.c.z - t.a.z;
+    const nx = uy * vz - uz * vy,
+      nz = ux * vy - uy * vx;
+    const h = Math.hypot(nx, nz) || 1;
+    const code =
+      t.mat === Mat.Metal
+        ? shopRow(arena, nx / h, nz / h, (nx * t.a.x + nz * t.a.z) / h, Math.min(t.a.y, t.b.y, t.c.y), lo, hi).code
+        : shopOffset(lo, hi, NSHOP);
+    out.fill(code, i * 3, i * 3 + 3);
+  });
+  return out;
+}
+
 export interface ShopBay {
   /** The bay's left foot on the wall plane (seen from the street), the direction along the wall to its right, the
    * wall's outward normal. */
@@ -122,18 +181,18 @@ export function shopBays(arena: Arena, spans = sideSpans(arena), bay = shopsJson
       pz = nz * (d + 1.0) + tz * um;
     const hit = arena.world.raycast({ x: px, y: foot + 1.5, z: pz }, { x: 0, y: -1, z: 0 }, 2.5);
     if (!hit || Math.abs(hit.point.y - foot) > 0.3) return;
-    const W = hi - lo;
+    const row = shopRow(arena, nx, nz, d, foot, lo, hi);
+    const W = row.hi - row.lo;
     const n = Math.max(1, Math.floor(W / bay + 0.5)),
       cw = W / n;
-    const off = shopOffset(lo, hi, NSHOP);
     for (let k = 0; k < n; k++) {
-      const u = hi - k * cw;
+      const u = row.hi - k * cw;
       out.push({
         o: [nx * d + tx * u, foot, nz * d + tz * u],
         a: [-tx, 0, -tz],
         n: [nx, 0, nz],
         w: cw,
-        shop: shopAt(off, k, NSHOP),
+        shop: shopAt(row.off, k, NSHOP),
       });
     }
   });

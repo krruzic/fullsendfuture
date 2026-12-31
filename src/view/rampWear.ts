@@ -28,6 +28,7 @@ const LOOKS: Record<string, Look> = {
   roadkill: { base: 0.2, lip: true, rubber: 0.75, foot: [1.25, 1.2, 1.1] },
   hirise: { base: 0.3, rubber: 0.6 },
   plaza: { base: 0.2, rubber: 0.5 },
+  station: { base: 0.16, lip: true, rubber: 0.7, foot: [0.7, 0.66, 0.6] },
 };
 
 export function makeRampWear(def: ArenaDef, fogDensity: number): THREE.Mesh | null {

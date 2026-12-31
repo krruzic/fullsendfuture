@@ -174,6 +174,8 @@ export class Ambience {
       g.gain.value = 0.7;
       const lp = ctx.createBiquadFilter();
       lp.frequency.value = 18000;
+      // (once a block of samples is plenty for a wind that takes seconds: src/app/sound.ts stepped)
+      lp.frequency.automationRate = "k-rate";
       lp.connect(g).connect(gain);
       srcs.push(this.loop(buf, lp, rate * (def.rate ?? 1), from + i * 0.47));
       return { gain: new Eased(g.gain, ctx), cut: new Eased(lp.frequency, ctx), next: 0 };

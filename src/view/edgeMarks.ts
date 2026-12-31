@@ -6,6 +6,7 @@
 // arenas' own (`fixture` prims, the Plaza's in-ground lights) are drawn with them.
 // Drawn per view (as src/view/wheelBatch.ts): each model near and far, and one draw for all pools and halos.
 import * as THREE from "three";
+import { wear } from "./wear.ts";
 import { Mat, type Arena } from "../sim/arena.ts";
 import { arenaGeo } from "./arenaPrep.ts";
 import { Surface } from "../sim/collide.ts";
@@ -367,7 +368,7 @@ export class Batch {
     buf.clearUpdateRanges();
     buf.addUpdateRange(0, this.n * STRIDE);
     buf.needsUpdate = true;
-    this.mesh.geometry = geo;
+    wear(this.mesh, this.v);
   }
 }
 
@@ -381,6 +382,8 @@ export class EdgeMarks {
   private data: Float32Array;
   private shapes: [Batch, Batch][];
   private glow: Batch;
+  /** Round each lamp's model, for the culler. */
+  readonly balls: Float32Array;
   private u: LampUniforms;
   private keys: KeyLight[];
   private at = 0;
@@ -422,6 +425,7 @@ export class EdgeMarks {
       );
       D.set([0.05, 0.05, 0.05, 0, KINDS.indexOf(s.kind), s.drop, s.pool, LAMP[s.kind].y], i * STRIDE + 16);
     });
+    this.balls = Float32Array.from(spots.flatMap((s) => [...s.p, 1.2 * s.size + 0.2]));
     const metal = new THREE.Color(arena.def.name === "dungeon" ? "#4c4036" : "#666a70");
     const mat = lampMaterial(this.u, metal);
     const S = lampShapes();
@@ -494,8 +498,8 @@ export class EdgeMarks {
     }
   }
 
-  /** Before view i is drawn (`h` pixels high): what it shows, near and far. */
-  beforeView(cam: THREE.PerspectiveCamera, i: number, h: number): void {
+  /** Before view i is drawn (`h` pixels high): what it shows, near and far; `hidden`: whose models it cannot see. */
+  beforeView(cam: THREE.PerspectiveCamera, i: number, h: number, hidden: Uint8Array | null = null): void {
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const px = 2 / (cam.projectionMatrix.elements[5] * h);
@@ -516,7 +520,7 @@ export class EdgeMarks {
         d = Math.sqrt(x * x + y * y + z * z);
       ball.radius = 2;
       if (!frustum.intersectsSphere(ball)) continue;
-      if (d < far) this.shapes[D[o + 20]][d < near ? 0 : 1].put(D, k);
+      if (d < far && !hidden?.[k]) this.shapes[D[o + 20]][d < near ? 0 : 1].put(D, k);
       if (d < 420) this.glow.put(D, k);
     }
     for (const b of this.shapes) (b[0].end(), b[1].end());

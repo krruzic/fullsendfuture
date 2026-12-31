@@ -10,6 +10,7 @@
 //    junction) and returns the head / tail lamp sprites that ride on the cars.
 // Deco only. Right-hand traffic. A road along x at z = c has u = x, v = z - c; along z at x = c: u = z, v = x - c.
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import {
   airUniforms,
   HASH_GLSL,
@@ -178,7 +179,8 @@ vec3 stLight(vec3 w) {
       f = pow(1.0 + (du * du + dv * dv) / (h * h), vec2(-1.5));
       s += f.x + f.y;
     }
-    L += stLamp * s;
+    // (past a road's end its lamps fade: they were cut off in a straight line across the square there)
+    L += stLamp * s * (1.0 - smoothstep(6.0, 30.0, max(A.y - u, u - A.z)));
   }
   for (int i = 0; i < NL; i++) {
     if (i >= stNL) break;
@@ -732,6 +734,8 @@ export function vehicles(
   time: { value: number },
   /** GLSL `float envLift(vec3 p)`: the ground's height where a vertex is (vehicles given at y = 0 ride a hillside). */
   lift = "",
+  /** The same here, by z. */
+  rise?: (z: number) => number,
 ): THREE.Mesh[] {
   const uniforms = { ...airUniforms(air), ...streetUniforms(plan), ...DAY_U, time };
   const mat = new THREE.ShaderMaterial({
@@ -809,6 +813,7 @@ export function vehicles(
     g.instanceCount = n;
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false;
+    m.userData.herd = { r: 6.5, y0: -0.1, y1: 3.5, time, lift: rise } satisfies Herd;
     out.push(m);
   }
   return out;

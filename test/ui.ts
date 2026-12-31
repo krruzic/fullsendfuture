@@ -436,7 +436,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(save.rules.weapons.join(), "missile,plasma", "own preset: snipers");
   });
 
-  test("RANDOM stage: remembered as RANDOM, rolls one of the nine, never the one just played", () => {
+  test("RANDOM stage: remembered as RANDOM, rolls one of the ten, never the one just played", () => {
     eq(cleanSave({ rules: { arena: RANDOM } }).rules.arena, RANDOM, "the save keeps RANDOM");
     ok(!ARENA_IDS.includes(RANDOM) && STAGE_IDS.includes(RANDOM), "offered, but not an arena");
     const seen = new Set<string>();

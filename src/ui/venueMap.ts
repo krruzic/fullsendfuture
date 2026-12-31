@@ -1,7 +1,7 @@
 // The venue map in the arena card's lower panel: Calgary's streets (OpenStreetMap) on the arena's own colour, a little
 // tilted, the chosen arena's plan standing on its spot. A change of arena slides the map there (src/ui/venues.ts
 // flight()), the ground fading to the new colour on the way; a change on the way sets off from wherever the map is.
-//   The streets are pictures drawn once (src/ui/venueSheets.ts): a moving frame is one to three blits and the nine
+//   The streets are pictures drawn once (src/ui/venueSheets.ts): a moving frame is one to three blits and the ten
 //   outlines on one canvas, tilted by CSS; a resting map does nothing at all. RANDOM drifts for as long as it is chosen.
 //   Not on a phone: nothing here is made or downloaded there.
 import mapUrl from "../../assets/map/calgary.bin?url";

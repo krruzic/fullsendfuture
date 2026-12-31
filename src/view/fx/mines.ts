@@ -5,13 +5,14 @@
 // red, faster as an enemy car closes in; a mine that can't hurt the viewer (their own, a teammate's) glows a calm
 // green. One from a car leaves its dropper as it was held there (src/view/weapons.ts), turning flat and growing to full
 // size as it falls; one from the sky tumbles. It lands flush on slopes with a squash and settle, and lays a soft contact shadow.
+// More light on one, to be seen from further off: mineGlow.ts.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../../sim/world.ts";
 import { rearMountOf } from "../../sim/mounts.ts";
 import { landmineModel, MINE_HELD, MINE_POSE } from "../weapons.ts";
+import { MINE_LOOKS, MineGlow, mineColor, mineLook, NONE, ROUND, type MineLight, type ViewU } from "./mineGlow.ts";
 
-const CAP = 32;
 const SPIKES_IN = 0.74;
 
 function paint(g: THREE.BufferGeometry, hex: string, part = 0): THREE.BufferGeometry {
@@ -141,6 +142,7 @@ function glowGeometry(): THREE.BufferGeometry {
 const LAMP = /* glsl */ `
 uniform float uViewer;
 uniform float uTime;
+uniform float uLook;
 attribute vec3 aTeam;
 attribute vec4 aState;
 vec3 lampColor(out float safe) {
@@ -148,7 +150,8 @@ vec3 lampColor(out float safe) {
   float blink = aState.x;
   if (aState.y < 1.0) return vec3(1.0, 0.55, 0.12) * (0.25 + 2.2 * blink);
   if (safe > 0.5) return vec3(0.25, 1.0, 0.35) * (0.7 + 0.35 * sin(uTime * 2.6 + aState.w));
-  return vec3(1.0, 0.1, 0.05) * (0.18 + 5.5 * blink);
+  vec3 hot = uLook < 1.5 ? vec3(1.0, 0.1, 0.05) : uLook < 2.5 ? vec3(1.0, 0.45, 0.05) : aTeam;
+  return hot * (0.18 + 5.5 * blink);
 }`;
 
 function glowMaterial(u: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
@@ -241,6 +244,8 @@ interface MineState {
   /** Its size in the dropper (0: it came from the sky) and the car's attitude when it left. */
   held: number;
   from: THREE.Quaternion;
+  /** The ground round it (MineLight.round), looked up when its light first needs it. */
+  round: Float32Array | null;
 }
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -250,6 +255,9 @@ const e = new THREE.Euler();
 const m4 = new THREE.Matrix4();
 const pos = new THREE.Vector3();
 const scl = new THREE.Vector3();
+const FLAT = new Float32Array(ROUND);
+/** A mine goes off for a car whose middle is its `trigger` and this near (World.updateMines). */
+const BODY = 0.6;
 
 export interface MineHooks {
   /** Ground under a point: y and normal, or null. */
@@ -268,9 +276,24 @@ export class MineViews {
   private spikes: THREE.InstancedMesh;
   private glow: THREE.InstancedMesh;
   private halo: THREE.InstancedMesh;
-  private team = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
-  private state = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
-  private u = { uViewer: { value: 0 }, uTime: { value: 0 } };
+  /** As many as the world holds. */
+  private cap: number;
+  private team: THREE.InstancedBufferAttribute;
+  private state: THREE.InstancedBufferAttribute;
+  private u: ViewU = {
+    uViewer: { value: 0 },
+    uTime: { value: 0 },
+    uLevel: { value: 1 },
+    uPx: { value: 0.002 },
+    uLook: { value: 0 },
+  };
+  private lit: MineGlow | null = null;
+  private light: MineLight = {
+    ...{ foot: pos, up: new THREE.Vector3(), color: new THREE.Color(), round: FLAT },
+    ...{ out: 0, seed: 0, safe: 0, pulse: 0, close: 0, armed: 0, size: 1 },
+  };
+  /** LOW and MOBILE. */
+  private lite = false;
   private st = new Map<number, MineState>();
   private modelled = false;
   private frame = 0;
@@ -278,7 +301,11 @@ export class MineViews {
   constructor(
     private world: World,
     private teamCols: THREE.Color[],
+    private trigger: number,
   ) {
+    const CAP = (this.cap = world.T.weapons.mine.live);
+    this.team = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+    this.state = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2c30 });
     this.body = new THREE.InstancedMesh(bodyGeometry(), lit, CAP);
     this.spikes = new THREE.InstancedMesh(spikeGeometry(), lit, CAP);
@@ -298,6 +325,42 @@ export class MineViews {
     }
     this.team.setUsage(THREE.DynamicDrawUsage);
     this.state.setUsage(THREE.DynamicDrawUsage);
+    this.relook(trigger);
+  }
+
+  /** (at once: its shaders are to be there for the warm-up) */
+  setLite(on: boolean): void {
+    this.lite = on;
+    this.relook(this.trigger);
+  }
+
+  /** The way they are lit, made anew when it (or the quality) is another. */
+  private relook(trigger: number): void {
+    const look = mineLook.now,
+      now = this.lit;
+    this.u.uLook.value = MINE_LOOKS[look].id;
+    if (look === (now?.look ?? "current") && (!now || now.lite === this.lite)) return;
+    now?.dispose();
+    this.lit = null;
+    if (look === "current") return;
+    this.lit = new MineGlow(look, this.lite, this.cap, trigger + BODY, this.u, LAMP, this.team, this.state);
+    this.root.add(this.lit.root);
+  }
+
+  /** The heights of the ground where the ring lies, against the mine's own plane. */
+  private round(m: THREE.Vector3Like, s: MineState, r: number, hooks: MineHooks): Float32Array {
+    const out = new Float32Array(ROUND),
+      X = new THREE.Vector3(s.n.y, -s.n.x, 0).normalize(),
+      Z = new THREE.Vector3().crossVectors(X, s.n);
+    for (let i = 0; i < ROUND; i++) {
+      const a = (i / ROUND) * Math.PI * 2,
+        c = Math.cos(a) * r,
+        k = Math.sin(a) * r;
+      const y = s.gy + X.y * c + Z.y * k;
+      const g = hooks.ground(m.x + X.x * c + Z.x * k, y + 0.6, m.z + X.z * c + Z.z * k);
+      out[i] = g ? g.y - y : NONE;
+    }
+    return out;
   }
 
   /** Swap the stand-in shapes for the generated model once the weapon models have loaded. */
@@ -321,23 +384,28 @@ export class MineViews {
   }
 
   /** The view about to be drawn (car index): picks which mines read as safe. */
-  setViewer(i: number): void {
+  setViewer(i: number, px: number, unit: number): void {
     this.u.uViewer.value = i;
+    this.u.uPx.value = px;
+    this.u.uLevel.value = unit;
   }
 
   update(now: number, dt: number, armTime: number, trigger: number, hooks: MineHooks): void {
     const w = this.world;
     this.frame++;
     this.useModel();
+    this.relook(trigger);
     this.u.uTime.value = now;
+    const lit = this.lit,
+      L = this.light;
     let n = 0;
     for (const m of w.mines) {
-      if (n >= CAP) break;
+      if (n >= this.cap) break;
       let s = this.st.get(m.id);
       if (!s) {
         s = {
           ...{ land: -1, phase: 0, armed: false, seen: 0, q: new THREE.Quaternion(), gy: 0, n: new THREE.Vector3() },
-          ...{ held: 0, from: new THREE.Quaternion() },
+          ...{ held: 0, from: new THREE.Quaternion(), round: null },
         };
         const car = w.cars[m.owner];
         const mount = car && rearMountOf(car.model);
@@ -367,10 +435,16 @@ export class MineViews {
         near = Math.min(near, Math.hypot(b.x - m.pos.x, b.y - m.pos.y, b.z - m.pos.z));
       }
       const armed = age > armTime;
-      const rate = armed ? 1.4 + 8 * (1 - smooth(trigger + 1, 22, near)) : 6;
+      const close = armed ? 1 - smooth(trigger + 1, lit ? 30 : 22, near) : 0;
+      const rate = armed ? (lit ? 0.55 + 4 * close * close : 1.4 + 8 * close) : 6;
       s.phase += rate * dt;
       const p = s.phase % 1;
-      const blink = smooth(0, 0.04, p) * (1 - smooth(armed ? 0.22 : 0.3, armed ? 0.36 : 0.5, p));
+      let blink = smooth(0, 0.04, p) * (1 - smooth(armed ? 0.22 : 0.3, armed ? 0.36 : 0.5, p));
+      if (lit && armed) {
+        if (lit.look === "a") blink = smooth(0, 0.14, p) * (1 - smooth(0.24, 0.85, p));
+        else if (lit.look === "b") blink = 0.22 + 0.4 * close;
+        else blink = 0.55 + 0.3 * Math.sin(now * 23 + m.id) * Math.sin(now * 7.3 + m.id * 2) + 0.15 * close;
+      }
       let safe = 0;
       w.cars.forEach((c, i) => {
         if (i < 4 && m.owner >= 0 && !w.mods.hostile(m.owner, c)) safe |= 1 << i;
@@ -421,23 +495,50 @@ export class MineViews {
       this.halo.setMatrixAt(n, m4);
       m4.multiply(new THREE.Matrix4().makeScale(spikeK, 1, spikeK));
       this.spikes.setMatrixAt(n, m4);
+      if (lit) {
+        const lies = s.land >= 0;
+        if (lies && !lit.lite) s.round ??= this.round(m.pos, s, trigger + BODY, hooks);
+        L.out = lies ? smooth(0, 1, Math.min((now - s.land) / 0.35, armed ? 1 : age / armTime)) : 0;
+        L.up.copy(lies ? s.n : up);
+        L.round = s.round ?? FLAT;
+        L.seed = (m.id * 2.399) % 6.283;
+        L.pulse = Math.max(blink, flash);
+        L.armed = armed ? 1 : age / armTime;
+        ((L.safe = safe), (L.close = close), (L.size = size));
+      }
       const tc = m.owner >= 0 ? this.teamCols[(w.cars[m.owner]?.team ?? 0) % this.teamCols.length] : HAZARD;
       this.team.setXYZ(n, tc.r, tc.g, tc.b);
+      if (lit) {
+        mineColor(lit.look, tc, L.color);
+        lit.put(n, L);
+        // (the aerial slides out of the body as the light comes up)
+        if (lit.part)
+          lit.part.setMatrixAt(n, lit.look === "c" ? stretch(this.body, n, 0.3 + 0.7 * L.out) : bodyOf(this.body, n));
+      }
       this.state.setXYZW(n, Math.max(blink, flash), armed ? 1 : age / armTime, safe, m.id);
       n++;
     }
     for (const m of [this.body, this.spikes, this.glow, this.halo]) {
       if (m === this.glow && this.modelled) continue;
       m.count = n;
-      m.visible = n > 0;
+      m.visible = n > 0 && (m !== this.halo || !lit);
       m.instanceMatrix.needsUpdate = true;
     }
+    lit?.end(n);
     this.team.needsUpdate = this.state.needsUpdate = true;
     if (this.frame % 60 === 0) for (const [id, s] of this.st) if (s.seen !== this.frame) this.st.delete(id);
   }
 }
 
 const HAZARD = new THREE.Color("#ffb020");
+
+function bodyOf(b: THREE.InstancedMesh, i: number): THREE.Matrix4 {
+  b.getMatrixAt(i, m4);
+  return m4;
+}
+const tall = new THREE.Matrix4();
+const stretch = (b: THREE.InstancedMesh, i: number, k: number): THREE.Matrix4 =>
+  bodyOf(b, i).multiply(tall.makeScale(1, k, 1));
 
 /** Which way a car faces, about the vertical. */
 function heading(q: THREE.Quaternion): number {

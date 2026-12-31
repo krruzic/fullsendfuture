@@ -12,15 +12,30 @@
 // Conservative by construction: bounds are padded, facing and umbra tests have margins, only faces that are really
 // drawn (front-facing, beyond the near plane) occlude, a mesh whose vertex shader moves its vertices is left alone
 // (`isStatic`), as is one that moves as a whole (userData.moves).
+// What is pulled forward in depth (decals) is only cut by the frustum: it shows through what is in front of it. A vertex
+// shader that moves its vertices no further than userData.reach (m) says so, and its boxes are that much larger.
+// What is drawn many times over is src/view/herds.ts's (userData.herd); a headlight's shadow map is a view, too (lamp()).
+// What stands outside a building shut but for its windows (userData.beyond, on the mesh or anything above it) is seen from inside
+// through one of those or not at all (cullWalk.ts Openings): cut to what they show; what has no tree or cells of its own as a whole.
 // tools/culltest.ts compares pictures with culling on and off; tools/vis.ts counts; tools/cullperf.ts times.
 // `?nocull` (or cull.on = false) draws everything, for tools and for checking.
 import * as THREE from "three";
 import { buildTree, type Tree } from "./cullTree.ts";
-import { CAMERA, ENDS, GUARD, OCC, SIDES, UMBRA, Walker, type Source } from "./cullWalk.ts";
+import { CAMERA, ENDS, GUARD, OCC, SIDES, UMBRA, Walker, type Boxes, type Openings, type Source } from "./cullWalk.ts";
 import type { Answer, Ask } from "./cullWorker.ts";
 import type { Occluder } from "./occluders.ts";
+import { Herding, type Herd } from "./herds.ts";
 import { spots, weld } from "./weld.ts";
 
+/** The players' views: the others (reflections, screens, lamps) draw what is drawn many times over whole. */
+const PLAYERS = 4;
+/** Triangles from which it pays to cut a decal, and all of a herd together: it costs the main thread some calls a draw. */
+const DECAL = 600,
+  HERD = 3000;
+/** The culler's views the insets have (the players' are 0 to 3, the probes' from 8: src/view/probes.ts). */
+export const INSET = 40;
+/** The headlights' maps' (src/view/gfx/shadows.ts). */
+export const BEAMS = 60;
 /** The next answer is asked for this many frames before it is needed. */
 const LEAD = 3;
 
@@ -81,8 +96,19 @@ export interface Item extends Source {
   count: number;
 }
 
+export interface Watched {
+  balls: Float32Array;
+  /** Where its boxes begin among all that the walker is asked about. */
+  at: number;
+}
+
 interface View {
   ok: boolean;
+  /** Another number with every answer. */
+  turn: number;
+  /** Its answer is for the camera it has now (known()). */
+  sure: boolean;
+  lamp: boolean;
   now: Answer;
   /** The arrays for the next answer; null while the worker has them. */
   spare: Answer | null;
@@ -109,11 +135,22 @@ export class Culler {
   private views: View[] = [];
   /** Every mesh's index, one after the other. */
   private all: WebGLBuffer | null = null;
+  /** How many numbers that is: no view can need more. */
+  private total = 0;
+  /** The same for a lamp's, which only what is solid is in. */
+  private solid = 0;
   private walker: Walker | null = null;
   private worker: Worker | null = null;
   /** Counts arenas: an answer for the last one is dropped. */
   private arena = 0;
   /** Things that move, hidden for a view that can't see any of a ball round them (follow). */
+  private herds: Herding[] = [];
+  private openings: Openings | null = null;
+  /** What stands outside and is only asked about as a whole: its ball, and where its box is among those asked about. */
+  private wholes: { mesh: THREE.Mesh; ball: number[]; at: number }[] = [];
+  private taken = new Set<THREE.Object3D>();
+  /** Things that stand still, asked about one by one (watch). */
+  private watched: Watched[] = [];
   private things: { o: THREE.Object3D; r: number }[] = [];
   private hidden: THREE.Object3D[] = [];
   private guests: { item: Item; p: THREE.Mesh }[] = [];
@@ -145,12 +182,28 @@ export class Culler {
     ctx.drawElements = (mode, count, type, at) => (this.now ? draw(mode) : elements(mode, count, type, at));
   }
 
-  /** Forgets the last arena's meshes; `occluders`: the new one's. */
-  clear(occluders: Occluder[] = []): void {
+  /** Another number whenever the views' index buffers are made anew; the one being drawn from, between view() and end(). */
+  get arenas(): number {
+    return this.arena;
+  }
+  get elements(): WebGLBuffer | null {
+    return this.cur && this.cur.buffer;
+  }
+  /** Told when the last arena's meshes are forgotten (src/view/own.ts). */
+  cleared: (() => void) | null = null;
+
+  /** Forgets the last arena's meshes; `occluders`, `openings`: the new one's. */
+  clear(occluders: Occluder[] = [], openings: Openings | null = null): void {
+    this.cleared?.();
     this.items = [];
     this.things = [];
+    this.herds = [];
+    this.watched = [];
+    this.wholes = [];
+    this.taken.clear();
     this.now = null;
     this.occluders = occluders;
+    this.openings = openings;
     this.reset();
   }
 
@@ -165,35 +218,94 @@ export class Culler {
     this.views = [];
   }
 
-  /** Takes over every big static mesh under `root`, one a step. */
+  /** Takes over every big static mesh under `root` that it has not yet, one a step. */
   *add(root: THREE.Object3D): Generator<void> {
     root.updateMatrixWorld(true);
     const list: THREE.Mesh[] = [];
-    const visit = (o: THREE.Object3D): void => {
-      if (o.userData.moves) return;
-      if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
-      o.children.forEach(visit);
+    const out = new Set<THREE.Mesh>();
+    const visit = (o: THREE.Object3D, beyond: boolean): void => {
+      beyond ||= !!this.openings && !!o.userData.beyond;
+      if (o.userData.moves && !beyond) return;
+      if ((o as THREE.Mesh).isMesh && !this.taken.has(o)) {
+        this.taken.add(o);
+        list.push(o as THREE.Mesh);
+        if (beyond) out.add(o as THREE.Mesh);
+      }
+      for (const c of o.children) visit(c, beyond);
     };
-    visit(root);
+    visit(root, false);
     for (const m of list) {
       const mat = m.material as THREE.Material;
       // (what is drawn many times over is not walked, but welded all the same)
       const many = (m as THREE.InstancedMesh).isInstancedMesh || m.geometry instanceof THREE.InstancedBufferGeometry;
       if (many || m.geometry.attributes.position?.count > 1000) weld(m.geometry);
-      if (!isStatic(m) || !isIdentity(m.matrixWorld)) continue;
+      const beyond = out.has(m);
+      if (beyond && !this.big(m)) {
+        this.whole(m);
+        continue;
+      }
+      if (!isIdentity(m.matrixWorld)) continue;
+      const herd = m.userData.herd as Herd | undefined;
+      if (herd) {
+        const g = m.geometry as THREE.InstancedBufferGeometry;
+        if (((g.index?.count ?? g.attributes.position.count) / 3) * g.instanceCount < HERD) continue;
+        this.herds.push(new Herding(m, herd, beyond));
+        this.reset();
+        yield;
+        continue;
+      }
+      const reach = (m.userData.reach as number | undefined) ?? 0;
+      if (!reach && !isStatic(m)) continue;
       const g = m.geometry,
         p = g.attributes.position;
       const n = Math.floor((g.index?.count ?? p.count) / 3);
       // (what is pulled forward in depth, or not tested, shows through what is in front of it: nothing hides it)
       const forward = mat.polygonOffset && mat.polygonOffsetUnits < 1;
-      if (!n || !mat.depthTest || forward || p instanceof THREE.InterleavedBufferAttribute) continue;
-      this.take(m, buildTree(p.array, n, g.index?.array ?? null));
+      const open = !mat.depthTest || forward;
+      if (!n || (open && n < DECAL) || p instanceof THREE.InterleavedBufferAttribute) continue;
+      this.take(m, buildTree(p.array, n, g.index?.array ?? null, undefined, reach), open, reach > 0, beyond);
       yield;
     }
   }
 
-  /** Takes over a mesh, given the tree over its triangles. */
-  take(m: THREE.Mesh, tree: Tree): void {
+  /** The sky round it all: not drawn where no opening shows any of the outside. */
+  dome(sky: THREE.Mesh): void {
+    if (!this.openings) return;
+    this.taken.add(sky);
+    this.wholes.push({ mesh: sky, ball: [0, 0, 0, 1e5], at: 0 });
+    this.reset();
+  }
+
+  /** Whether a mesh gets a tree or cells of its own (add()'s conditions). */
+  private big(m: THREE.Mesh): boolean {
+    const g = m.geometry,
+      mat = m.material as THREE.Material,
+      p = g.attributes.position;
+    if (!isIdentity(m.matrixWorld)) return false;
+    const n = Math.floor((g.index?.count ?? p?.count ?? 0) / 3);
+    if (m.userData.herd) return n * (g as THREE.InstancedBufferGeometry).instanceCount >= HERD;
+    if (!(m.userData.reach as number | undefined) && !isStatic(m)) return false;
+    const open = !mat.depthTest || (mat.polygonOffset && mat.polygonOffsetUnits < 1);
+    return n > 0 && !(open && n < DECAL) && !(p instanceof THREE.InterleavedBufferAttribute);
+  }
+
+  /** Something outside that is there or not as a whole: the ball its geometry says it is in, wherever it turns to. */
+  private whole(mesh: THREE.Mesh): void {
+    const g = mesh.geometry,
+      far = 1e5;
+    const s = g instanceof THREE.InstancedBufferGeometry || mesh.userData.moves ? g.boundingSphere : null;
+    if (!s && !(g instanceof THREE.InstancedBufferGeometry) && !mesh.userData.moves) g.computeBoundingSphere();
+    const b = s ?? (g instanceof THREE.InstancedBufferGeometry || mesh.userData.moves ? null : g.boundingSphere);
+    const e = mesh.matrixWorld.elements;
+    const ball = b ? [e[12], e[13], e[14], b.center.length() + b.radius] : [0, 0, 0, far];
+    // (one that stands where it was made: its own ball)
+    if (b && isIdentity(mesh.matrixWorld)) ball.splice(0, 4, b.center.x, b.center.y, b.center.z, b.radius);
+    this.wholes.push({ mesh, ball, at: 0 });
+    this.reset();
+  }
+
+  /** Takes over a mesh, given the tree over its triangles; `open`: nothing hides it; `bends`: its faces turn. */
+  take(m: THREE.Mesh, tree: Tree, open = false, bends = false, beyond = false): void {
     const g = m.geometry;
     // (three.js sorts by the sphere's centre: the same one as before)
     if (!g.boundingSphere) g.computeBoundingSphere();
@@ -201,7 +313,9 @@ export class Culler {
       mesh: m,
       passes: [m, ...m.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).geometry === g)],
       tree,
-      oneSided: (m.material as THREE.Material).side === THREE.FrontSide,
+      oneSided: (m.material as THREE.Material).side === THREE.FrontSide && !bends,
+      open,
+      beyond,
       own: undefined,
       base: 0,
       flat: -1,
@@ -227,6 +341,8 @@ export class Culler {
       // (the mesh itself is drawn with everything it has; the others are the depth passes: they read places only)
       this.flat = p !== item.mesh;
     };
+    // (src/view/own.ts draws the item's part by itself, unless somebody has put another in this one's place)
+    (p as THREE.Mesh & { __cull?: unknown }).__cull = { item, before, after, hook: p.onBeforeRender };
     p.onAfterRender = (...a) => {
       after.apply(p, a);
       if (this.now) info.render.triangles -= item.tree.tris - item.count / 3;
@@ -234,18 +350,39 @@ export class Culler {
     };
   }
 
-  /** Another mesh of the same triangles as `m`, drawn in a pass of its own (src/view/gfx/screen.ts), until leave(). */
-  join(m: THREE.Mesh, p: THREE.Mesh): void {
+  /** Another mesh of the same geometry as `m`, drawn in a pass of its own (src/view/gfx/screen.ts), until leave();
+   * `solid`: headlights are stopped by it. False: `m` is not one of these. */
+  join(m: THREE.Mesh, p: THREE.Mesh, solid = false): boolean {
     const item = this.items.find((i) => i.mesh === m);
-    if (!item) return;
+    if (!item) return false;
+    if (solid && !item.solid) {
+      item.solid = true;
+      this.reset();
+    }
     this.hook(p, item);
     item.passes.push(p);
     this.guests.push({ item, p });
+    return true;
   }
 
   leave(): void {
     for (const { item, p } of this.guests) item.passes = item.passes.filter((q) => q !== p);
     this.guests = [];
+  }
+
+  /** `balls` (x, y, z, radius each) stand still: known() tells of them. */
+  watch(balls: Float32Array): Watched {
+    const w: Watched = { balls, at: 0 };
+    this.watched.push(w);
+    this.reset();
+    return w;
+  }
+
+  /** Which of `w` view `n` cannot see any of (1), or null where that is not known before it is drawn. */
+  known(w: Watched, n: number): Uint8Array | null {
+    const v = this.views[n];
+    if (!this.on || !v?.sure || !this.watched.includes(w)) return null;
+    return v.now.shut.subarray(w.at, w.at + w.balls.length / 4);
   }
 
   /** Leaves `o` and all under it out of views that can't see the ball of radius r round its origin. */
@@ -258,21 +395,73 @@ export class Culler {
       guard: new Float64Array(GUARD),
       runs: new Int32Array(this.walker!.most * 2),
       at: new Int32Array(this.items.length + 1),
+      shut: new Uint8Array(this.boxes.size.length),
     };
   }
 
-  private makeView(): View {
+  /** What the walker is asked about beside the meshes: the herds' cells, then what is watched. */
+  private boxes: Boxes = { box: new Float64Array(0), size: new Float64Array(0), beyond: new Uint8Array(0) };
+  private gather(): void {
+    let n = 0;
+    for (const h of this.herds) ((h.at = n), (n += h.size.length));
+    for (const w of this.watched) ((w.at = n), (n += w.balls.length / 4));
+    for (const w of this.wholes) w.at = n++;
+    const box = new Float64Array(n * 6),
+      size = new Float64Array(n),
+      beyond = new Uint8Array(n);
+    for (const h of this.herds) {
+      box.set(h.box, h.at * 6);
+      size.set(h.size, h.at);
+      if (h.beyond) beyond.fill(1, h.at, h.at + h.size.length);
+    }
+    for (const { at, ball: b } of this.wholes) {
+      box.set([b[0], b[1], b[2], b[3], b[3], b[3]], at * 6);
+      beyond[at] = 1;
+    }
+    for (const { at, balls } of this.watched)
+      for (let i = 0; i < balls.length / 4; i++) {
+        const [x, y, z, r] = balls.subarray(i * 4, i * 4 + 4);
+        box.set([x, y, z, r, r, r], (at + i) * 6);
+      }
+    this.boxes = { box, size, beyond };
+  }
+
+  /** `n` views from number `from` on made ready, while a battle loads. */
+  ready(from: number, n: number): void {
+    if (this.on && this.items.length) for (let i = from; i < from + n; i++) this.views[i] ??= this.makeView(i);
+  }
+
+  private makeView(n: number): View {
     if (!this.walker) {
-      this.walker = new Walker(this.items, this.occluders);
+      this.gather();
+      this.walker = new Walker(this.items, this.occluders, this.boxes, this.openings);
       this.fill();
       this.load();
     }
+    const gl = this.ctx,
+      buffer = this.indexBuffer();
+    // A view whose camera moves has room for everything from the start (1 to 6 MB): a buffer that has to grow in the
+    // battle holds the graphics process up for 10 to 20 ms on integrated graphics, a frame lost (docs/handoff/perf4-cpu.md).
+    // Filled once, so that the memory is really there. (The reflections' views, up to two dozen, stand still: they
+    // take what they need.)
+    const room = n >= BEAMS ? this.solid : n < 4 || n >= INSET ? this.total : 0;
+    if (room) {
+      gl.bindBuffer(gl.COPY_READ_BUFFER, this.all);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
+      gl.bufferData(gl.COPY_WRITE_BUFFER, room * 4, gl.STATIC_DRAW);
+      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, room * 4);
+      gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    }
     return {
       ok: false,
+      turn: 0,
+      sure: false,
+      lamp: false,
       now: this.answer(),
       spare: this.answer(),
-      buffer: this.indexBuffer(),
-      room: 0,
+      buffer,
+      room,
       first: new Int32Array(this.items.length + 1),
       flat: new Int32Array(this.items.length + 1),
       camera: new Float64Array(CAMERA),
@@ -292,6 +481,8 @@ export class Culler {
       it.flat = places[i] ? n : -1;
       if (places[i]) n += it.tree.tris * 3;
     });
+    this.total = n;
+    this.solid = this.items.reduce((s, it) => s + (it.solid ? it.tree.tris * (it.flat < 0 ? 3 : 6) : 0), 0);
     const data = new Uint32Array(n);
     this.items.forEach((it, i) => {
       const own = it.mesh.geometry.index?.array;
@@ -332,8 +523,15 @@ export class Culler {
         this.worker = null;
       };
     }
-    const sources = this.items.map(({ tree, oneSided }) => ({ tree, oneSided }));
-    this.worker.postMessage({ arena: this.arena, sources, occluders: this.occluders } satisfies Ask);
+    const sources = this.items.map(({ tree, oneSided, open, solid, beyond }) => ({
+      tree,
+      oneSided,
+      open,
+      solid,
+      beyond,
+    }));
+    const { arena, occluders, boxes, openings } = this;
+    this.worker.postMessage({ arena, sources, occluders, boxes, openings } satisfies Ask);
   }
 
   private answered(d: Extract<Ask, { view: number }>): void {
@@ -354,6 +552,7 @@ export class Culler {
     v.spare = v.now;
     v.now = a;
     v.ok = true;
+    v.turn = ++this.turns;
     v.used = this.used;
     v.margin = this.margin;
     const { runs, at } = a,
@@ -387,47 +586,64 @@ export class Culler {
   }
 
   /** Works out what view number `n`'s camera (its world and projection matrices up to date) can see of every mesh,
-   * for the one render that follows. */
-  view(n: number, cam: THREE.PerspectiveCamera): void {
+   * for the one render that follows. `depth`: that is only its depth pass, which draws no herds: again() does. */
+  view(n: number, cam: THREE.PerspectiveCamera, depth = false): void {
+    this.depth = depth;
+    const p = cam.projectionMatrix.elements;
+    this.from(n, cam.matrixWorld.elements, 1 / p[0], 1 / p[5], cam.near, false);
+  }
+
+  /** The same for a lamp's depth map: its place and axes, the tangents of half its angles, its near plane. */
+  lamp(n: number, world: THREE.Matrix4, tx: number, ty: number, near: number): void {
+    this.from(n, world.elements, tx, ty, near, true);
+  }
+
+  private turns = 0;
+  private depth = false;
+  private from(n: number, e: number[], tx: number, ty: number, near: number, lamp: boolean): void {
     if (!this.on || !this.items.length) return;
-    const v = (this.views[n] ??= this.makeView());
-    const C = v.camera,
-      e = cam.matrixWorld.elements,
-      p = cam.projectionMatrix.elements;
+    const v = (this.views[n] ??= this.makeView(n));
+    const C = v.camera;
+    v.lamp = lamp;
     if (C[25]) for (let k = 0; k < 3; k++) ((C[19 + k] = C[12 + k]), (C[22 + k] = -C[8 + k]));
     else for (let k = 0; k < 3; k++) ((C[19 + k] = e[12 + k]), (C[22 + k] = -e[8 + k]));
     for (let k = 0; k < 16; k++) C[k] = e[k];
-    C[16] = 1 / p[0];
-    C[17] = 1 / p[5];
-    C[18] = cam.near;
+    C[16] = tx;
+    C[17] = ty;
+    C[18] = near;
     if (!v.ok || !this.holds(v.now.guard, C)) {
       // (the worker may have the spare arrays: these are then made anew, and its answer kept as the next spare)
       v.spare ??= this.answer();
-      this.walker!.run(C, v.spare.guard, v.spare.runs, v.spare.at);
+      this.walker!.run(C, v.spare.guard, v.spare.runs, v.spare.at, v.spare.shut, lamp);
       this.holds(v.spare.guard, C);
       this.cuts++;
       this.swap(v);
     } else if (this.worn(v) && this.worker && v.spare && v.sent) {
       v.sent.set(C);
-      const { guard, runs, at } = v.spare;
-      this.worker.postMessage({ arena: this.arena, view: n, answer: v.spare, camera: v.sent } satisfies Ask, [
+      const { guard, runs, at, shut } = v.spare;
+      this.worker.postMessage({ arena: this.arena, view: n, answer: v.spare, camera: v.sent, lamp } satisfies Ask, [
         guard.buffer,
         runs.buffer,
         at.buffer,
+        shut.buffer,
         v.sent.buffer,
       ]);
       v.spare = v.sent = null;
     }
     C[25] = 1;
-    this.show(v);
+    v.sure = true;
+    this.show(v, n);
   }
 
   /** View number `n` again, its camera as it was at this frame's view(). */
   again(n: number): void {
-    if (this.on && this.views[n]) this.show(this.views[n]);
+    const v = this.views[n];
+    if (!this.on || !v) return;
+    v.sure = this.depth = false;
+    this.show(v, n);
   }
 
-  private show(v: View): void {
+  private show(v: View, n: number): void {
     const at = v.first;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
@@ -437,6 +653,12 @@ export class Culler {
       for (const p of it.passes) p.layers.mask = it.count ? 1 : 0;
     }
     this.cur = v;
+    if (v.lamp) return;
+    if (!this.depth) {
+      for (const w of this.wholes) w.mesh.layers.mask = v.now.shut[w.at] ? 0 : 1;
+      if (n < PLAYERS) for (const h of this.herds) h.show(n, v.turn, v.now.shut, v.camera);
+      else for (const h of this.herds) if (h.beyond) h.none(v.now.shut);
+    }
     for (const { o, r } of this.things) {
       const m = o.matrixWorld.elements;
       if (!o.visible || !this.hides(v.now.guard, m[12], m[13], m[14], r)) continue;
@@ -452,6 +674,9 @@ export class Culler {
     for (const o of this.hidden) o.visible = true;
     this.hidden.length = 0;
     for (const it of this.items) for (const p of it.passes) p.layers.mask = 1;
+    if (this.depth) return;
+    for (const w of this.wholes) w.mesh.layers.mask = 1;
+    for (const h of this.herds) h.whole();
   }
 
   /** Whether a ball (centre, radius) is out of sight from all of a guard: outside its frustum or in an umbra. */

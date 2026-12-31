@@ -11,7 +11,7 @@ const browser = await launchBrowser();
 try {
   for (const arena of arenas.length ? arenas : ["stadium"]) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    await page.goto(`${url}?players=4&watch&arena=${arena}${opt("q", "") ? `&${opt("q", "")}` : ""}`);
+    await page.goto(`${url}?players=4&watch&draw=three&arena=${arena}${opt("q", "") ? `&${opt("q", "")}` : ""}`);
     await page.waitForFunction(() => (window as unknown as { rb?: { world?: unknown } }).rb?.world, null, {
       timeout: 120000,
     });

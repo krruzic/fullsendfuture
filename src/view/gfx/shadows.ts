@@ -15,7 +15,8 @@
 import * as THREE from "three";
 import type { Arena, ArenaDef } from "../../sim/arena.ts";
 import type { CarViews } from "../cars.ts";
-import { placesOf } from "../cull.ts";
+import { forReuse } from "../reuse.ts";
+import { BEAMS, placesOf, type Culler } from "../cull.ts";
 import { CASTER_VERT, type Casters, LOOSE, trio } from "./casters.ts";
 import { blockersOf, lampAt, lampsOf, ownKeys, type KeyLight, type Lamp } from "./keys.ts";
 import type { Level } from "./settings.ts";
@@ -376,6 +377,20 @@ export class Shadows {
   /** The lamp each map is on its way to. */
   private want: (Lamp | null)[] = new Array(8).fill(null);
   private frame = 0;
+  /** What one frame's shadows leave for the next, to be put back: the lamps, whose turn it is, which maps hold something. */
+  remember(): () => void {
+    const { frame } = this,
+      slots = this.slots.map((s) => ({ ...s })),
+      want = [...this.want];
+    const maps = [...SHADOW_U.uHeadR.value, ...SHADOW_U.uBlastR.value, ...this.blasts],
+      was = maps.map((r) => r.clone());
+    return () => {
+      this.frame = frame;
+      slots.forEach((s, i) => Object.assign(this.slots[i], s));
+      want.forEach((l, i) => (this.want[i] = l));
+      was.forEach((r, i) => maps[i].copy(r));
+    };
+  }
   private rects: {
     still: THREE.Vector4[];
     loose: THREE.Vector4[];
@@ -386,6 +401,9 @@ export class Shadows {
   } | null = null;
   /** The arena and its smaller dressing, for the headlight and blast maps. */
   private solid = new THREE.Scene();
+  /** The same for the headlights, cut to what each has in its beam (Culler.lamp). */
+  private beams = new THREE.Scene();
+  private cull: Culler | null = null;
   private view = new THREE.Matrix4();
   private seen = new THREE.Frustum();
   /** Where the blast was that each slot's faces show (w 0: none). */
@@ -402,18 +420,21 @@ export class Shadows {
   ) {
     this.cam.matrixAutoUpdate = false;
     this.still.matrixWorldAutoUpdate = false;
-    this.solid.matrixWorldAutoUpdate = false;
-    this.still.overrideMaterial = this.solid.overrideMaterial = this.stillMat;
+    this.solid.matrixWorldAutoUpdate = this.beams.matrixWorldAutoUpdate = false;
+    this.still.overrideMaterial = this.solid.overrideMaterial = this.beams.overrideMaterial = this.stillMat;
   }
 
   private plains: THREE.BufferGeometry[] = [];
   /** `g` by its places alone (cull.ts placesOf): a map needs a fifth of the vertices the picture does. */
-  private plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  private plain(g: THREE.BufferGeometry, most = false): THREE.BufferGeometry {
     const at = placesOf(g);
     if (!at) return g;
     const p = new THREE.BufferGeometry();
     p.setAttribute("position", g.attributes.position);
-    p.setIndex(new THREE.BufferAttribute(at, 1));
+    // (the arena's, where its headlights are always on: the largest by far, and drawn most)
+    const order = most ? at.slice() : at;
+    if (most) forReuse(order, 0, order.length / 3);
+    p.setIndex(new THREE.BufferAttribute(order, 1));
     p.boundingBox = g.boundingBox;
     p.boundingSphere = g.boundingSphere;
     this.plains.push(p);
@@ -428,13 +449,23 @@ export class Shadows {
 
   /** A new match: what stands still in it, `extra` beside the arena's own mesh. `baked`: the base bake is there, so the
    * keys are drawn live (without it only the lamps' shadows are). `day`: they follow the hour. */
-  setArena(arena: Arena, mesh: THREE.Mesh, extra: THREE.Mesh[], level: Level, baked: boolean, day = false): void {
+  setArena(
+    arena: Arena,
+    mesh: THREE.Mesh,
+    extra: THREE.Mesh[],
+    level: Level,
+    baked: boolean,
+    day: boolean,
+    cull: Culler | null,
+  ): void {
+    this.cull = cull;
     const def: ArenaDef = arena.def;
     this.arena = arena;
     this.grid = (mesh.userData.grid as LightGrid | undefined) ?? null;
     this.level = level;
     this.still.clear();
     this.solid.clear();
+    this.beams.clear();
     for (const g of this.plains) {
       // (its places are another geometry's: only the index is its own)
       g.deleteAttribute("position");
@@ -450,14 +481,21 @@ export class Shadows {
     this.keys = [];
     this.keyed = day && baked;
     if (!level && !this.keyed) return this.free();
-    const add = (g: THREE.BufferGeometry, side?: THREE.Object3D) => {
-      const m = new THREE.Mesh(this.plain(g));
+    const add = (g: THREE.BufferGeometry, side?: THREE.Mesh) => {
+      const m = new THREE.Mesh(this.plain(g, !!cull && g === mesh.geometry));
       m.matrixAutoUpdate = m.frustumCulled = false;
       if (side) m.matrixWorld.copy(side.matrixWorld);
       this.still.add(m);
       const tris = (g.index?.count ?? g.attributes.position.count) / 3;
       // (leaves let headlights and blasts through)
-      if (level && g !== roof && (!side || (tris < PLAIN && !side.userData.leaves))) this.solid.add(m.clone());
+      if (!level || g === roof || (side && (tris >= PLAIN || side.userData.leaves))) return;
+      this.solid.add(m.clone());
+      if (!cull) return;
+      // (the headlights' maps: only the triangles in their beams, by the culler's trees)
+      const b = m.clone();
+      b.geometry = g;
+      if (!cull.join(side ?? mesh, b, true)) b.geometry = m.geometry;
+      this.beams.add(b);
     };
     const roof = blockersOf(def);
     add(mesh.geometry);
@@ -612,6 +650,14 @@ export class Shadows {
     this.rects.car.forEach((r, i) => U.uCarW.value[i].copy(r));
   }
 
+  /** The arena is taken down: a frame before the next one is there must not draw what is freed. */
+  clear(): void {
+    this.still.clear();
+    this.solid.clear();
+    this.beams.clear();
+    this.cull = null;
+  }
+
   free(): void {
     this.rt?.depthTexture?.dispose();
     this.rt?.dispose();
@@ -667,13 +713,13 @@ export class Shadows {
   }
 
   /** The solid arena from close by: only the pieces that are in the picture. */
-  private near(T: THREE.Matrix4, R: THREE.Vector4): void {
+  private near(T: THREE.Matrix4, R: THREE.Vector4, what = this.solid): void {
     this.seen.setFromProjectionMatrix(T);
-    for (const m of this.solid.children as THREE.Mesh[]) {
+    for (const m of what.children as THREE.Mesh[]) {
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       m.visible = this.seen.intersectsBox(box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
     }
-    this.tile(this.solid, T, R);
+    this.tile(what, T, R);
   }
 
   /** What the headlights and the blasts can reach (by day the headlights are off, and have no maps). */
@@ -698,10 +744,12 @@ export class Shadows {
       const x = (Math.abs(z.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).cross(z).normalize();
       view
         .makeBasis(x, at.crossVectors(z, x), z)
-        .setPosition(car.x - f.x * back, car.y - f.y * back, car.z - f.z * back)
-        .invert();
+        .setPosition(car.x - f.x * back, car.y - f.y * back, car.z - f.z * back);
+      this.cull?.lamp(BEAMS + i, view, side, Math.max(up, down), near);
+      view.invert();
       T.makePerspective(-side * near, side * near, up * near, -down * near, near, far).multiply(view);
-      this.near(T, rects!.head[i]);
+      this.near(T, rects!.head[i], this.cull ? this.beams : this.solid);
+      this.cull?.end();
       U.uHeadM.value[i].multiplyMatrices(BIAS, T);
       R.copy(rects!.head[i]);
     }
@@ -717,8 +765,8 @@ export class Shadows {
     }
   }
 
-  /** The frame's moving shadows, before the views (the casters in place). `dt`: game time. */
-  update(cars: CarViews, dt: number, moment: Moment): void {
+  /** The frame's moving shadows, before the views (the casters in place). `dt`: game time; `cams`: the views' to come. */
+  update(cars: CarViews, dt: number, moment: Moment, cams: readonly THREE.Camera[]): void {
     if (!this.on || !this.rects) return;
     const U = SHADOW_U,
       T = this.mats[0].uniforms.uT.value as THREE.Matrix4[],
@@ -750,7 +798,8 @@ export class Shadows {
     this.grid?.end();
     this.frame++;
     this.casters.use(this.mats);
-    this.casters.instances(2);
+    const used = [0, 1, 2, 3, LOOSE].map((c) => (R[c * 2].x > 0 ? 1 : 0) | (R[c * 2 + 1].x > 0 ? 2 : 0));
+    this.casters.forAtlas(used, cams);
     const was = this.gl.getRenderTarget();
     this.held = true;
     // (cleared apart: the blasts' maps between them stay)

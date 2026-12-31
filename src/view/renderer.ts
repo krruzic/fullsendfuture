@@ -11,9 +11,11 @@ import { GAME_LOOK, setGameLook } from "./carPaint.ts";
 import { ProbeCam, type ProbeSet } from "./probes.ts";
 import type { Day } from "./day/index.ts";
 import { prof } from "./prof.ts";
+import { Pacer } from "./pacer.ts";
 import { Flat } from "./flat.ts";
 import { syncMatrices, UniformsOnce } from "./submit.ts";
-import { Culler } from "./cull.ts";
+import { Culler, INSET } from "./cull.ts";
+import { OwnPath } from "./own.ts";
 import { Post, type AA } from "./post.ts";
 import { carMaskOn } from "./carMask.ts";
 import { Packed } from "./packed.ts";
@@ -73,6 +75,8 @@ export class Renderer {
   theme: Theme = THEMES.test;
   private sizeKey = "";
   private once: UniformsOnce;
+  /** The views' draws by our own code (src/view/own.ts), or null: three.js's. */
+  own: OwnPath | null = null;
   /** The view being drawn. */
   private view = 0;
   /** The graphics driver took the context away at some point: what had left RAM after its upload (the arena, its
@@ -93,8 +97,12 @@ export class Renderer {
   /** The scene is never larger than this (million pixels), whatever the screen. */
   private cap = Infinity;
   private viewsNow = 1;
-  /** `found`: the size it settles at has been found once (since the settings changed). */
-  private pacer = { t: 0, n: 0, slow: 0, idle: 0, hold: 0, found: false, looks: 0 };
+  /** What holds the refresh, for each number of views (since the settings changed): two cost less than four, and a replay's
+   * one another again. */
+  private pacers: (Pacer | undefined)[] = [];
+  private card = { honest: false };
+  /** The largest `over` at the window's size. */
+  private top = 1;
 
   constructor(parent: HTMLElement) {
     // (nothing behind it shows and it gets finished pictures only: the browser need not blend it, nor keep a depth for
@@ -125,6 +133,11 @@ export class Renderer {
     this.gl.setPixelRatio(1);
     this.gl.autoClear = false;
     this.once = new UniformsOnce(this.gl, this.scene);
+    if (new URLSearchParams(location.search).get("draw") !== "three") {
+      const own = new OwnPath(this.gl, this.cull, this.once);
+      if (own.able) this.own = own;
+      this.cull.cleared = () => own.drop();
+    }
     // (render() brings the world matrices up to date once a frame: src/view/submit.ts)
     this.scene.matrixWorldAutoUpdate = false;
     // batches fill their instances for each view (a match object's `userData.beforeView`), its camera up to date
@@ -161,6 +174,8 @@ export class Renderer {
 
   /** Small pictures of the scene for things in it (the Stadium's screens), before the views are drawn. */
   inset: ((views: { cam: THREE.PerspectiveCamera }[]) => void) | null = null;
+  /** How many places those are taken from. */
+  insets = 0;
 
   /**
    * The scene from `cam` into `to` (its own viewport), `hide` left out, at what the last frame's passes left. `wide`: a
@@ -303,9 +318,14 @@ export class Renderer {
   /**
    * Everything that moves drawn once, unseen, before a match shows: what is hidden, too, and each car as its driver's
    * ghost (a lamp of the scenery's is not in that drawing, so its shaders are others). Vertex buffers, vertex arrays and
-   * whatever shader the scene alone does not tell of are there then, not made at their first use in the battle.
+   * whatever shader the scene alone does not tell of are there then, not made at their first use in the battle, nor
+   * what the culler keeps for each of the `players`' views.
    */
-  rehearse(cars: { root: THREE.Object3D; views: { root: THREE.Object3D }[] }, roots: THREE.Object3D[]): void {
+  rehearse(
+    cars: { root: THREE.Object3D; views: { root: THREE.Object3D }[] },
+    roots: THREE.Object3D[],
+    players: number,
+  ): void {
     const back: (() => void)[] = [];
     for (const r of roots)
       r.traverse((o) => {
@@ -339,9 +359,21 @@ export class Renderer {
       this.rehearsing = false;
       this.cull.on = on;
       for (const f of back) f();
+      this.cull.ready(0, players);
+      if (this.inset) this.cull.ready(INSET, this.insets);
     }
   }
   private rehearsing = false;
+
+  /** What `f` renders is seen by nobody: neither finished nor put on the canvas. */
+  unseen(f: () => void): void {
+    this.rehearsing = true;
+    try {
+      f();
+    } finally {
+      this.rehearsing = false;
+    }
+  }
 
   /** A quality preset's part of the picture (src/ui/setup.ts QUALITY). */
   setPicture(o: { aa: AA; over?: readonly [number, number]; least?: number; cap?: number }): void {
@@ -351,17 +383,19 @@ export class Renderer {
     this.cap = (o.cap ?? Infinity) * 1e6;
     // (from the top: the first seconds bring it down where the card is slower)
     this.over = 9;
-    Object.assign(this.pacer, { t: 0, n: 0, slow: 0, idle: 0, hold: 0, found: false, looks: 0 });
+    this.pacers = [];
   }
 
   /** Canvas and target follow the window (checked every frame, before the views' rects are made from them). */
   fit(views = this.viewsNow): void {
+    if (views !== this.viewsNow) this.over = this.pacers[views]?.over ?? this.over;
     this.viewsNow = views;
     const dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr) * this.scale;
     if (this.still) return this.size(this.still.w, this.still.h, this.still.w, this.still.h, "off", false);
     const cw = Math.max(2, Math.round(window.innerWidth * dpr));
     const ch = Math.max(2, Math.round(window.innerHeight * dpr));
     const most = Math.max(this.least, Math.min(this.most[this.viewsNow > 2 ? 1 : 0], Math.sqrt(this.cap / (cw * ch))));
+    this.top = most;
     const over = (this.over = Math.min(most, Math.max(this.least, this.over)));
     // (even: split screen's seams fall on whole pixels in every pass)
     const w = over === 1 ? cw : 2 * Math.round((cw * over) / 2);
@@ -385,6 +419,7 @@ export class Renderer {
       this.target.dispose();
     }
     this.target.setSize(w, h);
+    prof.stale();
     this.width = w;
     this.height = h;
   }
@@ -397,42 +432,16 @@ export class Renderer {
   still: { w: number; h: number } | null = null;
   paper: ((w: number, h: number) => THREE.WebGLRenderTarget) | null = null;
 
-  /**
-   * Holds the frame rate by the resolution (every played frame, `dt` s): less when the graphics card needs most of the
-   * frame, back up when it is idle again. By the card's own time where the browser tells it, else by the frame rate
-   * (and then never above the screen's own pixels: nobody can say whether there is room for more).
-   */
-  pace(dt: number): void {
+  /** Holds the display's refresh by the resolution (every played frame, `ms` after the one before): src/view/pacer.ts. */
+  pace(ms: number): void {
     const span = this.most[this.viewsNow > 2 ? 1 : 0] - this.least;
     prof.timing = span > 0;
     if (span <= 0) return;
-    const p = this.pacer;
-    p.t += dt;
-    p.n++;
-    if (!p.found && this.seek()) return;
-    if (p.t < 0.75) return;
-    const frame = (p.t / p.n) * 1000,
-      gpu = prof.takeGpu();
-    p.t = p.n = 0;
-    p.hold = Math.max(0, p.hold - 0.75);
-    // (against the frame too: held to 60 Hz the card clocks itself down and every number doubles)
-    const budget = Math.max(7, Math.min(13, frame * 0.8));
-    const STEP = 0.125;
-    const slow = gpu < 0 ? frame > 19 : gpu > budget;
-    if (gpu < 0 && this.over > 1) this.over = 1;
-    const next = ((this.over + STEP) / this.over) ** 2;
-    const idle = gpu < 0 ? frame < 17.5 && this.over < 1 : gpu * next < budget * 0.8;
-    p.slow = slow ? p.slow + 1 : 0;
-    p.idle = idle ? p.idle + 1 : 0;
-    if (p.slow >= 2 && this.over > this.least) {
-      this.over -= STEP;
-      p.slow = 0;
-      // (once down it stays a while: no hunting between two sizes)
-      p.hold = 12;
-    } else if (p.idle >= 4 && p.hold === 0) {
-      this.over += STEP;
-      p.idle = 0;
-    }
+    const p = (this.pacers[this.viewsNow] ??= new Pacer(this.over, this.least, this.top, this.card));
+    p.most = this.top;
+    p.over = Math.min(this.top, p.over);
+    prof.every = p.found ? 3 : 1;
+    if (p.frame(ms, prof.takeGpu(), prof.timed)) this.over = p.over;
   }
 
   /** Clears the bound scene target (or its scissored part) to a colour, no car on it. */
@@ -455,30 +464,11 @@ export class Renderer {
   /** The mask's plain texture as a target of its own, made again with it. */
   private flatMask: { of: WebGLFramebuffer; fb: WebGLFramebuffer } | null = null;
 
-  /**
-   * The first moments of the first battle: from the top down to where a slower card holds the frame rate in a few looks,
-   * not a step every second and a half (14 s of a stuttering battle on integrated graphics). The time does not fall as fast
-   * as the pixels do, so a look never goes further than the steps would. True: nothing more to decide this frame.
-   */
-  private seek(): boolean {
-    const p = this.pacer;
-    if (p.t < 0.25) return true;
-    const frame = (p.t / p.n) * 1000,
-      gpu = prof.takeGpu();
-    // (no answer yet, or no timer here: the steady way)
-    if (gpu < 0) return (p.found = p.t >= 0.75) === false;
-    p.t = p.n = 0;
-    // (the very first holds what a battle uploads once)
-    if (p.looks++ === 0) return true;
-    const budget = Math.max(7, Math.min(13, frame * 0.8));
-    if (gpu <= budget || this.over <= this.least || p.looks > 8) {
-      p.found = true;
-      return true;
-    }
-    const to = Math.ceil((this.over * Math.sqrt(budget / gpu)) / 0.125) * 0.125;
-    this.over = Math.max(this.least, Math.min(this.over - 0.125, to));
-    p.hold = 12;
-    return true;
+  /** The scene as a view shows it, into the scene's target. */
+  private picture(cam: THREE.Camera): void {
+    this.flat.drawer = this.own;
+    this.gl.render(this.scene, cam);
+    this.flat.drawer = null;
   }
 
   /** The multisampled scene into its plain colour and depth textures: once a frame, and `part` of it for a ghost. */
@@ -554,26 +544,31 @@ export class Renderer {
     this.mend();
     this.flat.sync();
     // (the target still has the last frame: what the reflections are coloured from)
-    this.gfx.begin(this.target.texture, this.width, this.height, this.over);
-    this.reflect();
+    for (const { cam, rect } of views) {
+      cam.aspect = rect.w / rect.h;
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+    }
+    const cams = views.map((v) => v.cam);
+    this.gfx.begin(this.target.texture, this.width, this.height, this.over, cams);
+    if (!this.rehearsing) this.reflect();
     if (!this.rehearsing) this.inset?.(views);
     this.once.begin();
+    this.own?.start();
     prof.mark("shadows");
     // The views' own passes, all before the first is drawn: the scene's target is then drawn into in one go, and not put
     // aside and taken up again (written out and read back) for each of them.
     const passes = this.gfx.screen.on;
     views.forEach((v, i) => {
       const r = v.rect;
-      v.cam.aspect = r.w / r.h;
-      v.cam.updateProjectionMatrix();
-      v.cam.updateMatrixWorld();
       if (!passes) return;
       own(v, true);
       before?.(i, false);
       this.view = i;
-      this.cull.view(i, v.cam);
+      this.cull.view(i, v.cam, true);
       prof.mark("cull");
-      this.gfx.view(i, { cam: v.cam, x: r.x, y: this.height - r.y - r.h, w: r.w, h: r.h }, this.width, this.height);
+      const at = { cam: v.cam, x: r.x, y: this.height - r.y - r.h, w: r.w, h: r.h };
+      this.gfx.view(i, at, this.width, this.height);
       this.cull.end();
       own(v, false);
       prof.mark("screen");
@@ -623,7 +618,7 @@ export class Renderer {
         G.only(this.scene, ghost);
         // (the wheels' buffers are per view: this drawing has its own)
         this.view = i + 4;
-        gl.render(this.scene, v.cam);
+        this.picture(v.cam);
         this.view = i;
         G.restore(ghost);
         this.resolve(at);
@@ -633,7 +628,7 @@ export class Renderer {
         G.quad.visible = true;
       }
       start(used ? BLACK : undefined);
-      gl.render(this.scene, v.cam);
+      this.picture(v.cam);
       G.quad.visible = false;
       this.cull.end();
       own(v, false);
@@ -664,6 +659,7 @@ export class Renderer {
 
   private probeCam: ProbeCam | null = null;
   private turn = 0;
+  private dayAt = -1;
   /** The arena's reflections, taken from the finished scene (src/view/probes.ts); `hide` stays out of them. */
   probes(size: number, hide: THREE.Object3D[]): ProbeSet | null {
     // (taken in half floats: without them the sky's colours stand in for the reflections)
@@ -687,7 +683,12 @@ export class Renderer {
     if (!every || !this.probeCam) return;
     this.probeCam.poll();
     // (its small pieces follow each other closely)
-    const take = ++this.turn % (this.probeCam.light ? Math.ceil(every / 5) : every) === 0;
+    // (in step with the day, on odd frames: the still shadows are drawn again on even ones; where the day stands still,
+    // photo mode, on by itself)
+    const at = this.day!.frames;
+    this.turn = at === this.dayAt ? this.turn + 1 : at;
+    this.dayAt = at;
+    const take = this.turn % (this.probeCam.light ? Math.ceil(every / 5) : every) === 1;
     if (!take && !this.probeCam.fading) return;
     // (no view of its own: nothing of the screen's in it, and the shaders' numbers sent again after it)
     this.gfx.screen.without(() => {
@@ -700,7 +701,5 @@ export class Renderer {
 }
 
 const BLACK = new THREE.Color(0, 0, 0);
-/** The culler's views the insets have (the players' are 0 to 3, the probes' from 8: src/view/probes.ts). */
-const INSET = 40;
 const ONES = [1, 1, 1, 1];
 const VIEW_MARK = ["view0", "view1", "view2", "view3"];

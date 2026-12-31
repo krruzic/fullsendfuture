@@ -141,6 +141,7 @@
   const F = {
     t: new Float64Array(N + 1),
     js: new Float32Array(N),
+    stamp: new Float64Array(N),
     gpu: new Float32Array(N).fill(-1),
     over: new Float32Array(N),
     tick: new Float32Array(N),
@@ -237,6 +238,8 @@
         return p.name || "misc";
       };
       const kinds = new WeakMap();
+      // (each draw is watched where three.js makes it: src/view/own.ts would not pass by here)
+      R.own = null;
       const draw = R.gl.renderBufferDirect;
       R.gl.renderBufferDirect = function (cam, scene, geo, mat, obj, group) {
         if (!/\.main/.test(label)) return draw.call(this, cam, scene, geo, mat, obj, group);
@@ -275,7 +278,7 @@
     // (counted by the world's clock: the same frames of the same battle on every run)
     let n = Math.min(0, Math.round(rb.world.time * 60) - WARM);
     let lastT = 0;
-    rb.frame = () => {
+    rb.frame = (stamp) => {
       const t0 = now();
       const live = n >= 0 && n < N;
       if (n === 0) {
@@ -285,7 +288,7 @@
         tell("begin");
         P.take();
       }
-      if (live) F.t[n] = t0;
+      if (live) ((F.t[n] = t0), (F.stamp[n] = stamp ?? t0));
       if (n === N) {
         F.t[N] = t0;
         rig.w1 = rb.world.time;
@@ -298,11 +301,12 @@
       frame = n;
       counting = live;
       if (T) T.on = live;
-      if (Q) Q.on = live;
+      // (a free scale is paced by it from the battle's first frame)
+      if (Q) Q.on = live || !C.pin;
       since = t0;
       label = "other";
       T?.to(live ? "other" : null);
-      run();
+      run(stamp);
       T?.to(null);
       if (cpu && live) at(label).ms += now() - since;
       counting = false;
@@ -328,7 +332,12 @@
           });
       }
       lastT = t0;
-      Q?.read((_l, f, ms) => f >= 0 && f < N && (F.gpu[f] = ms));
+      Q?.read((_l, f, ms) => {
+        // (its query took the place of the game's own: a free scale is paced by this one)
+        if (P.feed) P.feed(ms * 1e6);
+        else ((P.paceNs += ms * 1e6), P.paceN++);
+        if (f >= 0 && f < N) F.gpu[f] = ms;
+      });
       const put = (l, f, ms) => {
         at(l).gpu += ms;
         const k = l.replace(/^v\d/, "v");
@@ -372,6 +381,7 @@
       what: rig.what,
       t: list(F.t.map((x) => x - F.t[0])),
       js: list(F.js),
+      stamp: list(F.stamp.map((x) => x - F.stamp[0])),
       gpu: list(F.gpu),
       over: [...new Set(F.over)].map((x) => +x.toFixed(3)),
       overT: C.pin ? undefined : list(F.over),
@@ -386,7 +396,9 @@
   const wait = () => {
     const fe = window.fe,
       rb = window.rb;
-    if (fe?.current === "match" && rb?.mode === "match") {
+    // (fewer views than four: a dev URL, which has no menus)
+    const up = new URLSearchParams(location.search).has("players") ? rb?.world : fe?.current === "match";
+    if (up && rb?.mode === "match") {
       try {
         hook();
         rig.state = "warm";

@@ -24,6 +24,7 @@ import { SHOPS } from "./arenaTextures.ts";
 import { HASH_GLSL as N2_GLSL } from "./env/kit.ts";
 import { ENV_GLSL, envL, envUniforms } from "./env/envTex.ts";
 import { adsAtlas } from "./billboards.ts";
+import { STREET_LAMPS } from "../sim/arenas/downtownShops.ts";
 import { shopAt, shopOffset } from "./shopPick.ts";
 
 type V3 = [number, number, number];
@@ -50,6 +51,10 @@ const FONT_URL: Record<string, string> = {
 };
 /** Shops that hang a blade sign off their pier (the rest make do with the fascia). */
 const hasBlade = (shop: number) => shop % 2 === 0 || shop === 5 || shop === 13;
+/** Where something else stands off the pier: the street lamps, the towers' banners (boardSpots.ts). */
+const taken = (x: number, y: number, z: number) =>
+  (Math.abs(Math.abs(x) - 43) < 0.1 && STREET_LAMPS.some(([lz, ly]) => Math.abs(lz - z) < 0.6 && ly === y)) ||
+  (y === 16 && Math.abs(z - 85) < 0.1 && Math.abs(Math.abs(x) - 56.5) < 0.6);
 const BLADE = { w: 0.78, h: 2.0, y: 5.2, out: 0.28, cw: 128, ch: 384 };
 
 /** The blades' atlas: a cell a shop (the atlas grid), its name stacked down the blade in its own font and colours. */
@@ -249,7 +254,7 @@ export function makeDowntownFronts(arena: Arena, fog: THREE.Color, fogDensity: n
       g,
     );
 
-    if (!lite && hasBlade(b.shop)) {
+    if (!lite && hasBlade(b.shop) && !taken(b.o[0] + b.a[0] * b.w, b.o[1], b.o[2] + b.a[2] * b.w)) {
       // a blade sign off the pier at the bay's right, over the cornice: a lit box on two brackets, read as you drive
       // along the street
       const x = b.w - 0.02,

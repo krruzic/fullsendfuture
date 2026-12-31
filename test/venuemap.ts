@@ -54,7 +54,8 @@ export function venueMapTests(test: T, ok: Ok): void {
       ok(f.secs >= 0.4 && f.secs <= 0.7, `${id} takes ${f.secs} s`);
     }
     ok(flight(a, viewOf("tundra"), 840).at(0.5).z < 25, "the way to Tundra does not show the distance");
-    ok(flight(a, viewOf("plaza"), 840).at(0.5).z > 120, "the way next door backs off");
+    const next = { ...a, x: a.x + 1 };
+    ok(flight(a, next, 840).at(0.5).z > 120, "the way next door backs off");
     let last = drift(0);
     for (let km = 0.1; km < 90; km += 0.1) {
       const c = drift(km);

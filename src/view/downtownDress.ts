@@ -14,6 +14,7 @@ import { cones, HASH_GLSL } from "./env/kit.ts";
 import { envMat } from "./env/envTex.ts";
 import { downtownTowerRoofs } from "./env/downtown.ts";
 import lightsJson from "../../data/lights.json" with { type: "json" };
+import { STREET_LAMPS } from "../sim/arenas/downtownShops.ts";
 import { WALL_BUILDINGS, wallAt, wallLamps } from "../sim/arenas/downtownWall.ts";
 import type { Arena } from "../sim/arena.ts";
 
@@ -63,15 +64,6 @@ const lin = (hex: string) => new THREE.Color(hex).convertSRGBToLinear();
 /** The asphalt the paint goes on (linear albedo): paint multiplies what is drawn by its colour over this. */
 const BASE = 0.16;
 
-/** The arena's lamp posts (src/sim/arenas/battle.ts): z, terrace height. */
-const STREET_LAMPS = [
-  [-110, 0],
-  [-75, 0],
-  [-20, 8],
-  [20, 8],
-  [90, 16],
-  [115, 16],
-];
 /** The stair bulkheads on the roofs (battle.ts): z, roof height. */
 const ROOF_LAMPS = [
   [14, 16],

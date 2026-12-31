@@ -4,6 +4,7 @@
 // the arena's definition (no three.js, no DOM, no randomness): it runs in a worker while the textures load
 // (arenaWorker.ts; arenaPrep.ts asks for it and keeps the result), or on the main thread where there is no worker, or
 // in node. Hundreds of milliseconds of work (seconds on a phone): nothing here belongs on the frame loop's thread.
+import { ownJoints } from "./flush.ts";
 import { spots } from "./weld.ts";
 import { buildTree, type Tree } from "./cullTree.ts";
 import { buildOccluders, type Occluder } from "./occluders.ts";
@@ -21,14 +22,12 @@ import { NavGrid, type NavData } from "../sim/nav.ts";
 import { layoutOf, placeBoards, type Board } from "./boardSpots.ts";
 import { drawnAlias, drawnTris } from "./coplanar.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "./lightmapUV.ts";
-import { shopBays, sideSpans, type ShopBay } from "./shopBays.ts";
-import { shopOffset } from "./shopPick.ts";
+import { shopBays, shopCodes, sideSpans, type ShopBay } from "./shopBays.ts";
 import { skinOf } from "./matNames.ts";
 import { isParked } from "./parkedAt.ts";
 import { buildSeams, type SeamMap } from "./seams.ts";
 import type { Tri } from "../sim/arena.ts";
 import hints from "../../data/lightmaps.json" with { type: "json" };
-import shops from "../../data/shops.json" with { type: "json" };
 
 type RGB = [number, number, number];
 
@@ -115,9 +114,7 @@ export function buildArenaGeo(q: ArenaGeoInput): ArenaGeo {
   const spans = sideSpans(arena);
   const bays = shopBays(arena, spans);
   const canv = awningSpans(tris, spans);
-  const shop = new Float32Array(tris.length * 3);
-  for (let i = 0; i < shop.length; i++)
-    if (spans[i * 2 + 1] > spans[i * 2]) shop[i] = shopOffset(spans[i * 2], spans[i * 2 + 1], shops.shops.length);
+  const shop = shopCodes(arena, spans);
   return {
     name: def.name,
     attrs: {
@@ -303,7 +300,7 @@ function attributes(tris: Tri[], q: ArenaGeoInput) {
         tuv[o] = t.wrap[k * 2];
         tuv[o + 1] = t.wrap[k * 2 + 1];
         tuv[o + 2] = 1.25;
-      } else if (t.lm) {
+      } else if (t.lm && !t.lm.pack) {
         tuv[o] = t.lm.uv[k * 2];
         tuv[o + 1] = t.lm.uv[k * 2 + 1];
         tuv[o + 2] = 1;
@@ -637,6 +634,14 @@ function boundaryDistances(tris: Tri[]): Float32Array {
     }
   }
   const carriesOn = flushBeyond(tris);
+  // (faces that meet along part of an edge: how much of it)
+  const met = new Float32Array(tris.some((t) => t.fuse) ? tris.length * 3 : 0);
+  if (met.length)
+    for (const j of ownJoints(tris)) {
+      const l = length([j.p.x - j.q.x, j.p.y - j.q.y, j.p.z - j.q.z]);
+      met[j.i * 3 + j.ei] += l;
+      met[j.j * 3 + j.ej] += l;
+    }
   for (let i = 0; i < tris.length; i++) {
     const t = tris[i];
     if (t.ns && !t.road) {
@@ -649,7 +654,10 @@ function boundaryDistances(tris: Tri[]): Float32Array {
       // edge e is opposite vertex e
       const p = P[(e + 1) % 3],
         q = P[(e + 2) % 3];
-      const outer = count[edge[i * 3 + e]] === 1 && !(!t.hidden && carriesOn(i, p, q, P[e]));
+      const outer =
+        count[edge[i * 3 + e]] === 1 &&
+        !(met.length && met[i * 3 + ((e + 1) % 3)] > 0.5 * length([p.x - q.x, p.y - q.y, p.z - q.z])) &&
+        !(!t.hidden && carriesOn(i, p, q, P[e]));
       const alt = area2 / Math.max(1e-6, length([p.x - q.x, p.y - q.y, p.z - q.z]));
       for (let k = 0; k < 3; k++) out[i * 9 + k * 3 + e] = outer ? (k === e ? alt : 0) : 1000;
     }

@@ -6,6 +6,8 @@
 // chandeliers). HIRISE stands among towers: its orbit swings round the open south-west, above the neighbour's
 // helipad, looking at the decks. Melee's and the Stadium's stand off outside. Atomic's looks across the shaft
 // at the plant's towers, Road Kill's into the low sun, Downtown's up the avenue.
+// The Station's is two shots, dissolved into each other: the hall over a ramp's mouth, then the dark platforms under it as a
+// train comes in (UNDER).
 // Usage: node --experimental-transform-types tools/arenaloops.ts [arena...]
 import { chromium } from "playwright-core";
 import { captureUrl, launchBrowser } from "./lib/capture.ts";
@@ -15,7 +17,18 @@ import { mkdirSync, rmSync, statSync } from "node:fs";
 /** The capture server of this working tree (tools/lib/capture.ts), not the playtest server. */
 const RB = await captureUrl();
 
-const ARENAS = ["stadium", "melee", "tundra", "atomic", "downtown", "plaza", "roadkill", "dungeon", "hirise"];
+const ARENAS = [
+  "stadium",
+  "melee",
+  "tundra",
+  "atomic",
+  "downtown",
+  "plaza",
+  "roadkill",
+  "dungeon",
+  "hirise",
+  "station",
+];
 /** The hour each is shown at: its own character (docs/handoff/mood-*.md), with colour in the sky and the lamps on. */
 export const HOURS: Record<string, number> = {
   stadium: 18.65,
@@ -26,6 +39,7 @@ export const HOURS: Record<string, number> = {
   plaza: 5.3,
   roadkill: 6.55,
   hirise: 18.7,
+  station: 17.7,
 };
 /** Bytes a loop. */
 const BUDGET = 720e3;
@@ -34,7 +48,10 @@ const BUDGET = 720e3;
 const LEVEL = 76,
   MOST = 1.4;
 /** The orbit: where it starts (radians), how far out (metres, or k x the arena's size), how high, looking at what. */
-export const ORBIT: Record<string, { a: number; r?: number; k?: number; y?: number; at?: number[]; fov?: number }> = {
+export const ORBIT: Record<
+  string,
+  { a: number; r?: number; k?: number; y?: number; at?: number[]; fov?: number; turn?: number }
+> = {
   any: { a: 0.6 },
   // (far enough out for the place it stands in; the name on the drum)
   stadium: { a: 5.1, r: 240, y: 122, at: [0, 4, 0], fov: 50 },
@@ -48,10 +65,17 @@ export const ORBIT: Record<string, { a: number; r?: number; k?: number; y?: numb
   roadkill: { a: 5.15, k: 0.58, y: 46, at: [0, 14, 0] },
   // (from the runway's side: the aircraft at the doors, the terminal and the town behind, the battle through the roof)
   melee: { a: 2.05, r: 215, y: 92, at: [30, 2, 26], fov: 52 },
+  // (in the hall: the clock, the evening windows, a ramp going down into the dark; slower, there are piers)
+  station: { a: 0.69, r: 62.8, y: 22, at: [15, 3, 4], fov: 60, turn: -0.03 },
   dungeon: { a: 1.95, r: 50, y: 15.5 },
   // (the open side: all the decks, the roof, the neighbours)
   hirise: { a: 2.45, r: 98, y: 46, at: [0, 11, 0] },
 };
+/** A second shot, for the other half of the loop: the camera's way (from, to), what it looks at, stops brighter; it waits for
+ * the next train on `track`. `cars`: put down driving (x, z, heading in degrees from +z, m/s). */
+const UNDER: Record<string, { from: number[]; to: number[]; at: number[]; fov: number; up: number; track: number; cars: number[][] }> = {
+  station: { from: [-32.4, 3.3, 37], to: [-31.2, 3.5, 32], at: [-28.5, 2.6, -20], fov: 60, up: 0.2, track: 1, cars: [[-31, 24, 180, 11], [-27, -34, -8, 10]] },
+}; // prettier-ignore
 const only = process.argv.slice(2);
 const W = 1320,
   H = 600,
@@ -133,9 +157,52 @@ async function record(): Promise<void> {
     const tmp = `runs/arenaloops/${id}`;
     rmSync(tmp, { recursive: true, force: true });
     mkdirSync(tmp, { recursive: true });
-    for (let f = 0; f < (SECS + FADE) * FPS; f++) {
-      await page.evaluate(`(() => { window.__orbit.a += 0.07 / ${FPS}; window.rb.advance(1 / ${FPS}); })()`);
+    const two = UNDER[id],
+      all = (SECS + FADE) * FPS,
+      cut = two ? (all + FADE * FPS) / 2 : all;
+    for (let f = 0; f < cut; f++) {
+      await page.evaluate(
+        `(() => { window.__orbit.a += ${ORBIT[id]?.turn ?? 0.07} / ${FPS}; window.rb.advance(1 / ${FPS}); })()`,
+      );
       await page.screenshot({ path: `${tmp}/f${String(f).padStart(3, "0")}.jpg`, type: "jpeg", quality: 94 });
+    }
+    if (two) {
+      await page.evaluate(`(() => {
+        const rb = window.rb, w = rb.world, S = ${JSON.stringify(two)}, cam = window.__orbit.cam;
+        rb.autopilot = null;
+        const due = () => w.trainWarning(S.track).run.in - w.time;
+        while (due() > 0.1 || due() < -1) rb.advance(1 / 30);
+        S.cars.forEach(([x, z, to, v], i) => {
+          const b = w.cars[i].body, a = (to * Math.PI) / 180;
+          b.pos = { x, y: 0.9, z }; b.q = { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) };
+          b.vel = { x: Math.sin(a) * v, y: 0, z: Math.cos(a) * v }; b.w = { x: 0, y: 0, z: 0 };
+          w.cars[i].hp = w.cars[i].T.car.hp;
+          rb.override[i] = { steer: 0, throttle: 0.3, brake: 0, pitch: 0, handbrake: false, wings: false, fire: false, drop: false };
+        });
+        window.__k = 0;
+        cam.fov = S.fov;
+        rb.renderer.setBrightness(S.up);
+        rb.camera = () => {
+          cam.aspect = innerWidth / innerHeight;
+          cam.position.set(...S.from.map((v, i) => v + (S.to[i] - v) * window.__k));
+          cam.lookAt(...S.at);
+          cam.updateProjectionMatrix();
+          return [{ cam, rect: { x: 0, y: 0, w: rb.renderer.width, h: rb.renderer.height }, car: 0 }];
+        };
+        rb.advance(0.4);
+      })()`);
+      await page.waitForTimeout(400);
+      // (the first of them dissolve out of the last of the first shot)
+      const from = cut - FADE * FPS;
+      for (let f = from; f < all; f++) {
+        await page.evaluate(`(() => { window.__k = ${(f - from) / (all - from)}; window.rb.advance(1 / ${FPS}); })()`);
+        const to = `${tmp}/f${String(f).padStart(3, "0")}.jpg`,
+          b = `${tmp}/b.jpg`;
+        await page.screenshot({ path: f < cut ? b : to, type: "jpeg", quality: 94 });
+        if (f < cut)
+          execFileSync("magick", [to, b, "-define", `compose:args=${Math.round((100 * (f - from + 1)) / (cut - from + 1))}`, "-compose", "blend", "-composite", "-quality", "94", to]); // prettier-ignore
+      }
+      rmSync(`${tmp}/b.jpg`);
     }
     await page.close();
     // seamless loop: frames [FADE, SECS + FADE), the last FADE seconds dissolving into frames [0, FADE)

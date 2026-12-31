@@ -3,6 +3,7 @@
 // that turn to the view. Both are lit by the hour: the sky on all of it, the sun warmer and stronger on the side of the
 // ring it shines on.
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DAY_GLSL, DAY_U } from "../day/relight.ts";
 import { HORIZON } from "./horizonTex.ts";
@@ -228,5 +229,6 @@ export function cards(
     }),
   );
   m.frustumCulled = false;
+  m.userData.herd = { card: true, at: "aAt" } satisfies Herd;
   return m;
 }

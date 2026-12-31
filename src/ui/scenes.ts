@@ -1,5 +1,5 @@
 // The broadcast round the battle, each scene one full-screen picture whatever the split: the opening (a flight over the
-// arena with its name, before the first tick), the instant replay of the deciding kill and the winner's moment. Any
+// arena with its name, the game and its rules, before the first tick), the instant replay of the deciding kill and the winner's moment. Any
 // button skips one.
 // Time. The replay and the winner live in the time the battle runs on after its win: 9 s after a kill (AFTER_KILL; online
 // the host puts it in the battle's spec, so the results come on the same tick everywhere), else the old seven (AFTER_WIN).
@@ -13,6 +13,7 @@ import { AFTER_KILL, AFTER_WIN, type Scene } from "../app/game.ts";
 import type { Action } from "../app/controls.ts";
 import type { Stage } from "../app/announcer/announcer.ts";
 import { carDef } from "../sim/cars.ts";
+import { parseRules } from "../sim/rules.ts";
 import { TUNING } from "../sim/tuning.ts";
 import { ChaseCam } from "../view/camera.ts";
 import { clockOf, matchHour, partOf, PLANS, type DayRule } from "../view/day/plan.ts";
@@ -35,7 +36,8 @@ import { dress, Tape, type Final } from "../view/tape.ts";
 import { PCOL } from "./broadcast.ts";
 import { fitText, glyphEl, h } from "./dom.ts";
 import { THING_NAMES } from "./names.ts";
-import { ARENA_IDS, ARENA_INFO, goalText, INTRO_MODES, TEAMS } from "./setup.ts";
+import { ARENA_IDS, ARENA_INFO, INTRO_MODES, matchParams, TEAMS } from "./setup.ts";
+import { modeName, ruleList, ruleRows } from "./ruleList.ts";
 import { uiSound } from "./sfx.ts";
 
 /** Seconds after the win: the replay's wipe, its first picture (the battle's own slow blast, src/app/hitfx.ts, is over by
@@ -85,13 +87,14 @@ export class Scenes {
   private tag = h("div", "bctag", h("b", "", "Replay"), h("i"));
   private slate = h("div", "bcslate");
   private low = h("div", "bclow");
+  private card = h("div", "bccard");
   private skip = h("div", "bcskip");
   private sweep = h("div", "bcwipe", h("i"), h("b", "", "Replay"), h("i"));
 
   constructor(private fe: FrontEnd) {
     const q = new URLSearchParams(location.search).get("scenes");
     this.wanted = q === null ? !navigator.webdriver : q !== "0";
-    this.el.append(this.air, this.tag, this.slate, this.low, this.skip, this.sweep);
+    this.el.append(this.air, this.tag, this.slate, this.card, this.low, this.skip, this.sweep);
     fe.stage.append(this.el);
     window.addEventListener("pointerdown", () => (this.tapped = true), { capture: true, passive: true });
   }
@@ -108,7 +111,14 @@ export class Scenes {
     if (!this.wanted || this.rematch) return 0;
     const pick = this.fe.save.settings.intro;
     const id = pick === "on" && arena === this.last ? "short" : pick;
-    return Math.round(INTRO_MODES.find((m) => m.id === id)!.secs * 60);
+    const secs = INTRO_MODES.find((m) => m.id === id)!.secs;
+    return Math.round((secs && Math.max(secs, this.reading())) * 60);
+  }
+
+  /** Seconds the match card needs to be read: the opening is never shorter. */
+  private reading(): number {
+    const n = ruleList(parseRules(matchParams([], this.fe.save.rules, this.fe.save.cheats)).rules).length;
+    return n ? 2.4 + Math.min(n, 12) * 0.32 : 0;
   }
 
   /** The loading card is up for a battle on `p`. True: the announcer's welcome waits for its opening. */
@@ -280,6 +290,7 @@ export class Scenes {
     if (this.welcome) g.announce("open", this.welcome);
     this.welcome = null;
     this.drawSlate();
+    this.drawCard();
     this.show("intro", true);
   }
   private introT = 0;
@@ -313,6 +324,35 @@ export class Scenes {
     this.hide();
   }
 
+  /** The match card, top right over the arena's slate: the game, its target and every rule, one after the other. */
+  private drawCard(): void {
+    const w = this.fe.game.world,
+      R = w.rules,
+      kills = w.T.rules.killsToWin;
+    const goal = w.match.gun
+      ? `${w.match.gun.ladder.length} weapons, one kill each`
+      : R.mode === "stock"
+        ? `${R.lives} ${R.lives === 1 ? "life" : "lives"} each`
+        : kills > 0
+          ? `First to ${kills}`
+          : "Play to the clock";
+    const list = ruleList(R);
+    // (all in by half time)
+    const from = Math.min(0.9, this.introSecs * 0.25);
+    const step = Math.min(0.2, (this.introSecs * 0.5 - from) / Math.max(1, list.length));
+    this.card.classList.toggle("many", list.length > (this.fe.phone ? 5 : 8));
+    this.card.replaceChildren(
+      h("div", "hd", h("div", "md", modeName(R, w.T.rules.teams)), h("div", "gl", goal)),
+      h(
+        "div",
+        "rs",
+        ...ruleRows(list.length ? list : [["Standard rules", ""]], this.fe.phone ? 12 : 18, (i) => ({
+          style: `animation-delay:${(from + i * step).toFixed(2)}s`,
+        })),
+      ),
+    );
+  }
+
   private drawSlate(): void {
     const fe = this.fe,
       w = fe.game.world;
@@ -328,12 +368,7 @@ export class Scenes {
         "tx",
         h("div", "kk", "Live from Calgary"),
         name,
-        h(
-          "div",
-          "ln",
-          at === null ? null : h("b", "", `${partOf(at)} ${clockOf(at)}`),
-          h("span", "", goalText(fe.save.rules)),
-        ),
+        h("div", "ln", at === null ? null : h("b", "", `${partOf(at)} ${clockOf(at)}`)),
       ),
     );
     this.el.style.setProperty("--w", fe.arenaAccent(id));
@@ -560,7 +595,9 @@ export class Scenes {
     this.skip.replaceChildren(...(skips ? [glyphEl(fe.glyph("ok")), h("i", "", "Skip")] : []));
     if (what === "intro") {
       const nm = this.slate.querySelector<HTMLElement>(".nm");
-      if (nm && !fe.phone) fitText(nm, 190);
+      if (nm && !fe.phone) fitText(nm, 150);
+      const md = this.card.querySelector<HTMLElement>(".md");
+      if (md && !fe.phone) fitText(md, 130);
     }
   }
 

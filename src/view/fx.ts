@@ -204,6 +204,7 @@ const EXPLODE_SCALE: Record<string, number> = { car: 1, grenade: 0.85, missile: 
 const DUST: Record<string, string> = {
   tundra: "#e6eef8",
   roadkill: "#8c8478",
+  station: "#a09a8c",
   downtown: "#8a8682",
   factory: "#6a625a",
   atomic: "#8a9a80",
@@ -366,7 +367,7 @@ export class Fx {
     this.root.add(this.halos);
     for (const p of world.pickups) this.pickupViews.push(this.pickupView(p.kind, T.weapons[p.kind].color));
     for (const p of world.powers) this.powerViews.push(this.pickupView(p.kind, T.powerups[p.kind].color));
-    this.mines = new MineViews(world, this.teamCols);
+    this.mines = new MineViews(world, this.teamCols, this.T.weapons.mine.trigger);
     this.root.add(this.mines.root);
     const bubble = new THREE.SphereGeometry(1, 32, 16);
     for (const car of world.cars) {
@@ -403,6 +404,7 @@ export class Fx {
     this.marks.setQuality(id);
     this.litter.setQuality(id);
     this.full = id !== "low" && id !== "mobile";
+    this.mines.setLite(!this.full);
   }
 
   /** The sprite systems, for the rules' effects (src/view/rulesView.ts). */
@@ -950,6 +952,40 @@ export class Fx {
           G.burst(FX.hitSparks, 12, x, y, z, -b.vel.x, 0, -b.vel.z, k, -1e5, 0, 0, 0, tint);
           break;
         }
+        case "fizzle":
+          G.burst(
+            FX.hitSparks,
+            6,
+            e.pos.x,
+            e.pos.y + 0.3,
+            e.pos.z,
+            0,
+            1,
+            0,
+            0.5,
+            -1e5,
+            0,
+            0,
+            0,
+            tint.copy(hx("#ffb060")),
+          );
+          this.smoke.burst(
+            FX.dust,
+            3,
+            e.pos.x,
+            e.pos.y + 0.2,
+            e.pos.z,
+            0,
+            1,
+            0,
+            0.5,
+            -1e5,
+            0,
+            0,
+            0,
+            tint.copy(hx("#6a6a70")),
+          );
+          break;
         case "disarm":
           G.burst(FX.sparkle, 10, e.pos.x, e.pos.y + 0.3, e.pos.z, 0, 0, 0, 1, -1e5, 0, 0, 0, tint.copy(hx("#9fffa0")));
           G.burst(
@@ -1525,9 +1561,10 @@ export class Fx {
     this.cars.forEach((c, i) => (c.shield.visible = i !== noShield && c.shieldOn > 0.01));
   }
 
-  /** The view about to be drawn (car index): your own mines read as safe in your view. */
-  setViewer(i: number): void {
-    this.mines.setViewer(i);
+  /** The view about to be drawn (car index; `h` pixels high; `unit`: one level of the finished picture in the scene's
+   * units): your own mines read as safe in your view. */
+  setViewer(i: number, cam: THREE.PerspectiveCamera, h: number, unit: number): void {
+    this.mines.setViewer(i, 2 / (cam.projectionMatrix.elements[5] * h), unit);
     this.sonic.setViewer(i);
   }
 

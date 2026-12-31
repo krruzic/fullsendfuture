@@ -220,6 +220,8 @@ function poolQuads(id: string): THREE.BufferGeometry {
 export interface LampHour {
   unit: number;
   lamps: number;
+  /** Under this height it is dark at any hour: everybody's are on. */
+  under?: number;
 }
 
 /** A wreck's lamps flash this long (s), this often a second. */

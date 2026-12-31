@@ -3,6 +3,7 @@
 // smoke, a gondola line climbing the west hill (cabins moving), three ranges of snow-capped mountains behind (rings),
 // a low moon, an aurora and gentle snow outside the hall's open ends.
 import * as THREE from "three";
+import type { Herd } from "../herds.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import { snowfall } from "./snow.ts";
 import { noiseTexture } from "../noise.ts";
@@ -558,6 +559,7 @@ function gondolas(list: Spark[], c: EnvCtx): THREE.Mesh {
     }),
   );
   m.frustumCulled = false;
+  m.userData.herd = { r: 2.4, y0: -1.6, y1: 2.8, time: c.time } satisfies Herd;
   return m;
 }
 

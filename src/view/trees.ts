@@ -628,18 +628,30 @@ export class Trees {
     const e = cam.matrixWorld.elements;
     for (const b of this.crowns) (b[0].begin(i), b[1].begin(i));
     this.low.begin(i);
-    PLAZA_TREES.forEach((t, k) => {
+    const ex = e[12],
+      ey = e[13],
+      ez = e[14];
+    for (let k = 0; k < PLAZA_TREES.length; k++) {
+      const t = PLAZA_TREES[k];
       ball.center.set(t.x, t.y + t.h * 0.55, t.z);
       ball.radius = Math.max(t.h * 0.6, t.r * 1.5);
-      if (!frustum.intersectsSphere(ball)) return;
-      const d = Math.hypot(t.x - e[12], t.y + t.foot - e[13], t.z - e[14]) * far;
+      if (!frustum.intersectsSphere(ball)) continue;
+      const x = t.x - ex,
+        y = t.y + t.foot - ey,
+        z = t.z - ez,
+        d = Math.sqrt(x * x + y * y + z * z) * far;
       this.crowns[k % 2][d < NEAR1 ? 0 : 1].put(this.data, k);
-    });
-    const D = this.smallData;
-    for (let k = 0; k < this.small.length; k++) {
+    }
+    // (some thousands a view, most of them too far: squares, as Math.hypot costs more than all the rest here)
+    const D = this.smallData,
+      n = this.small.length;
+    for (let k = 0; k < n; k++) {
       const o = k * STRIDE;
-      const d = Math.hypot(D[o] - e[12], D[o + 1] - e[13], D[o + 2] - e[14]);
-      if (d * far > D[o + 6]) continue;
+      const x = D[o] - ex,
+        y = D[o + 1] - ey,
+        z = D[o + 2] - ez,
+        most = D[o + 6] / far;
+      if (x * x + y * y + z * z > most * most) continue;
       ball.center.set(D[o], D[o + 1] + 0.5, D[o + 2]);
       ball.radius = 1.4;
       if (frustum.intersectsSphere(ball)) this.low.put(D, k);

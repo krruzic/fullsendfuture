@@ -6,7 +6,8 @@
 // A second run writes <arena>.b.*: the same without the key light's direct part, which the renderer adds live through a
 // shadow map (src/view/gfx/shadows.ts); arenas with no key have none. --base bakes only those, --no-base leaves them out.
 // An arena with a day and a night (src/view/day/plan.ts) is baked in one run as the layers the game mixes by the hour:
-// <arena>.a / .n (lamps that burn all day / from dusk), .d (direction + AO), .s (sky), .k (the sun's bounce).
+// <arena>.a / .n (lamps that burn all day / from dusk), .d (direction + AO), .s (sky), .k (the sun's bounce); and .f, four
+// sets of lamps that flicker (tags flick0 .. flick3), where an arena has them (the Station).
 // Usage: pnpm bake [arena ...|all] [--samples N]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -19,6 +20,7 @@ import { arenaTable } from "../src/sim/arenas/battle.ts";
 import { TEST_ARENA } from "../src/sim/arenas/test.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "../src/view/lightmapUV.ts";
 import { drawnTris } from "../src/view/coplanar.ts";
+import { joints, lightSeams } from "../src/view/flush.ts";
 import textures from "../data/textures.json" with { type: "json" };
 import lights from "../data/lights.json" with { type: "json" };
 import { shopBays } from "../src/view/shopBays.ts";
@@ -169,7 +171,12 @@ for (const name of list) {
   if (day)
     for (const k of ["lamps", "spots", "rings", "rects"]) {
       const list = (L as Record<string, LampLike[] | undefined>)[k];
-      if (list) (L as Record<string, unknown>)[k] = list.map((l) => ({ ...l, allDay: allDay(name, l) }));
+      if (list)
+        (L as Record<string, unknown>)[k] = list.map((l) => ({
+          ...l,
+          allDay: allDay(name, l),
+          ...(/^flick\d/.test(l.tag ?? "") ? { flick: Number(l.tag![5]) } : {}),
+        }));
     }
   const out = {
     name,
@@ -187,9 +194,22 @@ for (const name of list) {
     ...(day ? { day } : {}),
   };
   if (day) {
-    run(name, out, false, ["a", "n", "d", "s", "k"]);
+    const bad = (def.lights ?? []).some((l) => /^flick\d/.test(l.tag ?? ""));
+    run(name, out, false, ["a", "n", "d", "s", "k", ...(bad ? ["f"] : [])]);
     for (const old of ["", ".b", ".b.d"]) rmSync(`${outDir}/${name}${old}.png`, { force: true });
     rmSync(`${outDir}/${name}.b.json`, { force: true });
+    if (def.packed) {
+      // (where one surface goes over two charts, both sides are made to read the same)
+      const seams = lightSeams(
+        tris,
+        lay.uv,
+        lay.size,
+        joints(tris, () => true),
+      ).map((s) => s.uv);
+      writeFileSync(`runs/bake/${name}.seams.json`, JSON.stringify({ size: lay.size, seams }));
+      const log = execFileSync("python3", ["tools/stitch.py", `runs/bake/${name}.seams.json`, `${outDir}/${name}`]);
+      console.log(`${name}: ${seams.length} joints between charts evened out\n${log.toString().trimEnd()}`);
+    }
     continue;
   }
   const hasKey = !!((L as { key?: unknown }).key ?? (L as { moon?: unknown }).moon);

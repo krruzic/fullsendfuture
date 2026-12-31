@@ -151,3 +151,29 @@ Once this is fixed: deploy, reshoot trailer v1 and v2, and push to GitHub."
 Still parked: boundary wall lips (gentler curve); announcer line recording by the owner; a tenth arena (skatepark or
 oil rig suggested); 3400G measurement; Tundra's download size; Stadium clay blotches; camera inside a wedged car; the
 weakcheck console errors.
+
+## Overnight (owner went to bed, 2026-12-30)
+Owner: "Please, accomplish everything we discussed once the two agents are finished." (the two: perf4-geo, Station exterior)
+- **Own drawing path** (owner: "yes lets do it, but lets let the current agents finish"): arena, surroundings and cars drawn by
+  our own WebGL2 code instead of three.js (docs/handoff/webgpu-plan.md, spike on wt/webgpu-plan: 3.45 -> 1.23 M instructions a
+  frame). Start when perf4-geo has reported. Second stage (owner: "all four views in one submission yes"): each object sent
+  once for all views (instancing + clip distances), on top of the own path.
+- **Not** per-view resolution scaling (owner: "even if its logical it can still be annoying, people will notice").
+- WebGPU: parked; spike ready for the 3400G.
+- 3400G: off (owner suspects its power brick); rig paused; held for it: tuned pacer (wt/perf4-scale), perf4-gpu-held (4),
+  wt/perf4-cpu stack (3; the audio one needs the owner's ears), backend comparison, webgpu spike.
+- **Venues** (owner: "The station map looks good, so integrate it to the menu. I don't really want it downtown, the CP railyard
+  would be good. And move dungeon to somewhere in foothills industrial (or somewhere like that, I just want stages more spread
+  through the city) and put stadium where McMahon is."): in progress.
+- No deploy without the owner's word.
+
+## After the deploy (owner, 2026-12-30)
+- **Fake 3D interiors behind windows** (owner: "explore making proper false 3d indoor environments? For the shop windows on
+  downtown and station and maybe elsewhere. Like how SimCity 5 and Spider-Man 2018 does it. But it needs to be efficient and
+  cheap, it doesn't need to look perfect, just better than what we have."): interior mapping in the window shader (a room
+  ray-cast per pixel from a small atlas / cubemap of rooms, no geometry), Downtown shop windows and Station's street blocks
+  first, then elsewhere. Explore = prototype + cost on the 3400G-class budget + before/after pictures, then the owner decides.
+  Note Station's street-block rooms were built as real geometry in the exterior rebuild: this could replace them and help
+  Station's GPU cost.
+- Deploy waits on: Station speed fix (ses_d36cb1ec8ffeHG2OVr89DFumZq), post-snag fix (ses_d368bb586ffeVWD54OCKmS0h8H).
+- Jam (joinaigamejam.com): research in ~/Projects/jam2027/research/trailers.md; no game-specific design before Jan 1 CT.

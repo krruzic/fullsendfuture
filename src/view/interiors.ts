@@ -26,8 +26,14 @@ export const INSIDE: Record<RoomSet, ReturnType<typeof none>> = {
   wall: none(),
   plaza: none(),
   station: none(),
+  lodge: none(),
 };
-const USES: Record<string, RoomSet[]> = { downtown: ["downtown", "wall"], plaza: ["plaza"], station: ["station"] };
+const USES: Record<string, RoomSet[]> = {
+  downtown: ["downtown", "wall"],
+  plaza: ["plaza"],
+  station: ["station"],
+  tundra: ["lodge"],
+};
 export const insideSets = (arena: string): RoomSet[] => (interiorsOn() ? (USES[arena] ?? []) : []);
 
 /** Downtown's fronts: the panes of each shop of the atlas [x0, y0, x1, y1, a grille] as shares of its cell. */

@@ -61,7 +61,18 @@ export function shotAt(w: World, car: Car, skill: number, sense = 0): Car | null
   return best;
 
   function hits(o: Car, d: number): boolean {
-    if (kind === "sonic") return d < W.sonic.harmRadius * (skill > 0.8 ? 0.45 : 0.55);
+    if (kind === "sonic") {
+      const S = W.sonic,
+        k = car.T.car.size;
+      if (d >= k * S.harmRadius * (skill > 0.8 ? 0.45 : 0.55)) return false;
+      if (skill < 0.5 || w.time < o.shieldUntil || car.hp < 0.4 * car.T.car.hp) return true;
+      // right beside them it is a kill: with one about to be that close, wait for it (a beginner lets go at once)
+      const r = sub(o.body.pos, b.pos),
+        u = sub(o.body.vel, b.vel);
+      const at = (t: number) => dm.hypot(r.x + u.x * t, r.y + u.y * t, r.z + u.z * t);
+      if (at(0.15) < S.core * k) return true;
+      return ![0.3, 0.5, 0.7, 0.9].some((t) => at(t) < S.core * 0.9 * k);
+    }
     if (kind === "mine") {
       // someone on the tail, close enough to run into it
       const back = dot(sub(o.body.pos, b.pos), f);
@@ -83,7 +94,7 @@ export function shotAt(w: World, car: Car, skill: number, sense = 0): Car | null
     const z = dot(to, f);
     const at = Math.max(1, len(to));
     const yaw = Math.abs(dm.atan2(dot(to, l), z));
-    const body = dm.atan2(BODY, at);
+    const body = dm.atan2(BODY * o.T.car.size, at);
     const pitch = Math.abs(dm.atan2(to.y - f.y * at, at));
     /** Inside `deg` plus the target's own width, no further than `far`, and in sight. */
     const cone = (deg: number, far: number, tall = 8) =>

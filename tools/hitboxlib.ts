@@ -75,6 +75,8 @@ export function pieces(def: ArenaDef, only?: (p: Prim) => boolean): Piece[] {
   const tris: Tri[][] = [];
   const box: [V, V][] = [];
   def.prims.forEach((p, i) => {
+    // (an avalanche's snow is drawn by src/view/slideView.ts, and lies under the ground between two of them)
+    if (p.mover?.startsWith("slide")) return;
     if (p.fixture || !(p.tag || p.ghost) || (only && !only(p))) return;
     const t = primTris(def, p);
     if (!t.length) return;
@@ -486,11 +488,6 @@ export const catalog = (): Record<string, Prim[]> => ({
   snowcat: Y.snowcat(),
   sledge: Y.sledge(),
   "fuel tank": Y.fuelTank(),
-  "drill rig": Y.drillRig(),
-  pipeline: Y.pipeline(20),
-  "ice blocks": Y.iceBlocks(),
-  "weather mast": Y.metMast(),
-  drift: Y.drift(9, 26, 1.25, 1),
   pine: P.pine(9),
   "lamp post": P.lampPost(8, 1.8),
   "billboard tower": P.billboardTower(10, 16, 6),

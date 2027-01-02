@@ -71,7 +71,25 @@ def fueltank(k):
     k.box("ladder", "metal", (-0.35, 1.5, 2.72), (0.06, 2.9, 0.06), bevel=0.0)
 
 
-PROPS = {"snowcat": snowcat, "sledge": sledge, "fueltank": fueltank}
+def gondola(k):
+    """A six-seat gondola cabin on its hanger: 2 x 4.6 x 3 m, the grip at the top."""
+    k.box("cab", "paint", (0, 0.62, 0), (1.9, 1.0, 2.9), bevel=0.3)
+    k.box("cab", "glow", (0, 1.5, 0), (1.96, 0.8, 2.96), bevel=0.3)
+    k.box("cab", "paint", (0, 2.1, 0), (1.9, 0.46, 2.9), bevel=0.2)
+    k.box("cab", "white", (0, 2.36, 0), (1.7, 0.16, 2.6), bevel=0.06)
+    k.box("cab", "dark", (0, 0.12, 0), (1.5, 0.24, 2.5), bevel=0.08)
+    for z in (-0.5, 0.5):
+        for sx in (-1, 1):
+            k.box("cab", "paint", (sx * 0.95, 1.5, z), (0.1, 0.9, 0.1), bevel=0.0)
+    for z in (-0.3, 0, 0.3):
+        k.box("rack", "metal", (1.06, 1.2, z), (0.06, 1.7, 0.08), bevel=0.0)
+    k.box("arm", "metal", (0, 2.9, 0), (0.14, 1.1, 0.14), bevel=0.03)
+    k.box("arm", "metal", (-0.3, 3.5, 0), (0.7, 0.14, 0.14), bevel=0.03)
+    k.box("arm", "metal", (-0.6, 3.95, 0), (0.14, 1.0, 0.14), bevel=0.03)
+    k.box("grip", "metal", (-0.3, 4.42, 0), (0.7, 0.2, 0.5), bevel=0.04)
+
+
+PROPS = {"gondola": gondola, "snowcat": snowcat, "sledge": sledge, "fueltank": fueltank}
 
 
 def main():

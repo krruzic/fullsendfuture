@@ -4,9 +4,14 @@ Owner, 2026-12-30: "A boost. You get one every 20 s or so ... for boosting after
 the air, or dodging a homing weapon ... a quick short boost that basically gets you going or is enough to change directions in midair."
 And "a red border glow warning effect when one is heading for you". Of three ways tried he took C; 2026-12-31: "Yes, boost should be default, I like it."
 
-On in every mode; the rulebook's BOOST (CARS) or `?boost=0` switches it off. On the ground ahead, leaning up to 40 deg to the stick's side; in the air where the stick points, seen from behind the flight (centred: ahead). 23 s to charge.
+BOOST in the rulebook (CARS): OFF, NORMAL (every preset but CLASSIC), RAPID; on the address `?boost=0`, `?boost=rapid` (or `fast`). On the ground ahead, leaning up to 40 deg to the stick's side; in the air where the stick points, seen from behind the flight (centred: ahead). 23 s to charge.
 
-- Saved rules keep only what was changed from the default, so older ones come up with it on; a leftover `a` / `b` / `c` from the experiment counts as on. Switched off now, it stays off.
+- **RAPID** (the owner, 2027-01-02: "a setting ... like make it so you get it back really quickly"): 3 s to charge (3.5 for the Apex, 2.6 for the Stomper), still one charge. It charges only with a wheel down (`dash.rapid.airCharge` 0), so one boost a flight as in
+  NORMAL. Without that a car with its wings out climbed 350 m in a minute, at 2, 3 and 4 s alike. Scraping a wall does not count as down: that gave flights of 13 s over Station. Flat out it cruises at 71 m/s instead of 68.
+  Homing needed no guard. CPU matches, eleven arenas (the ten and the Lodge), three skills: missile hits 77 -> 71% and rocket hits 86 -> 85% with nothing else on the spots; 74 -> 69 and 82 -> 86 (83 rockets: chance) with every weapon.
+  Kills a minute 8.5 and 8.5, matches to ten 188 and 186 s. CPU drivers boost 8.5 times a minute (2.3 in NORMAL), on straight runs too, the easy ones later. Boosting at random it is rougher: self-wrecks in Atomic 17 (3), in the Dungeon 16 (6), on Station's tracks 29 (6) in 12 minutes.
+  Nobody got outside or up anywhere new in any arena. No preset uses it.
+- Saved rules keep only what was changed from the default, so older ones come up with it on, a switch saved as off stays off, and a leftover `a` / `b` / `c` counts as on. Saves from before version 3 that were on CLASSIC get its new boost: off.
 - Sim: `src/sim/dash.ts` (the arrow strips have the name boost already), numbers in `data/tuning.json` `dash`. 0.3 s of push for 14 m/s (16 in the air), plus what the
   car rolls the other way. Less the faster it goes that way already, nothing past 78 m/s, and no higher top speed: drag takes it back.
 - By build: the wait x (1250 / mass)^0.5, the kick x (1250 / mass)^0.25, so heavy cars get it sooner and light ones get more of it. `car.dashTime` / `car.dashKick` are for a single car (all 1 now).

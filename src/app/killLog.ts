@@ -22,6 +22,7 @@ const ARENA_CAUSE: Record<string, string> = {
   chain: "chain blasts",
   ooze: "the ooze",
   train: "the trains",
+  slide: "the avalanche",
   rail: "the tracks",
 };
 

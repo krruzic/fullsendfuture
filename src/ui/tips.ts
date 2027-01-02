@@ -21,6 +21,7 @@ const Word = (n: number) => word(n).replace(/^./, (c) => c.toUpperCase());
 
 const wings = (r: SimRules) => r.wings !== "off";
 const power = (r: SimRules) => r.powerups !== "off";
+const boost = (r: SimRules) => r.boost !== "off";
 const pads = (r: SimRules) => r.boostPads !== "off";
 const gun = (r: SimRules) => r.mode === "gungame";
 /** The arena's own weapons lie about, with the ammo and the damage they come with. */
@@ -51,7 +52,7 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       when: (r) => r.pickupSwap && !gun(r),
     },
     {
-      text: `The sonic has ${word(W.sonic.ammo)} blasts. They go through walls, and fired upside down one puts you back on your wheels.`,
+      text: `The sonic has ${word(W.sonic.ammo)} blasts. Right beside somebody one is a kill. Fired on your roof it turns you back over.`,
       when: (r) => armed(r, "sonic"),
     },
     {
@@ -86,13 +87,20 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
       text: `Hit someone, and if they wreck within ${T.rules.assistTime} seconds it's your kill.`,
       when: (r) => r.knockouts,
     },
-    { text: "The repair fixes everything, lost wheels too. Seconds later it turns up somewhere else.", when: power },
+    {
+      text: `The repair fixes everything, lost wheels too. The next one is ${P.repair.backMin} seconds away or more, somewhere else.`,
+      when: (r) => r.powerups === "normal",
+    },
+    {
+      text: "The repair fixes everything, lost wheels too. The next one is up at once, somewhere else.",
+      when: (r) => r.powerups === "frenzy",
+    },
     {
       text: `A shield lasts ${P.shield.time} seconds and takes ${Math.round((1 - P.shield.damageScale) * 100)}% off every hit.`,
       when: power,
     },
     {
-      text: `There's one shield. Once it's taken, nobody sees it again for ${P.shield.backMin} seconds or more. Same with invisibility.`,
+      text: `There's one shield. Once it runs out or its car is wrecked, the next takes ${P.shield.backMin} seconds or more.`,
       when: (r) => r.powerups === "normal",
     },
     {
@@ -109,11 +117,15 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
     },
     {
       text: "Boost is one short kick. In the air it goes where the stick points. A respawn fills it up.",
-      when: (r) => r.boost,
+      when: boost,
+    },
+    {
+      text: `RAPID boost is back in ${word(T.dash.rapid.recharge)} seconds or so, but only with your wheels down. One to a flight.`,
+      when: (r) => r.boost === "rapid",
     },
     {
       text: "Boost shakes off a rocket, but only at the last moment. The edge glows on the side it's coming from.",
-      when: (r) => r.boost,
+      when: boost,
     },
     { text: "Wrecked? Watch where the camera goes. That's where you come back." },
     { text: "Boost ramps never slow you down. Hit one faster and you fly further.", when: pads },
@@ -152,18 +164,15 @@ export function makeTips(T: Tuning = defaultTuning()): Tip[] {
     },
     {
       arena: "tundra",
-      text: "There's a tunnel under the ski jump, and room to race under the landing hill.",
+      text: "The lodge's roof comes down to the snow. Drive up one side and fly off the ridge down the other.",
     },
     {
       arena: "tundra",
-      text: "The river's banks are ramps. Drive in, drive out, or come round in the bowl at the end.",
+      text: "The siren means nine seconds. Anything still on the north slope when the snow comes is buried.",
     },
-    {
-      arena: "tundra",
-      text: "The plasma is on the ice arch. The boost ramp north of the river throws you at it.",
-      when: (r) => placed(r, "plasma") && pads(r),
-      weaponAt: { kind: "plasma", p: [30, 8.2, 0] },
-    },
+    { arena: "tundra", text: "An avalanche fills the north porch. For a while that is the widest ramp onto the roof." },
+    { arena: "tundra", text: "Deep snow slows you down, but it still steers. A boost punches through it." },
+    { arena: "tundra", text: "There is a hole in the roof. Jump it, or drop through it on to somebody in the hall." },
     { arena: "atomic", text: "The wall is a bowl. Drive up it and keep going round." },
     {
       arena: "atomic",

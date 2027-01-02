@@ -4,6 +4,7 @@
 // grade's (src/view/post.ts). Never more than three beats a second, and none with the system's reduced motion on.
 import type { PerspectiveCamera, Vector4 } from "three";
 import { incoming, type Incoming } from "../sim/incoming.ts";
+import { inSlide } from "../sim/slide.ts";
 import type { World } from "../sim/world.ts";
 import { defaultShake } from "./reducedMotion.ts";
 
@@ -34,6 +35,14 @@ export class Warning {
   /** A shot has a car on this screen in its sights, or is nearly there. */
   onSound: ((car: number, near: boolean, shot: Incoming) => void) | null = null;
 
+  /** In an avalanche's way from the siren on: the glow comes from the mountain, and grows with what is left. */
+  private slide(w: World, car: number): { x: number; z: number; secs: number } | null {
+    const D = w.spec.arena.slide,
+      c = w.cars[car];
+    if (!D || !c?.alive || !w.slideComes() || !inSlide(D, c.body.pos.x, c.body.pos.z, 1)) return null;
+    return { x: 0, z: 1, secs: Math.max(0, w.slideAt!.in - w.time) * 0.3 };
+  }
+
   /** A view's glow: its way in the view (right, up) strength in z (0: none) and width in w. */
   view(w: World, car: number, cam: PerspectiveCamera, dt: number, out: Vector4): Vector4 {
     if (w !== this.world) [this.world, this.at] = [w, []];
@@ -53,7 +62,13 @@ export class Warning {
       a.z = s.z;
       a.beat += dt * beatAt(s.secs);
     }
-    const to = s ? glowAt(s.secs) : 0;
+    const snow = s ? null : this.slide(w, car);
+    if (snow) {
+      [a.x, a.z] = [snow.x, snow.z];
+      a.shot = -1;
+      a.beat += dt * beatAt(snow.secs);
+    }
+    const to = s ? glowAt(s.secs) : snow ? glowAt(snow.secs) : 0;
     a.k += (to - a.k) * (1 - Math.exp(-dt * (to > a.k ? 22 : 9)));
     if (a.k < 0.01) return out.set(0, 0, 0, 0);
     const e = cam.matrixWorld.elements;

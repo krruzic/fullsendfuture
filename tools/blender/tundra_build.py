@@ -26,14 +26,16 @@ ATLAS = 2048
 # prop: source dir, drawn triangles, collision triangles, bake size, atlas rect (x, y, w, h px from the top left),
 # glow threshold (None: nothing glows)
 PROPS = {
-    "snowcat": ("tundra", 4500, 200, 2048, (0, 0, 1024, 1024), 0.55),
-    "sledge": ("tundra", 5400, 160, 2048, (1024, 0, 1024, 1024), None),
+    "snowcat": ("tundra", 4000, 200, 2048, (0, 0, 1024, 1024), 0.55),
+    "sledge": ("tundra", 3800, 160, 2048, (1024, 0, 1024, 1024), None),
     "fueltank": ("tundra", 4600, 180, 2048, (0, 1024, 1024, 1024), None),
+    "gondola": ("tundra", 1800, 90, 2048, (1024, 1024, 1024, 1024), 0.5),
 }
 hg.PROPS.update(rg.PROPS)
 # collision: convex hulls of the model's vertices inside each box (prop frame: x right, y up, z forward; lo, hi)
 BIG = 99
 HULLS = {
+    "gondola": [((-BIG, -1, -BIG), (BIG, 2.5, BIG)), ((-BIG, 2.4, -BIG), (BIG, BIG, BIG))],
     "snowcat": [
         ((-BIG, -1, -BIG), (BIG, 1.32, 2.35)),
         ((-BIG, -1, 2.25), (BIG, BIG, BIG)),

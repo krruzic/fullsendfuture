@@ -34,8 +34,12 @@ export function joints(tris: LmTri[], use: (i: number) => boolean, least = 0.3, 
     /** From the edge into its face. */
     into: V;
     n: V;
+    /** The last edge that looked at it (an edge lies in up to eight cells of the other's). */
+    by: number;
   }
-  const C = 0.1;
+  let edge = 0;
+  const C = 0.1,
+    near = (v: number, c0: number) => (v / C + 0.5 - c0 < 0.5 ? c0 - 1 : c0 + 1);
   // (cells of 10 cm in one exact number: 14 bits a coordinate)
   const cell = (x: number, y: number, z: number) => ((x + 8192) * 16384 + y + 8192) * 16384 + z + 8192;
   const grid = new Map<number, E[]>();
@@ -45,14 +49,21 @@ export function joints(tris: LmTri[], use: (i: number) => boolean, least = 0.3, 
     const { a: A, b: B, c: D } = tris[i];
     const long = (u: V, v: V) => (u.x - v.x) ** 2 + (u.y - v.y) ** 2 + (u.z - v.z) ** 2 >= least * least;
     if (!long(A, B) && !long(B, D) && !long(D, A)) continue;
-    const P = [A, B, D];
-    const c = cross(sub(P[1], P[0]), sub(P[2], P[0]));
-    const l = Math.sqrt(dot(c, c));
+    const ux = B.x - A.x,
+      uy = B.y - A.y,
+      uz = B.z - A.z,
+      vx = D.x - A.x,
+      vy = D.y - A.y,
+      vz = D.z - A.z;
+    const cx = uy * vz - uz * vy,
+      cy = uz * vx - ux * vz,
+      cz = ux * vy - uy * vx,
+      l = Math.sqrt(cx * cx + cy * cy + cz * cz);
     if (l < 1e-6) continue;
-    const n = { x: c.x / l, y: c.y / l, z: c.z / l };
+    const n = { x: cx / l, y: cy / l, z: cz / l };
     for (let e = 0; e < 3; e++) {
-      const a = P[e],
-        b = P[(e + 1) % 3];
+      const a = e === 0 ? A : e === 1 ? B : D,
+        b = e === 0 ? B : e === 1 ? D : A;
       let d = sub(b, a);
       const len = Math.sqrt(dot(d, d));
       if (len < least) continue;
@@ -63,16 +74,22 @@ export function joints(tris: LmTri[], use: (i: number) => boolean, least = 0.3, 
       const o = along(a, d, -dot(a, d));
       const ta = dot(a, d),
         tb = dot(b, d);
-      const E: E = { i, e, d, o, t0: Math.min(ta, tb), t1: Math.max(ta, tb), into: into0, n };
-      const [x, y, z] = [o.x / C, o.y / C, o.z / C].map((v) => Math.floor(v + 0.5));
-      const near = (v: number, c0: number) => (v / C + 0.5 - c0 < 0.5 ? c0 - 1 : c0 + 1);
-      const seen = new Set<E>();
-      for (const gx of [x, near(o.x, x)])
-        for (const gy of [y, near(o.y, y)])
-          for (const gz of [z, near(o.z, z)])
-            for (const F of grid.get(cell(gx, gy, gz)) ?? []) {
-              if (F.i === i || seen.has(F)) continue;
-              seen.add(F);
+      const E: E = { i, e, d, o, t0: Math.min(ta, tb), t1: Math.max(ta, tb), into: into0, n, by: -1 };
+      edge++;
+      const x = Math.floor(o.x / C + 0.5),
+        y = Math.floor(o.y / C + 0.5),
+        z = Math.floor(o.z / C + 0.5);
+      const x1 = near(o.x, x),
+        y1 = near(o.y, y),
+        z1 = near(o.z, z);
+      for (let gx = x, kx = 0; kx < 2; kx++, gx = x1)
+        for (let gy = y, ky = 0; ky < 2; ky++, gy = y1)
+          for (let gz = z, kz = 0; kz < 2; kz++, gz = z1) {
+            const there = grid.get(cell(gx, gy, gz));
+            if (!there) continue;
+            for (const F of there) {
+              if (F.i === i || F.by === edge) continue;
+              F.by = edge;
               const cos = dot(F.n, n);
               if (cos < turn || dot(F.d, d) < 0.99999 || dot(F.into, into0) > -0.8) continue;
               const w = sub(F.o, o);
@@ -82,6 +99,7 @@ export function joints(tris: LmTri[], use: (i: number) => boolean, least = 0.3, 
               if (t1 - t0 < least) continue;
               out.push({ i, ei: e, j: F.i, ej: F.e, p: along(o, d, t0), q: along(o, d, t1), cos });
             }
+          }
       const k = cell(x, y, z);
       const g = grid.get(k);
       if (g) g.push(E);

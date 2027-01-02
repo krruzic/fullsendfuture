@@ -3,12 +3,12 @@
 // smoke, a gondola line climbing the west hill (cabins moving), three ranges of snow-capped mountains behind (rings),
 // a low moon, an aurora and gentle snow outside the hall's open ends.
 import * as THREE from "three";
-import type { Herd } from "../herds.ts";
 import type { EnvCtx, Surround } from "../surround.ts";
 import { snowfall } from "./snow.ts";
 import { noiseTexture } from "../noise.ts";
 import lightsJson from "../../../data/lights.json" with { type: "json" };
-import { RIG_SOFFITS, TUNDRA_YARD } from "../../sim/arenas/tundraYard.ts";
+import { FIRES } from "../../sim/arenas/lodgeDress.ts";
+import { HE as LODGE_X, HN as LODGE_Z, mountain } from "../../sim/arenas/lodge.ts";
 import {
   airUniforms,
   Builder,
@@ -21,21 +21,33 @@ import {
   rng,
   sparks,
   Steel,
-  wire,
   type Spark,
   type V3,
   HASH_GLSL,
 } from "./kit.ts";
 import { as, ENV_GLSL, envL, envUniforms } from "./envTex.ts";
 import { pines, ranges, type Tree } from "./ranges.ts";
+import { liftCars, liftRoute, liftWorks } from "./lift.ts";
+import { SLOPE } from "../slideState.ts";
+import { flames } from "./flames.ts";
 import { ridgePlumes, roofMasts } from "./tundraBanks.ts";
 import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 
-const HX = 124,
-  HZ = 92;
-const LAKE = { x: 255, z: -20, rx: 85, rz: 125 };
-const LODGE = { x: -200, z: 70 };
-const LIFT = { a: [-175, 0, -30] as V3, b: [-470, 0, -200] as V3 };
+const HX = LODGE_X + 4,
+  HZ = LODGE_Z + 4;
+const LAKE = { x: -255, z: -20, rx: 85, rz: 125 };
+const LODGE = { x: -205, z: -60 };
+const LIFT = { a: [92.6, 0, -1] as V3, b: [470, 0, -190] as V3 };
+/** Buttresses, ribs and hollows on the mountain's flanks: folds that run down the slope, smaller ones across them. */
+const fold = (v: number) => 1 - Math.abs((((v % 2) + 2) % 2) - 1);
+function ribs(x: number, d: number): number {
+  const w = x + 9 * Math.sin(d * 0.031 + x * 0.01) + 4 * Math.sin(d * 0.083);
+  return (
+    15 * (fold(w * 0.021 + 0.3) ** 1.4 - 0.5) +
+    7 * (fold(w * 0.057 + 0.13 * Math.sin(d * 0.05)) ** 1.3 - 0.5) +
+    3 * (fold(d * 0.05 + w * 0.02) - 0.5)
+  );
+}
 
 function noise(x: number, z: number): number {
   return (
@@ -55,6 +67,15 @@ function height(x: number, z: number): number {
   h += Math.max(0, 1 - t / 330) ** 1.5 * 210;
   const l = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
   if (l < 1.6) h = THREE.MathUtils.lerp(-1.5, h, THREE.MathUtils.smoothstep(l, 0.98, 1.6));
+  if (z > HZ - 2) {
+    const m = mountain(-x, z),
+      d = z - LODGE_Z,
+      a = Math.abs(x);
+    // (the gully and the bowl are swept smooth)
+    const S = THREE.MathUtils.smoothstep;
+    const rough = S(a, 44 + 30 * S(d, 105, 165), 86 + 26 * S(d, 105, 165)) * S(d, 10, 60);
+    h = THREE.MathUtils.lerp(h, m.y + ribs(x, d) * rough * (1 - 0.6 * S(d, 180, 260)), m.k);
+  }
   return h;
 }
 
@@ -94,17 +115,17 @@ export function tundra(c: EnvCtx): Surround {
   // snow banked against the outside of the walls (from above there was a dark gap between them and the snowfield)
   {
     const bank = as("snow", mul(snow, 0.92)),
-      X0 = 124,
-      Z0 = 92,
-      X1 = 142,
-      Z1 = 110;
+      X0 = HX,
+      Z0 = HZ,
+      X1 = HX + 18,
+      Z1 = HZ + 18;
     const run = (a: V3, bb: V3, cc: V3, d: V3) => b.quad(a, bb, cc, d, bank, [0, 1, 0], { sub: 9 });
     for (const s of [-1, 1]) {
       const n = 8;
       for (let i = 0; i < n; i++) {
         const lift = (k: number) => 2.7 + 0.7 * Math.sin(k * 1.9 + s) + 0.4 * Math.sin(k * 4.3);
         const at = (h: number, k: number) => -h + (2 * h * k) / n;
-        run([at(X0, i), lift(i), s * Z0], [at(X0, i + 1), lift(i + 1), s * Z0], [at(X1, i + 1), -0.2, s * Z1], [at(X1, i), -0.2, s * Z1]); // prettier-ignore
+        if (s < 0) run([at(X0, i), lift(i), s * Z0], [at(X0, i + 1), lift(i + 1), s * Z0], [at(X1, i + 1), -0.2, s * Z1], [at(X1, i), -0.2, s * Z1]); // prettier-ignore
         run([s * X0, lift(i), at(Z0, i)], [s * X0, lift(i + 1), at(Z0, i + 1)], [s * X1, -0.2, at(Z1, i + 1)], [s * X1, -0.2, at(Z1, i)]); // prettier-ignore
       }
     }
@@ -232,18 +253,15 @@ export function tundra(c: EnvCtx): Surround {
     emit: true,
     faces: "X",
   });
-  // the gondola: base and top stations, towers on the line, two cables, cabins moving both ways
-  const la: V3 = [LIFT.a[0], height(LIFT.a[0], LIFT.a[2]), LIFT.a[2]],
+  // the gondola: from the arena's own station on the deck up to the top station (lift.ts)
+  const la = LIFT.a,
     lb: V3 = [LIFT.b[0], height(LIFT.b[0], LIFT.b[2]), LIFT.b[2]];
   const steel = lin("#2a2e36");
   const dir: V3 = [lb[0] - la[0], 0, lb[2] - la[2]];
   const dl = Math.hypot(dir[0], dir[2]);
   const side: V3 = [-dir[2] / dl, 0, dir[0] / dl];
   const yaw = Math.atan2(dir[0], dir[2]);
-  for (const [p, n] of [
-    [la, 0],
-    [lb, 1],
-  ] as [V3, number][]) {
+  for (const [p, n] of [[lb, 1]] as [V3, number][]) {
     // a station: a concrete base, timber and glass over it, the end the cabins come through open under a deep eave
     const f = n ? -1 : 1;
     const at = (u: number, v: number): [number, number] => [
@@ -286,46 +304,12 @@ export function tundra(c: EnvCtx): Surround {
       b.quad(R3(-9.4, 6.9, e * 7.9), R3(9.4, 6.9, e * 7.9), R3(0, 10, e * 7.9), R3(0, 10, e * 7.9), wood, g);
     }
   }
-  const N = 7;
-  const cab: V3[] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const x = la[0] + (lb[0] - la[0]) * t,
-      z = la[2] + (lb[2] - la[2]) * t;
-    const top = height(x, z) + 16;
-    cab.push([x, i === 0 || i === N ? (i === 0 ? la[1] + 9 : lb[1] + 9) : top, z]);
-    if (i > 0 && i < N) {
-      const g = height(x, z);
-      for (const s of [-1, 1])
-        b.bar([x + side[0] * s * 1.6, g - 1, z + side[2] * s * 1.6], [x, top, z], 0.3, steel, true);
-      b.bar([x - side[0] * 4, top, z - side[2] * 4], [x + side[0] * 4, top, z + side[2] * 4], 0.3, steel, true);
-    }
-  }
   const lights: Spark[] = [];
-  const cabins: Spark[] = [];
-  for (const s of [-1, 1]) {
-    const pts = cab.map((p) => [p[0] + side[0] * s * 3.5, p[1] - 0.2, p[2] + side[2] * s * 3.5] as V3);
-    for (let i = 0; i < N; i++) {
-      wire(b, pts[i], pts[i + 1], 1.5, 0.06, mul(steel, 0.5), 4);
-      const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2]);
-      for (let k = 0; k < 2; k++) {
-        const [p0, p1] = s > 0 ? [pts[i], pts[i + 1]] : [pts[i + 1], pts[i]];
-        const lamp: Spark = {
-          p0: [p0[0], p0[1] - 2.5, p0[2]],
-          p1: [p1[0], p1[1] - 2.5, p1[2]],
-          speed: 5 / L,
-          phase: (k * 0.5 + i * 0.37) % 1,
-          col: mul(lin("#ffc070"), 3),
-          size: 1.3,
-        };
-        lights.push(lamp);
-        cabins.push(lamp);
-      }
-    }
-  }
-  // tower lamps on the line, the stations' floods, shore path lamps, lodge porch lights, distant chalet windows
-  for (const p of cab.slice(1, -1))
-    lights.push({ p0: [p[0], p[1] + 0.8, p[2]], col: [3, 0.2, 0.1], size: 0.5, blink: 0.5, duty: 0.5 });
+  const route = liftRoute([lb[0] - 1.5 * Math.sin(yaw), lb[1] + 7.3, lb[2] - 1.5 * Math.cos(yaw)], height);
+  liftWorks(b, route, lights);
+  const lift = liftCars(route, c.air, c.lite);
+  root.add(lift.root);
+  works(b, lights);
   for (const L of [...shoreLamps, ...lodgeLamps]) lights.push({ p0: L.p, col: mul(lin("#ffd8a0"), 2.5), size: 1.2 });
   for (const L of shoreLamps) b.bar([L.p[0], L.p[1] - 6, L.p[2]], [L.p[0], L.p[1] - 0.2, L.p[2]], 0.12, steel, true);
   for (let i = 0; i < 40; i++) {
@@ -339,21 +323,27 @@ export function tundra(c: EnvCtx): Surround {
   // the forest: pines on cards that turn to the view (ranges.ts), thick on the lower slopes, thinning up to a tree line
   const trees: Tree[] = [];
   const maxTrees = c.lite ? 1100 : 3200;
-  for (let i = 0; i < 26000 && trees.length < maxTrees; i++) {
+  for (let i = 0; i < 30000 && trees.length < maxTrees; i++) {
     const x = (R() * 2 - 1) * 552,
       z = (R() * 2 - 1) * 552;
     if (Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 40) continue;
     if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.15) continue;
     if (Math.hypot(x - LODGE.x, z - LODGE.z) < 34) continue;
+    // (nothing stands in the avalanche's way)
+    const dn = z - LODGE_Z,
+      ax = Math.abs(x);
+    const north = z > LODGE_Z - 10 && ax < 250;
+    if (z > 0 && ax < 62 && z < LODGE_Z) continue;
+    if (north && ax < 50 + 8 * noise(x * 4, z * 3) + (dn > 100 ? Math.min(64, (dn - 100) * 1.1) : 0)) continue;
     // keep a cleared strip under the gondola
     const t = ((x - la[0]) * dir[0] + (z - la[2]) * dir[2]) / (dl * dl);
     const off = Math.abs((x - la[0]) * side[0] + (z - la[2]) * side[2]);
     if (t > -0.05 && t < 1.05 && off < 14) continue;
     // in stands, with clearings
     const far = Math.hypot(x, z) / 552;
-    if (noise(x * 2.3 + 40, z * 2.1) < 0.12 - 0.5 * far) continue;
+    if (noise(x * 2.3 + 40, z * 2.1) < 0.12 - 0.5 * far - (north ? 0.45 : 0)) continue;
     const g = height(x, z);
-    if (g > 150 + R() * 60) continue;
+    if (g > (north ? 120 : z > 0 ? 105 : 150) + R() * 60) continue;
     trees.push({ p: [x, g - 0.4, z], h: 10 + R() * 13, kind: Math.floor(R() * 4), shade: 0.82 + R() * 0.3 });
   }
   // clumps close behind the bare end walls: their tops stand over the windbreak from inside
@@ -362,69 +352,47 @@ export function tundra(c: EnvCtx): Surround {
       for (let k = 0; k < 4; k++) {
         const x = s * (131 + k * 3.4 + R() * 3),
           z = z0 + (R() - 0.5) * 17;
+        // (the lift goes out here)
+        if (s > 0 && Math.abs((x - la[0]) * side[0] + (z - la[2]) * side[2]) < 9) continue;
         trees.push({ p: [x, height(x, z) + 0.2, z], h: 15 + R() * 6, kind: Math.floor(R() * 4), shade: 0.85 + R() * 0.25 }); // prettier-ignore
       }
   root.add(pines(trees, c.air, { sky: [0.21, 0.25, 0.32], key: mul(lin("#f0f4ff"), 0.42), dir: moonDir }));
   root.add(...b.meshes(envMaterial(c.air, c.time)));
-  // the arena's own lamps glowing in the cold air (data/lights.json: every baked lamp gets a halo in its colour),
-  // warning beacons blinking on the mast and the bank frames, the mast floods' cone
-  const hall = (lightsJson.tundra as unknown as { lamps: { p: V3; color: string; power: number }[] }).lamps;
-  hall.forEach((L, i) => {
-    // (the modules' windows are no point lights)
-    if (L.p[1] === 5.4) return;
-    const y = L.p[1];
-    const mast = y > 20,
-      // (the rim's: a halo on every one, kept small)
-      small = y === 1;
-    if (c.lite && small && i % 2) return;
+  // the arena's own lamps glowing in the cold air: every one out of doors gets a halo in its colour
+  (c.def.lights ?? []).forEach((L, i) => {
+    const [x, y, z] = L.p;
+    const hall = Math.abs(x) < 36 && Math.abs(z) < 19;
+    if (L.power < 1000 || (c.lite && i % 2) || (L.at && L.tag !== "piste")) return;
+    // (the porches' and gables' light has no fitting of its own to glow: a red smudge in mid-air)
+    if (!hall && Math.abs(x) < 40 && Math.abs(z) < 24) return;
     lights.push({
-      p0: [L.p[0], small ? 0.15 : y, L.p[2]],
-      col: mul(lin(L.color), mast ? 1.6 : small ? 0.45 : 0.6),
-      size: mast ? 5 : small ? 1.2 : 1.7,
+      // (the open fire's light is baked from over its flames)
+      p0: [x, L.tag === "fire" && !hall ? 3.7 : y, z],
+      col: mul(lin(L.color), hall ? 0.35 : 0.6),
+      size: L.power > 9000 ? 4 : hall ? 1.1 : 1.6,
     });
   });
-  lights.push({ p0: [-88, 23.9, 60], col: [3.2, 0.12, 0.06], size: 2.2, blink: 0.55, duty: 0.35 });
-  // the yard's beacons (src/sim/arenas/tundraYard.ts): the rig's crown, the weather mast
-  lights.push({
-    p0: [TUNDRA_YARD.rig[0], 25.1, TUNDRA_YARD.rig[1]],
-    col: [3.2, 0.12, 0.06],
-    size: 2.2,
-    blink: 0.55,
-    duty: 0.35,
-    phase: 0.5,
-  });
-  for (const [x, z, h] of TUNDRA_YARD.masts)
-    lights.push({ p0: [x, h + 0.15, z], col: [3.2, 0.12, 0.06], size: 1.6, blink: 0.55, duty: 0.35, phase: 0.25 });
   for (const p0 of roofMasts(HZ - 4))
     lights.push({ p0, col: [2.4, 0.1, 0.05], size: 1.5, blink: 0.4, duty: 0.6, phase: 0.2 });
   // the floodlights' throw in the snowy air: a leaning cone each, from its bracket down to where its spot lands
-  // (data/lights.json `spots`), and the rig's soffit lamps
-  const spots = (lightsJson.tundra as unknown as { spots: { p: V3; at: V3 }[] }).spots;
+  const spots = [
+    ...(lightsJson.tundra as unknown as { spots: { p: V3; at: V3 }[] }).spots,
+    ...((c.def.lights ?? []).filter((l) => l.at) as { p: V3; at: V3 }[]),
+  ];
   const bankCol = mul(lin("#dfe8ff"), c.lite ? 0.012 : 0.018);
   root.add(
     cones(
-      [
-        { p: [-84.5, 20.3, 60], w: 4.4, d: 0.8, h: 20.3, spread: 9, col: mul(lin("#ffc27a"), c.lite ? 0.05 : 0.07) },
-        ...spots
-          .filter((_, i) => !c.lite || i % 2 === 0)
-          .map((S) => ({
-            p: [S.p[0], S.p[1] - 0.2, S.p[2]] as V3,
-            w: 2.4,
-            d: 0.8,
-            h: S.p[1] - 0.2,
-            spread: 11,
-            col: bankCol,
-            lean: [S.at[0] - S.p[0], S.at[2] - S.p[2]] as [number, number],
-          })),
-        ...RIG_SOFFITS.map(([x, z]) => ({
-          p: [TUNDRA_YARD.rig[0] + x, 4.8, TUNDRA_YARD.rig[1] + z] as V3,
-          w: 1.3,
-          d: 0.4,
-          h: 4.8,
-          spread: 2.6,
-          col: mul(lin("#ffb060"), c.lite ? 0.05 : 0.08),
+      spots
+        .filter((_, i) => !c.lite || i % 2 === 0)
+        .map((S) => ({
+          p: [S.p[0], S.p[1] - 0.2, S.p[2]] as V3,
+          w: 2.4,
+          d: 0.8,
+          h: S.p[1] - 0.2,
+          spread: 11,
+          col: bankCol,
+          lean: [S.at[0] - S.p[0], S.at[2] - S.p[2]] as [number, number],
         })),
-      ],
       c.air,
     ),
   );
@@ -434,6 +402,14 @@ export function tundra(c: EnvCtx): Surround {
     puffs(
       "steam",
       [
+        {
+          p: [10.7, 26.5, 0.2],
+          r: 0.9,
+          h: 26,
+          n: 22,
+          col: lin("#6a7080"),
+          lit: lin("#c08860"),
+        },
         {
           p: [LODGE.x - 3, ly + L.h + L.r + 4, LODGE.z + 12],
           r: 1.2,
@@ -447,7 +423,7 @@ export function tundra(c: EnvCtx): Surround {
       c.time,
     ),
   );
-  root.add(gondolas(cabins, c));
+  root.add(flames(FIRES, c.time));
   root.add(snowfall(c.def, c.air, c.time, c.lite));
   if (!c.lite) root.add(ridgePlumes(HZ - 4, c.time));
   // mountains: three ranges, the nearest darkest; snow lit by the moon
@@ -465,140 +441,146 @@ export function tundra(c: EnvCtx): Surround {
       { light: [0.2, 0.235, 0.3] },
     ),
   );
-  return { root };
+  return { root, update: (t) => lift.update(t) };
 }
 
-/** The gondola's cabins, hung from the rope where the lamps ride: a red shell with a band of glass, a roof, a hanger. */
-function gondolas(list: Spark[], c: EnvCtx): THREE.Mesh {
-  const pos: number[] = [],
-    nor: number[] = [],
-    col: number[] = [];
-  const box = (y: number, h: number, w0: number, w1: number, d0: number, d1: number, k: V3) => {
-    const P = (sx: number, t: number, sz: number): V3 => [
-      (sx * (t ? w1 : w0)) / 2,
-      y + t * h,
-      (sz * (t ? d1 : d0)) / 2,
-    ];
-    const F: [V3, V3, V3, V3, V3][] = [
-      [P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), [0, 0, 1]],
-      [P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1), [0, 0, -1]],
-      [P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1), [1, 0, 0]],
-      [P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1), [-1, 0, 0]],
-      [P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1), [0, 1, 0]],
-      [P(-1, 0, -1), P(1, 0, -1), P(1, 0, 1), P(-1, 0, 1), [0, -1, 0]],
-    ];
-    for (const [a, b, d, e, n] of F)
-      for (const v of [a, b, d, a, d, e]) {
-        pos.push(...v);
-        nor.push(...n);
-        col.push(...k);
+/** What people have put up against the slides, and what those have left of it: rows of steel bridges across the bowl (whole at the
+ * sides, bent over and buried where it comes down), fences, snapped and leaning trunks along the gully. */
+function works(b: Builder, lights: Spark[]): void {
+  const R = rng(77);
+  const rust = as("steel", [0.2, 0.115, 0.07]),
+    snow = as("snow", [0.74, 0.79, 0.86]),
+    bark = as("timber", [0.1, 0.07, 0.05]),
+    pale = as("timber", [0.42, 0.31, 0.19]);
+  const H = (x: number, d: number) => height(x, LODGE_Z + d);
+  for (const [d, from, to] of [
+    [192, 14, 92],
+    [172, 30, 98],
+    [150, 42, 104],
+    [126, 50, 100],
+  ])
+    // prettier-ignore
+    for (const s of [-1, 1])
+      for (let a = from; a < to; a += 7.4) {
+        // (the nearer the middle, the more it has had)
+        const hit = Math.max(0, 1 - (a - from) / 17),
+          lean = 0.25 + hit * (0.9 + 0.4 * R()),
+          x = s * (a + 3);
+        if (hit > 0.6 && R() < 0.35) continue;
+        const h = 3.9 * (1 - 0.35 * hit),
+          z = LODGE_Z + d + 1.5 * Math.sin(a * 0.4);
+        const P = (u: number, t: number): V3 => {
+          const g = H(x + u, z - LODGE_Z);
+          return [x + u + hit * 0.8 * t * Math.sin(a * 7), g - 0.4 + Math.cos(lean) * h * t, z - Math.sin(lean) * h * t];
+        };
+        for (const u of [-2.4, 2.4]) {
+          b.bar(P(u, 0), P(u, 1), 0.24, rust, true);
+          const g = H(x + u, d - 3.4);
+          b.bar([x + u, g - 0.3, z - 3.4], P(u, 0.72), 0.18, rust, true);
+        }
+        for (let k = 1; k <= 6; k++) if (!(hit > 0.5 && R() < 0.3)) b.bar(P(-3.5, k / 6), P(3.5, k / 6 - hit * 0.12 * R()), 0.19, rust, true); // prettier-ignore
+        b.bar(P(-3.5, 1.03), P(3.5, 1.03), 0.26, snow, true);
       }
-  };
-  const red: V3 = [0.42, 0.035, 0.02],
-    glass: V3 = [0.03, 0.045, 0.06],
-    pale: V3 = [0.6, 0.6, 0.58];
-  // (y from the lamp's height, 2.3 m under the rope)
-  box(-1.5, 0.35, 1.7, 2.3, 2.0, 2.7, red);
-  box(-1.15, 0.7, 2.3, 2.4, 2.7, 2.8, red);
-  box(-0.45, 0.95, 2.32, 2.1, 2.72, 2.5, glass);
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 0, 1]) {
-      const n = pos.length;
-      box(-0.45, 0.95, 0.12, 0.12, 0.12, 0.12, red);
-      for (let i = n; i < pos.length; i += 3) ((pos[i] += sx * 1.12), (pos[i + 2] += sz * 1.3));
+  // fences on the spurs over the gully, half under drifts
+  for (const s of [-1, 1])
+    for (let d = 44; d < 118; d += 6.5) {
+      const x = s * (41 + 5 * Math.sin(d * 0.09) + d * 0.02),
+        h = 1.9 * (0.55 + 0.45 * R());
+      const g0 = H(x, d),
+        g1 = H(x + s * 1.1, d + 5.8);
+      if (R() < 0.22) continue;
+      for (const k of [0.35, 0.65, 0.95]) b.bar([x, g0 + h * k, LODGE_Z + d], [x + s * 1.1, g1 + h * k, LODGE_Z + d + 5.8], 0.14, bark, true); // prettier-ignore
+      b.bar([x, g0 - 0.5, LODGE_Z + d], [x + 0.3, g0 + h + 0.2, LODGE_Z + d], 0.18, bark, true);
     }
-  box(0.5, 0.18, 2.3, 1.7, 2.7, 2.0, pale);
-  box(0.68, 1.75, 0.12, 0.12, 0.12, 0.12, [0.25, 0.26, 0.27]);
-  box(2.3, 0.3, 0.3, 0.3, 1.1, 1.1, [0.25, 0.26, 0.27]);
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("aCol", new THREE.Float32BufferAttribute(col, 3));
-  const at = (f: (s: Spark) => number[], n: number) =>
-    new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(f)), n);
-  g.setAttribute(
-    "aP0",
-    at((s) => s.p0, 3),
-  );
-  g.setAttribute(
-    "aP1",
-    at((s) => s.p1!, 3),
-  );
-  g.setAttribute(
-    "aA",
-    at((s) => [s.speed!, s.phase!], 2),
-  );
-  g.instanceCount = list.length;
-  const m = new THREE.Mesh(
-    g,
-    new THREE.ShaderMaterial({
-      uniforms: { ...airUniforms(c.air), ...DAY_U, time: c.time },
-      vertexShader: /* glsl */ `
-        attribute vec3 aCol; attribute vec3 aP0; attribute vec3 aP1; attribute vec2 aA; uniform float time;
-        varying vec3 vC; varying vec3 vN; varying vec3 vW;
-        void main() {
-          vec3 o = mix(aP0, aP1, fract(time * aA.x + aA.y));
-          vec3 f = normalize(vec3(aP1.x - aP0.x, 0.0, aP1.z - aP0.z)), r = vec3(f.z, 0.0, -f.x);
-          vW = o + r * position.x + vec3(0.0, position.y, 0.0) + f * position.z;
-          vN = r * normal.x + vec3(0.0, normal.y, 0.0) + f * normal.z; vC = aCol;
-          gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 fogCol; uniform vec3 hazeCol; uniform float fogDensity;
-        ${DAY_GLSL}
-        ${DAY_ON_GLSL}
-        varying vec3 vC; varying vec3 vN; varying vec3 vW;
-        void main() {
-          vec3 n = normalize(vN);
-          vec3 c = vC * mix(dayOn(n), vec3(0.24, 0.28, 0.36) * (0.7 + 0.3 * n.y), dyKey.w);
-          if (vC.b > vC.r && vC.r < 0.04) c += vec3(1.0, 0.68, 0.36) * 0.6 * dyLamp.y + hazeCol * 0.12;
-          float d = length(vW - cameraPosition);
-          float f = 1.0 - exp(-fogDensity * max(d - 8.0, 0.0));
-          gl_FragColor = vec4(mix(c, mix(fogCol, hazeCol, smoothstep(120.0, 600.0, d)), f), 1.0);
-        }`,
-    }),
-  );
-  m.frustumCulled = false;
-  m.userData.herd = { r: 2.4, y0: -1.6, y1: 2.8, time: c.time } satisfies Herd;
-  return m;
+  // trees the last ones met: stumps torn off pale, trunks laid down the way it went
+  for (let i = 0; i < 70; i++) {
+    const s = i % 2 ? 1 : -1,
+      d = 16 + 104 * R(),
+      x = s * (34 + 13 * R() + (d < 40 ? 6 : 0)),
+      g = H(x, d),
+      z = LODGE_Z + d;
+    if (R() < 0.5) {
+      const h = 1.2 + 2.6 * R();
+      b.tube([x, g - 0.5, z], [x + 0.2, g + h, z - 0.15 * h], 0.2, 5, bark);
+      for (const k of [-0.09, 0.08])
+        b.bar(
+          [x + 0.2 + k, g + h - 0.2, z - 0.15 * h],
+          [x + 0.2 + 2 * k, g + h + 0.35 + 3 * k, z - 0.2 * h],
+          0.1,
+          pale,
+          true,
+        );
+    } else {
+      const l = 3.5 + 4 * R(),
+        q = (t: number): V3 => {
+          const px = x - s * 1.5 * t,
+            pd = d - l * t;
+          return [px, H(px, pd) + 0.15, LODGE_Z + pd];
+        };
+      // (along the ground, in two pieces, roots up; a few boughs left)
+      b.tube(q(0), q(0.5), 0.17, 5, bark);
+      b.tube(q(0.5), q(1), 0.12, 5, bark);
+      for (let k = 0; k < 4; k++) {
+        const o = q(0.3 + 0.18 * k),
+          a = R() * 6.28;
+        b.bar(o, [o[0] + Math.cos(a) * 0.9, o[1] + 0.5 + 0.5 * R(), o[2] + Math.sin(a) * 0.9], 0.06, bark, true);
+      }
+      const o = q(0);
+      for (let k = 0; k < 4; k++)
+        b.bar(o, [o[0] + (R() - 0.5) * 1.2, o[1] + 0.3 + 0.6 * R(), o[2] + 0.4], 0.09, bark, true);
+    }
+  }
+  // lamps along the top row: who looks up at night sees where it hangs
+  for (const x of [-84, -52, 52, 84]) lights.push({ p0: [x, H(x, 190) + 4.6, LODGE_Z + 190], col: [2.6, 0.16, 0.08], size: 0.9, blink: 0.35, duty: 0.5, phase: x * 0.01 }); // prettier-ignore
 }
 
 /** The snowfields: the heightfield with the valley's light baked per vertex, and in the shader wind-packed drifts
  * and sastrugi shading the moon side, rock breaking through the steep faces in strata, crusted hollows, a groomed
  * piste under the gondola (was flat vertex colour: a blue sheet). */
 function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: number) => boolean): THREE.Mesh {
-  const S = 560,
-    cell = 14,
-    N = (S * 2) / cell;
   const pos: number[] = [],
     nrm: number[] = [],
     lit: number[] = [],
     idx: number[] = [];
-  for (let j = 0; j <= N; j++)
-    for (let i = 0; i <= N; i++) {
-      const x = -S + i * cell,
-        z = -S + j * cell;
-      const y = height(x, z);
-      const e = 2;
-      const nx = height(x - e, z) - height(x + e, z),
-        nz = height(x, z - e) - height(x, z + e);
-      const l = Math.hypot(nx, 2 * e, nz);
-      const n: V3 = [nx / l, (2 * e) / l, nz / l];
-      // the valley's light without the moon (the shader adds it on the detailed normal)
-      const key = b.bake.key;
-      b.bake.key = undefined;
-      const L = b.light([x, y + 5, z], n);
-      b.bake.key = key;
-      pos.push(x, y, z);
-      nrm.push(...n);
-      lit.push(...L);
-    }
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++) {
-      if (skip(-S + (i + 0.5) * cell, -S + (j + 0.5) * cell)) continue;
-      const a = j * (N + 1) + i;
-      idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2);
-    }
+  const near = (x: number, z: number) => Math.abs(x) < 140 && z > HZ - 4 && z < HZ - 4 + 218;
+  const grid = (
+    x0: number,
+    z0: number,
+    nx_: number,
+    nz_: number,
+    cell: number,
+    off: (x: number, z: number) => boolean,
+  ) => {
+    const at = pos.length / 3;
+    for (let j = 0; j <= nz_; j++)
+      for (let i = 0; i <= nx_; i++) {
+        const x = x0 + i * cell,
+          z = z0 + j * cell;
+        const y = height(x, z);
+        const e = 2;
+        const nx = height(x - e, z) - height(x + e, z),
+          nz = height(x, z - e) - height(x, z + e);
+        const l = Math.hypot(nx, 2 * e, nz);
+        const n: V3 = [nx / l, (2 * e) / l, nz / l];
+        // the valley's light without the moon (the shader adds it on the detailed normal)
+        const key = b.bake.key;
+        b.bake.key = undefined;
+        const L = b.light([x, y + 5, z], n);
+        b.bake.key = key;
+        pos.push(x, y, z);
+        nrm.push(...n);
+        lit.push(...L);
+      }
+    for (let j = 0; j < nz_; j++)
+      for (let i = 0; i < nx_; i++) {
+        if (off(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell)) continue;
+        const a = at + j * (nx_ + 1) + i;
+        idx.push(a, a + nx_ + 1, a + 1, a + 1, a + nx_ + 1, a + nx_ + 2);
+      }
+  };
+  grid(-560, -560, 80, 80, 14, (x, z) => skip(x, z) || near(x, z));
+  // (the gully the avalanche comes down, close to: finer; its edges reach under the coarse one)
+  grid(-150, HZ - 4, 60, 46, 5, () => false);
   // only the vertices in use (nothing under the hall: test/surround.ts)
   const remap = new Map<number, number>();
   const pick = (src: number[]) => {
@@ -626,6 +608,7 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
       lift: { value: new THREE.Vector4(la[0], la[2], lb[0], lb[2]) },
       lite: { value: c.lite ? 1 : 0 },
       tNoise: { value: noiseTexture() },
+      uSlope: SLOPE,
       ...envUniforms(),
     },
     vertexShader: /* glsl */ `
@@ -641,7 +624,8 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
       ${HASH_GLSL}
       ${ENV_GLSL}
       ${DAY_GLSL}
-      uniform float lite; uniform sampler2D tNoise;
+      uniform float lite; uniform sampler2D tNoise; uniform vec4 uSlope;
+      float ez(float v, float a, float b) { float t = clamp((v - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
       varying vec3 vLit; varying vec3 vW; varying vec3 vN;
       vec3 air(vec3 c, float d) {
         float f = 1.0 - exp(-fogDensity * max(d - 8.0, 0.0));
@@ -664,7 +648,9 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
         vec3 nd = normalize(n + vec3(-gr.x, 0.0, -gr.y) * 9.0 + vec3(Bn.g - 0.5, 0.0, Bn.b - 0.5) * 0.45 * fine);
         float slope = 1.0 - n.y;
         // rock: steep faces, broken by noise, in strata
-        float rk = 0.8 * smoothstep(0.24, 0.4, slope + (A.g - 0.5) * 0.3);
+        // (the north face is loaded: there only what is too steep to hold it is bare)
+        float dn = p.y - ${LODGE_Z.toFixed(1)}, ax = abs(p.x), north = step(0.0, dn) * smoothstep(300.0, 200.0, ax);
+        float rk = 0.8 * smoothstep(mix(0.24, 0.5, north), mix(0.4, 0.6, north), slope + (A.g - 0.5) * 0.3 * (1.0 - 0.2 * north));
         vec3 rock = rockCol;
         // (its gradient before the branch: inside, the pixels along the edge read undefined neighbours)
         vec2 st = vec2(vW.y * 0.021 + A.r * 0.4, dot(p, vec2(0.0021, 0.0013)));
@@ -684,12 +670,51 @@ function snowTerrain(c: EnvCtx, b: Builder, moon: V3, skip: (x: number, z: numbe
         float off = length(p - lift.xy - ab * t);
         float piste = (1.0 - smoothstep(9.0, 13.0, off + (Bn.r - 0.5) * 6.0)) * step(0.001, t);
         sn = mix(sn, snowCol * 1.05, piste * (1.0 - rk));
+        if (north > 0.0) {
+          // the slide's ground. c: metres under the line the slab breaks along, a little below the ridge
+          float e = -p.x, crest = 207.0 + 8.0 * sin(e * 0.031 + 0.8) + 4.0 * sin(e * 0.083) - 62.0 * ez(ax, 52.0, 165.0);
+          vec4 Z = texture2D(tNoise, vec2(p.x / 90.0, 0.37)), Y = texture2D(tNoise, vec2(p.x / 21.0, 0.71));
+          float c = crest - 31.0 - 0.0045 * ax * ax + (Z.g - 0.5) * 16.0 + (Y.r - 0.5) * 7.0 - dn;
+          float wide = ax + (Bn.r - 0.5) * 16.0;
+          float slab = smoothstep(68.0, 60.0, wide) * smoothstep(92.0, 128.0, dn);
+          float gully = smoothstep(46.0 - 10.0 * ez(dn, 0.0, 60.0) + 26.0 * ez(dn, 100.0, 150.0), 24.0, wide) * (1.0 - step(crest - 32.0, dn));
+          // streaks down the fall line: old tracks always there, a fresh one scoured to the hard layer
+          float run = texture2D(tNoise, vec2(p.x / 17.0 + 0.1 * sin(dn * 0.03), dn / 420.0)).g, fine2 = texture2D(tNoise, vec2(p.x / 4.3, dn / 130.0)).r;
+          float scour = gully * (0.42 * (1.0 - slab) + 0.58 * uSlope.z);
+          sn *= 1.0 - scour * (0.34 * smoothstep(0.42, 0.62, run) + 0.16 * smoothstep(0.5, 0.7, fine2));
+          // debris on the apron: lumps and dirty snow
+          float fan = gully * smoothstep(64.0, 12.0, dn);
+          sn *= 1.0 - fan * 0.3 * smoothstep(0.52, 0.6, texture2D(tNoise, p / 11.0).g) * (0.55 + 0.45 * uSlope.z);
+          // the slab: gone, its bed is old blue snow raked downhill, and over it stands the crown, a wall a man high and more
+          float gone = slab * uSlope.y * smoothstep(-0.6, 0.6, c);
+          vec3 bed = snowCol * vec3(0.5, 0.62, 0.8) * (0.8 + 0.34 * run + 0.16 * fine2);
+          sn = mix(sn, bed, gone * 0.92);
+          float px = max(fwidth(c), 0.02);
+          float wall = slab * uSlope.y * smoothstep(-px, px, c) * smoothstep(8.5 + px, 7.0, c);
+          sn = mix(sn, snowCol * mix(vec3(0.2, 0.31, 0.5), vec3(0.36, 0.48, 0.66), step(0.5, fract(c * 0.42))), wall * 0.9);
+          sn = mix(sn, snowCol * 1.1, slab * uSlope.y * smoothstep(px * 2.0, 0.0, abs(c + px)) * 0.7);
+          // the crack before it goes: it runs out from the middle both ways, smaller ones under it
+          float open = uSlope.x * smoothstep(0.0, 3.0, 70.0 * uSlope.x - ax) * slab * (1.0 - uSlope.y);
+          float w = 1.0 + 3.0 * uSlope.x;
+          float line = smoothstep(w + px, w * 0.4, abs(c)) * min(1.0, 2.2 * w / px)
+            + 0.6 * smoothstep(w * 0.5 + px, w * 0.2, abs(c - 19.0 - 11.0 * (Bn.g - 0.5))) * smoothstep(0.35, 0.6, Z.b + 0.25 * uSlope.x) * min(1.0, 1.4 * w / px);
+          sn = mix(sn, vec3(0.05, 0.085, 0.16), clamp(line, 0.0, 1.0) * open);
+          rk *= 1.0 - max(slab, gully * 0.9);
+          // (wind has laid it deep under the ridge: smooth, and brightest along the cornice)
+          float lip = smoothstep(9.0, 2.0, abs(dn - crest + 3.0)) * smoothstep(190.0, 120.0, ax);
+          sn *= 1.0 + 0.16 * lip; rk *= 1.0 - lip;
+        }
         vec3 alb = mix(sn, rock, rk * (1.0 - piste));
         // the moon on the detailed normal: lit flanks, blue shadowed lee sides
         float ml = max(dot(nd, moon), 0.0);
-        vec3 night = vLit * 0.6 + moonCol * ml * 1.6;
+        // (the face over the arena looks away from the moon: what the snow about it gives back)
+        float face = smoothstep(${(LODGE_Z - 10).toFixed(1)}, ${(LODGE_Z + 20).toFixed(1)}, p.y) * smoothstep(200.0, 90.0, abs(p.x));
+        vec3 night = vLit * (0.6 + 0.9 * face) + moonCol * (ml * 1.6 + 0.16 * face * (0.4 + 0.6 * max(nd.y, 0.0) + 0.8 * nd.x));
         vec3 day = (dySky * (0.6 + 0.4 * nd.y) + dyKey.rgb * max(dot(nd, dyDir), 0.0)) * 0.5;
-        vec3 col = alb * mix(day, night, dyKey.w);
+        // (the same by day, when the sun stands behind it: a bright sky and a white valley in front of it)
+        float flute = (texture2D(tNoise, vec2(p.x / 26.0 + 0.3 * sin(p.y * 0.02), p.y / 300.0)).r - 0.5) * smoothstep(0.12, 0.3, slope);
+        day += face * (dySky * 0.34 + dyKey.rgb * 0.15) * (1.0 + 1.1 * nd.x * sign(dyDir.x) + 1.5 * flute);
+        vec3 col = alb * mix(day, night * (1.0 + 0.8 * flute * face), dyKey.w);
         gl_FragColor = vec4(air(col, d), 1.0);
       }`,
   });

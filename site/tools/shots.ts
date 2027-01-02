@@ -10,7 +10,7 @@
 //            rest is the CPUs' own fight. Several seeds / start times are simulated first (no frames) and the window
 //            with the most going on (rockets, mines going off, rams, kills) is the one filmed. -> hero.mp4,
 //            hero.webp (poster)
-//   wings    one view, chase camera: the boost ramp over Tundra's river between its halls, then the hoop run by daylight, cut
+//   wings    one view, chase camera: the boost ramp over the Lodge's roof (Tundra), then the hoop run by daylight, cut
 //            together -> wings.mp4, wings.webp (the beats alike)
 //   weapons  ROCKET ARENA, one view behind a CPU: the window of a few arenas / seeds where it fires and hits most and
 //            wrecks someone mid-window (the fireball) -> weapons.mp4
@@ -77,10 +77,10 @@ const ramp = (x: number, y: number, z: number, yaw: number): Ride => {
 const RIDES: Record<string, Ride> = {
   // the Stadium's hoop, from the bunker's south ramp (hoop() below)
   hoop: { pos: [0, 3.4, -32], yaw: 0, v: 28, drive: "hoop" },
-  // boost ramps (src/sim/arenas): over Melee's gantry, Tundra's river, Atomic's core, Union Square from the west roof,
+  // boost ramps (src/sim/arenas): over Melee's gantry, the Lodge's roof (Tundra), Atomic's core, Union Square from the west roof,
   // off Plaza's south side, over Road Kill's viaduct, the Dungeon's chasm, HIRISE's atrium from the roof
   gantry: ramp(-17, 0, 24, 90),
-  river: ramp(-36, 0, -44, 0),
+  lodge: ramp(60, 0, 15, -90),
   core: ramp(36.96, 0, 15.31, 247.5),
   square: ramp(-48.6, 16, -12, 90),
   plaza: ramp(40, 0, -58, 90),
@@ -104,8 +104,8 @@ const CARDS: Record<string, Card> = {
   stadium: { hour: 19.2, car: ["vortex", "special"], ride: "hoop", t: 2.65, ring: [11, 11, -1.5], up: 0.75 },
   // over the gantry gap and the lit pool, first light in the hangar's roof
   melee: { hour: 6.8, car: ["brawler", "special3"], ride: "gantry", t: 2.3, ring: [56, 9, 2.5] },
-  // over the river, the north hall and its lettering behind
-  tundra: { hour: 16.3, car: ["sandstorm", "special3"], ride: "river", t: 2.3, ring: [326, 9, 2.5] },
+  // off the ramp at the west gable, over the lodge's roof, the mountain behind
+  tundra: { hour: 16.3, car: ["sandstorm", "special3"], ride: "lodge", t: 2.3, ring: [326, 9, 2.5] },
   // riding the bowl, a cooling tower over the rim
   atomic: { hour: 18.4, car: ["inferno", "special"], ride: "bowl", t: 1.9, ring: [191, 11, -1.5], up: 0.3 },
   // a taxi over Union Square
@@ -542,9 +542,9 @@ function join(name: string, parts: string[]): string {
 
 if (ONLY.includes("wings")) {
   console.log("wings");
-  // the boost ramp over Tundra's river, between the station's two halls, wings out; the first seed whose P1 stays whole
+  // the boost ramp at the Lodge's gable (Tundra) and away over its roof, wings out; the first seed whose P1 stays whole
   const q = `arena=tundra&hour=16.3&players=1&field=4&watch&kills=10&spawnWeapon=random&${seats(["vortex", "special2"], ["sandstorm", "special3"], ["freighter", "special2"], ["pip", "special3"])}`;
-  const fly = `window.__dir.ride(0, ${JSON.stringify(RIDES.river)}, 4)`;
+  const fly = `window.__dir.ride(0, ${JSON.stringify(RIDES.lodge)}, 4)`;
   const secs = 2.8;
   let flight = "";
   for (const seed of [4, 9, 13, 21, 27, 33]) {
@@ -556,16 +556,16 @@ if (ONLY.includes("wings")) {
       "(({ hp, T, body }) => [hp / T.car.hp, body.pos.y])(window.rb.world.cars[0])",
     )) as number[];
     await probe.close();
-    console.log(`  river: seed ${seed}, ${(hp * 100).toFixed(0)}% whole, ${y.toFixed(0)} m up`);
+    console.log(`  lodge: seed ${seed}, ${(hp * 100).toFixed(0)}% whole, ${y.toFixed(0)} m up`);
     if (hp < 0.99 || y < 15) continue;
     const page = await open(`${q}&seed=${seed}`, 960, 540, 2);
     await lead(page, 12);
     await page.evaluate(fly);
-    flight = await film(page, "wings-river", secs);
+    flight = await film(page, "wings-lodge", secs);
     await page.close();
     break;
   }
-  if (!flight) throw new Error("wings: no clean flight over the river (did the ramp move?)");
+  if (!flight) throw new Error("wings: no clean flight over the lodge (did the ramp move?)");
   const hoop = await hoopClip(
     "wings-hoop",
     `arena=stadium&hour=10.5&players=1&field=4&watch&kills=10&spawnWeapon=random&${seats(["vortex", "stripes"], ["stomper", "special"], ["monarch", "special2"], ["apex", "special3"])}`,

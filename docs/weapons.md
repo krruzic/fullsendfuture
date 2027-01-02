@@ -164,7 +164,7 @@ the pod.
   by one. Smaller model, exhaust and explosion than the RPG's round.
 - **Sonic** (Sonic 3, 2026-12-22): Rush's milky icy cyan-white sphere round the car (src/view/fx/rounds.ts: a translucent shell, nearly
   opaque at the rim, seen from outside; a pale wash over the view while the camera is inside, lighter and short for
-  the shooter). The sim's blast is a sphere too: it hits below / above, knocks radially in 3D. Fired on your roof,
+  the shooter). The sim's blast is a sphere too: it hits below / above, knocks radially in 3D. Since 2027-01-01 it throws a car far out, over itself once or twice and back onto its wheels; right beside the shooter (5 m) it kills (docs/handoff/rush-weapons.md). Fired on your roof,
   side or up a wall (`sonic.rightBelow`) it rights you.
 - **Gatling** slowed so it can be escaped: 0.075 -> 0.14 s refire, 115 -> 72 m/s, tracking 1.4 -> 0.6 rad/s.
 - **Atomic's sonic** sits on a pylon pad (wing / kicker only) instead of the ring by the spawns, first appears at 20 s

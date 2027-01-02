@@ -27,6 +27,7 @@ export const THING_NAMES: Record<string, string> = {
   chain: "CHAIN REACTION",
   ooze: "THE OOZE",
   train: "THE TRAIN",
+  slide: "THE AVALANCHE",
   rail: "THIRD RAIL",
 };
 

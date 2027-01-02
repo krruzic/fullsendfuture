@@ -474,7 +474,8 @@ export class CarViews {
 
   private fitOf(i: number, kind: string, out: boolean): Fit {
     const v = this.views[i],
-      car = this.world.cars[i];
+      car = this.world.cars[i],
+      size = car.T.car.size;
     const key = `${i} ${kind} ${out}`;
     let fit = this.fits.get(key);
     if (fit) return fit;
@@ -498,7 +499,7 @@ export class CarViews {
             add(c, m.clone().multiply(c.matrix));
           }
         };
-        add(v.body, new THREE.Matrix4());
+        add(v.body, new THREE.Matrix4().makeScale(size, size, size));
         // the tyres where they rest
         const c = car.T.car;
         const y = c.wheelY - c.suspRest + this.T.sim.gravity / (2 * Math.PI * c.springHz) ** 2;
@@ -511,10 +512,19 @@ export class CarViews {
           }
         }
       }),
-      ...part(`${i} ${kind}`, (p) => v.weapon.points(p, kind)),
+      ...part(`${i} ${kind}`, (p) => {
+        v.weapon.points(p, kind);
+        p.forEach((x, k) => (p[k] = x * size));
+      }),
       ...(out
         ? part(`${i} wings`, (p) =>
-            pushPoints(p, v.wings[0].geometry, wingMatrix(car.model, 1, 1, new THREE.Matrix4())),
+            pushPoints(
+              p,
+              v.wings[0].geometry,
+              wingMatrix(car.model, 1, 1, new THREE.Matrix4()).premultiply(
+                new THREE.Matrix4().makeScale(size, size, size),
+              ),
+            ),
           )
         : []),
     ];

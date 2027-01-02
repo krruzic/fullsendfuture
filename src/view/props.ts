@@ -22,6 +22,7 @@ import { makeStationDress } from "./stationDress.ts";
 import { makeSurround } from "./surround.ts";
 import { THEMES } from "./themes.ts";
 import { lin } from "./env/kit.ts";
+import { makeLodgeView } from "./lodgeView.ts";
 import { tundraLightBanks } from "./env/tundraBanks.ts";
 
 export function makeProps(
@@ -115,7 +116,14 @@ export function makeProps(
       },
     };
   }
-  if (def.name === "tundra") root.add(tundraLightBanks(def));
+  if (def.name === "tundra") {
+    const th = THEMES.tundra,
+      c = (s: string): [number, number, number] => new THREE.Color(s).convertSRGBToLinear().toArray() as [number, number, number]; // prettier-ignore
+    root.add(
+      tundraLightBanks(def),
+      makeLodgeView(def, { fog: c(th.fog), haze: c(th.skyHorizon), density: th.fogDensity }),
+    );
+  }
   if (def.name === "melee") {
     // fittings, pipes, offices, shutters and signs inside the play space (flush / out of reach: nothing collides)
     const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;

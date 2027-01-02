@@ -15,9 +15,10 @@ import { loadImage } from "../images.ts";
 import { loadGlb } from "../assets.ts";
 import projData from "../../../data/projectiles.json" with { type: "json" };
 import type { GameEvent, Shot, World } from "../../sim/world.ts";
+import { sizeOf } from "../../sim/world.ts";
 import type { Tuning } from "../../sim/tuning.ts";
 import { Tile } from "./atlas.ts";
-import { Mode, hx, spec, type Sprites } from "./sprites.ts";
+import { Mode, hx, spec, type Sprites, fxSize, setFxSize } from "./sprites.ts";
 import { newHead, type TrailHead, type Trails } from "./trails.ts";
 import { rnd } from "../rand.ts";
 
@@ -189,6 +190,7 @@ interface Casing {
   floor: number;
   life: number;
   rest: boolean;
+  size: number;
 }
 
 export interface RoundHooks {
@@ -346,16 +348,18 @@ export class RoundViews {
       if (e.type === "fire") {
         const b = this.world.cars[e.car]?.body;
         if (!b) continue;
-        const d = e.dir;
+        const d = e.dir,
+          k = this.world.cars[e.car].T.car.size;
+        setFxSize(k);
         if (e.weapon === "gatling") this.ejectCasing(e.pos, d, b.vel, e.car);
         else if (e.weapon === "rocket")
           // the RPG's backblast out of the venturi
           S.smoke.burst(
             P.backblast,
             6,
-            e.pos.x - d.x * 2,
-            e.pos.y - d.y * 2,
-            e.pos.z - d.z * 2,
+            e.pos.x - d.x * 2 * k,
+            e.pos.y - d.y * 2 * k,
+            e.pos.z - d.z * 2 * k,
             -d.x,
             -d.y + 0.15,
             -d.z,
@@ -365,6 +369,7 @@ export class RoundViews {
             b.vel.y,
             b.vel.z,
           );
+        setFxSize(1);
       } else if (e.type === "burnout") {
         const { x, y, z } = e.pos;
         S.smoke.burst(P.burnout, 5, x, y, z, 0, 0, 0, 1);
@@ -388,13 +393,15 @@ export class RoundViews {
       floor: -1e5,
       life: 0,
       rest: false,
+      size: 1,
     };
     if (!c) this.casings.push(k);
     // out of the right side of the breech (the ammo box is on the left), up and a little back
     v.set(d.x, 0, d.z).normalize();
     v2.crossVectors(v, UP).normalize();
     const r = rnd();
-    k.p.set(p.x - d.x * 1.0 + v2.x * 0.2, p.y - 0.05, p.z - d.z * 1.0 + v2.z * 0.2);
+    k.size = this.world.cars[car].T.car.size;
+    k.p.set(p.x - (d.x - v2.x * 0.2) * k.size, p.y - 0.05, p.z - (d.z - v2.z * 0.2) * k.size);
     k.v
       .set(bv.x, bv.y, bv.z)
       .addScaledVector(v2, 3 + r * 2)
@@ -406,7 +413,6 @@ export class RoundViews {
     k.floor = gy ?? -1e5;
     k.life = 2.2 + rnd() * 0.6;
     k.rest = false;
-    void car;
   }
 
   /** The batches there are models for by now. */
@@ -441,10 +447,12 @@ export class RoundViews {
         this.state.set(s.id, st);
       }
       st.seen = this.frame;
+      setFxSize(sizeOf(s));
       if (s.kind === "grenade") this.grenade(s, st, dt, now);
       else if (s.kind === "rocket") this.rocket(s, st, dt, now);
       else this.missile(s, st, dt, now);
     }
+    setFxSize(1);
     if (this.frame % 30 === 0) for (const [id, st] of this.state) if (st.seen !== this.frame) this.state.delete(id);
     this.casingStep(dt);
     for (const b of Object.values(this.batches)) b.end();
@@ -458,7 +466,7 @@ export class RoundViews {
       // a can rolling: its long axis across the motion, turning about it at v / r
       v.set(s.vel.x, 0, s.vel.z).normalize();
       v2.crossVectors(UP, v).normalize();
-      st.roll += (sp / (0.17 * SCALE.grenade)) * dt;
+      st.roll += (sp / (0.17 * (SCALE.grenade * fxSize))) * dt;
       qa.setFromUnitVectors(Z, v2);
       qb.setFromAxisAngle(Z, st.roll);
       qa.multiply(qb);
@@ -472,9 +480,12 @@ export class RoundViews {
     const left = Math.max(0, G.fuse - age);
     const rate = 3 + 22 * (1 - left / G.fuse) ** 2;
     const on = Math.sin(age * rate * Math.PI * 2) > 0 ? 1 : 0.12;
-    this.batches.grenade.put(v, st.q, SCALE.grenade, this.paint.grenade, 0.6 + on * 2.5);
+    this.batches.grenade.put(v, st.q, SCALE.grenade * fxSize, this.paint.grenade, 0.6 + on * 2.5);
     const lp = ITEMS.grenade.points.light;
-    v2.set(lp[0], lp[1], lp[2]).multiplyScalar(SCALE.grenade).applyQuaternion(st.q).add(v);
+    v2.set(lp[0], lp[1], lp[2])
+      .multiplyScalar(SCALE.grenade * fxSize)
+      .applyQuaternion(st.q)
+      .add(v);
     const wc = this.paint.grenade;
     const L = this.sys.live;
     L.put(
@@ -534,9 +545,12 @@ export class RoundViews {
       flightPose(st.q, dx, dy, dz, st.roll);
     }
     v.set(s.pos.x, s.pos.y, s.pos.z);
-    this.batches.rocket.put(v, st.q, SCALE.rocket, this.paint.rocket, s.burnt ? 0.3 : 1.6);
+    this.batches.rocket.put(v, st.q, SCALE.rocket * fxSize, this.paint.rocket, s.burnt ? 0.3 : 1.6);
     const np = ITEMS.rocket.points.nozzle;
-    v2.set(np[0], np[1], np[2]).multiplyScalar(SCALE.rocket).applyQuaternion(st.q).add(v);
+    v2.set(np[0], np[1], np[2])
+      .multiplyScalar(SCALE.rocket * fxSize)
+      .applyQuaternion(st.q)
+      .add(v);
     const nx = v2.x,
       ny = v2.y,
       nz = v2.z;
@@ -587,11 +601,14 @@ export class RoundViews {
     flightPose(st.q, dx, dy, dz, st.roll);
     v.set(s.pos.x, s.pos.y, s.pos.z);
     const blink = Math.sin(now * 20 + s.id) > 0 ? 1 : 0.2;
-    this.batches.missile.put(v, st.q, SCALE.missile, this.paint.missile, 0.8 + 2.5 * blink);
+    this.batches.missile.put(v, st.q, SCALE.missile * fxSize, this.paint.missile, 0.8 + 2.5 * blink);
     const wc = this.paint.missile;
     const L = this.sys.live;
     const tp = ITEMS.missile.points.tip;
-    v2.set(tp[0], tp[1], tp[2]).multiplyScalar(SCALE.missile).applyQuaternion(st.q).add(v);
+    v2.set(tp[0], tp[1], tp[2])
+      .multiplyScalar(SCALE.missile * fxSize)
+      .applyQuaternion(st.q)
+      .add(v);
     L.put(
       v2.x,
       v2.y,
@@ -611,7 +628,10 @@ export class RoundViews {
       tint.copy(wc).multiplyScalar(5),
     );
     const np = ITEMS.missile.points.nozzle;
-    v2.set(np[0], np[1], np[2]).multiplyScalar(SCALE.missile).applyQuaternion(st.q).add(v);
+    v2.set(np[0], np[1], np[2])
+      .multiplyScalar(SCALE.missile * fxSize)
+      .applyQuaternion(st.q)
+      .add(v);
     const nx = v2.x,
       ny = v2.y,
       nz = v2.z;
@@ -644,7 +664,7 @@ export class RoundViews {
     const f1 = 0.75 + rnd() * 0.5,
       f2 = 0.8 + rnd() * 0.4;
     // the outer flame: orange, ~1.6 m, its centre half a length behind the nozzle (a streak is centred on its point)
-    const lo = 1.6 * size * k * f1;
+    const lo = 1.6 * size * k * f1 * fxSize;
     L.put(
       nx - dx * lo * 0.5,
       ny - dy * lo * 0.5,
@@ -664,7 +684,7 @@ export class RoundViews {
       tint.copy(hx("#ff7a1e")).multiplyScalar(2.2 * k),
     );
     // the inner cone: yellow-white, shorter
-    const li = 0.7 * size * k * f2;
+    const li = 0.7 * size * k * f2 * fxSize;
     L.put(
       nx - dx * li * 0.5,
       ny - dy * li * 0.5,
@@ -704,9 +724,9 @@ export class RoundViews {
     );
     // heat glow round the tail (lights the body softly)
     L.put(
-      nx + dx * 0.3 * size,
-      ny + dy * 0.3 * size,
-      nz + dz * 0.3 * size,
+      nx + dx * 0.3 * size * fxSize,
+      ny + dy * 0.3 * size * fxSize,
+      nz + dz * 0.3 * size * fxSize,
       0,
       0,
       0,
@@ -732,10 +752,11 @@ export class RoundViews {
     x: number,
     y: number,
     z: number,
-    spacing: number,
+    spaced: number,
     sp: typeof P.wisp,
     scale: number,
   ): void {
+    const spacing = spaced * fxSize;
     let ddx = x - st.lx,
       ddy = y - st.ly,
       ddz = z - st.lz;
@@ -823,7 +844,7 @@ export class RoundViews {
           }
         }
       }
-      const s = SCALE.casing * Math.min(1, c.life / 0.4);
+      const s = SCALE.casing * c.size * Math.min(1, c.life / 0.4);
       b.put(c.p, c.q, s, this.paint.casing, 0);
     }
   }

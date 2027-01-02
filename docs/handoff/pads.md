@@ -3,6 +3,27 @@
 Code: `src/app/pads.ts` (layouts, triggers, the WebHID readers), `src/app/pairing.ts` (the browser's lists), `src/ui/padLive.ts`
 (live inputs in OPTIONS > CONTROLS), `test/pads.ts` (made-up reports and Gamepad objects).
 
+## Wired Switch pads: PowerA, PDP, Hori (2027-01-01, `src/app/wiredPads.ts`)
+
+The owner: "PowerA Nintendo Switch controller is mapped wrong". Chromium has no layout for any PowerA Switch pad (20d6:a7xx),
+so it arrives raw (`mapping` ""), and was read as if it were standard. By what is printed on it:
+
+| Button | Did | Should |
+| --- | --- | --- |
+| Y | boost; back | fire |
+| B | slide / wings; confirm | boost; back |
+| A | fire | slide / wings; confirm |
+| d-pad | nothing | menus, shifts |
+| Home, Capture | d-pad up, down | nothing |
+
+X, L, R, ZL, ZR, -, + and the sticks were right (the right stick not on Windows). The prompts named the wrong buttons with it. HIAH
+reads the pad the same wrong way; it only uses two buttons, and they land as on a GameCube pad (the bottom one confirms, the left
+one goes back), which feels right. A remap saved for the pad before the fix is kept as it was: OPTIONS > CONTROLS > Reset to defaults.
+Firefox on Linux leaves - and + of these pads out altogether: no pause from the pad there.
+
+`/play?padtest` shows what a pad sends and what the game takes it for, with a log to copy. Layouts worked out from SDL,
+gamecontrollerdb and Chromium's source, not yet seen with the real pad.
+
 ## The two lists
 
 | List | Key | Pads | Why |
@@ -13,6 +34,11 @@ Code: `src/app/pads.ts` (layouts, triggers, the WebHID readers), `src/app/pairin
 Both need a key or a click, and https or localhost. Permissions are per site and are used again on every visit.
 
 ## To move into Kindling
+
+On Kindling's branch `pads-and-page`: 1 (but for GR / GL / C), 2, 3 (`triggerStuck: Infinity`), 5, 6 (by kind; the second pad of one kind is still hidden),
+the wired pads and the pad test page. Once that is merged, `src/app/wiredPads.ts` and `src/app/padtest.ts` can go (the manager does the
+first by itself, `mountPadTest` is the second), and `src/app/awake.ts` for `@kindling/page`'s `stayAwake`. Left: 4, 7, 8 and
+`PadTriggers`, whose travel for a throttle is better than Kindling's `Trigger`.
 
 1. `hid/procon2.ts`: on the Pro (not the NSO GameCube pad) bit 4 is R, 5 ZR, 12 L, 13 ZL. Also decode Home 16, Capture 17, GR 18, GL 19, C 20, and
    give `PadButton` names for GL / GR / C. `test/hid.test.ts` asserts the swapped bits.

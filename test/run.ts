@@ -20,12 +20,13 @@ import { tagsTests } from "./tags.ts";
 import { rulesTests } from "./rules.ts";
 import { projectileTests } from "./projectiles.ts";
 import { weapons3Tests } from "./weapons3.ts";
+import { giantTests } from "./giant.ts";
 import { knockoutTests } from "./knockouts.ts";
 import { oozeTests } from "./ooze.ts";
 import { battlemarksTests } from "./battlemarks.ts";
 import { gungameTests } from "./gungame.ts";
 import { stadiumTests } from "./stadium.ts";
-import { coplanarTests, surroundTests } from "./surround.ts";
+import { coplanarTests, coverTests, driftTests, surroundTests } from "./surround.ts";
 import { physicsTests } from "./physics.ts";
 import { postTests } from "./posts.ts";
 import { flipTests } from "./flips.ts";
@@ -151,7 +152,7 @@ test("full throttle: > 20 m/s in 2 s, brakes stop it", () => {
   ok(Math.hypot(w.cars[0].body.vel.x, w.cars[0].body.vel.z) < 1, "stopped");
 });
 
-test("pea shooter: unlimited, ten hits kill", () => {
+test("pea shooter: unlimited, seven hits kill", () => {
   const w = make(2);
   place(w, 0, 0, 0);
   place(w, 1, 0, 25, 180);
@@ -163,7 +164,7 @@ test("pea shooter: unlimited, ten hits kill", () => {
     steps(w, 30);
   }
   ok(!w.cars[1].alive, "P2 destroyed");
-  eq(shots, 10, "shots to kill");
+  eq(shots, 7, "shots to kill");
   eq(w.cars[0].ammo, -1, "pea ammo");
   eq(w.cars[0].score, 1, "killer scores");
 });
@@ -275,9 +276,9 @@ test("death: weapon goes home, respawn with the pea shooter", () => {
   eq(w.cars[1].weapon, "plasma", "dev start weapon on respawn");
 });
 
-test("gatling: 100 rounds, about five hits", () => {
+test("gatling: 50 rounds, about five hits", () => {
   const w = make(2, { weapon: "gatling", tune: (T) => (T.weapons.gatling.spreadDeg = 0) });
-  eq(w.cars[0].ammo, 100, "rounds");
+  eq(w.cars[0].ammo, 50, "rounds");
   place(w, 0, 0, 0);
   place(w, 1, 0, 30, 180);
   steps(w, 5);
@@ -288,7 +289,7 @@ test("gatling: 100 rounds, about five hits", () => {
   }
   steps(w, 30);
   ok(!w.cars[1].alive, "killed");
-  ok(w.cars[1].deaths === 1 && w.cars[0].ammo <= 95, `ammo ${w.cars[0].ammo}`);
+  ok(w.cars[1].deaths === 1 && w.cars[0].ammo <= 45, `ammo ${w.cars[0].ammo}`);
 });
 
 test("guided missile: homes in on an off-axis target; ten small ones, a hit takes a third", () => {
@@ -331,22 +332,21 @@ test("grenades bounce and two hits kill", () => {
   void bounced;
 });
 
-test("sonic blaster: through a wall up close, a sphere of falling damage, nothing past the rim, never a one-shot", () => {
+test("sonic blaster: through a wall up close, a sphere of falling damage, nothing past the rim", () => {
   const w = make(4, { weapon: "sonic" });
   const S = w.T.weapons.sonic;
   place(w, 0, 0, 56);
   place(w, 1, 0, 63.5); // behind the wall, 7.5 m
-  place(w, 2, 0, 56 + S.radius * (2 / 3)); // 2/3 of the radius
-  place(w, 3, 0, 56 + S.radius + 3);
+  // 2/3 of the radius, out of the way of car 1 as it is thrown
+  place(w, 2, S.radius * (2 / 3), 56);
+  place(w, 3, -(S.radius + 3), 56);
   steps(w, 5);
   fireOnce(w, 0);
   steps(w, Math.ceil((S.grow + 0.2) / w.dt));
   const lost = (i: number) => w.cars[i].T.car.hp - w.cars[i].hp;
-  ok(w.cars[1].alive && lost(1) > 35 && lost(1) < 60, `point blank through the wall: lost ${lost(1).toFixed(0)}`);
-  ok(lost(2) > 8 && lost(2) < 22, `2/3 radius: ~15 (${lost(2).toFixed(0)})`);
+  ok(w.cars[1].alive && lost(1) > 50 && lost(1) < 65, `7.5 m, through the wall: lost ${lost(1).toFixed(0)}`);
+  ok(lost(2) > 12 && lost(2) < 26, `2/3 radius: ~19 (${lost(2).toFixed(0)})`);
   eq(w.cars[3].hp, w.cars[3].T.car.hp, "past the rim");
-  // never one blast at the centre
-  ok(S.damage < 90, "no one-shot");
 });
 
 test("land mines: own car disarms, enemy sets it off", () => {
@@ -462,8 +462,8 @@ test("weapons that were given empty no spot: SPAWN WITH, ONE WEAPON ONLY", () =>
   ok(w.cars.every((c) => c.weapon === "gatling") && w.pickups.every((p) => p.holder < 0), "every spot still full");
 });
 
-test("power-ups: one of each, gone for everybody for their time, wreck or no wreck; the same on every machine", () => {
-  const run = (seed: number) => {
+test("power-ups: one of each, on its spot or in use; the wait starts when it runs out or its car is wrecked", () => {
+  const run = (seed: number, wrecked: boolean) => {
     const out: number[] = [];
     for (const kind of ["repair", "shield", "invis"] as const) {
       const w = make(2, { seed });
@@ -478,25 +478,37 @@ test("power-ups: one of each, gone for everybody for their time, wreck or no wre
       pw.readyAt = 0;
       const at = w.powerPos(pw);
       place(w, 0, at.x, at.z);
-      steps(w, 2);
-      const wait = pw.readyAt - w.time;
-      ok(wait > P.backMin - 0.1 && wait <= P.backMax, `${kind}: ${wait.toFixed(1)} s to wait`);
-      out.push(pw.readyAt, pw.spot);
+      steps(w, 1);
       const next = w.powerPos(pw);
       ok(dist(next, at) > 1, `${kind}: not on the same spot again`);
-      w.kill(w.cars[0], 1, "pea");
-      steps(w, Math.ceil(w.T.rules.respawnDelay * 60) + 2);
-      ok(w.cars[0].alive && w.cars[0].shieldUntil === 0, "its shield went with the wreck");
-      for (const i of [0, 1]) place(w, i, next.x + i * 0.5, next.z);
+      if (kind !== "repair") {
+        const until = kind === "shield" ? w.cars[0].shieldUntil : w.cars[0].invisUntil;
+        place(w, 0, 0, 0);
+        place(w, 1, next.x, next.z);
+        while (w.time < (wrecked ? 5 : until - 0.1)) {
+          steps(w, 1);
+          ok(pw.readyAt === Infinity, `${kind}: none to come while one is in use`);
+        }
+        if (wrecked) w.kill(w.cars[0], 1, "pea");
+        steps(w, wrecked ? 1 : 8);
+      }
+      const wait = pw.readyAt - w.time;
+      ok(wait > P.backMin - 0.2 && wait <= P.backMax, `${kind}: ${wait.toFixed(1)} s to wait`);
+      out.push(pw.readyAt, pw.spot);
       const up = pw.readyAt;
-      w.cars[0].shieldUntil = w.cars[1].shieldUntil = 0;
-      steps(w, 30);
-      ok(up <= w.time || pw.readyAt === up, `${kind}: nobody takes it before its time`);
+      place(w, 1, next.x, next.z);
+      while (w.time < up - 0.1) steps(w, 1);
+      eq(pw.readyAt, up, `${kind}: nobody takes it before its time`);
+      place(w, 1, next.x, next.z);
+      steps(w, 12);
+      ok(pw.readyAt !== up, `${kind}: there when its time is up`);
     }
     return out.join();
   };
-  eq(run(5), run(5), "same seed, same times and spots");
-  ok(run(5) !== run(6), "drawn anew each match");
+  for (const wrecked of [false, true]) {
+    eq(run(5, wrecked), run(5, wrecked), "same seed, same times and spots");
+    ok(run(5, wrecked) !== run(6, wrecked), "drawn anew each match");
+  }
 });
 
 test("the repair in a gap (Dungeon's bridge, Road Kill's flyover): every jump across takes it, both ways, wings shut", () => {
@@ -1146,6 +1158,7 @@ tagsTests(test, ok, eq);
 rulesTests(test, ok, eq);
 projectileTests(test, ok, eq);
 weapons3Tests(test, ok, eq);
+giantTests(test, ok, eq);
 knockoutTests(test, ok, eq);
 oozeTests(test, ok, eq);
 battlemarksTests(test, ok);
@@ -1153,6 +1166,8 @@ gungameTests(test, ok, eq);
 stadiumTests(test, ok);
 surroundTests(test, ok);
 coplanarTests(test, ok);
+coverTests(test, ok);
+driftTests(test, ok);
 physicsTests(test, ok);
 boostTests(test, ok, eq);
 postTests(test, ok);
@@ -1180,6 +1195,8 @@ import { liftTests } from "./lift.ts";
 liftTests(test, ok);
 import { stationTests } from "./station.ts";
 stationTests(test, ok, eq);
+import { slideTests } from "./slide.ts";
+slideTests(test, ok, eq);
 import { perfTests } from "./perf.ts";
 perfTests(test, ok, eq);
 

@@ -57,14 +57,14 @@ const FLAT: ArenaDef = {
 function make(
   n: number,
   rules: Partial<Rules> = {},
-  o: { tune?: (T: Tuning) => void; teams?: number[]; cars?: string[] } = {},
+  o: { tune?: (T: Tuning) => void; teams?: number[]; cars?: string[]; powerSpots?: ArenaDef["powerSpots"] } = {},
 ): World {
   const T = defaultTuning();
   T.rules.respawnDelay = 1;
   T.rules.spawnShield = 0;
   o.tune?.(T);
   return new World({
-    arena: FLAT,
+    arena: o.powerSpots ? { ...FLAT, powerSpots: o.powerSpots } : FLAT,
     players: Array.from({ length: n }, (_, i) => ({ team: o.teams?.[i] ?? i, car: o.cars?.[i] })),
     seed: 3,
     tuning: T,
@@ -363,11 +363,86 @@ export function rulesTests(test: Test, ok: Ok, eq: Eq): void {
     ok(w.cars[0].deaths === 1, "a world mine kills");
     eq(make(1, { powerups: "off" }).powers.length, 0, "power-ups off");
     const fr = make(1, { powerups: "frenzy" });
-    eq(fr.T.powerups.shield.backMax, 2, "frenzy");
+    eq(fr.T.powerups.shield.backMax, 0, "frenzy");
     ok(
       fr.powers.every((p) => p.readyAt === 0),
       "frenzy: all up from the start",
     );
+  });
+
+  test("rules: no preset writes into the match's tuning (the game hands the same one to every match)", () => {
+    const fresh = JSON.stringify(defaultTuning());
+    for (const p of PRESETS) {
+      const T = defaultTuning();
+      const w = new World({
+        arena: FLAT,
+        players: [0, 1].map((team) => ({ team })),
+        seed: 3,
+        tuning: T,
+        rules: p.rules,
+      });
+      steps(w, 2);
+      ok(JSON.stringify(T) === fresh, p.id);
+    }
+  });
+
+  test("power-ups: frenzy brings one back at once while others run; the rule changing mid-match", () => {
+    const spots: [number, number, number][] = [...FLAT.powerSpots, [60, 1.2, -170]];
+    const w = make(2, { powerups: "frenzy" }, { powerSpots: spots });
+    const pw = w.powers.find((p) => p.kind === "shield")!;
+    const take = (i: number) => {
+      const at = w.powerPos(pw);
+      place(w, i, at.x, at.z);
+      steps(w, 1);
+      place(w, i, i * 30, 0);
+    };
+    const set = (powerups: "normal" | "off" | "frenzy") => (w.mods.r = { ...w.mods.r, powerups });
+    const up = () => pw.readyAt <= w.time;
+    take(0);
+    ok(up() && w.cars[0].shieldUntil > w.time, "frenzy: up again with one in use");
+    take(1);
+    ok(up() && w.cars[1].shieldUntil > w.time, "two in use and one up");
+    set("normal");
+    steps(w, 1);
+    ok(pw.readyAt === Infinity, "out of frenzy: none up while two are in use");
+    ok(
+      w.cars.every((c) => c.shieldUntil > w.time),
+      "what is running goes on",
+    );
+    w.kill(w.cars[0], 1, "pea");
+    steps(w, 1);
+    ok(pw.readyAt === Infinity, "one is still in use");
+    w.cars[1].shieldUntil = w.time;
+    steps(w, 1);
+    const wait = pw.readyAt - w.time;
+    const P = w.spec.tuning.powerups.shield;
+    ok(wait >= P.backMin - 0.1 && wait <= P.backMax, `the last one gone: ${wait} s`);
+    set("frenzy");
+    steps(w, 1);
+    ok(up(), "into frenzy: up at once");
+    set("off");
+    steps(w, 1);
+    ok(
+      w.powers.every((p) => p.readyAt === Infinity),
+      "off: none up",
+    );
+    set("normal");
+    steps(w, 1);
+    ok(pw.readyAt > w.time + P.backMin - 0.1 && pw.readyAt < Infinity, "on again: after its wait");
+    const f = make(1, { powerups: "frenzy" });
+    const one = f.powers.find((p) => p.kind === "shield")!;
+    const at = f.powerPos(one);
+    let took = 0;
+    for (let k = 0; k < 30; k++) {
+      place(f, 0, at.x, at.z);
+      steps(f, 1);
+      took += f.events.filter((e) => e.type === "pickup").length;
+    }
+    eq(took, 1, "frenzy, no other spot free: once while the car sits on it");
+    place(f, 0, 0, 0);
+    steps(f, 1);
+    ok(one.readyAt <= f.time, "and up as soon as it is off");
+    ok(!make(2, { ghosts: true }).powers.some((p) => p.kind === "invis"), "ghost cars: no invisibility to pick up");
   });
 
   // ── cars ──

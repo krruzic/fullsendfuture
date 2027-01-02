@@ -56,7 +56,7 @@ fetched per arena on its first frame, dropped when another arena's come.
 ## Space
 
 `src/app/audio/space.ts`: one convolution reverb per arena, a second where part of it is indoors (`zones`: Stadium's bunker,
-Tundra's tunnel, Atomic's pump houses, Downtown's garage, Plaza's tunnel and car park, under Road Kill's decks, HIRISE's decks).
+Tundra's hall, Atomic's pump houses, Downtown's garage, Plaza's tunnel and car park, under Road Kill's decks, HIRISE's decks).
 The impulse responses are made at the start of the match from the numbers in `spaces`; nothing is downloaded. A sound goes
 into the space its source is in; engines go in 4 dB lower (`engineSpace`). Little under 400 Hz comes back. The returns are on
 the effects bus, so they follow EFFECTS and the announcer. On phones tails stop at 1.4 s.

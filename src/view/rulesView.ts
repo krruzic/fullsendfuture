@@ -152,7 +152,6 @@ export class RulesView {
   private bomb: BombView | null = null;
   private marks: CarMark[] = [];
   private edges = [0, 1, 2, 3].map(() => new THREE.Vector4());
-  private scale = 1;
   private now = 0;
   private acc = { ember: 0, bubble: 0, smoke: 0 };
   private v = new THREE.Vector3();
@@ -180,7 +179,6 @@ export class RulesView {
       (this.ring.material.uniforms.uK.value as THREE.Vector4).z = world.mods.floorY;
     }
     if (M.hill) this.hill = this.curtain(curtainMaterial(this.hillC, this.hillC, HILL_H), 64);
-    this.scale = R.size === "giant" ? T.giantScale : R.size === "tiny" ? T.tinyScale : 1;
   }
 
   private curtain(m: THREE.ShaderMaterial, n: number) {
@@ -331,9 +329,9 @@ export class RulesView {
       RULE_U.uMark.value[i].set(m.pos.x, m.pos.y, m.pos.z, clamp(k, 0.01, 1));
     });
     for (let i = this.world.match.warns.length; i < MARKS; i++) RULE_U.uMark.value[i].w = 0;
-    if (this.scale !== 1) this.scaleCars(cars);
+    if (this.world.cars.some((c) => c.T.car.size !== 1)) this.scaleCars(cars);
     this.carStep(time, dt, cars);
-    this.bomb?.update(time, dt, this.scale, cars);
+    this.bomb?.update(time, dt, cars);
   }
 
   // ── lava ──
@@ -575,7 +573,7 @@ export class RulesView {
       m.haloK += ((on ? 1 : 0) - m.haloK) * Math.min(1, dt * 7);
       m.halo.visible = m.haloK > 0.02 && car.alive;
       if (m.halo.visible) {
-        const s = this.scale * (jugg ? 3.7 : 3.2) * (1.6 - 0.6 * m.haloK);
+        const s = car.T.car.size * (jugg ? 3.7 : 3.2) * (1.6 - 0.6 * m.haloK);
         m.halo.position.copy(view.root.position).addScaledVector(UPRIGHT, 0.1 + 0.18 * Math.sin(time * 2.4));
         m.halo.scale.setScalar(s);
         m.halo.material.uniforms.uK.value = m.haloK;
@@ -603,19 +601,19 @@ export class RulesView {
         m.ram.visible = car.alive && w.live.ramAll && view.weapon.kind !== "ram";
         const t = m.punch,
           push = t < 0.08 ? t / 0.08 : Math.max(0, 1 - (t - 0.08) / 0.4);
-        m.ram.position.copy(m.ramAt).multiplyScalar(this.scale);
-        m.ram.position.z += push * 0.35 * this.scale;
+        m.ram.position.copy(m.ramAt).multiplyScalar(car.T.car.size);
+        m.ram.position.z += push * 0.35 * car.T.car.size;
       }
     });
   }
 
   /** After CarViews.sync: grow / shrink what isn't already placed from the sim's (scaled) car numbers. */
   private scaleCars(cars: CarViews): void {
-    const s = this.scale;
-    const S = new THREE.Matrix4().makeScale(s, s, s);
     this.world.cars.forEach((car, i) => {
-      const v = cars.views[i];
-      if (!v) return;
+      const v = cars.views[i],
+        s = car.T.car.size;
+      if (!v || s === 1) return;
+      const S = new THREE.Matrix4().makeScale(s, s, s);
       v.body.scale.setScalar(s);
       v.shadow.scale.multiplyScalar(s);
       for (const w of v.wings) if (w.visible) w.matrix.premultiply(S);

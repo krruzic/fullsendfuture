@@ -468,7 +468,7 @@ export class OozeView {
       b = car.body,
       view = this.views.views[i];
     const parts = this.views.wheelParts;
-    const size = this.world.mods.carScale;
+    const size = car.T.car.size;
     c.since += dt;
     const U = this.shared,
       over = U.uCarS.value[i],

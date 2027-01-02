@@ -157,7 +157,10 @@ export function flipTests(test: T, ok: Ok): void {
     let n = 0;
     for (const car of ["pip", "interceptor", "stomper"]) n += +runFlip("rocket under", car).rolled;
     ok(n >= 2, `rocket under the car rolled ${n} / 3`);
-    ok(runFlip("sonic parked", "interceptor").rolled, "the sonic rolls a car next to it");
+    for (const car of ["pip", "interceptor", "stomper"]) {
+      const r = runFlip("sonic parked", car);
+      ok(r.rolled && !r.wrecked, `the sonic sends a parked ${car} over itself`);
+    }
   });
 
   test("righting: steering or gas puts a car on its roof / side back on its wheels in ~1 s, hands off in < 3 s", () => {

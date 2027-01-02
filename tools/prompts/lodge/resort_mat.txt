@@ -1,0 +1,6 @@
+A material reference sheet for a realistic video game: one square image divided into a strict 2 x 2 grid of four equal square swatches with a thin pure white gutter between them. Each swatch is a flat, seamless, tileable surface photographed perfectly straight on (orthographic), filling its square to the edges, lit by even soft overcast light with no shadows cast from outside, no vignette, no perspective, no objects, no text.
+Top left: old hand-trowelled lime plaster of an alpine chalet's ground floor, warm off-white, gentle uneven trowel marks, a few hairline cracks and faint grey water stains. About 3 metres wide.
+Top right: vertical board-and-batten cladding of weathered larch on an alpine barn, silver grey to honey brown, every board of its own tone, narrow battens over the joints, knots and drying cracks. About 10 boards wide.
+Bottom left: a wall of snow cut clean by a snow plough and snow cutter, seen straight on: horizontal layers of packed winter snow, fine dirty-blue and white strata, scraped tool marks, small ice lenses, no sky, no ground. About 4 metres wide.
+Bottom right: a wall of stacked split firewood seen end on: round and quartered spruce and larch logs, tightly packed, pale cut faces with rings, dark gaps. About 14 logs wide.
+Rich true colours, crisp fine detail, physically plausible, same scale of light in all four.

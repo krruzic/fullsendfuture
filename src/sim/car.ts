@@ -107,6 +107,16 @@ export interface CarBody {
   launchVel: V3;
   /** Stability (docs/decisions.md "Flips and righting"): s the assists stay off after a knock (blast, hit, sonic). */
   knockT: number;
+  /** s the tyres are still loose after the sonic threw the car (weapons.sonic.loose). */
+  looseT: number;
+  /** Tumbling through the air after the sonic (`tumble`): the whole turn to make, end over end or about the long axis
+   * (rad; 0: none), how much of it is done, the turn of the nose that goes with it and how much of that, s so far. */
+  tumble: number;
+  tumbled: number;
+  tumbleEnd: boolean;
+  tumbleYaw: number;
+  tumbleYawed: number;
+  tumbleT: number;
   /** s upset (on the roof / side, slow, touching something); s until the next righting hop may fire. */
   upsetT: number;
   rightCool: number;
@@ -131,11 +141,15 @@ const BODY_SPHERES: [number, number, number, number][] = [
   [0, 0.28, 0.7, 0.95],
   [0, 0.28, -0.8, 0.95],
 ];
+/** How high a car of normal size carries its centre of mass (m). */
+export const RIDE = 0.8;
 /** Indices of the roof spheres. */
 const ROOF = [4, 5];
 
 export function newCarBody(T: Tuning, pos: V3, q: Quat): CarBody {
   const c = T.car;
+  // (the spawns' heights are for a car of normal size)
+  if (c.size !== 1) pos = { x: pos.x, y: pos.y + (c.size - 1) * RIDE, z: pos.z };
   const wheels: Wheel[] = [];
   for (const [front, left] of [
     [true, true],
@@ -188,6 +202,13 @@ export function newCarBody(T: Tuning, pos: V3, q: Quat): CarBody {
     launchT: 0,
     launchVel: { x: 0, y: 0, z: 0 },
     knockT: 0,
+    looseT: 0,
+    tumble: 0,
+    tumbled: 0,
+    tumbleEnd: false,
+    tumbleYaw: 0,
+    tumbleYawed: 0,
+    tumbleT: 0,
     upsetT: 0,
     rightCool: 0,
     hungT: 0,
@@ -406,6 +427,7 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
     let mu = c.grip * (SURFACE_GRIP[hit.surface] ?? 1) * lerp(1, c.gripFast, clamp(speed / 52, 0, 1));
     if (hit.surface === Surface.Ice || hit.surface === Surface.Dirt) mu *= c.iceGrip;
     if (wh.lost) mu *= T.wheels.hubGrip;
+    if (b.looseT > 0) mu *= lerp(1, T.weapons.sonic.looseGrip, Math.min(1, (2 * b.looseT) / T.weapons.sonic.loose));
     if (!wh.front) {
       mu *= c.gripRear;
       if (inp.handbrake) mu *= c.handbrakeGrip;
@@ -658,7 +680,7 @@ export function stepCar(b: CarBody, inp: DriveInput, world: CollisionWorld, T: T
   }
   stability(b, inp, world, T, I, contacts, dt);
   const spin = len(b.w);
-  if (spin > c.maxSpin) b.w = scale(b.w, c.maxSpin / spin);
+  if (spin > c.maxSpin && b.tumble === 0) b.w = scale(b.w, c.maxSpin / spin);
   b.pos = addScaled(b.pos, b.vel, dt);
   b.q = qIntegrate(b.q, b.w, dt);
   collideBody(b, inp, world, T, I, dt);
@@ -671,6 +693,37 @@ function launchSpeed(b: CarBody, T: Tuning): number {
 }
 
 const WORLD_UP: V3 = { x: 0, y: 1, z: 0 };
+
+/**
+ * One substep of a tumble: whole turns, timed to the flight that is left, so that the car comes down on its wheels
+ * whatever it was thrown over. Slow to start (the nose has to clear the floor) and to finish. Whatever it touches on the
+ * way ends it, and the assists take over. False once it is done.
+ */
+function tumble(b: CarBody, world: CollisionWorld, T: Tuning, contacts: number, dt: number): boolean {
+  const S = T.weapons.sonic,
+    c = T.car;
+  b.tumbleT += dt;
+  const floor = world.raycast(b.pos, { x: 0, y: -1, z: 0 }, 40);
+  const ride = -c.wheelY + c.suspRest * 0.6 + c.wheelRadius;
+  const h = Math.max(0, floor ? floor.t - ride : 20);
+  const g = T.sim.gravity;
+  const left = (b.vel.y + Math.sqrt(Math.max(0, b.vel.y * b.vel.y + 2 * g * h))) / g;
+  const s = Math.min(1, b.tumbleT / Math.max(1e-3, S.tumbleBy * (b.tumbleT + Math.max(0, left))));
+  if (s >= 1 || (b.tumbleT > 0.25 && (contacts > 0 || b.bodyContact))) {
+    b.tumble = 0;
+    b.knockT = 0;
+    b.looseT = Math.max(b.looseT, S.looseLand);
+    b.w = scale(b.w, 0.2);
+    return false;
+  }
+  const at = s * s * (3 - 2 * s);
+  const rate = clamp((b.tumble * at - b.tumbled) / dt, -S.tumbleMax, S.tumbleMax);
+  const yaw = clamp((b.tumbleYaw * at - b.tumbleYawed) / dt, -S.tumbleMax, S.tumbleMax);
+  b.tumbled += rate * dt;
+  b.tumbleYawed += yaw * dt;
+  b.w = addScaled(scale(b.tumbleEnd ? leftOf(b.q) : fwdOf(b.q), rate), WORLD_UP, yaw);
+  return true;
+}
 
 /**
  * Stability assists (ours; Rush has none in the air and resets a car stuck on its roof after ~3.4 s): an air
@@ -691,7 +744,9 @@ function stability(
   const c = T.car;
   const up = upOf(b.q);
   b.knockT = Math.max(0, b.knockT - dt);
+  b.looseT = Math.max(0, b.looseT - dt);
   b.rightCool = Math.max(0, b.rightCool - dt);
+  if (b.tumble !== 0 && tumble(b, world, T, contacts, dt)) return;
   const free = b.knockT <= 0;
   const wb = rotInv(b.q, b.w);
   // a pitch / roll acceleration (world vector, yaw part removed) toward up = n, with rate damping, capped
@@ -799,11 +854,15 @@ function stability(
     let side: V3 = { x: 0, y: 0, z: 0 };
     for (const wh of b.wheels) if (!wh.contact) side = add(side, rot(b.q, { x: wh.hp.x, y: 0, z: 0 }));
     side = flatten(side, WORLD_UP);
-    if (len(side) < 0.5) {
+    if (len(side) < 0.5 * c.size) {
       // high-centred, all four hanging: the side with more room under it (the left on a tie)
       const l = flatten(leftOf(b.q), WORLD_UP);
       const room = (k: number) =>
-        world.raycast(add(b.pos, add(scale(l, 1.8 * k), { x: 0, y: 0.5, z: 0 })), { x: 0, y: -1, z: 0 }, 4)?.t ?? 4;
+        world.raycast(
+          add(b.pos, add(scale(l, 1.8 * c.size * k), { x: 0, y: 0.5 * c.size, z: 0 })),
+          { x: 0, y: -1, z: 0 },
+          4 * c.size,
+        )?.t ?? 4 * c.size;
       side = scale(l, room(-1) > room(1) + 0.05 ? -1 : 1);
     }
     const dir = norm(side);
@@ -832,7 +891,7 @@ function collideBody(b: CarBody, inp: DriveInput, world: CollisionWorld, T: Tuni
   for (let i = 0; i < BODY_SPHERES.length; i++) {
     const [x, y, z, rs] = BODY_SPHERES[i];
     const r = c.bodyRadius * rs;
-    const center = add(b.pos, rot(b.q, { x: x * sx, y, z: z * sz }));
+    const center = add(b.pos, rot(b.q, { x: x * sx, y: y * c.size, z: z * sz }));
     contactsScratch.length = 0;
     world.sphere(center, r, contactsScratch);
     if (!contactsScratch.length) continue;
@@ -909,11 +968,14 @@ interface PostEdge {
  */
 function collidePosts(b: CarBody, world: CollisionWorld, T: Tuning, I: V3, sx: number, sz: number): PostEdge | null {
   const c = T.car;
-  const [bx, by, bz] = BODY_SPHERES[0];
+  const [bx, y0, bz] = BODY_SPHERES[0];
+  const by = y0 * c.size,
+    reach = REACH * c.size,
+    tall = 3 * c.size;
   const hx = bx * sx,
     hz = bz * sz,
     r = c.bodyRadius;
-  const near = world.posts(b.pos, dm.hypot(hx, hz) + r + REACH, postScratch);
+  const near = world.posts(b.pos, dm.hypot(hx, hz) + r + reach, postScratch);
   if (!near.length) return null;
   const E = world.edges;
   const up = upOf(b.q);
@@ -921,11 +983,11 @@ function collidePosts(b: CarBody, world: CollisionWorld, T: Tuning, I: V3, sx: n
   let depth = 0,
     n: V3 | null = null,
     p: V3 = b.pos;
-  let endDepth = -REACH,
+  let endDepth = -reach,
     edge: PostEdge | null = null;
   for (const i of near) {
     const o = i * EDGE;
-    if (E[o + 4] < b.pos.y - 3 || E[o + 1] > b.pos.y + 3) continue;
+    if (E[o + 4] < b.pos.y - tall || E[o + 1] > b.pos.y + tall) continue;
     // the edge's point at the slab's height
     const lo = { x: E[o], y: E[o + 1], z: E[o + 2] };
     const d = { x: E[o + 3] - lo.x, y: E[o + 4] - lo.y, z: E[o + 5] - lo.z };
@@ -939,7 +1001,7 @@ function collidePosts(b: CarBody, world: CollisionWorld, T: Tuning, I: V3, sx: n
     const re = Math.sqrt(r * r - dy * dy);
     const ax = Math.abs(q.x) - hx,
       az = Math.abs(q.z) - hz;
-    if (ax >= re + REACH || az >= re + REACH) continue;
+    if (ax >= re + reach || az >= re + reach) continue;
     const corner = ax > 0 && az > 0;
     // the side it came in by: past the slab's core, the one it crossed last
     let side = ax > 0;
@@ -997,8 +1059,8 @@ function slideOff(b: CarBody, inp: DriveInput, world: CollisionWorld, T: Tuning,
   const left = norm(flatten(flatten(leftOf(b.q), e.n), upOf(b.q)));
   // (only where there is room beside it: never along a wall)
   const open = (k: number) => {
-    const from = add(addScaled(k < 0 ? e.p0 : e.p1, e.n, 0.3), scale(left, 0.5 * k));
-    const hit = world.raycast(from, scale(e.n, -1), 0.6);
+    const from = add(addScaled(k < 0 ? e.p0 : e.p1, e.n, 0.3 * c.size), scale(left, 0.5 * c.size * k));
+    const hit = world.raycast(from, scale(e.n, -1), 0.6 * c.size);
     return !hit || dot(hit.normal, e.n) < 0.9;
   };
   // (on the rounded corner of the hull: only the way the corner already leads)
@@ -1032,7 +1094,7 @@ function pushOff(
   for (let i = 0; i < 4; i++) {
     const [x, y, z] = BODY_SPHERES[i];
     contactsScratch.length = 0;
-    world.sphere(add(b.pos, rot(b.q, { x: x * sx, y, z: z * sz })), c.bodyRadius, contactsScratch);
+    world.sphere(add(b.pos, rot(b.q, { x: x * sx, y: y * c.size, z: z * sz })), c.bodyRadius, contactsScratch);
     for (const ct of contactsScratch) if (ct.depth > depth - 0.02 && dot(ct.normal, n) > 0.95) return false;
   }
   b.bodyContact = true;

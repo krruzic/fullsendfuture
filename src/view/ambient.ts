@@ -205,15 +205,15 @@ function sources(name: string, arena: Arena): Source[] {
     // off the crests, down the wind the snow falls on
     const col = mul(lin("#dce8ff"), 0.34);
     for (const [x, z, half, seedY] of [
-      [-42, -80, 11, 1.2],
-      [-60, -63, 6, 0.9],
-      [60, 58, 6, 0.9],
-      [60, 36, 2, 1.2],
-      [-92, -38, 2, 1.05],
-      [78, 58, 2, 1.42],
+      [22, 1, 10, 12.4],
+      [-31, 1, 4, 12.4],
+      [-66, 40, 7, 4],
+      [-66, -40, 7, 4],
+      [84, -76, 6, 3],
+      [-84, 76, 6, 6],
     ])
       for (let u = -half; u <= half; u += Math.max(2, half / 2)) {
-        const g = arena.world.raycast({ x: x + u, y: 9, z }, DOWN, 9);
+        const g = arena.world.raycast({ x: x + u, y: 16, z }, DOWN, 20);
         out.push({
           p: [x + u, (g?.point.y ?? seedY) + 0.12, z],
           r: 0.75,

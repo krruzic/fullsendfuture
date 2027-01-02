@@ -10,6 +10,8 @@ import * as dm from "./dmath.ts";
 import type { CollisionWorld } from "./collide.ts";
 import { Surface } from "./collide.ts";
 import type { V3 } from "./math.ts";
+import type { Arena } from "./arena.ts";
+import { SLIDE, SLIDE_GAP } from "./slide.ts";
 
 const CELL = 3;
 /** m/s a driver's approach (~20 m/s) adds to a boost ramp's launch speed (tuning boost.ramp.carry). */
@@ -57,7 +59,7 @@ export class NavGrid {
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly z: Float32Array;
-  /** 1 = near a wall (cost more, bots keep off them), 2 = ice, 4 = beside a pit, 16 = in ooze, 8 = beside a drop to a floor below
+  /** 1 = near a wall (cost more, bots keep off them), 2 = ice, 4 = beside a pit, 16 = in ooze, 32 = deep snow (an avalanche's), 8 = beside a drop to a floor below
    * (no extra cost: bot.ts keeps both sides of the car on the deck there). */
   readonly flags: Uint8Array;
   readonly count: number;
@@ -161,7 +163,13 @@ export class NavGrid {
             AROUND.some(
               ([ox, oz]) => world.raycast({ x: px + ox, y: fy + 0.5, z: pz + oz }, DOWN, 1)?.surface === Surface.Ice,
             );
-          fl.push((near ? 1 : 0) | (hit.surface === Surface.Ice ? 2 : 0) | (pit ? 4 : 0) | (ooze ? 16 : 0));
+          fl.push(
+            (near ? 1 : 0) |
+              (hit.surface === Surface.Ice ? 2 : 0) |
+              (pit ? 4 : 0) |
+              (ooze ? 16 : 0) |
+              (hit.surface === Surface.Deep ? 32 : 0),
+          );
           (nxs.push(hit.normal.x), nys.push(hit.normal.y), nzs.push(hit.normal.z));
           const boost = hit.surface === Surface.Pad || hit.surface === Surface.Launch;
           const dx = boost ? world.dirs[hit.tri * 2] : 0,
@@ -515,7 +523,7 @@ export class NavGrid {
     // (a steep climb needs a run at it, on ice even a gentler one: a car at a crawl slides back down)
     const up = (this.y[b] - this.y[a]) / d;
     const steep = up > 0.45 || (up > 0.25 && f & 2) ? 5 : 1;
-    return d * steep * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1) * (f & 16 ? 5 : 1);
+    return d * steep * (f & 1 ? 1.6 : 1) * (f & 2 ? 1.3 : 1) * (f & 4 ? 2 : 1) * (f & 16 ? 5 : 1) * (f & 32 ? 1.7 : 1);
   }
 
   /** Whether the straight way from a to b leads through ooze. */
@@ -712,6 +720,25 @@ export function navFor(world: CollisionWorld, size: number, spots: V3[] = []): N
   if (!g) {
     cache.set(world, (g = new NavGrid(world, size, made.get(world))));
     for (const p of spots) g.field(g.nearest(p, 1.6, 1));
+  }
+  return g;
+}
+
+const piles = new WeakMap<CollisionWorld, NavGrid>();
+const madePiles = new WeakMap<CollisionWorld, NavData>();
+/** The grid of an arena with an avalanche while its snow lies there (src/sim/slide.ts): over the mound, at its full height. */
+export function giveMoundNav(world: CollisionWorld, data: NavData): void {
+  madePiles.set(world, data);
+}
+export function moundNav(a: Arena): NavGrid | null {
+  if (!a.def.slide) return null;
+  let g = piles.get(a.world);
+  if (!g) {
+    const parts = a.movers.filter((q) => q.id === SLIDE || q.id === SLIDE_GAP);
+    const was = parts.map((m) => a.world.liftOf(m.first));
+    for (const m of parts) a.world.moveTris(m.first, m.count, 0, 0);
+    piles.set(a.world, (g = new NavGrid(a.world, a.def.size, madePiles.get(a.world))));
+    parts.forEach((m, i) => a.world.moveTris(m.first, m.count, was[i].dy, was[i].vy));
   }
   return g;
 }

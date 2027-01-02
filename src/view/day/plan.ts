@@ -156,7 +156,8 @@ export function allDay(arena: string, l: LampLike): boolean {
       // (the hall's own; the apron's floodlight in the door is out by day)
       return l.power < 1e7;
     case "tundra":
-      return is("#ffb060", "#ffb868", "#bfeeff");
+      // (the hall's lamps and the fires: under that roof it is never day)
+      return l.tag === "hall" || l.tag === "fire";
     case "atomic":
       // (the glow in the vapour over the shaft and along its rim is the night's: by day it dyed the vessel and the
       // bridges green; what is left is the light deep in the shaft)

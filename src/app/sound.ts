@@ -25,6 +25,7 @@ import { isManual, revs } from "../sim/gearbox.ts";
 import { pageAudio } from "./audio/page.ts";
 import { Ambience, nightness } from "./audio/ambience.ts";
 import { StationSound } from "./audio/station.ts";
+import { SlideSound } from "./audio/slide.ts";
 import type { CrowdCall } from "./audio/crowd.ts";
 import { ARENAS, Spaces, spaceAt } from "./audio/space.ts";
 import workletUrl from "./audio/engine.worklet.ts?worker&url";
@@ -179,6 +180,9 @@ class Loop {
   }
 }
 
+/** How fast a sound plays for something of this size: a giant's guns are lower, a tiny car's higher. */
+const pitch = (size = 1): number => size ** -0.4;
+
 interface CarState {
   profile: EngineProfile | null;
   thr: number;
@@ -233,6 +237,8 @@ export class Sound {
   private ambience: Ambience | null = null;
   /** An arena with trains: theirs and the public address (audio/station.ts). */
   station: StationSound | null = null;
+  /** An arena with an avalanche (audio/slide.ts). */
+  private slide: SlideSound | null = null;
   private arena = "";
   /** Each car's (then each rocket's) way into the two spaces. */
   private sends: { gain: [GainNode, GainNode]; room: number }[] = [];
@@ -498,12 +504,13 @@ export class Sound {
     this.ambience?.crowd?.handle(world, events);
     if (!this.audio.ready) return;
     this.station?.handle(world, events, hearing);
+    this.slide?.handle(world, events, hearing);
     const h = hearing;
     for (const e of events) {
       switch (e.type) {
         case "fire": {
           const id = FIRE[e.weapon];
-          if (id) this.one(id, 1, this.at(h, e.pos, e.car), 1, 1, "fire");
+          if (id) this.one(id, 1, this.at(h, e.pos, e.car), pitch(world.cars[e.car].T.car.size), 1, "fire");
           if (e.weapon === "missile") {
             const s = world.shots.find((x) => x.owner === e.car && x.kind === "missile" && x.born >= world.time - 0.05);
             const tgt = s && s.target >= 0 ? world.cars[s.target] : null;
@@ -529,11 +536,11 @@ export class Sound {
           break;
         case "explode":
           if (e.kind === "car") {
-            this.one("bigboom", 1, this.at(h, e.pos), 1, 3);
+            this.one("bigboom", 1, this.at(h, e.pos), pitch(e.size), 3);
             this.dip();
             this.audio.duck(["engines"], 0.6, { attack: 0.02, hold: 0.3, release: 0.5 });
           } else {
-            this.one("boom", Math.min(1, 0.6 + e.radius / 15), this.at(h, e.pos), 1, 2);
+            this.one("boom", Math.min(1, 0.6 + e.radius / 15), this.at(h, e.pos), pitch(e.size), 2);
           }
           break;
         case "impact":
@@ -584,7 +591,7 @@ export class Sound {
           this.one("clank", 0.8, this.at(h, e.pos, e.car), 0.8, 1);
           break;
         case "mine":
-          this.one("minedrop", 1, this.at(h, e.pos, e.owner), 1, 1);
+          this.one("minedrop", 1, this.at(h, e.pos, e.owner), pitch(world.cars[e.owner]?.T.car.size), 1);
           break;
         case "fizzle":
           this.one("minebeep", 0.5, this.at(h, e.pos, e.owner), 0.45, 1);
@@ -593,7 +600,7 @@ export class Sound {
           this.one("minebeep", 0.8, this.at(h, e.pos, e.car), 0.7, 1);
           break;
         case "sonic":
-          this.one("sonic", 1, this.at(h, e.pos, e.owner), 1, 3);
+          this.one("sonic", 1, this.at(h, e.pos, e.owner), pitch(world.cars[e.owner]?.T.car.size), 3);
           break;
         case "boost":
           this.one("boost", 1, this.at(h, world.cars[e.car].body.pos, e.car), 1, 1);
@@ -652,6 +659,7 @@ export class Sound {
     this.updateMusic(this.musicManual ? this.musicWant : null, 1);
     this.ambience?.stop();
     this.station?.stop();
+    this.slide?.stop();
     if (!this.audio.ready) return;
     for (const l of [...this.engOut, ...this.squeal, ...this.scrape, ...this.wind, ...this.flyers]) l.set(0, 0, false);
     for (const p of this.params) p[2].value = 0;
@@ -675,6 +683,10 @@ export class Sound {
       this.station ??= new StationSound(a.ctx!, a.bus("sfx"), a.bus("sfx"), this.spaces);
       this.station.update(world, h, this.arena, paused, this.low);
     } else this.station?.stop();
+    if (mode === "match" && world.spec.arena.slide && this.spaces) {
+      this.slide ??= new SlideSound(a.ctx!, a.bus("sfx"), this.spaces);
+      this.slide.update(world, h, paused);
+    } else this.slide?.stop();
     const dt = 1 / 60;
     const mute = paused;
     // more players, more engines on one output: each one a little quieter

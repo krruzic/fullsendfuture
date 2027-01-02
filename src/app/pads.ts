@@ -2,6 +2,7 @@
 // - PROFILES: Kindling's layouts with the Switch 2 Pro's shoulders and triggers the right way round.
 // - SwitchPads: the same for that pad over WebHID, plus its Home / Capture / GL / GR / C buttons (nothing by default,
 //   free to remap). The bits are SDL's (SDL_hidapi_switch2.c): R 4, ZR 5, L 12, ZL 13; Kindling has each pair swapped.
+// - wired Switch pads (PowerA, PDP, Hori): src/app/wiredPads.ts.
 // - PadTriggers: L / R of every pad, held by the end click OR the travel, whichever works, with the rest and the top
 //   learnt per pad. The input manager then gets plain on / off buttons: its own trigger reading lets go of one held
 //   still for ten seconds, which on a throttle is the gas cutting out.
@@ -19,6 +20,7 @@ import {
 } from "@kindling/input";
 import { GC_TRIGGER_SCALE, GcAdapter, ProCon2, type HIDDeviceLike } from "@kindling/input/hid";
 import type { Action } from "./actions.ts";
+import { plainWired, WIRED_PROFILE } from "./wiredPads.ts";
 
 // ── layouts ──
 
@@ -59,7 +61,8 @@ function builtin(id: string): Profile {
   return BUILTIN_PROFILES.find((p) => p.id === id)!;
 }
 
-export const PROFILES: Profile[] = BUILTIN_PROFILES.map((p) => ({ ...p, ...FIXES[p.id] }));
+/** (the wired Switch pads first: one of PowerA's may say GameCube in its name) */
+export const PROFILES: Profile[] = [WIRED_PROFILE, ...BUILTIN_PROFILES.map((p) => ({ ...p, ...FIXES[p.id] }))];
 
 // ── triggers ──
 
@@ -170,6 +173,7 @@ export class PadTriggers {
   private trigs = new Map<string, Record<Side, Trigger>>();
   private shadows: (Shadow | null)[] = [];
   private seen: (GamepadLike | null)[] = [];
+  private plain: (GamepadLike | null)[] = [];
 
   /** A device's triggers (undefined: it has none with a travel, its buttons are on / off). */
   of(handle: string): Record<Side, Trigger> | undefined {
@@ -191,7 +195,8 @@ export class PadTriggers {
   gamepads(pads: readonly (GamepadLike | null)[], now: number): readonly (GamepadLike | null)[] {
     this.seen.length = pads.length;
     for (let i = 0; i < pads.length; i++) {
-      const p = pads[i];
+      const at = pads[i];
+      const p = at && (this.plain[i] = plainWired(at, this.plain[i]));
       this.seen[i] = p?.connected ? this.shadow(p, now) : null;
       if (!p?.connected && this.shadows[i]) {
         this.trigs.delete(`pad-${this.shadows[i]!.index}`);

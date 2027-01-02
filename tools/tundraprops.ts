@@ -12,8 +12,8 @@ import { join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const SPEND = join(root, "SPEND.md");
 const OUT0 = join(root, "assets/env/tundra");
-const JET_BUDGET = 3;
-const CAP = 64;
+const JET_BUDGET = 5;
+const CAP = 104;
 const NB = "google/nano-banana-3/edit";
 const TRIPO = "tripo3d/h3.5/multiview-to-3d";
 const TAG = "quality2-tundra:";
@@ -97,6 +97,11 @@ const PROPS: Record<string, string> = {
     "coarse orange cargo net and a canvas tarpaulin with ratchet straps (white in the greybox, the yellow band is a " +
     "strap), four upright fuel drums at the back (red in the greybox: red steel drums, dented, frosted) and a steel " +
     "A-frame tow bar at the front. Snow lying on the top of the load, frost, well used",
+  gondola:
+    "an old alpine ski gondola cabin for six, about 3 m long and 2.4 m high, hanging from a bent steel arm on its roof with a cable grip at " +
+    "the top: a rounded riveted cabin (red in the greybox: glossy deep red paint, chipped, a cream band under the windows) with big " +
+    "rounded windows all round (magenta in the greybox: warm lit from inside, switched on), a sliding door on one long side, a ski " +
+    "rack of steel tubes with three pairs of skis on the other, rubber bumpers round the foot, snow lying on the roof, icicles, well used",
   fueltank:
     "a polar station fuel tank on a steel skid, about 6 m long: one horizontal round tank with domed ends (white in " +
     "the greybox: off-white painted steel, streaked with rust and frost) with a painted band along its middle (red " +

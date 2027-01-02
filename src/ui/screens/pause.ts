@@ -332,7 +332,7 @@ export class PauseScreen implements Screen {
       : keys
         ? () => h("span", "pz-ks", glyphEl(fe.glyph("left", seat)), glyphEl(fe.glyph("right", seat)))
         : text("Left stick");
-    const boost = fe.game.world.rules.boost;
+    const boost = fe.game.world.rules.boost !== "off";
     if (touch && !fe.save.settings.touchClassic) return this.stickRows(manual, boost);
     const rows: Row[] = [
       { label: () => "Gas", value: touch ? text("GAS · right thumb") : g("gas") },

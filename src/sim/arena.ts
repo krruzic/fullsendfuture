@@ -8,6 +8,7 @@ import * as dm from "./dmath.ts";
 import { type Box, CollisionWorld, Surface } from "./collide.ts";
 import { add, norm, qAxisAngle, qMul, qYaw, rot, type Quat, type V3 } from "./math.ts";
 import type { OozePool } from "./arenas/ooze.ts";
+import { SLIDE, SLIDE_GAP, type SlideDef } from "./slide.ts";
 import type { TrainsDef } from "./trains.ts";
 import type { PowerKind, WeaponKind } from "./tuning.ts";
 
@@ -60,6 +61,8 @@ type Flags = {
   /** Part of a bigger wall: its stones are counted, its grime laid, from this foot to this head (y), not from its own; its faces go
    * into the wall's chart (ArenaDef.packed). */
   courses?: [number, number];
+  /** No snow drifts against its foot or creeps down from its top (it starts where the ground does, or hangs). */
+  dry?: boolean;
   /** Pieces in a row with the same one share a light map chart (ArenaDef.packed): leaves, letters, a string of bulbs. */
   bundle?: string;
   mover?: string;
@@ -227,13 +230,16 @@ export interface ArenaDef {
   /** A car below this height wrecks (default tuning sim.killY): arenas with a pit wreck the car soon after it drops. */
   killY?: number;
   /** Its small and slender pieces take one light map chart each, not one a face (packLm). */
-  packed?: boolean;
+  /** (a number: the least width of a chart, m; its light map is coarse for its slats and posts) */
+  packed?: boolean | number;
   /** Floor heights of an arena of stacked storeys (the view scatters its floor decals over all of them). */
   storeys?: number[];
   /** Moving platforms (src/sim/world.ts steps them; their collision is the prims with `mover: id`). */
   lifts?: LiftDef[];
   /** Tracks with trains on them (src/sim/trains.ts): the Station's. */
   trains?: TrainsDef;
+  /** An avalanche (src/sim/slide.ts): the Lodge's. The snow it leaves is the prims with `mover: SLIDE` (and SLIDE_GAP), at their full height. */
+  slide?: SlideDef;
   size: number;
 }
 
@@ -1101,22 +1107,27 @@ function sweep(
  * texels left for its floors.
  */
 const GAP = 1;
-function packLm(out: Tri[], n0: number, p: Prim): void {
+function packLm(out: Tri[], n0: number, p: Prim, thin = 0): void {
   if (n0 === out.length || p.t === "mesh" || p.t === "ramp") return;
   const lo = [Infinity, Infinity, Infinity],
     hi = [-Infinity, -Infinity, -Infinity];
   for (let i = n0; i < out.length; i++) {
     if (out[i].lm) return;
-    for (const v of [out[i].a, out[i].b, out[i].c])
-      [v.x, v.y, v.z].forEach((q, k) => {
-        lo[k] = Math.min(lo[k], q);
-        hi[k] = Math.max(hi[k], q);
-      });
+    const t = out[i];
+    for (let e = 0; e < 3; e++) {
+      const v = e === 0 ? t.a : e === 1 ? t.b : t.c;
+      if (v.x < lo[0]) lo[0] = v.x;
+      if (v.x > hi[0]) hi[0] = v.x;
+      if (v.y < lo[1]) lo[1] = v.y;
+      if (v.y > hi[1]) hi[1] = v.y;
+      if (v.z < lo[2]) lo[2] = v.z;
+      if (v.z > hi[2]) hi[2] = v.z;
+    }
   }
   const d = hi.map((q, k) => q - lo[k]);
   const [a, b] = d.slice().sort((x, y) => y - x);
   if (!p.bundle && a >= 8 && b >= 0.5) return;
-  const least = a < 0.5 ? 0.4 : b < 0.5 ? 0.45 : 0.7;
+  const least = Math.max(thin, a < 0.5 ? 0.4 : b < 0.5 ? 0.45 : 0.7);
   const k = CHART++;
   // (each way of looking: the longer of its two sides along u)
   const cells = [0, 1, 2].map((ax) => {
@@ -1134,23 +1145,22 @@ function packLm(out: Tri[], n0: number, p: Prim): void {
   }
   for (let i = n0; i < out.length; i++) {
     const t = out[i];
-    const n = [
-      (t.b.y - t.a.y) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.y - t.a.y),
-      (t.b.z - t.a.z) * (t.c.x - t.a.x) - (t.b.x - t.a.x) * (t.c.z - t.a.z),
-      (t.b.x - t.a.x) * (t.c.y - t.a.y) - (t.b.y - t.a.y) * (t.c.x - t.a.x),
-    ];
-    const m = n.map(Math.abs),
-      ax = m[1] >= m[0] && m[1] >= m[2] ? 1 : m[0] >= m[2] ? 0 : 2;
+    const nx = (t.b.y - t.a.y) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.y - t.a.y),
+      ny = (t.b.z - t.a.z) * (t.c.x - t.a.x) - (t.b.x - t.a.x) * (t.c.z - t.a.z),
+      nz = (t.b.x - t.a.x) * (t.c.y - t.a.y) - (t.b.y - t.a.y) * (t.c.x - t.a.x);
+    const mx = Math.abs(nx),
+      my = Math.abs(ny),
+      mz = Math.abs(nz),
+      ax = my >= mx && my >= mz ? 1 : mx >= mz ? 0 : 2;
     const c = cells[ax],
-      [u0, v0] = at[ax * 2 + (n[ax] > 0 ? 0 : 1)];
-    const uv = [t.a, t.b, t.c].flatMap((v) => {
-      const q = [v.x, v.y, v.z];
-      return [
-        u0 + ((q[c.g] - lo[c.g]) / Math.max(d[c.g], 1e-4)) * c.w,
-        v0 + ((q[c.h] - lo[c.h]) / Math.max(d[c.h], 1e-4)) * c.t,
-      ];
-    });
-    t.lm = { k, uv: uv as [number, number, number, number, number, number], pack: true };
+      [u0, v0] = at[ax * 2 + ((ax === 0 ? nx : ax === 1 ? ny : nz) > 0 ? 0 : 1)];
+    const g = c.g === 0 ? "x" : c.g === 1 ? "y" : "z",
+      h = c.h === 0 ? "x" : c.h === 1 ? "y" : "z";
+    const dg = Math.max(d[c.g], 1e-4),
+      dh = Math.max(d[c.h], 1e-4),
+      u = (v: Tri["a"]) => u0 + ((v[g] - lo[c.g]) / dg) * c.w,
+      w = (v: Tri["a"]) => v0 + ((v[h] - lo[c.h]) / dh) * c.t;
+    t.lm = { k, uv: [u(t.a), w(t.a), u(t.b), w(t.b), u(t.c), w(t.c)], pack: true };
   }
 }
 
@@ -1160,6 +1170,7 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
   const deco: Tri[] = [];
   const moving = new Map<string, Tri[]>();
   CHART = 0;
+  const thin = typeof def.packed === "number" ? def.packed : 0;
   let piece = 0;
   const bundle: { id: string; from: number; out: Tri[] | null } = { id: "", from: 0, out: null };
   for (const p of def.prims) {
@@ -1179,9 +1190,9 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
       // (a bundle: pieces one after the other that share a chart)
       if (p.bundle && p.bundle === bundle.id && bundle.out === out) {
         for (let i = bundle.from; i < n0; i++) out[i].lm = undefined;
-        packLm(out, bundle.from, p);
+        packLm(out, bundle.from, p, thin);
       } else {
-        packLm(out, n0, p);
+        packLm(out, n0, p, thin);
         bundle.from = n0;
       }
       [bundle.id, bundle.out] = [p.bundle ?? "", out];
@@ -1202,6 +1213,7 @@ function buildTris(def: ArenaDef, colOnly: boolean) {
         for (const v of [out[i].a, out[i].b, out[i].c]) ((lo = Math.min(lo, v.y)), (hi = Math.max(hi, v.y)));
       if (!p.courses) for (let i = n0; i < out.length; i++) out[i].span = [lo, hi];
     }
+    if (p.dry && !colOnly) for (let i = n0; i < out.length; i++) out[i].span = [-60, 60];
   }
   const dynFrom = col.length;
   const movers: Arena["movers"] = [];
@@ -1227,6 +1239,10 @@ export function buildArena(def: ArenaDef): Arena {
   const { col, dynFrom, movers } = buildTris(def, true);
   let all: Tri[] | null = null;
   const world = new CollisionWorld(col, 4, dynFrom, def.rink, !!def.ooze);
+  if (def.slide)
+    for (const m of movers)
+      if (m.id === SLIDE || m.id === SLIDE_GAP)
+        world.moveTris(m.first, m.count, -(m.id === SLIDE ? def.slide.low : def.slide.deep), 0);
   if (def.trains) {
     world.pits = bedsOf(def.trains);
     world.jumps = def.trains.jumps.map((j) => {

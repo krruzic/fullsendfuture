@@ -4,8 +4,7 @@ tools/prompts/tundra2/) into assets/textures/tundra/:
   snow     the one snow of the arena: grain and fine wind ripples only. What is larger than a metre is taken out: the
            ground's map (tools/tundra_ground.py) has the large shapes, which never repeat
   hut      upright boarding (the decking and the ice: tools/tundra_hall.py)
-  plate    primed structural steel     box  a container's side            conc    board-marked concrete
-  bricks   walls of cut snow           cladb, wallc  the old states of `cladding` and `k_wallb` (the same joints)
+  plate    primed structural steel     conc    board-marked concrete
   fit      3 x 3 pictures: doors, shutters, vents ... (tundraKit.ts PIC)
   signs    6 x 6 pictures: ten digits on plates, then the station's signs, drawn here
   python3 tools/tundra_tex.py && python3 tools/textures.py --pack tundra"""
@@ -63,12 +62,7 @@ def main():
     save(flat(grey, 13, (0.5, 0.5, 0.5)), "snow", 2.0, 0.7)
     save(flat(seamless(cell(2)), 1.2), "hut", 1.2)
     save(flat(seamless(cell(4)), 1.2), "plate", 0.7)
-    b = cell(5)
-    save(flat(seamless(b.crop((0, int(b.height * 0.12), b.width, int(b.height * 0.9)))), 1.2), "box", 1.2)
     save(flat(seamless(cell(6)), 1.2), "conc", 1.0)
-    save(flat(seamless(cell(7)), 1.2), "bricks", 1.3)
-    save(gen("clad"), "cladb", 0.9)
-    save(gen("wall"), "k_wallc", 1.0)
 
     # the pictures: each cut to its object, stretched over its cell (the prims have the true proportions)
     fit = gen("fit")
@@ -92,11 +86,7 @@ def main():
     N, Q = 6, 680
     R = random.Random(5)
     rng = np.random.default_rng(5)
-    FONTS = [p for p in ("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf") if os.path.exists(p)]
-    if not FONTS:
-        import glob
-        FONTS = glob.glob("/usr/share/fonts/**/*Bold.ttf", recursive=True)[:1]
+    FONTS = [os.path.join(ROOT, "assets/fonts/BarlowSemiCondensed-Bold.ttf")]
     font = lambda s: ImageFont.truetype(FONTS[0], s)
     WHITE, BLACK, RED, YEL, BLUE, GREEN, ORG = "#ded9cc", "#1b1c1e", "#a3221a", "#d9a51c", "#23456b", "#1f5a3c", "#c8501f"
 
@@ -188,15 +178,15 @@ def main():
 
 
     CELLS = [digit(str(i)) for i in range(10)] + [
-        warn(["THIN ICE"]), warn(["AVALANCHE"]), warn(["HIGH", "VOLTAGE"]), warn(["FALLING", "ICE"]),
+        board("#3a2415", "#e8d9a8", ["SNOWCATS", "KEEP CLEAR"], "#e8d9a8"), warn(["AVALANCHE"]), board("#3a2415", "#e8d9a8", ["TICKETS"], "#e8d9a8"), warn(["ROOF", "SNOW"]),
         board(RED, WHITE, ["FUEL", "NO FIRE"], WHITE), board(RED, WHITE, ["FIRE", "POINT"], WHITE),
-        board(WHITE, BLACK, ["MESS"], BLACK), board(WHITE, BLACK, ["LAB"], BLACK),
-        board(WHITE, BLACK, ["CREW", "ONLY"], RED), board(WHITE, BLACK, ["DAYS", "SINCE", "CRASH: 0"], BLACK),
-        board(BLUE, WHITE, ["TUNDRA", "STATION"], WHITE), board(ORG, WHITE, ["-41°"], WHITE),
-        arrow("JUMP", True), arrow("JUMP", False), arrow("RIVER", True), arrow("RIVER", False),
+        board("#3a2415", "#e8d9a8", ["CAFE"], "#e8d9a8"), board("#3a2415", "#e8d9a8", ["SKI", "SCHOOL"], "#e8d9a8"),
+        board(WHITE, BLACK, ["STAFF", "ONLY"], RED), board(RED, WHITE, ["PISTE", "CLOSED"], WHITE),
+        board(GREEN, WHITE, ["TUNDRA", "LODGE"], WHITE), board(ORG, WHITE, ["SKI", "PATROL"], WHITE),
+        arrow("LODGE", True), arrow("LODGE", False), arrow("GONDOLA", True), arrow("GONDOLA", False),
         stripes(YEL, BLACK), stripes(WHITE, RED), chequer(WHITE, BLACK), chequer(ORG, WHITE, 2),
-        papers(), cross(), board(YEL, BLACK, ["6.2 m"], BLACK), board(WHITE, BLACK, ["STORES"], BLACK),
-        board(WHITE, BLACK, ["POWER", "HOUSE"], BLACK), board(BLACK, WHITE, ["DRILL", "CREW"], WHITE),
+        papers(), cross(), board(BLUE, WHITE, ["P"], WHITE), board("#3a2415", "#e8d9a8", ["LOCKERS"], "#e8d9a8"),
+        board(WHITE, BLACK, ["MACHINE", "HOUSE"], BLACK), board(RED, WHITE, ["SKI", "HIRE"], WHITE),
     ]
     assert len(CELLS) == N * N
     big = Image.new("RGB", (N * Q, N * Q))

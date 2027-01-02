@@ -177,3 +177,14 @@ Owner: "Please, accomplish everything we discussed once the two agents are finis
   Station's GPU cost.
 - Deploy waits on: Station speed fix (ses_d36cb1ec8ffeHG2OVr89DFumZq), post-snag fix (ses_d368bb586ffeVWD54OCKmS0h8H).
 - Jam (joinaigamejam.com): research in ~/Projects/jam2027/research/trailers.md; no game-specific design before Jan 1 CT.
+
+## Owner, 2027-01-01
+- Running: power-up respawn rules (one per type in the world or in use; clock starts at expiry / holder's death + 30-90 s;
+  frenzy instant); study of Rush 2049's gatling and shield against ours (research, proposal only).
+- **Next, after those:** Tundra radical redesign. Owner: "Tundra map still sucks, the ice is just super annoying and the ski
+  jump is just boring. Once these other things are done I want a radical redesign of the tundra map, still snow themed (no
+  ice) but something totally different that ideally reuses all the stuff we built for it."
+- Live: 597380a4 (screen wake lock on every device; the owner confirmed the TV stays awake). Rollback images only on the host.
+- Parked: 3400G runs (Station confirm, interiors, held perf), music track change mid-match, mine height verdict,
+  slow-line loading wait (LONGEST_FILES 8 s: owner has not answered), jam (joinaigamejam.com; game-specific work allowed
+  from 2027-01-01 Central).

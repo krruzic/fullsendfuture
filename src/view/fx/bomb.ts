@@ -406,7 +406,7 @@ export class BombView {
     }
   }
 
-  update(time: number, dt: number, scale: number, cars: CarViews): void {
+  update(time: number, dt: number, cars: CarViews): void {
     const B = this.world.match.bomb,
       M = this.world.T.modes;
     this.cradles.forEach((c, i) => {
@@ -414,7 +414,8 @@ export class BombView {
       if (dt > 0) c.up = clamp(c.up + (on ? dt / 0.16 : -dt / 0.3), 0, 1);
       if (!cars.views[i].alive) c.up = 0;
       c.root.visible = c.up > 0.01;
-      const [y, z, s] = this.mount(i);
+      const [y, z, s] = this.mount(i),
+        scale = this.world.cars[i].T.car.size;
       c.root.position.set(0, y * scale, z * scale);
       c.root.scale.setScalar(s * scale * Math.max(0.01, c.up * (1 + 0.5 * Math.sin(c.up * Math.PI) * (on ? 1 : 0))));
     });
@@ -426,6 +427,7 @@ export class BombView {
     }
     const v = cars.views[B.car],
       body = this.world.cars[B.car].body;
+    const scale = this.world.cars[B.car].T.car.size;
     const [my, mz, ms] = this.mount(B.car),
       s = ms * scale;
     if (this.car !== B.car) {

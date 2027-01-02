@@ -80,6 +80,7 @@ marathons, bakes and the queue behind them.
   run `flow` after a menu or HUD change. A phone has its own front-end layouts (src/ui/phone.css, unlayered over the
   desktop sheets in the cascade layer `fe`; `ui.phone`; the car select's phone branch): a new screen element needs a
   phone rule too, and `flow` checks layout and 44 px tap targets on four phone sizes (runs/mobile/ui/sheet-*.jpg).
+- A pad mapped wrong: `?padtest` shows what it sends and what the game takes it for (docs/handoff/pads.md).
 - Long commands under `timeout`. Don't stop other dev servers (quicklore's vite is on :5220).
 - Add a line to docs/decisions.md for every change that matters. Sparse comments; a header per file.
 - Assets: every downloaded file gets an entry in SOURCES.md (source, licence). No paid generation without the owner.

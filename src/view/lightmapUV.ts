@@ -7,6 +7,7 @@
 // left out of both, so collision proxies can change without a rebake.
 
 import { ownJoints } from "./flush.ts";
+import { NumMap } from "./numMap.ts";
 
 export interface LmTri {
   a: { x: number; y: number; z: number };
@@ -79,7 +80,7 @@ function buriedSet(tris: LmTri[], normals: V[]): Set<number> {
   const out = new Set<number>();
   if (!below.length) return out;
   // (small cells, a finger wider than the face: the edge test below lets a hair's breadth past it)
-  const C = 2,
+  const C = 1,
     ROUND = 0.01;
   const grid = new Map<number, number[]>();
   const cell = (x: number) => Math.floor(x / C);
@@ -107,22 +108,24 @@ function buriedSet(tris: LmTri[], normals: V[]): Set<number> {
       floorBelow = false;
     for (const j of grid.get(cell(o.x) * 65536 + cell(o.z)) ?? []) {
       const q = tris[j];
-      const e1 = sub(q.b, q.a),
-        e2 = sub(q.c, q.a);
-      const det = e1.x * e2.z - e1.z * e2.x;
+      const ax = q.b.x - q.a.x,
+        az = q.b.z - q.a.z,
+        bx = q.c.x - q.a.x,
+        bz = q.c.z - q.a.z;
+      const det = ax * bz - az * bx;
       if (Math.abs(det) < 1e-9) continue;
       const px = o.x - q.a.x,
         pz = o.z - q.a.z;
-      const u = (px * e2.z - pz * e2.x) / det,
-        v = (e1.x * pz - e1.z * px) / det;
+      const u = (px * bz - pz * bx) / det,
+        v = (ax * pz - az * px) / det;
       if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
-      const y = q.a.y + u * e1.y + v * e2.y;
+      const y = q.a.y + u * (q.b.y - q.a.y) + v * (q.c.y - q.a.y);
       if (y <= o.y) {
         floorBelow = true;
         continue;
       }
       // the nearest face above; on a tie (a slab lying flush on the floor) the top side wins
-      const isUp = cross(e1, e2).y > 0;
+      const isUp = az * bx - ax * bz > 0;
       if (y < best - 1e-3) {
         best = y;
         up = isUp;
@@ -202,13 +205,9 @@ export function layoutLightmap(
   // 1/1000, offset to 5 cm) get a number each and an edge is (plane, corner, corner): the grouping that keying on the
   // rounded values' text gave, without building a dozen strings a triangle. (A coordinate past 655 m or an offset
   // past 3.2 km would collide: checked below.)
-  const number = (ids: Map<number, number>, k: number) => {
-    let v = ids.get(k);
-    if (v === undefined) ids.set(k, (v = ids.size));
-    return v;
-  };
-  const corners = new Map<number, number>(),
-    planes = new Map<number, number>();
+  const number = (ids: NumMap, k: number) => ids.id(k);
+  const corners = new NumMap(n),
+    planes = new NumMap(n / 4);
   // (the rounded values packed into one exact integer: 17 bits a coordinate in cm, 12 a normal component, 17 the
   // offset; an arena is a few hundred metres across)
   const key = (p: V) =>
@@ -236,22 +235,21 @@ export function layoutLightmap(
       if (Math.abs(p.x) > 650 || Math.abs(p.y) > 650 || Math.abs(p.z) > 650) throw new Error("lightmap: arena too big");
   const parent = Array.from({ length: n }, (_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  const edges: Map<number, number>[] = [];
+  const edges = new NumMap(n * 2);
   for (let i = 0; i < n; i++) {
     const t = tris[i];
     if (t.hidden) continue;
-    const pl = (edges[planeOf(i)] ??= new Map<number, number>());
+    const pl = planeOf(i);
     const ks = [key(t.a), key(t.b), key(t.c)];
     for (let e = 0; e < 3; e++) {
       const k0 = ks[e],
         k1 = ks[(e + 1) % 3];
-      // (corners < 2^26: exact in a double)
-      const ek = Math.min(k0, k1) * 67108864 + Math.max(k0, k1);
-      const j = pl.get(ek);
-      if (j === undefined) pl.set(ek, i);
-      else parent[find(i)] = find(j);
+      // (planes under 2^17, corners under 2^18: one exact integer)
+      const j = edges.take((pl * 262144 + Math.min(k0, k1)) * 262144 + Math.max(k0, k1), i);
+      if (j >= 0) parent[find(i)] = find(j);
     }
   }
+  if (corners.size >= 262144 || planes.size >= 131072) throw new Error("lightmap: arena too fine for the edge keys");
   if (tris.some((t) => t.fuse))
     for (const j of ownJoints(tris))
       if (j.cos > 0.99999 && !tris[j.i].lm && !tris[j.j].lm) parent[find(j.i)] = find(j.j);

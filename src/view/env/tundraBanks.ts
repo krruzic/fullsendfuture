@@ -7,7 +7,8 @@
 // where data/lights.json's `spots` are.
 import * as THREE from "three";
 import type { ArenaDef } from "../../sim/arena.ts";
-import cfg from "../../../data/tundraroof.json" with { type: "json" };
+import plan from "../../../data/tundraroof.json" with { type: "json" };
+import { HE } from "../../sim/arenas/lodge.ts";
 import { loadImage } from "../images.ts";
 import { HASH_GLSL } from "./kit.ts";
 import { HALL } from "../arenaTextures.ts";
@@ -15,6 +16,24 @@ import { DAY_GLSL, DAY_ON_GLSL, DAY_U } from "../day/relight.ts";
 
 type V3 = [number, number, number];
 type Shed = (typeof cfg.sheds)[number];
+/** (the north side's gave way to the mountain; the south's end with the wall) */
+const END = HE + 4;
+const here = <T extends (number | string)[]>(l: T[]): T[] =>
+  l.filter((q) => q[0] === -1 && Math.abs(q[1] as number) < END - 3);
+const cfg = {
+  ...plan,
+  sheds: plan.sheds
+    .filter((q) => q.side < 0 && q.x1 > -END && q.x0 < END)
+    .map((q) => ({ ...q, x0: Math.max(q.x0, -END), x1: Math.min(q.x1, END) })),
+  signs: here(plan.signs),
+  vents: here(plan.vents),
+  skylights: here(plan.skylights),
+  hatches: here(plan.hatches),
+  guards: here(plan.guards).map((g) => [g[0], g[1], Math.min(g[2], END), g[3]]),
+  masts: here(plan.masts),
+  flags: here(plan.flags),
+  floods: here(plan.floods),
+};
 const DEEP = 1.6;
 /** Layers of the halls' materials (tools/tundra_hall.py): the roofing of each sheet; the others by number in the shaders:
  * 3 riveted plate, 4 wind crust, 5 settled snow, 6 a tumble of slabs, 7 melt glaze, 8 icicles. */
@@ -56,7 +75,7 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
     uv: number[] = [],
     push: number[] = [],
     lay: number[] = [];
-  const v = (side: number, t: number) => (side > 0 ? 0.5 : 0) + 0.5 * Math.min(0.994, Math.max(0.006, t));
+  const v = (_side: number, t: number) => Math.min(0.994, Math.max(0.006, t));
   for (const q of cfg.sheds) {
     const n = unit([0, q.run, -(q.ridge - q.eave) * q.side]),
       far: V3 = [0, n[1], -n[2]];
@@ -135,7 +154,7 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
       void main() {
         vec4 A = texture2D(tRoof, vR);
         vec3 n = normalize(vNn);
-        float t = fract(vR.y * 2.0);
+        float t = vR.y;
         // the depth's slope: a slab's broken edge catches the light or lies in its own shade
         vec2 d = texture2D(tSlope, vR).rg * 3.4 - 1.7;
         // (the moon is a hard light: under it the relief is drawn softer)
@@ -275,19 +294,19 @@ export function tundraLightBanks(def: ArenaDef): THREE.Group {
     for (let i = 0; i < M; i++) face([A[(i + 1) % M], A[i], B[i], B[(i + 1) % M]].reverse(), col);
     face(cross(sub(B[1], B[0]), sub(B[2], B[0]))[1] > 0 ? B : B.slice().reverse(), top ?? col);
   };
-  const STEEL: V3 = [0.1, 0.108, 0.115],
-    DARK: V3 = [0.035, 0.037, 0.04],
+  const STEEL: V3 = [0.17, 0.122, 0.084],
+    DARK: V3 = [0.075, 0.056, 0.042],
     SNOW: V3 = [0.5, 0.555, 0.62],
-    RED: V3 = [0.21, 0.05, 0.034],
+    RED: V3 = [0.17, 0.105, 0.062],
     WOOD: V3 = [0.13, 0.1, 0.075],
     PALE: V3 = [0.34, 0.34, 0.32];
   const WALL: Record<string, V3> = {
-    zinc: [0.15, 0.165, 0.18],
-    oxide: [0.2, 0.075, 0.045],
-    slate: [0.09, 0.105, 0.125],
-    green: [0.075, 0.115, 0.1],
+    zinc: [0.17, 0.125, 0.085],
+    oxide: [0.19, 0.12, 0.07],
+    slate: [0.14, 0.1, 0.068],
+    green: [0.15, 0.115, 0.078],
   };
-  const IN: V3 = [0.2, 0.17, 0.14];
+  const IN: V3 = [0.27, 0.2, 0.135];
   let seed = 7;
   const R = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 8) / 16777216;
   for (const q of cfg.sheds) {

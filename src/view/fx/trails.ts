@@ -3,7 +3,7 @@
 // both ends' birth times, so the ribbon fades from the tail on the GPU. Ribbons face the camera (wingtip vortices,
 // missile cores, boost streaks) or lie flat along a given side vector (skid marks). Dead segments collapse.
 import * as THREE from "three";
-import { fxAmbient, fxTime } from "./sprites.ts";
+import { fxAmbient, fxTime, fxSize } from "./sprites.ts";
 
 export const enum TrailMode {
   Face = 0,
@@ -238,11 +238,11 @@ export class Trails {
     D[o + 5] = y;
     D[o + 6] = z;
     D[o + 7] = now;
-    D[o + 8] = w0;
-    D[o + 9] = w1;
+    D[o + 8] = w0 * fxSize;
+    D[o + 9] = w1 * fxSize;
     D[o + 10] = life;
     if (now + life > this.until) this.until = now + life;
-    D[o + 11] = grow;
+    D[o + 11] = grow * fxSize;
     D[o + 12] = c.r;
     D[o + 13] = c.g;
     D[o + 14] = c.b;

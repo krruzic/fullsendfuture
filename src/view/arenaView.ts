@@ -120,7 +120,7 @@ uniform float uCeil; uniform float uModelGain; uniform float uPropGain; uniform 
 uniform vec3 uCap; // layer, height (m), mats bitmask
 uniform vec3 uEdgeT; // layer, width (m), mats bitmask (tops)
 uniform float uGrime;
-uniform vec4 uSnow; // lying snow: layer (-1 none), drift height at wall feet (m), feather over ice edges (m), rime
+uniform vec4 uSnow; // lying snow: layer (-1 none), drift height at wall feet (m), half sizes of the roofed place without (x + z / 100), rime
 uniform mediump sampler2D tPaint; uniform vec4 uPaint; uniform float paintOn; uniform vec2 uPaintRef; // floor paint map: x0, z0, 1/w, 1/d; the floor's mean albedo, texels a metre
 uniform vec4 uPaintStrip[3]; uniform vec4 uPaintStripTo[3]; // painted decks: world rect; map x, z, swap, deck y
 uniform vec4 uPaintBox; uniform vec3 uPaintCell; // container markings: map x0, z0, scale, columns; cell w, h, end x
@@ -1287,7 +1287,7 @@ void main() {
   }
   // lying snow (Tundra): drifts against whatever stands on the ground, rime creeping down from snowy tops, snow
   // blown over the edges of ice and in streaks across it: no hard line where snow, ice and structure meet
-  if (uSnow.x >= 0.0 && ready > 0.5 && !model && m != 5 && m != 8) {
+  if (uSnow.x >= 0.0 && ready > 0.5 && !model && m != 5 && m != 8 && (abs(vPos.x) > floor(uSnow.z) || abs(vPos.z) > fract(uSnow.z) * 100.0)) {
     float sw = 0.0;
     vec2 suv = vPos.xz, sx = gPx.xz, sy = gPy.xz;
     if (side) {
@@ -1361,7 +1361,8 @@ void main() {
     mediump vec4 lm = texture2D(tLm, vLm);
     irr = lm.rgb * lm.a * lmRange * lmExp;
   } else {
-    irr = ambient * mix(0.5, 1.0, nw.y * 0.5 + 0.5) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
+    // (never baked: a draft; a key from the south-west, so its slopes read)
+    irr = ambient * (mix(0.3, 0.6, nw.y * 0.5 + 0.5) + 0.8 * max(0.0, dot(nw, vec3(0.5, 0.56, -0.66)))) * mix(0.45, 1.0, smoothstep(0.0, 2.0, side ? vEdge.x : 2.0));
   }
   mediump float below = 0.0;
   #ifdef UNDER

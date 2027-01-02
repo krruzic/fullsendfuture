@@ -275,6 +275,86 @@ export function padTests(test: Test, ok: Ok, eq: Eq): void {
     eq(shown(ad, "gc-port-1", "fire"), "B", "GameCube");
   });
 
+  test("pads: a PowerA Switch pad (wired, unknown to browsers) plays as the Switch Pro does, in every browser", () => {
+    const raw = "PowerA NSW wired controller (Vendor: 20d6 Product: a713)";
+    const fox = "20d6-a713-PowerA NSW wired controller";
+    // the report's order, as printed: what each does, driving and menus (the Switch Pro's own test above)
+    const report: [string, string][] = [
+      ["Y", "fire"],
+      ["B", "boost back"],
+      ["A", "stunt ok"],
+      ["X", "look"],
+      ["L", "drop prev"],
+      ["R", "fire next"],
+      ["ZL", "brake"],
+      ["ZR", "gas"],
+      ["-", ""],
+      ["+", "pause"],
+      ["LS", ""],
+      ["RS", ""],
+      ["HOME", ""],
+      ["CAPTURE", ""],
+    ];
+    const keys = [0, 1, 17, 3, 2, 18, 4, 5, -1, -1, 8, 9, 16, 10];
+    const eighths = (axis: number) => (p: Pad, d: number) => void (p.axes[axis] = d < 0 ? 9 / 7 : (d / 7) * 2 - 1);
+    const kinds: [string, () => Pad, (p: Pad, d: number) => void, number[] | null][] = [
+      [
+        "Chromium, Linux",
+        () => new Pad(raw, 0, "", 14, 6),
+        (p, d) => ((p.axes[4] = d === 2 ? 1 : d === 6 ? -1 : 0), (p.axes[5] = d === 0 ? -1 : d === 4 ? 1 : 0)),
+        null,
+      ],
+      ["Chromium, Windows and macOS", () => new Pad(raw, 0, "", 14, 10), eighths(9), null],
+      ["Firefox, macOS", () => new Pad(fox, 0, "", 14, 5), eighths(4), null],
+      [
+        "Firefox, Linux",
+        () => new Pad(fox, 0, "standard", 19, 4),
+        (p, d) => [0, 4, 6, 2].forEach((at, k) => p.set(12 + k, d === at ? 1 : 0)),
+        keys,
+      ],
+    ];
+    for (const [name, make, hat, at] of kinds) {
+      const g = rig();
+      const p = make();
+      g.pads.push(p);
+      g.step();
+      eq(g.held(), "", `${name}: at rest`);
+      const d = g.input.deviceList()[0];
+      eq(`${d.family} ${d.stick.join()}`, "switch 0,0,0,0", `${name}: a Switch pad, sticks at rest`);
+      report.forEach(([label, want], i) => {
+        const b = at ? at[i] : i;
+        if (b < 0) return;
+        p.set(b, 1);
+        g.step();
+        eq(g.held(), want, `${name}: ${label}`);
+        eq(d.sources.get(`b${i}`)?.label, label, `${name}: its name`);
+        p.set(b, 0);
+        g.step();
+      });
+      for (const [dir, want] of [
+        [0, "shiftUp up"],
+        [2, "right"],
+        [4, "shiftDown down"],
+        [6, "left"],
+        [-1, ""],
+      ] as const) {
+        hat(p, dir);
+        g.step();
+        eq(g.held(), want, `${name}: d-pad ${dir}`);
+      }
+    }
+    const g = rig();
+    g.pads.push(new Pad(raw, 0, "", 14, 6));
+    g.step();
+    const shown = (a: Action) => g.input.glyph(a, { device: "pad-0", mode: "physical" }).label;
+    eq((["fire", "boost", "stunt", "look", "ok", "back"] as const).map(shown).join(""), "YBAXAB", "the prompts");
+    // a remap from before the fix: the same buttons as then
+    g.input.remaps.set(raw, { ...g.input.bindingsOf(g.input.deviceList()[0]), fire: ["b1"], boost: ["b2"] });
+    g.pads[0].set(1, 1);
+    g.step();
+    eq(g.held(), "fire back", "a saved remap");
+  });
+
   // the three modded pads, by what L sends when pulled: [click, travel]
   const kinds: [string, boolean, boolean][] = [
     ["both", true, true],

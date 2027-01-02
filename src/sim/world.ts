@@ -17,6 +17,7 @@ import {
   inertia,
   newCarBody,
   pointVel,
+  RIDE,
   stepCar,
   upOf,
   wheelsDown,
@@ -60,6 +61,17 @@ import {
   type TrainAt,
   type Warning,
 } from "./trains.ts";
+import {
+  inSlide,
+  SLIDE,
+  SLIDE_GAP,
+  slideDue,
+  slideFront,
+  slideLeft,
+  slideLies,
+  slideNow,
+  type SlideRun,
+} from "./slide.ts";
 import { resolveRules, type Rules } from "./rules.ts";
 import { dashStep, dashTick, dashTune, follows, newDash, type Dash } from "./dash.ts";
 
@@ -169,7 +181,12 @@ export interface Shot {
   meteor?: boolean;
   /** A boost got a car out of this missile's sights: it goes on looking (`missileLoses`). */
   slipped?: boolean;
+  /** Its shooter's size, when that is not 1 (GIANT, TINY). */
+  size?: number;
 }
+
+/** How big a round, a mine or a blast is beside the normal one. */
+export const sizeOf = (x: { size?: number }): number => x.size ?? 1;
 
 /** The RPG launcher's next round (docs/weapons.md): 0 = none on the tube (just fired, or empty), 1 = loaded; a
  * fresh round slides in over the last `reloadSlide` s before the launcher can fire again. Views (local, remote,
@@ -240,6 +257,19 @@ export function sonicRadius(S: { radius: number; grow: number }, age: number): n
   return S.radius * (1 - (1 - k) * (1 - k));
 }
 
+/**
+ * The blast's damage to a car of `hp` full health, `d` m from its centre (centre to centre). Within `core` that is the
+ * whole car (`coreMax` at most, so a Juggernaut lives); from there it eases down to the curve at `coreEdge`, and the
+ * curve runs out at `harmRadius`.
+ */
+export function sonicHarm(S: Tuning["weapons"]["sonic"], d: number, hp: number): number {
+  const curve = (at: number) => S.damage * dm.pow(1 - clamp(at / S.harmRadius, 0, 1), S.harmExp);
+  if (d >= S.coreEdge) return curve(d);
+  const k = 1 - clamp((d - S.core) / (S.coreEdge - S.core), 0, 1);
+  const rim = curve(S.coreEdge);
+  return rim + Math.max(0, Math.min(hp, S.coreMax) - rim) * k * k;
+}
+
 export interface Mine {
   id: number;
   owner: number;
@@ -247,6 +277,8 @@ export interface Mine {
   vel: V3;
   born: number;
   resting: boolean;
+  /** Its layer's size, when that is not 1. */
+  size?: number;
 }
 
 export interface Wave {
@@ -255,6 +287,8 @@ export interface Wave {
   pos: V3;
   born: number;
   hit: number[];
+  /** Its shooter's size, when that is not 1. */
+  size?: number;
 }
 
 export interface Pickup {
@@ -271,6 +305,7 @@ export interface Power {
   id: number;
   kind: PowerKind;
   spot: number;
+  /** When it is up on its spot; Infinity while a car is using one of its kind (the wait starts after that). */
   readyAt: number;
 }
 
@@ -312,9 +347,9 @@ export type GameEvent =
   | { type: "fire"; car: number; weapon: WeaponKind; pos: V3; dir: V3 }
   | { type: "hit"; car: number; by: number; dmg: number; pos: V3; weapon: DamageKind; shielded: boolean }
   | { type: "kill"; victim: number; killer: number; weapon: DamageKind | "wreck"; forced?: DamageKind | "wreck" }
-  | { type: "explode"; pos: V3; radius: number; kind: WeaponKind | "car" }
-  | { type: "impact"; pos: V3; normal: V3; kind: WeaponKind }
-  | { type: "bounce"; pos: V3; speed: number }
+  | { type: "explode"; pos: V3; radius: number; kind: WeaponKind | "car"; size?: number }
+  | { type: "impact"; pos: V3; normal: V3; kind: WeaponKind; size?: number }
+  | { type: "bounce"; pos: V3; speed: number; size?: number }
   | { type: "burnout"; pos: V3; shot: number }
   | { type: "pickup"; car: number; kind: WeaponKind | PowerKind; pos: V3 }
   | { type: "empty"; car: number; kind: WeaponKind }
@@ -339,6 +374,8 @@ export type GameEvent =
   | { type: "rule"; what: RuleWhat; car: number; text: string; pos?: V3 }
   /** A train (src/sim/trains.ts): out of its tunnel, standing, pulling away, gone. */
   | { type: "train"; what: "in" | "stand" | "go" | "out"; track: number; express: boolean }
+  /** An avalanche (src/sim/slide.ts): the siren, it breaks loose, it is over the edge, it stands, its snow is gone. */
+  | { type: "slide"; what: "warn" | "go" | "in" | "stop" | "out" }
   | { type: "win"; team: number };
 
 /** How far (m) a train is still solid inside the tunnels' mouths. */
@@ -346,6 +383,8 @@ const TUNNEL = 12;
 const HIT_RADIUS = 1.7;
 const CAR_SPHERES = [1.25, 0, -1.25];
 const CAR_SPHERE_R = 1.0;
+/** From a car's centre to the tip of its nose (m, the spheres'). */
+const NOSE = CAR_SPHERES[0] + CAR_SPHERE_R;
 /** Room a mine leaving the dropper keeps to a wall behind the tail (m). */
 const MINE_ROOM = 0.3;
 
@@ -382,6 +421,8 @@ export class World {
   over: { team: number } | null = null;
   readonly rng: Mulberry32;
   readonly fence: ReturnType<typeof fenceOf>;
+  /** Pickups where the avalanche comes: their height on the ground, and the mound's top there at its full height. */
+  private buried: { pk: number; y: number; top: number; gap: boolean }[] = [];
   private nextId = 1;
   private crashCool = new Map<string, number>();
   /** Each car's model-and-parts tuning, kept while the tuning it was built from stands. */
@@ -410,9 +451,16 @@ export class World {
           spent: -1,
         });
     }
+    this.pickups.forEach((pk) => {
+      const top =
+        spec.arena.slide && inSlide(spec.arena.slide, pk.pos.x, pk.pos.z) ? this.moundTop(pk.pos.x, pk.pos.z) : null;
+      if (top) this.buried.push({ pk: pk.id, y: pk.pos.y, top: top.y, gap: top.gap });
+    });
     const spots = spec.arena.powerSpots.length;
     if (this.mods.powerupsOn())
       spec.arena.powers.forEach((k, i) => {
+        // (GHOST CARS: everybody is invisible already)
+        if (k === "invis" && this.mods.base.ghosts) return;
         let spot = (i * 3) % spots;
         while (this.powers.length < spots && this.powers.some((p) => p.spot === spot)) spot = (spot + 1) % spots;
         const P = this.T.powerups[k];
@@ -420,7 +468,7 @@ export class World {
       });
     // the shield and the invisibility don't open the match together
     const strong = this.powers.filter((p) => p.kind !== "repair" && p.readyAt > 0);
-    if (strong.length) strong[this.rng.int(strong.length)].readyAt += this.T.rules.powerupLate;
+    if (strong.length > 1) strong[this.rng.int(strong.length)].readyAt += this.T.rules.powerupLate;
     const models = this.mods.carModels(spec.players.map((p) => p.car ?? "base"));
     const start = startSpawns(spec.arena.spawns, spec.players.length, spec.seed);
     spec.players.forEach((p, i) => {
@@ -459,7 +507,7 @@ export class World {
         upsideT: 0,
         stuckT: 0,
         firing: false,
-        dash: this.rules.boost ? newDash() : null,
+        dash: this.rules.boost === "off" ? null : newDash(),
       };
       this.arm(car);
       this.cars.push(car);
@@ -559,6 +607,7 @@ export class World {
       if (sh) this.emit({ type: "shift", car: car.id, ...sh });
     }
     this.placeTrain();
+    this.placeSlide();
     const from = this.cars.map((c) => ({ ...c.body.pos }));
     const tunes = this.dashes(cmds);
     for (let s = 0; s < sub; s++) {
@@ -569,6 +618,7 @@ export class World {
         const inp = this.over ? { ...cmd, throttle: cmd.throttle * 0.3 } : cmd;
         if (car.dash) dashStep(car.dash, car.body, inp, this.arena.world, tunes?.[car.id] ?? car.T, h);
         else stepCar(car.body, inp, this.arena.world, car.T, h);
+        if (this.slideAt) this.wade(car, h);
         this.fenceCar(car);
       }
       this.carCollisions();
@@ -590,6 +640,7 @@ export class World {
       this.wreckRules(car);
     });
     this.trains();
+    this.slide();
     this.cars.forEach((car) => this.weapons(car, cmds[car.id] ?? IDLE));
     this.updateShots();
     this.updateMines();
@@ -647,12 +698,15 @@ export class World {
           for (const c of this.cars) {
             if (!c.alive) continue;
             const f = fwdOf(c.body.q);
-            for (const o of CAR_SPHERES) {
+            const big = c.T.car.size,
+              pad = 0.6 * big;
+            for (const s of CAR_SPHERES) {
+              const o = s * big;
               const x = c.body.pos.x + f.x * o,
                 y = c.body.pos.y + f.y * o,
                 z = c.body.pos.z + f.z * o;
-              if (x < D.x0 - 0.6 || x > D.x1 + 0.6 || z < D.z0 - 0.6 || z > D.z1 + 0.6) continue;
-              if (y < L.y - D.thick) floor = Math.max(floor, y + D.thick + P.clear);
+              if (x < D.x0 - pad || x > D.x1 + pad || z < D.z0 - pad || z > D.z1 + pad) continue;
+              if (y < L.y - D.thick) floor = Math.max(floor, y + D.thick + P.clear * big);
             }
           }
         }
@@ -754,18 +808,122 @@ export class World {
       if (train) {
         const f = fwdOf(car.body.q);
         // (the ends of the body, its middle, and round them)
-        const half = car.T.car.length / 2 - 0.75;
+        const big = car.T.car.size;
+        const half = car.T.car.length / 2 - 0.75 * big;
         if (
           [half, half / 2, 0, -half / 2, -half].some((o) =>
-            boxTouches(train, p.x + f.x * o, p.y + f.y * o, p.z + f.z * o, 0.85),
+            boxTouches(train, p.x + f.x * o, p.y + f.y * o, p.z + f.z * o, 0.85 * big),
           )
         ) {
           this.kill(car, car.id, "train");
           continue;
         }
       }
-      if (p.y < D.killY && trackUnder(D, p.x, p.z) >= 0) this.kill(car, car.id, "rail");
+      if (p.y - (car.T.car.size - 1) * RIDE < D.killY && trackUnder(D, p.x, p.z) >= 0) this.kill(car, car.id, "rail");
     }
+  }
+
+  // ── the avalanche ──
+
+  /** The avalanche warned of, under way or still lying there; else the next one (null: an arena without). */
+  slideAt: SlideRun | null = null;
+
+  /** Its mound at this tick: where it lies, and how fast it rises or sinks. */
+  private placeSlide(): void {
+    const D = this.spec.arena.slide;
+    if (!D) return;
+    const T = this.spec.tuning.slide;
+    const r = (this.slideAt = slideNow(D, T, this.spec.seed, this.time));
+    for (const m of this.arena.movers) {
+      if (m.id !== SLIDE && m.id !== SLIDE_GAP) continue;
+      const { k, v } = slideLies(T, r, this.time, m.id === SLIDE_GAP);
+      const deep = m.id === SLIDE_GAP ? D.deep : D.low,
+        dy = -deep * (1 - k);
+      if (this.arena.world.liftOf(m.first).dy !== dy || v) this.arena.world.moveTris(m.first, m.count, dy, v * deep);
+    }
+    for (const b of this.buried) {
+      const k = slideLies(T, r, this.time, b.gap).k;
+      this.pickups[b.pk].pos.y = Math.max(b.y, b.top + 1.2 - (b.gap ? D.deep : D.low) * (1 - k));
+    }
+  }
+
+  /** The mound's surface over (x, z) at its full height, and whether that is the part in the gap (null: it does not reach there). */
+  private moundTop(x: number, z: number): { y: number; gap: boolean } | null {
+    const V = this.arena.col;
+    let top: { y: number; gap: boolean } | null = null;
+    for (const m of this.arena.movers) {
+      if (m.id !== SLIDE && m.id !== SLIDE_GAP) continue;
+      for (let i = m.first; i < m.first + m.count; i++) {
+        const { a, b, c } = V[i];
+        const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+        if (Math.abs(d) < 1e-9) continue;
+        const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d,
+          v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const y = u * a.y + v * b.y + (1 - u - v) * c.y;
+        if (!top || y > top.y) top = { y, gap: m.id === SLIDE_GAP };
+      }
+    }
+    return top;
+  }
+
+  /** Deep snow (one physics substep): what the avalanche left takes speed off a car on it, the more the faster it goes, the less
+   * the more it has settled, and hardly any while it boosts. The tyres keep their grip. */
+  private wade(car: Car, h: number): void {
+    const b = car.body;
+    let on = 0;
+    for (const w of b.wheels) if (w.contact && w.surface === Surface.Deep) on++;
+    if (!on) return;
+    const T = this.T.slide;
+    const { k } = slideLies(this.spec.tuning.slide, this.slideAt!, this.time);
+    const boosts = car.dash && (car.dash.t > 0 || car.dash.after > 0);
+    const q = (on / 4) * (T.old + (1 - T.old) * k) * (boosts ? T.boost : 1);
+    const v = len(b.vel);
+    if (v < 0.01) return;
+    b.vel = scale(b.vel, Math.max(0, v - q * (T.drag * Math.min(1, v / 2) + T.dragV * v) * h) / v);
+  }
+
+  /** Its moments as events; whatever its front has passed while it runs is wrecked (no shield helps: as under a train, the kill is
+   * the last attacker's if there was one), and mines are swept away. */
+  private slide(): void {
+    const D = this.spec.arena.slide;
+    if (!D) return;
+    const T = this.spec.tuning.slide;
+    const before = this.time - this.simDt;
+    const r = slideNow(D, T, this.spec.seed, before);
+    for (const [what, t] of [
+      ["warn", r.warn],
+      ["go", r.go],
+      ["in", r.in],
+      ["stop", r.stop],
+      ["out", r.out],
+    ] as const)
+      if (t > before && t <= this.time) this.emit({ type: "slide", what });
+    if (this.time < r.in || before >= r.stop || this.over) return;
+    const left = slideLeft(D, T, r, this.time);
+    const under = (p: V3, room: number) => {
+      if (!inSlide(D, p.x, p.z) || p.z < slideFront(D, p.x, left) - room) return false;
+      const top = this.moundTop(p.x, p.z);
+      return top === null || p.y < top.y + T.over;
+    };
+    for (const car of this.cars)
+      if (car.alive && under(car.body.pos, 1.5 * car.T.car.size)) this.kill(car, car.id, "slide");
+    this.mines = this.mines.filter((m) => {
+      if (!under(m.pos, 0)) return true;
+      this.emit({ type: "fizzle", owner: m.owner, pos: { ...m.pos } });
+      return false;
+    });
+  }
+
+  /** Nobody comes back where an avalanche is due or its snow lies. */
+  slideOn(x: number, z: number): boolean {
+    const D = this.spec.arena.slide,
+      r = this.slideAt;
+    return !!D && !!r && this.time >= r.warn && inSlide(D, x, z, 4);
+  }
+  /** From the siren until it stands. */
+  slideComes(): boolean {
+    return !!this.slideAt && slideDue(this.slideAt, this.time);
   }
 
   /** The air fence (fenceOf): keeps a car's centre inside the perimeter, bouncing it back in. */
@@ -773,7 +931,7 @@ export class World {
     const f = this.fence;
     if (!f) return;
     const b = car.body;
-    const m = this.T.sim.fenceMargin;
+    const m = this.T.sim.fenceMargin + Math.max(0, car.T.car.size - 1) * NOSE;
     let n: V3 | null = null,
       over = 0;
     if ("r" in f) {
@@ -914,7 +1072,13 @@ export class World {
     victim.deaths++;
     victim.respawnAt = this.time + this.T.rules.respawnDelay;
     this.release(victim);
-    this.emit({ type: "explode", pos: { ...victim.body.pos }, radius: 5, kind: "car" });
+    this.emit({
+      type: "explode",
+      pos: { ...victim.body.pos },
+      radius: 5 * victim.T.car.size,
+      kind: "car",
+      size: victim.T.car.size,
+    });
     this.emit(
       forced
         ? { type: "kill", victim: victim.id, killer, weapon, forced }
@@ -997,19 +1161,21 @@ export class World {
       for (let j = i + 1; j < cars.length; j++) {
         const A = cars[i],
           B = cars[j];
-        if (dist(A.body.pos, B.body.pos) > 6) continue;
+        const ka0 = A.T.car.size,
+          kb0 = B.T.car.size;
+        if (dist(A.body.pos, B.body.pos) > 3 * (ka0 + kb0)) continue;
         const fa = fwdOf(A.body.q),
           fb = fwdOf(B.body.q);
         let best: { n: V3; depth: number; p: V3 } | null = null;
         for (const za of CAR_SPHERES)
           for (const zb of CAR_SPHERES) {
-            const pa = addScaled(A.body.pos, fa, za),
-              pb = addScaled(B.body.pos, fb, zb);
+            const pa = addScaled(A.body.pos, fa, za * ka0),
+              pb = addScaled(B.body.pos, fb, zb * kb0);
             const d = sub(pa, pb);
             const l = len(d);
-            const depth = CAR_SPHERE_R * 2 - l;
+            const depth = CAR_SPHERE_R * (ka0 + kb0) - l;
             if (depth > 0 && (!best || depth > best.depth))
-              best = { n: l > 1e-6 ? scale(d, 1 / l) : v3(0, 1, 0), depth, p: lerp3(pa, pb, 0.5) };
+              best = { n: l > 1e-6 ? scale(d, 1 / l) : v3(0, 1, 0), depth, p: lerp3(pa, pb, ka0 / (ka0 + kb0)) };
           }
         if (!best) continue;
         const { n, depth, p } = best;
@@ -1072,10 +1238,16 @@ export class World {
   private muzzle(car: Car): { pos: V3; fwd: V3 } {
     const f = fwdOf(car.body.q);
     const m = muzzleLocal(car.model, car.weapon, car.ammo);
-    if (m) return { pos: add(car.body.pos, rot(car.body.q, scale(m, this.mods.carScale))), fwd: f };
+    if (m) return { pos: add(car.body.pos, rot(car.body.q, scale(m, car.T.car.size))), fwd: f };
     const u = upOf(car.body.q);
     const mine = car.weapon === "mine";
-    return { pos: add(addScaled(car.body.pos, f, mine ? -2.6 : 2.6), scale(u, mine ? -0.1 : 0.35)), fwd: f };
+    return {
+      pos: add(
+        addScaled(car.body.pos, f, (mine ? -2.6 : 2.6) * car.T.car.size),
+        scale(u, (mine ? -0.1 : 0.35) * car.T.car.size),
+      ),
+      fwd: f,
+    };
   }
 
   /** The enemy best inside a cone of half-angle deg around dir (and in sight). */
@@ -1185,7 +1357,7 @@ export class World {
     let axis = cross(u, v3(0, 1, 0));
     if (len(axis) < 1e-3) axis = fwdOf(b.q);
     // a hop, and the roll that turns it upright over the hop's flight time
-    const vy = Math.max(b.vel.y, 0) + S.rightLift;
+    const vy = Math.max(b.vel.y, 0) + S.rightLift * Math.sqrt(car.T.car.size);
     const air = (2 * vy) / this.T.sim.gravity;
     b.vel = v3(b.vel.x * 0.5, vy, b.vel.z * 0.5);
     b.w = scale(norm(axis), (S.rightSpin * off) / air);
@@ -1255,7 +1427,14 @@ export class World {
       }
       case "sonic":
         this.sonicRight(car);
-        this.waves.push({ id: this.nextId++, owner: car.id, pos: { ...car.body.pos }, born: this.time, hit: [] });
+        this.waves.push({
+          id: this.nextId++,
+          owner: car.id,
+          pos: { ...car.body.pos },
+          born: this.time,
+          hit: [],
+          ...sized(car.T.car.size),
+        });
         this.emit({ type: "sonic", pos: { ...car.body.pos }, owner: car.id });
         break;
       case "mine": {
@@ -1266,13 +1445,13 @@ export class World {
         // kicked out behind, far enough that a parked car doesn't disarm its own; one reversing takes its whole speed
         // along, so the car doesn't run into it before it is down
         const M = W.mine;
-        const reach = M.trigger + 0.9 - dot(sub(car.body.pos, pos), fwd);
+        const reach = (M.trigger + 0.9) * car.T.car.size - dot(sub(car.body.pos, pos), fwd);
         const kick = Math.max(M.eject, reach / 0.25);
         const v = dot(car.body.vel, fwd);
         let vel = scale(car.body.vel, 0.25);
         if (v < 0) vel = addScaled(vel, fwd, 0.75 * v);
         vel = add(addScaled(vel, fwd, -kick), scale(upOf(car.body.q), M.ejectUp));
-        this.layMine(car.id, at, vel);
+        this.layMine(car.id, at, vel, car.T.car.size);
         this.emit({ type: "mine", pos: { ...at }, owner: car.id });
         break;
       }
@@ -1289,13 +1468,13 @@ export class World {
 
   /** A new live mine (owner -1: nobody's). With `weapons.mine.live` out already the oldest goes, harmlessly: by when it
    * was laid, then by id. */
-  layMine(owner: number, pos: V3, vel: V3): void {
+  layMine(owner: number, pos: V3, vel: V3, size = 1): void {
     while (this.mines.length > 0 && this.mines.length >= this.T.weapons.mine.live) {
       const old = this.mines.reduce((a, m) => (m.born < a.born || (m.born === a.born && m.id < a.id) ? m : a));
       this.mines.splice(this.mines.indexOf(old), 1);
       this.emit({ type: "fizzle", owner: old.owner, pos: { ...old.pos } });
     }
-    this.mines.push({ id: this.nextId++, owner, pos, vel, born: this.time, resting: false });
+    this.mines.push({ id: this.nextId++, owner, pos, vel, born: this.time, resting: false, ...sized(size) });
   }
 
   /** Where a mine leaves the dropper: its cradle, or short of the wall (or the floor) the tail is pushed into. */
@@ -1304,8 +1483,9 @@ export class World {
     const d = sub(cradle, from);
     const l = len(d);
     const dir = scale(d, 1 / l);
-    const hit = this.arena.world.raycast(from, dir, l + MINE_ROOM);
-    return hit ? addScaled(from, dir, Math.max(0, dist(hit.point, from) - MINE_ROOM)) : { ...cradle };
+    const room = MINE_ROOM * car.T.car.size;
+    const hit = this.arena.world.raycast(from, dir, l + room);
+    return hit ? addScaled(from, dir, Math.max(0, dist(hit.point, from) - room)) : { ...cradle };
   }
 
   /** HOMING EVERYTHING: a shot that doesn't normally lock picks a target. */
@@ -1328,9 +1508,15 @@ export class World {
       burnt: false,
       rolling: false,
       blind: 0,
+      ...sized(this.cars[owner]?.T.car.size ?? 1),
     };
     this.shots.push(s);
     return s;
+  }
+
+  /** How much harder than a normal one a round or blast of this size pushes. */
+  private force(size: number): number {
+    return size === 1 ? 1 : dm.pow(size, this.T.blast.sizeExp);
   }
 
   /** A blast: damage falling from dmg at the centre to edge at the radius, a shove and a tumble. `opts.as`: what
@@ -1344,23 +1530,25 @@ export class World {
     owner: number,
     kind: WeaponKind | "car",
     direct?: Car,
-    opts: { as?: DamageKind; shove?: number; hit?: number } = {},
+    opts: { as?: DamageKind; shove?: number; hit?: number; size?: number } = {},
   ): void {
     const at = { ...pos };
-    this.emit({ type: "explode", pos: at, radius, kind });
+    const force = this.force(opts.size ?? 1);
+    this.emit({ type: "explode", pos: at, radius, kind, ...sized(opts.size ?? 1) });
     const as = opts.as ?? (kind === "car" ? "chain" : kind);
     for (const c of this.cars) {
       if (!c.alive) continue;
       const d = dist(c.body.pos, at);
-      if (c !== direct && d > radius + 1) continue;
+      const big = c.T.car.size;
+      if (c !== direct && d > radius + big) continue;
       // a direct hit takes the full blast (and its shove)
-      const k = c === direct ? 0 : clamp((d - 1) / radius, 0, 1);
+      const k = c === direct ? 0 : clamp((d - big) / radius, 0, 1);
       this.damage(c, c === direct && opts.hit !== undefined ? opts.hit : lerp(dmg, edge, k), owner, as, at);
       // a shove away from the blast, and a kick of spin from its off-centre push
       if (c.alive) {
         const B = this.T.blast;
         const heavy = knockScale(this.T, c.T);
-        const s = (1 - k) * (opts.shove ?? 1) * heavy;
+        const s = (1 - k) * (opts.shove ?? 1) * heavy * force;
         const away = sub(c.body.pos, at);
         const n = norm(add(len(away) > 0.3 ? norm(away) : fwdOf(c.body.q), v3(0, B.lift, 0)));
         c.body.vel = addScaled(c.body.vel, n, B.shove * s);
@@ -1374,13 +1562,15 @@ export class World {
   private shotHitsCar(s: Shot, a: V3, b: V3): Car | null {
     let best: Car | null = null,
       bestT = 2;
+    // (a round of normal size counts as a point, a tiny one too; a giant one is wider)
+    const extra = Math.max(0, sizeOf(s) - 1) * (ROUND_R[s.kind] ?? 0);
     for (const c of this.cars) {
       if (!c.alive || !this.mods.hostile(s.owner, c)) continue;
       const ab = sub(b, a);
       const l2 = dot(ab, ab);
       const t = l2 > 0 ? clamp(dot(sub(c.body.pos, a), ab) / l2, 0, 1) : 0;
       const p = addScaled(a, ab, t);
-      if (dist(p, c.body.pos) < HIT_RADIUS && t < bestT) {
+      if (dist(p, c.body.pos) < HIT_RADIUS * c.T.car.size + extra && t < bestT) {
         best = c;
         bestT = t;
       }
@@ -1440,7 +1630,7 @@ export class World {
       const b = add(a, step);
       const hitCar = this.shotHitsCar(s, a, b);
       const hitWorld = world.raycast(a, dir, l);
-      if (hitCar && (!hitWorld || dist(a, hitCar.body.pos) <= hitWorld.t + HIT_RADIUS)) {
+      if (hitCar && (!hitWorld || dist(a, hitCar.body.pos) <= hitWorld.t + HIT_RADIUS * hitCar.T.car.size)) {
         alive = false;
         this.shotHit(s, hitCar, s.pos);
       } else if (hitWorld) {
@@ -1449,7 +1639,7 @@ export class World {
           const n = hitWorld.normal;
           s.vel = sub(s.vel, scale(n, 2 * dot(s.vel, n)));
           s.pos = addScaled(hitWorld.point, n, 0.05);
-          this.emit({ type: "impact", pos: { ...hitWorld.point }, normal: n, kind: s.kind });
+          this.emit({ type: "impact", pos: { ...hitWorld.point }, normal: n, kind: s.kind, ...sized(sizeOf(s)) });
           keep.push(s);
           continue;
         }
@@ -1490,7 +1680,8 @@ export class World {
     const g = this.T.weapons.grenade;
     const world = this.arena.world;
     const dt = this.simDt;
-    const R = g.ball;
+    const size = sizeOf(s);
+    const R = g.ball * size;
     if (s.rolling) {
       const hit = world.raycast(v3(s.pos.x, s.pos.y + 0.3, s.pos.z), v3(0, -1, 0), 0.55 + R);
       if (hit && hit.normal.y > 0.6) {
@@ -1531,7 +1722,7 @@ export class World {
           }
           s.bounces++;
           s.vel = add(scale(tang, g.friction), scale(n, -vn * g.bounce));
-          this.emit({ type: "bounce", pos: { ...hw.point }, speed: -vn });
+          this.emit({ type: "bounce", pos: { ...hw.point }, speed: -vn, ...sized(size) });
         }
       }
     } else s.pos = b;
@@ -1541,10 +1732,10 @@ export class World {
         if (!c.alive || this.mods.hostile(s.owner, c)) continue;
         const f = fwdOf(c.body.q);
         for (const off of CAR_SPHERES) {
-          const cp = addScaled(c.body.pos, f, off);
+          const cp = addScaled(c.body.pos, f, off * c.T.car.size);
           const d = sub(s.pos, cp);
           const dl = len(d);
-          const rr = CAR_SPHERE_R + R;
+          const rr = CAR_SPHERE_R * c.T.car.size + R;
           if (dl >= rr || dl < 1e-6) continue;
           const n = scale(d, 1 / dl);
           const rel = sub(s.vel, c.body.vel);
@@ -1554,16 +1745,19 @@ export class World {
             s.rolling = false;
             s.bounces++;
             s.vel = add(c.body.vel, add(scale(sub(rel, scale(n, vn)), g.friction), scale(n, -vn * g.carBounce)));
-            this.emit({ type: "bounce", pos: { ...s.pos }, speed: -vn });
+            this.emit({ type: "bounce", pos: { ...s.pos }, speed: -vn, ...sized(size) });
           }
           break;
         }
       }
     const near = this.cars.find(
-      (c) => c.alive && this.mods.hostile(s.owner, c) && dist(c.body.pos, s.pos) < g.proximity,
+      (c) =>
+        c.alive &&
+        this.mods.hostile(s.owner, c) &&
+        dist(c.body.pos, s.pos) < g.proximity * size + HIT_RADIUS * (c.T.car.size - size),
     );
     if (near || age > g.fuse) {
-      this.explode(s.pos, g.radius, g.damage, g.edgeDamage, s.owner, "grenade", near);
+      this.explode(s.pos, g.radius * size, g.damage, g.edgeDamage, s.owner, "grenade", near, sized(size));
       return false;
     }
     return s.pos.y > this.T.sim.killY;
@@ -1579,27 +1773,42 @@ export class World {
   private shotHit(s: Shot, c: Car, pos: V3): void {
     const W = this.T.weapons;
     if (s.meteor) return this.meteorHit(s, pos, c);
-    if (this.mods.explosive(s)) return this.burst(s, addScaled(c.body.pos, norm(s.vel), -1.2), c);
+    const k = sizeOf(s);
+    if (this.mods.explosive(s)) return this.burst(s, addScaled(c.body.pos, norm(s.vel), -1.2 * c.T.car.size), c);
     switch (s.kind) {
       case "rocket":
-        this.explode(pos, W.rocket.radius, W.rocket.damage, W.rocket.edgeDamage, s.owner, "rocket", c, {
+        this.explode(pos, W.rocket.radius * k, W.rocket.damage, W.rocket.edgeDamage, s.owner, "rocket", c, {
+          ...sized(k),
           hit: this.boltDamage(c),
         });
         break;
       case "missile":
-        this.explode(pos, W.missile.radius, W.missile.damage, 0, s.owner, "missile", c, { shove: W.missile.shove });
+        this.explode(pos, W.missile.radius * k, W.missile.damage, 0, s.owner, "missile", c, {
+          ...sized(k),
+          shove: W.missile.shove,
+        });
         break;
       case "grenade":
-        this.explode(pos, W.grenade.radius, W.grenade.damage, W.grenade.edgeDamage, s.owner, "grenade", c);
+        this.explode(
+          pos,
+          W.grenade.radius * k,
+          W.grenade.damage,
+          W.grenade.edgeDamage,
+          s.owner,
+          "grenade",
+          c,
+          sized(k),
+        );
         break;
       case "plasma":
         this.damage(c, this.boltDamage(c), s.owner, "plasma", s.pos);
-        if (c.alive) c.body.vel = addScaled(c.body.vel, norm(s.vel), W.plasma.knock * knockScale(this.T, c.T));
+        if (c.alive)
+          c.body.vel = addScaled(c.body.vel, norm(s.vel), W.plasma.knock * this.force(k) * knockScale(this.T, c.T));
         break;
       default: {
         const dmg = (W[s.kind] as { damage: number }).damage;
         this.damage(c, dmg, s.owner, s.kind, s.pos);
-        const knock = ((W[s.kind] as { knock?: number }).knock ?? 0) * knockScale(this.T, c.T);
+        const knock = ((W[s.kind] as { knock?: number }).knock ?? 0) * this.force(k) * knockScale(this.T, c.T);
         c.body.vel = addScaled(c.body.vel, norm(s.vel), knock);
       }
     }
@@ -1609,8 +1818,8 @@ export class World {
   private burst(s: Shot, p: V3, direct?: Car): void {
     const M = this.T.modes;
     const dmg = (this.T.weapons[s.kind] as { damage: number }).damage;
-    const r = M.explosiveRadius * (s.kind === "gatling" ? 0.6 : 1);
-    this.explode(p, r, dmg, dmg * 0.3, s.owner, s.kind, direct, { shove: M.explosiveShove });
+    const r = M.explosiveRadius * (s.kind === "gatling" ? 0.6 : 1) * sizeOf(s);
+    this.explode(p, r, dmg, dmg * 0.3, s.owner, s.kind, direct, { ...sized(sizeOf(s)), shove: M.explosiveShove });
   }
 
   private meteorHit(s: Shot, p: V3, direct?: Car): void {
@@ -1623,15 +1832,35 @@ export class World {
     const W = this.T.weapons;
     if (s.meteor) return this.meteorHit(s, p);
     if (this.mods.explosive(s)) return this.burst(s, p);
+    const k = sizeOf(s);
     if (s.kind === "rocket")
-      this.explode(p, W.rocket.radius, W.rocket.damage * W.rocket.wallScale, W.rocket.edgeDamage, s.owner, "rocket");
+      this.explode(
+        p,
+        W.rocket.radius * k,
+        W.rocket.damage * W.rocket.wallScale,
+        W.rocket.edgeDamage,
+        s.owner,
+        "rocket",
+        undefined,
+        sized(k),
+      );
     else if (s.kind === "missile")
-      this.explode(p, W.missile.radius, W.missile.wallDamage, 0, s.owner, "missile", undefined, {
+      this.explode(p, W.missile.radius * k, W.missile.wallDamage, 0, s.owner, "missile", undefined, {
+        ...sized(k),
         shove: W.missile.shove,
       });
     else if (s.kind === "grenade")
-      this.explode(p, W.grenade.radius, W.grenade.damage, W.grenade.edgeDamage, s.owner, "grenade");
-    else this.emit({ type: "impact", pos: { ...p }, normal: n, kind: s.kind });
+      this.explode(
+        p,
+        W.grenade.radius * k,
+        W.grenade.damage,
+        W.grenade.edgeDamage,
+        s.owner,
+        "grenade",
+        undefined,
+        sized(k),
+      );
+    else this.emit({ type: "impact", pos: { ...p }, normal: n, kind: s.kind, ...sized(sizeOf(s)) });
   }
 
   private updateMines(): void {
@@ -1639,13 +1868,14 @@ export class World {
     const world = this.arena.world;
     const keep: Mine[] = [];
     for (const m of this.mines) {
+      const k = sizeOf(m);
       if (!m.resting) {
         m.vel = addScaled(m.vel, v3(0, -this.T.sim.gravity, 0), this.simDt);
         const step = scale(m.vel, this.simDt);
         const l = len(step);
-        const hit = l > 1e-6 ? world.raycast(m.pos, scale(step, 1 / l), l + 0.15) : null;
+        const hit = l > 1e-6 ? world.raycast(m.pos, scale(step, 1 / l), l + 0.15 * k) : null;
         if (hit && hit.normal.y > 0.5) {
-          m.pos = addScaled(hit.point, hit.normal, 0.12);
+          m.pos = addScaled(hit.point, hit.normal, 0.12 * k);
           m.resting = true;
           m.vel = v3();
         } else if (hit) {
@@ -1656,14 +1886,14 @@ export class World {
       let gone = age > M.life || m.pos.y < this.T.sim.killY;
       if (!gone && age > M.arm) {
         for (const c of this.cars) {
-          if (!c.alive || dist(c.body.pos, m.pos) > M.trigger + 0.6) continue;
+          if (!c.alive || dist(c.body.pos, m.pos) > M.trigger * k + 0.6 * c.T.car.size) continue;
           if (c.id === m.owner) {
             this.emit({ type: "disarm", car: c.id, pos: { ...m.pos } });
             gone = true;
             break;
           }
           if (!this.mods.hostile(m.owner, c)) continue;
-          this.explode(m.pos, M.radius, M.damage, 30, m.owner, "mine", c);
+          this.explode(m.pos, M.radius * k, M.damage, 30, m.owner, "mine", c, sized(k));
           if (c.alive) c.body.vel = add(c.body.vel, v3(0, M.lift, 0));
           gone = true;
           break;
@@ -1674,6 +1904,63 @@ export class World {
     this.mines = keep;
   }
 
+  /**
+   * The sonic throws a car outward (weapons.sonic in the tuning): its speed along the line from the blast becomes the
+   * shove's, plus a share of the speed the shooter comes after it with, or a share more than it had if it was going that
+   * way already. A hop takes it off its tyres; the nearer end, nose or tail, turns into the throw, so it lands rolling.
+   * A car below the centre is slammed down as well, one above is thrown up.
+   */
+  private blowAway(c: Car, w: Wave): void {
+    const S = this.T.weapons.sonic;
+    const b = c.body;
+    const rel = sub(b.pos, w.pos);
+    const away = len(rel) > 0.3 ? norm(rel) : fwdOf(b.q);
+    const far = waveDist(w, c) / S.radius;
+    const big = c.T.car.size;
+    const heavy = this.force(sizeOf(w)) * knockScale(this.T, c.T);
+    const strength = dm.pow(1 - clamp(far, 0, 1), S.shoveExp) * heavy;
+    const beside = clamp(1 + 2 * away.y, 0, 1);
+    b.vel.y += S.lift * strength * beside + S.slam * strength * away.y;
+    b.knockT = Math.max(b.knockT, S.knock);
+    const fl = dm.hypot(away.x, away.z);
+    if (fl < 0.05) return;
+    const out = v3(away.x / fl, 0, away.z / fl);
+    const src = this.cars[w.owner];
+    const chase = src?.alive ? Math.max(0, dot(src.body.vel, out)) : 0;
+    const near = Math.min(1, 2 * strength);
+    const want = Math.min(S.most, S.push * strength + S.carry * chase * near) * Math.min(1, 2 * fl);
+    b.vel = addScaled(b.vel, out, Math.max(want - dot(b.vel, out), S.more * want));
+    b.looseT = Math.max(b.looseT, S.loose * near);
+    const f = fwdOf(b.q);
+    const l = dm.hypot(f.x, f.z);
+    if (l < 0.3 || upOf(b.q).y < 0.3) return;
+    const end = (f.x * out.x + f.z * out.z >= 0 ? 1 : -1) / l;
+    const [ex, ez] = [f.x * end, f.z * end];
+    const turn = dm.atan2(ez * out.x - ex * out.z, ex * out.x + ez * out.z) * near;
+    // over itself: twice right beside the blast, once further off, no more than a tilt at its far end
+    const along = Math.abs(f.x * out.x + f.z * out.z) / l > 0.75;
+    const rolls = beside < 0.5 || heavy < 0.7 ? 0 : far < S.tumbleNear ? S.rolls : far < S.tumbleFar ? 1 : 0;
+    // (end over end a car needs the height of its own length: once is enough)
+    const turns = along ? Math.min(1, rolls) : rolls;
+    if (turns === 0) {
+      b.w = addScaled(b.w, cross(v3(0, 1, 0), out), S.flip * strength);
+      b.w.y = turn / S.turnTime;
+      return;
+    }
+    b.vel.y = Math.max(b.vel.y, (turns > 1 || along ? S.hopHigh : S.hop) * Math.sqrt(big));
+    // the top goes over away from the blast
+    const axis = along ? leftOf(b.q) : f;
+    const way = axis.x * out.z - axis.z * out.x >= 0 ? 1 : -1;
+    Object.assign(b, {
+      tumble: way * turns * 2 * Math.PI,
+      tumbled: 0,
+      tumbleEnd: along,
+      tumbleYaw: turn,
+      tumbleYawed: 0,
+      tumbleT: 0,
+    });
+  }
+
   private updateWaves(): void {
     const S = this.T.weapons.sonic;
     const keep: Wave[] = [];
@@ -1682,39 +1969,55 @@ export class World {
       const r = sonicRadius(S, age);
       for (const c of this.cars) {
         if (!c.alive || w.hit.includes(c.id) || !this.mods.hostile(w.owner, c)) continue;
-        const d = dist(c.body.pos, w.pos);
+        const d = waveDist(w, c);
         if (d > r) continue;
         w.hit.push(c.id);
         this.markHit(c, w.owner, "sonic");
         // a sphere round the shooter (3D distance: it reaches cars below you in the air, above you on a deck), through
         // walls as Rush's; damage dies off by harmRadius, the shove reaches the rim
-        const h = 1 - clamp(d / S.harmRadius, 0, 1);
-        if (h > 0) this.damage(c, S.damage * dm.pow(h, S.harmExp), w.owner, "sonic", c.body.pos);
-        const k = clamp(d / S.radius, 0, 1);
-        if (c.alive) {
-          const rel = sub(c.body.pos, w.pos);
-          const away = len(rel) > 0.3 ? norm(rel) : fwdOf(c.body.q);
-          const strength = dm.pow(1 - k, S.shoveExp) * knockScale(this.T, c.T);
-          // radially out in 3D: cars below are slammed down and away, cars beside thrown up and out (the lift fades
-          // as the car sits lower than the centre)
-          const lift = S.lift * strength * clamp(1 + 2 * away.y, 0, 1);
-          c.body.vel = add(c.body.vel, add(scale(away, S.push * strength), v3(0, lift, 0)));
-          c.body.knockT = c.T.car.knockTime;
-          const flat = v3(away.x, 0, away.z);
-          const axis = len(flat) > 0.05 ? norm(cross(v3(0, 1, 0), flat)) : leftOf(c.body.q);
-          c.body.w = add(c.body.w, scale(axis, S.flip * strength));
-        }
+        const harm = sonicHarm(S, d, c.T.car.hp);
+        if (harm > 0) this.damage(c, harm, w.owner, "sonic", c.body.pos);
+        if (c.alive) this.blowAway(c, w);
       }
       if (age < S.grow + 0.1) keep.push(w);
     }
     this.waves = keep;
   }
 
+  /** Whether a car in play has one of these running. */
+  private inUse(kind: PowerKind): boolean {
+    if (kind === "repair") return false;
+    return this.cars.some((c) => c.alive && this.time < (kind === "shield" ? c.shieldUntil : c.invisUntil));
+  }
+
+  private backAt(kind: PowerKind): number {
+    const P = this.T.powerups[kind];
+    return this.time + this.between(P.backMin, P.backMax);
+  }
+
+  /**
+   * One of each kind, on its spot or in use: none is up while a car has one running, and the wait for the next starts when
+   * the last of them is gone (run out, wrecked). FRENZY: up again at once, whatever is in use. Read from the rule in
+   * force, so a rule that changes mid-match holds from that tick; what is already running runs out.
+   */
+  private powerClock(): void {
+    const rule = this.live.powerups;
+    for (const pw of this.powers) {
+      if (rule === "frenzy") {
+        // (never under a car: two cars on two spots would hand it to and fro every tick)
+        if (pw.readyAt !== Infinity || !this.spotTaken(pw.spot))
+          pw.readyAt = Math.min(pw.readyAt, this.time + this.T.powerups[pw.kind].backMax);
+      } else if (rule === "off" || this.inUse(pw.kind)) pw.readyAt = Infinity;
+      else if (pw.readyAt === Infinity) pw.readyAt = this.backAt(pw.kind);
+    }
+  }
+
   private updatePickups(): void {
     const R = this.T.rules;
+    this.powerClock();
     for (const pk of this.pickups) {
       const c = this.cars[pk.spent];
-      if (c && (!c.alive || dist(c.body.pos, pk.pos) > R.pickupLeave)) pk.spent = -1;
+      if (c && (!c.alive || dist(c.body.pos, pk.pos) > R.pickupLeave * grab(c))) pk.spent = -1;
     }
     for (const car of this.cars) {
       if (!car.alive) continue;
@@ -1722,7 +2025,7 @@ export class World {
       for (const pk of this.pickups) {
         if (pk.holder >= 0 || pk.spent === car.id || this.time < pk.readyAt) continue;
         if (car.weapon !== "pea" && !this.live.pickupSwap) continue;
-        if (dist(p, pk.pos) > R.pickupRadius) continue;
+        if (dist(p, pk.pos) > R.pickupRadius * grab(car)) continue;
         // swap: the held weapon goes home as if it ran out (same kind: a reload to full)
         this.release(car);
         pk.holder = car.id;
@@ -1735,8 +2038,8 @@ export class World {
       }
       for (const pw of this.powers) {
         if (this.time < pw.readyAt) continue;
-        const spot = v3(...this.spec.arena.powerSpots[pw.spot]);
-        if (dist(p, spot) > (this.spec.arena.powerReach?.[pw.spot] ?? R.pickupRadius)) continue;
+        if (!this.onPowerSpot(car, pw.spot)) continue;
+        const spot = this.powerPos(pw);
         if (pw.kind === "repair") {
           car.hp = car.T.car.hp;
           for (const w of car.body.wheels) w.lost = false;
@@ -1744,14 +2047,27 @@ export class World {
         if (pw.kind === "shield") car.shieldUntil = this.time + this.T.powerups.shield.time;
         if (pw.kind === "invis") car.invisUntil = this.time + this.T.powerups.invis.time;
         this.emit({ type: "pickup", car: car.id, kind: pw.kind, pos: spot });
-        // gone for everybody until its time is up, then on another random spot, free of the other power-ups
+        // the next one: on another random spot, free of the other power-ups (when: powerClock), and of cars if there is one
         const used = new Set(this.powers.map((o) => o.spot));
-        const free = this.spec.arena.powerSpots.map((_, i) => i).filter((i) => !used.has(i));
+        const open = this.spec.arena.powerSpots.map((_, i) => i).filter((i) => !used.has(i));
+        const clear = open.filter((i) => !this.spotTaken(i));
+        const free = clear.length ? clear : open;
         pw.spot = free.length ? free[this.rng.int(free.length)] : pw.spot;
-        const P = this.T.powerups[pw.kind];
-        pw.readyAt = this.time + this.between(P.backMin, P.backMax);
+        const waits = this.live.powerups === "frenzy" ? !clear.length : this.inUse(pw.kind);
+        pw.readyAt = waits ? Infinity : this.backAt(pw.kind);
       }
     }
+  }
+
+  private onPowerSpot(car: Car, spot: number): boolean {
+    const A = this.spec.arena;
+    return (
+      dist(car.body.pos, v3(...A.powerSpots[spot])) <= (A.powerReach?.[spot] ?? this.T.rules.pickupRadius) * grab(car)
+    );
+  }
+
+  private spotTaken(spot: number): boolean {
+    return this.cars.some((c) => c.alive && this.onPowerSpot(c, spot));
   }
 
   /** Where a power-up currently sits. */
@@ -1770,6 +2086,29 @@ export class World {
       this.rng.state,
     ]);
   }
+}
+
+/** What a round, mine, blast or wave of a size not 1 carries. */
+const sized = (size: number): { size?: number } => (size === 1 ? {} : { size });
+/** How far out a car picks things up, beside a normal one: a tiny car is not made to aim for them. */
+const grab = (c: Car) => Math.max(1, c.T.car.size);
+/** Half a round's width (m): what a giant one has more of, over the point a normal one counts as. */
+const ROUND_R: Partial<Record<WeaponKind, number>> = {
+  pea: 0.15,
+  gatling: 0.08,
+  plasma: 0.25,
+  rocket: 0.3,
+  missile: 0.2,
+  grenade: 0.22,
+};
+
+/**
+ * How far a car is from a wave's centre in a wave of normal size: what its curve goes by. Two cars touching nose to
+ * nose are as far apart in it as two normal ones are, whatever their sizes.
+ */
+function waveDist(w: Wave, c: Car): number {
+  const s = sizeOf(w);
+  return (dist(c.body.pos, w.pos) - NOSE * (c.T.car.size - s)) / s;
 }
 
 function lerp3(a: V3, b: V3, t: number): V3 {

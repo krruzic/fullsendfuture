@@ -9,7 +9,7 @@ import { newCarBody, upOf, wheelsDown } from "../src/sim/car.ts";
 import { qAxisAngle, qYaw, v3 } from "../src/sim/math.ts";
 import { STOCK_PARTS } from "../src/sim/parts.ts";
 import { defaultTuning, type Tuning, type WeaponKind } from "../src/sim/tuning.ts";
-import { IDLE, rpgLoad, startSpawns, World, type Command, type GameEvent } from "../src/sim/world.ts";
+import { IDLE, rpgLoad, sonicHarm, startSpawns, World, type Command, type GameEvent } from "../src/sim/world.ts";
 
 type Test = (name: string, f: () => void) => void;
 type Ok = (c: unknown, msg: string) => void;
@@ -343,23 +343,115 @@ export function weapons3Tests(test: Test, ok: Ok, eq: Eq): void {
     }
   });
 
-  test("sonic: parked cars beside it roll out to ~60% of the radius, not near the rim", () => {
+  test("sonic: a hit throws the car out, over itself and back onto its wheels, out of the next blast's best reach, whichever way it stood", () => {
     const S = defaultTuning().weapons.sonic;
-    const rolls = (d: number) => {
+    for (const car of ["apex", "vortex", "stomper"])
+      for (const yaw of [0, 60, 90, 180])
+        for (const d of [6, 15]) {
+          const w = make(["vortex", car], "sonic");
+          place(w, 0, 0, 0);
+          place(w, 1, d, 0);
+          settle(w, 30);
+          const b = w.cars[1].body;
+          b.q = qYaw((yaw * Math.PI) / 180);
+          step(w, [{ fire: true }]);
+          let over = false,
+            landed = -1,
+            fastest = 0;
+          for (let k = 0; k < Math.round(S.refire / w.dt); k++) {
+            step(w);
+            if (upOf(b.q).y < -0.9) over = true;
+            if (landed < 0 && over && (wheelsDown(b) > 0 || b.bodyContact)) landed = upOf(b.q).y;
+            fastest = Math.max(fastest, b.vel.x);
+          }
+          const at = `${car}, yaw ${yaw}, ${d} m`;
+          ok(over, `${at}: goes over itself`);
+          ok(landed > 0.9, `${at}: comes down on its wheels (${landed.toFixed(2)})`);
+          ok(fastest > (d === 6 ? 20 : 14), `${at}: thrown at ${fastest.toFixed(0)} m/s`);
+          ok(b.pos.x - d > (d === 6 ? 22 : 15), `${at}: ${(b.pos.x - d).toFixed(0)} m by the next blast`);
+          // (a light car is still on its landing's bounce)
+          settle(w, 20);
+          ok(wheelsDown(b) >= 3 && upOf(b.q).y > 0.9, `${at}: on its wheels`);
+        }
+  });
+
+  test("sonic: right beside the shooter it is a kill from full health, then it falls off without a step", () => {
+    const S = defaultTuning().weapons.sonic;
+    for (const hp of [83, 100, 127]) {
+      eq(sonicHarm(S, 0, hp), hp, `${hp}: all of it at the centre`);
+      eq(sonicHarm(S, S.core, hp), hp, `${hp}: and to the core's edge`);
+      let last = hp;
+      for (let d = S.core; d <= S.harmRadius + 1; d += 0.1) {
+        const h = sonicHarm(S, d, hp);
+        ok(h <= last + 1e-9 && last - h < 7, `${hp}, ${d.toFixed(1)} m: ${last.toFixed(1)} -> ${h.toFixed(1)}`);
+        last = h;
+      }
+      eq(last, 0, "nothing past the rim");
+    }
+    const near = (d: number) => Math.round(sonicHarm(S, d, 100));
+    eq([3, 4, 6, 10, 15, 20, 28].map(near).join(), "100,100,75,49,35,22,5", "the curve for a car of 100");
+    eq(sonicHarm(S, 0, 400), S.coreMax, "a Juggernaut lives");
+    // in the world: side by side, nose to tail (4.5 m, touching), a car's length between them; the toughest build; a shield
+    const hit = (d: number, yaw: number, car: string, frame: string, shield = false) => {
+      const w = make(["vortex", car], "sonic", undefined, {}, ["stock", frame]);
+      place(w, 0, 0, 0);
+      place(w, 1, d, 0, yaw);
+      settle(w, 20);
+      w.cars[1].shieldUntil = shield ? w.time + 30 : 0;
+      const hp = w.cars[1].hp;
+      step(w, [{ fire: true }]);
+      for (let k = 0; k < 30; k++) step(w);
+      return { alive: w.cars[1].alive, lost: (hp - w.cars[1].hp) / hp };
+    };
+    for (const [car, frame] of [
+      ["pip", "stock"],
+      ["vortex", "stock"],
+      ["stomper", "heavy"],
+    ]) {
+      ok(!hit(2.3, 0, car, frame).alive, `${car}: side by side`);
+      ok(!hit(4.6, 90, car, frame).alive, `${car}: nose to tail`);
+      ok(hit(9, 90, car, frame).alive, `${car}: a car's length off`);
+      const s = hit(3, 0, car, frame, true);
+      ok(s.alive && Math.abs(s.lost - 0.25) < 0.01, `${car}: a shield lets a quarter through (${s.lost.toFixed(2)})`);
+    }
+  });
+
+  test("sonic: twice over close in, once further off, end over end when hit from the front or behind, a tilt at its far end", () => {
+    const S = defaultTuning().weapons.sonic;
+    const turns = (d: number, yaw: number) => {
       const w = make(["vortex", "vortex"], "sonic");
       place(w, 0, 0, 0);
-      place(w, 1, d, 0);
-      settle(w, 40);
+      place(w, 1, d, 0, yaw);
+      settle(w, 30);
       step(w, [{ fire: true }]);
-      let r = false;
-      for (let k = 0; k < 150; k++) {
-        step(w);
-        if (upOf(w.cars[1].body.q).y < 0.1) r = true;
-      }
-      return r;
+      for (let k = 0; k < 40; k++)
+        if (step(w).some((e) => e.type === "hit" && e.weapon === "sonic")) {
+          const b = w.cars[1].body;
+          return `${Math.round(Math.abs(b.tumble) / (2 * Math.PI))}${b.tumbleEnd ? "e" : ""}`;
+        }
+      return "missed";
     };
-    ok(rolls(8) && rolls(S.radius * 0.6), "rolled within 60%");
-    ok(!rolls(S.radius * 0.95), "a nudge at the rim");
+    eq([turns(6, 0), turns(14, 0), turns(6, 90), turns(14, 270), turns(25, 0)].join(), `${S.rolls},1,1e,1e,0`, "turns");
+  });
+
+  test("sonic: a shooter at speed throws harder, and nobody is thrown faster than `most`", () => {
+    const S = defaultTuning().weapons.sonic;
+    const thrown = (speed: number) => {
+      const w = make(["vortex", "apex"], "sonic");
+      place(w, 0, 0, 0);
+      place(w, 1, 8, 0);
+      settle(w, 30);
+      w.cars[0].body.q = qYaw(Math.PI / 2);
+      w.cars[0].body.vel = v3(speed, 0, 0);
+      step(w, [{ fire: true }]);
+      // (as the blast leaves it: a fast shooter runs into it right after)
+      for (let k = 0; k < 30; k++)
+        if (step(w).some((e) => e.type === "hit" && e.weapon === "sonic")) return w.cars[1].body.vel.x;
+      return 0;
+    };
+    const [still, chased] = [thrown(0), thrown(30)];
+    ok(chased > still + 5, `standing ${still.toFixed(0)}, at 30 m/s ${chased.toFixed(0)}`);
+    ok(thrown(70) < S.most + 1, "capped");
   });
 
   test("RPG round / missile in flight: the nose exactly along the velocity at any roll, the nozzle straight behind", () => {

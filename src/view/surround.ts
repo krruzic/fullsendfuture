@@ -50,7 +50,12 @@ const BUILD: Record<string, (c: EnvCtx) => Surround> = {
 
 /** Heights above which surroundings may hang over the play space (Melee's hangar roof: wing flights top out ~18 m;
  * its lowest fixture is at 23.5 m). Elsewhere nothing goes over it. */
-export const SURROUND_CLEAR: Record<string, number> = { melee: 23, station: 29 };
+export const SURROUND_CLEAR: Record<string, number> = {
+  // (the gondola's wheel, its beam and the ropes' first metres, over the deck: env/lift.ts)
+  tundra: 13.5,
+  melee: 23,
+  station: 29,
+};
 
 export function hasSurround(name: string): boolean {
   return name in BUILD;

@@ -5,6 +5,7 @@
 // (arenaWorker.ts; arenaPrep.ts asks for it and keeps the result), or on the main thread where there is no worker, or
 // in node. Hundreds of milliseconds of work (seconds on a phone): nothing here belongs on the frame loop's thread.
 import { ownJoints } from "./flush.ts";
+import { NumMap } from "./numMap.ts";
 import { spots } from "./weld.ts";
 import { buildTree, type Tree } from "./cullTree.ts";
 import { buildOccluders, type Occluder } from "./occluders.ts";
@@ -18,7 +19,7 @@ import {
   type MeshArrays,
   type MeshModel,
 } from "../sim/arena.ts";
-import { NavGrid, type NavData } from "../sim/nav.ts";
+import { moundNav, NavGrid, type NavData } from "../sim/nav.ts";
 import { layoutOf, placeBoards, type Board } from "./boardSpots.ts";
 import { drawnAlias, drawnTris } from "./coplanar.ts";
 import { arenaHash, layoutLightmap, THIN_CHARTS } from "./lightmapUV.ts";
@@ -95,12 +96,27 @@ export interface ArenaGeo {
   meshes: MeshArrays[];
   /** The CPU drivers' nav grid of its collision world (src/sim/nav.ts giveNav). */
   nav: NavData;
+  /** ... and with an avalanche's snow lying there (giveMoundNav). */
+  navPile: NavData | null;
 }
 
 const KNOWN = hints as Record<string, { hash: string; density: number; mode: number } | undefined>;
 
-/** `at`: told after each stage of it, for the loading card's bar. */
-export function buildArenaGeo(q: ArenaGeoInput, at: () => void = () => undefined): ArenaGeo {
+/** What of it nothing else waits for: the drive graphs, and where the grounds meet. Made beside the rest (arenaPrep.ts has a
+ * second worker for them). */
+export type ArenaAside = Pick<ArenaGeo, "nav" | "navPile" | "seams">;
+export function buildAside({ def, files }: Pick<ArenaGeoInput, "def" | "files">): ArenaAside {
+  for (const f of files) giveDrawn(f.url, f.bytes);
+  const arena = buildArena(def);
+  return {
+    seams: buildSeams(drawnTris(arena), def.theme ?? def.name, def.size),
+    nav: new NavGrid(arena.world, def.size).data(),
+    navPile: moundNav(arena)?.data() ?? null,
+  };
+}
+
+/** `at`: told after each stage of it, for the loading card's bar. `aside`: buildAside's part, when somebody else makes it. */
+export function buildArenaGeo(q: ArenaGeoInput, at: () => void = () => undefined, aside?: ArenaAside): ArenaGeo {
   const { def } = q;
   for (const f of q.files) giveDrawn(f.url, f.bytes);
   const arena = buildArena(def);
@@ -124,7 +140,11 @@ export function buildArenaGeo(q: ArenaGeoInput, at: () => void = () => undefined
   at();
   const cull = { tree: buildTree(mesh.pos, tris.length, null), occluders: buildOccluders(tris) };
   at();
-  const nav = new NavGrid(arena.world, def.size).data();
+  const beside = aside ?? {
+    seams: buildSeams(tris, def.theme ?? def.name, def.size),
+    nav: new NavGrid(arena.world, def.size).data(),
+    navPile: moundNav(arena)?.data() ?? null,
+  };
   at();
   return {
     name: def.name,
@@ -164,25 +184,24 @@ export function buildArenaGeo(q: ArenaGeoInput, at: () => void = () => undefined
               hi = Math.max(t.a.y, t.b.y, t.c.y);
             return !t.hidden && !(lo > 0.35 || hi < 0.06 || t.mat === Mat.Boost);
           }),
-    seams: buildSeams(tris, def.theme ?? def.name, def.size),
     bays,
     boards: placeBoards(def, q.boards, layoutOf(arena)),
     roof: def.name === "tundra" ? roofHeights(def, arena.tris) : null,
     model: tris.find((t) => t.tex && !t.hidden && t.tex.name !== "props" && !isParked(t))?.tex?.name,
     props: tris.some((t) => t.tex?.name === "props" && !t.hidden),
     meshes: q.models.map(meshArrays),
-    nav,
+    ...beside,
   };
 }
 
 /** The buffers to hand over instead of copying (every array above, once). */
-export function buffersOf(g: ArenaGeo): ArrayBuffer[] {
+export function buffersOf(g: ArenaGeo | ArenaAside): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
   const walk = (v: unknown): void => {
     if (ArrayBuffer.isView(v)) out.add(v.buffer as ArrayBuffer);
     else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
   };
-  walk([g.cull, g.attrs, g.spots, g.probe, g.floor, g.foot, g.seams, g.roof, g.meshes, g.nav]);
+  walk("cull" in g ? [g.cull, g.attrs, g.spots, g.probe, g.floor, g.foot, g.seams, g.roof, g.meshes, g.nav, g.navPile] : [g.nav, g.navPile, g.seams]); // prettier-ignore
   return [...out];
 }
 
@@ -549,14 +568,19 @@ const length = (v: RGB) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
  * edge is a joint in one surface, not an edge: the shader's worn pale rim on it drew a line across the road.
  */
 function flushBeyond(tris: Tri[]) {
-  const C = 2;
+  const C = 1;
   const grid = new Map<number, number[]>();
   const cell = (v: number) => Math.floor(v / C) + 4096;
-  const up = tris.map((t) => {
-    if (t.hidden || t.tex) return 0;
-    const n = crossOf(t);
-    return n[1] / (length(n) || 1);
-  });
+  // (the tops' unit normals, once)
+  const N = new Float64Array(tris.length * 3);
+  const up = new Float64Array(tris.length);
+  for (let i = 0; i < tris.length; i++) {
+    if (tris[i].hidden || tris[i].tex) continue;
+    const n = crossOf(tris[i]),
+      l = length(n) || 1;
+    up[i] = n[1] / l;
+    for (let k = 0; k < 3; k++) N[i * 3 + k] = n[k] / l;
+  }
   tris.forEach((t, i) => {
     if (up[i] < 0.5) return;
     for (let x = cell(Math.min(t.a.x, t.b.x, t.c.x)); x <= cell(Math.max(t.a.x, t.b.x, t.c.x)); x++)
@@ -577,10 +601,11 @@ function flushBeyond(tris: Tri[]) {
     const side = Math.sign((r.x - p.x) * dz - (r.z - p.z) * dx);
     const ox = (-dz / l) * side,
       oz = (dx / l) * side;
-    const n = crossOf(tris[i]),
-      nl = length(n) || 1;
+    const nx = N[i * 3],
+      ny = N[i * 3 + 1],
+      nz = N[i * 3 + 2];
     let hit = 0;
-    for (let s = 0; s < 8; s++) {
+    for (let s = 0; s < 8 && hit < 4 && hit + 8 - s >= 4; s++) {
       const f = (s + 0.5) / 8;
       const x = p.x + dx * f + ox * 0.05,
         z = p.z + dz * f + oz * 0.05,
@@ -594,8 +619,7 @@ function flushBeyond(tris: Tri[]) {
           v = ((t.b.x - t.a.x) * (z - t.a.z) - (x - t.a.x) * (t.b.z - t.a.z)) / det;
         if (u < 0 || v < 0 || u + v > 1) continue;
         if (Math.abs(t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y) - y) > 0.04) continue;
-        const m = crossOf(t);
-        if ((m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) / (nl * (length(m) || 1)) < 0.9) continue;
+        if (N[j * 3] * nx + N[j * 3 + 1] * ny + N[j * 3 + 2] * nz < 0.9) continue;
         hit++;
         break;
       }
@@ -609,19 +633,19 @@ function boundaryDistances(tris: Tri[]): Float32Array {
   const out = new Float32Array(tris.length * 9);
   // corners and normals rounded to the centimetre / percent get a number each; an edge is (normal, corner, corner)
   // (the same grouping as keying on the rounded values' text, without building ~25 strings a triangle)
-  const ids = new Map<number, number>();
+  const ids = new NumMap(tris.length);
   const id = (x: number, y: number, z: number) => {
     // (17 bits a coordinate in cm: one exact integer)
     if (Math.abs(x) > 650 || Math.abs(y) > 650 || Math.abs(z) > 650) throw new Error("arena too big for the edge keys");
     const k =
       ((Math.round(x * 100) + 65536) * 131072 + Math.round(y * 100) + 65536) * 131072 + Math.round(z * 100) + 65536;
-    let v = ids.get(k);
-    if (v === undefined) ids.set(k, (v = ids.size));
-    return v;
+    return ids.id(k);
   };
-  const nids = new Map<number, Map<number, number>>();
-  const edge: number[] = new Array(tris.length * 3);
-  const count: number[] = [];
+  // (corners and ways of looking: under 2^18 and 2^17 of them, so the three fit one exact integer)
+  const nids = new NumMap(tris.length / 4),
+    pairs = new NumMap(tris.length * 3);
+  const edge = new Int32Array(tris.length * 3),
+    count = new Int32Array(tris.length * 3);
   for (let i = 0; i < tris.length; i++) {
     const t = tris[i];
     const n = crossOf(t),
@@ -630,20 +654,17 @@ function boundaryDistances(tris: Tri[]): Float32Array {
       ((Math.round(n[0] * il * 100) + 128) * 256 + Math.round(n[1] * il * 100) + 128) * 256 +
       Math.round(n[2] * il * 100) +
       128;
-    let byPair = nids.get(nk);
-    if (!byPair) nids.set(nk, (byPair = new Map()));
+    const ni = nids.id(nk);
     const v = [id(t.a.x, t.a.y, t.a.z), id(t.b.x, t.b.y, t.b.z), id(t.c.x, t.c.y, t.c.z)];
     for (let e = 0; e < 3; e++) {
       const p = v[(e + 1) % 3],
         q = v[(e + 2) % 3];
-      // (corners < 2^26: exact in a double)
-      const k = Math.min(p, q) * 67108864 + Math.max(p, q);
-      let ei = byPair.get(k);
-      if (ei === undefined) (byPair.set(k, (ei = count.length)), count.push(0));
+      const ei = pairs.id((ni * 262144 + Math.min(p, q)) * 262144 + Math.max(p, q));
       edge[i * 3 + e] = ei;
       count[ei]++;
     }
   }
+  if (ids.size >= 262144 || nids.size >= 131072) throw new Error("arena too fine for the edge keys");
   const carriesOn = flushBeyond(tris);
   // (faces that meet along part of an edge: how much of it)
   const met = new Float32Array(tris.some((t) => t.fuse) ? tris.length * 3 : 0);
@@ -660,6 +681,11 @@ function boundaryDistances(tris: Tri[]): Float32Array {
       continue;
     }
     const P = [t.a, t.b, t.c];
+    // (between its neighbours on all sides: no edge of its own)
+    if (count[edge[i * 3]] > 1 && count[edge[i * 3 + 1]] > 1 && count[edge[i * 3 + 2]] > 1) {
+      out.fill(1000, i * 9, i * 9 + 9);
+      continue;
+    }
     const area2 = length(crossOf(t));
     for (let e = 0; e < 3; e++) {
       // edge e is opposite vertex e

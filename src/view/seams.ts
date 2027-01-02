@@ -123,7 +123,8 @@ export function buildSeams(tris: Tri[], name: string, size: number): SeamMap | n
     return kind(l);
   };
   // the tops, by place
-  const C = 4,
+  // (cells of two metres: some arenas have hundreds of small pieces in four)
+  const C = 2,
     grid = new Map<number, number[]>(),
     cell = (v: number) => Math.floor(v / C) + 4096;
   tris.forEach((t, i) => {
@@ -142,9 +143,12 @@ export function buildSeams(tris: Tri[], name: string, size: number): SeamMap | n
   const top = (x: number, y: number, z: number, tol = 0.15): number => {
     let best = -1e9,
       k = -1;
-    for (const i of grid.get(cell(x) * 8192 + cell(z)) ?? []) {
-      const t = tris[i];
+    const here = grid.get(cell(x) * 8192 + cell(z));
+    if (!here) return k;
+    for (let c = 0; c < here.length; c++) {
+      const i = here[c];
       if (low[i] > y + tol || tall[i] < y - tol) continue;
+      const t = tris[i];
       const det = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z);
       if (Math.abs(det) < 1e-9) continue;
       const u = ((x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (z - t.a.z)) / det,

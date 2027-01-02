@@ -22,6 +22,8 @@ export const enum Surface {
   Launch = 5,
   /** A bank made to be ridden (Atomic's bowl): full grip however steep, and the car's assists follow its slope. */
   Bank = 6,
+  /** What an avalanche leaves (src/sim/slide.ts): deep snow on a mound that comes and goes. The road's grip; it slows. */
+  Deep = 7,
 }
 
 export interface Hit {
@@ -172,6 +174,12 @@ export class CollisionWorld {
       this.box[i * 6 + 3] = Math.max(v[i * 9 + 1], v[i * 9 + 4], v[i * 9 + 7]);
       this.dynVy[j] = vy;
     }
+  }
+
+  /** How far a mover's triangle stands from its rest height, and its speed. */
+  liftOf(i: number): { dy: number; vy: number } {
+    const j = i - this.dynFrom;
+    return { dy: this.verts[i * 9 + 1] - this.restY[j * 3], vy: this.dynVy[j] };
   }
 
   private col(x: number): number {

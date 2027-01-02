@@ -26,6 +26,11 @@ export const RUNS: Record<string, Run[]> = {
   ],
   // the north-east pad, off the ring's kicker aimed at it
   atomic: [{ item: [46.7, 9.2, 46.7], from: [17.2, 0, 103.2] }],
+  // the lodge's skylight, up either side of the roof
+  tundra: [
+    { item: [-21, 14, 0], from: [-21, 0, -46] },
+    { item: [-21, 14, 0], from: [-21, 0, 46] },
+  ],
   // the gap in the flyover, along either span
   roadkill: [
     { item: [0, 18.3, 39], from: [0, 14, 8] },

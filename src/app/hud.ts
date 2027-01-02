@@ -12,6 +12,7 @@
 // lower-third beside the gauge, the kill feed under the score tile; all inside the safe area, on a bigger
 // unit (0.95% of the height) shrunk until the top row fits the width. Left-handed controls mirror it (the plate is
 // always on the stick's side).
+import { inSlide } from "../sim/slide.ts";
 import * as THREE from "three";
 import type { GameEvent, World } from "../sim/world.ts";
 import type { Tuning } from "../sim/tuning.ts";
@@ -99,6 +100,7 @@ const FORCED: Record<string, string> = {
   chain: "CHAIN",
   ooze: "INTO THE OOZE",
   train: "UNDER A TRAIN",
+  slide: "INTO THE AVALANCHE",
   rail: "ONTO THE TRACK",
 };
 
@@ -113,6 +115,7 @@ const BY_ITSELF: Record<string, string> = {
   chain: "CAUGHT IN A BLAST",
   ooze: "INTO THE OOZE",
   train: "HIT BY A TRAIN",
+  slide: "BURIED BY THE AVALANCHE",
   rail: "ONTO THE THIRD RAIL",
 };
 
@@ -120,7 +123,7 @@ const BY_ITSELF: Record<string, string> = {
 const BY_OTHER: Record<string, string> = { chain: "CHAIN REACTION", bomb: "THE BOMB" };
 
 /** Where the weapon's picture ends on its plate (units from the plate's left): short of the ammo it can carry (the
- * gatling's 100, two digits for most) and of the ∞. */
+ * gatling's 100 with DOUBLE AMMO, two digits for most) and of the ∞. */
 const PIC_END: Record<string, number> = { gatling: 11.4, grenade: 14, mine: 16.4, rocket: 16, pea: 16.4 };
 
 const CORNERS = [
@@ -696,7 +699,7 @@ export class Hud {
     if (tl) this.gauge(world, id, k, left ? px : px + plate.w, py + plate.h + Math.ceil(k * 0.6), !left);
     else this.gauge(world, id, k, left ? px + plate.w + Math.ceil(k * 0.6) : px - Math.ceil(k * 0.6), py, !left);
     if (car.ammo >= 0 && !(car.weapon !== "pea" && !world.mods.usesAmmo())) {
-      const low = car.ammo <= 2 && car.weapon !== "pea";
+      const low = car.weapon !== "pea" && car.ammo <= Math.max(2, world.T.weapons[car.weapon].ammo / 5);
       label(
         g,
         this.kit,
@@ -729,6 +732,7 @@ export class Hud {
     this.score(world, id, r, k, scoreLeft, m);
     // mode straps, top centre
     let sy = Math.max(r.y + m, under + k * 0.8);
+    sy = this.slide(world, car, r.x + r.w / 2, sy, k, r.w * 0.58);
     if (rules) {
       const straps = rules.straps(world, id, (i) => this.label(i)).slice(0, 2);
       for (const st of straps) sy = this.strap(st, r.x + r.w / 2, sy, k, t, r.w * 0.58);
@@ -1179,6 +1183,18 @@ export class Hud {
     g.globalAlpha = 1;
   }
 
+  /** An avalanche is due: how long it still takes, and to whoever is in its way, what to do. */
+  private slide(world: World, car: World["cars"][number], cx: number, y: number, k: number, max: number): number {
+    const s = world.slideAt,
+      D = world.spec.arena.slide;
+    if (!s || !D || world.over || !world.slideComes() || world.time > s.in + 0.6) return y;
+    const left = Math.max(0, s.in - world.time);
+    const there = car.alive && inSlide(D, car.body.pos.x, car.body.pos.z, 1) && car.body.pos.y < 9;
+    const text = there ? "AVALANCHE: GET OUT" : "AVALANCHE";
+    const all = world.spec.tuning.slide.warn;
+    return this.strap({ text, color: "#ff3a24", value: String(Math.ceil(left)), flash: there, k: left / all }, cx, y, k, world.time, max); // prettier-ignore
+  }
+
   private strap(st: Strap, cx: number, y: number, k: number, t: number, max: number): number {
     const g = this.g;
     // (long names go smaller rather than under the scorebug)
@@ -1355,7 +1371,7 @@ export class Hud {
       const p = o.body.pos;
       targets.push({
         x: p.x,
-        y: p.y + 2.6,
+        y: p.y + 2.6 * o.T.car.size,
         z: p.z,
         color: this.col(world, o.id),
         text: this.label(o.id),

@@ -9,6 +9,7 @@ import { fenceOf } from "../src/sim/arena.ts";
 import { hasSurround, makeSurround, SURROUND_CLEAR } from "../src/view/surround.ts";
 import { THEMES } from "../src/view/themes.ts";
 import { buildArena } from "../src/sim/arena.ts";
+import { covered } from "../tools/lib/cover.ts";
 import { drawnTris, remaining } from "../src/view/coplanar.ts";
 import { boardFits, layoutOf, type Board } from "../src/view/boardSpots.ts";
 import { arenaGeo } from "../src/view/arenaPrep.ts";
@@ -125,7 +126,8 @@ export function surroundTests(test: T, ok: Ok): void {
       });
       ok(n === 0, `${n} vertices inside the air fence`);
       // (the Station: its shops' rooms are a draw of their own, src/view/interiors.ts, instead of 19 thousand triangles)
-      ok(draws <= (name === "station" ? 17 : 16), `${draws} draws`);
+      // (the Lodge: the lift's cabins in the yard are the model, those up the mountain a light one: src/view/env/lift.ts)
+      ok(draws <= (name === "station" || name === "tundra" ? 17 : 16), `${draws} draws`);
       ok(unseen <= 22, `${unseen} draws outside the battle's view`);
       const b = makeSurround(def, th)!;
       let sum2 = 0;
@@ -147,6 +149,44 @@ export function surroundTests(test: T, ok: Ok): void {
       ok(Math.abs(sum1 - sum2) < 1e-3, "not deterministic");
     });
   }
+}
+
+export function coverTests(test: T, ok: Ok): void {
+  test("cover: nothing stands in front of a door, a window or a sign of the Lodge or its yard (tools/covertest.ts)", () => {
+    const { seen, bad } = covered(BATTLE_ARENAS.tundra);
+    ok(seen > 300, `only ${seen} looked at`);
+    ok(
+      !bad.length,
+      bad
+        .slice(0, 5)
+        .map((b) => `${b.what} at ${b.at.map((v) => v.toFixed(0))} by ${b.by}`)
+        .join("; "),
+    );
+  });
+}
+
+/** The Lodge's snow: each drift's outer edge is under what it lies on. */
+export function driftTests(test: T, ok: Ok): void {
+  test("drifts: none of the snow against the Lodge's yard wall floats", () => {
+    const def = BATTLE_ARENAS.tundra,
+      W = buildArena(def).world,
+      bad: string[] = [];
+    let seen = 0;
+    for (const p of def.prims) {
+      if (p.t !== "patch" || p.skin !== "drift" || p.tag !== "yard wall" || p.rows.length !== 6) continue;
+      seen++;
+      const a = ((p.yaw ?? 0) * Math.PI) / 180;
+      for (const v of p.rows[p.rows.length - 1]) {
+        const x = p.p[0] + v[0] * Math.cos(a) + v[2] * Math.sin(a),
+          y = p.p[1] + v[1],
+          z = p.p[2] - v[0] * Math.sin(a) + v[2] * Math.cos(a);
+        const hit = W.down({ x, y: y + 3, z }, 12);
+        if (hit && y > hit.point.y + 0.03) bad.push(`(${-x | 0}, ${z | 0}) ${(y - hit.point.y).toFixed(2)} m up`);
+      }
+    }
+    ok(seen > 30, `only ${seen} looked at`);
+    ok(!bad.length, bad.slice(0, 6).join("; "));
+  });
 }
 
 export function coplanarTests(test: T, ok: Ok): void {

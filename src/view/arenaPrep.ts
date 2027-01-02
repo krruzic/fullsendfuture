@@ -7,10 +7,11 @@ import type { ArenaDef, MeshModel } from "../sim/arena.ts";
 import { drawnFiles, giveDrawn, giveMesh, Mat } from "../sim/arena.ts";
 import { JET } from "../sim/arenas/models/jet.ts";
 import { LIFTCAGE } from "../sim/arenas/models/hirise.ts";
+import { GONDOLA } from "../sim/arenas/models/tundra.ts";
 import { buildArenaGeo, type ArenaGeo, type ArenaGeoInput } from "./arenaGeo.ts";
 import type { Board } from "./boardSpots.ts";
 import { stadiumFascia } from "./stadium.ts";
-import type { ArenaReply } from "./arenaWorker.ts";
+import type { ArenaAsk, ArenaReply } from "./arenaWorker.ts";
 import { limit } from "./limit.ts";
 import { pieces, step } from "./loadSteps.ts";
 import { surroundBoards } from "./surround.ts";
@@ -18,7 +19,7 @@ import { THEMES, type Theme } from "./themes.ts";
 import { skinList } from "./arenaTextures.ts";
 
 /** Generated models an arena's dressing draws itself (meshArrays): unpacked with its geometry. */
-const MODELS: Record<string, MeshModel[]> = { melee: [JET], hirise: [LIFTCAGE] };
+const MODELS: Record<string, MeshModel[]> = { melee: [JET], hirise: [LIFTCAGE], tundra: [GONDOLA] };
 
 const rgb = (c: string): [number, number, number] => {
   const k = new THREE.Color(c).convertSRGBToLinear();
@@ -71,9 +72,27 @@ function keep(def: ArenaDef, geo: ArenaGeo): ArenaGeo {
   return geo;
 }
 
+const MS = 20000;
+function ask(w: Worker, what: ArenaAsk, move: Transferable[] = []): Promise<Exclude<ArenaReply, { stage: number }>> {
+  const answer = new Promise<Exclude<ArenaReply, { stage: number }>>((done, fail) => {
+    w.onmessage = (e: MessageEvent<ArenaReply>) => {
+      if ("stage" in e.data) step("shape", e.data.stage);
+      else if ("error" in e.data) fail(new Error(e.data.error));
+      else done(e.data);
+    };
+    w.onerror = (e) => fail(new Error(e.message || "the arena worker did not start"));
+    w.onmessageerror = () => fail(new Error("the arena worker's answer did not arrive"));
+    w.postMessage(what, move);
+  });
+  return limit(answer, MS, "the arena worker");
+}
+
 async function inWorker(q: ArenaGeoInput, here: () => void): Promise<ArenaGeo> {
   // (its script first: on a slow line everything asked for before it is in its way)
-  const w = new Worker(new URL("./arenaWorker.ts", import.meta.url), { type: "module" });
+  const make = () => new Worker(new URL("./arenaWorker.ts", import.meta.url), { type: "module" });
+  const w = make();
+  // (what nothing else waits for beside it, where there is a core for that)
+  const two = (navigator.hardwareConcurrency ?? 2) >= 4 ? make() : null;
   try {
     q.files = await Promise.all(
       drawnFiles(q.def, q.models).map(async (url) => {
@@ -82,22 +101,17 @@ async function inWorker(q: ArenaGeoInput, here: () => void): Promise<ArenaGeo> {
         return { url, bytes: await r.arrayBuffer() };
       }),
     ).finally(here);
-    const answer = new Promise<ArenaGeo>((done, fail) => {
-      w.onmessage = (e: MessageEvent<ArenaReply>) => {
-        if ("stage" in e.data) step("shape", e.data.stage);
-        else if ("geo" in e.data) done(e.data.geo);
-        else fail(new Error(e.data.error));
-      };
-      w.onerror = (e) => fail(new Error(e.message || "the arena worker did not start"));
-      w.onmessageerror = () => fail(new Error("the arena worker's answer did not arrive"));
-      w.postMessage(
-        q,
-        q.files.map((f) => f.bytes),
-      );
-    });
-    return await limit(answer, 20000, "the arena worker");
+    const aside = two ? ask(two, { aside: { def: q.def, files: q.files } }) : Promise.resolve(null);
+    aside.catch(() => undefined);
+    const files = q.files.map((f) => f.bytes);
+    const got = await ask(w, { q, alone: !two }, files);
+    if (!("geo" in got)) throw new Error("the arena worker answered something else");
+    const a = await aside;
+    if (a && "aside" in a) Object.assign(got.geo, a.aside);
+    return got.geo;
   } finally {
     w.terminate();
+    two?.terminate();
   }
 }
 

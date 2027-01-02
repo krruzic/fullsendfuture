@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { World } from "../../sim/world.ts";
 import type { CarBody } from "../../sim/car.ts";
+import { Surface } from "../../sim/collide.ts";
 import type { ArenaDef } from "../../sim/arena.ts";
 import type { Day } from "../day/index.ts";
 import type { Lightmap } from "../lightmap.ts";
@@ -105,14 +106,15 @@ interface CarAt {
 }
 
 /** The light a thing thrown up at a place takes (the arena shader's own numbers: what is baked, the key, the fill). */
-export type LightAt = (x: number, y: number, z: number, out: THREE.Color) => void;
+/** (`bare`: without the key light, for who adds it with its shadow) */
+export type LightAt = (x: number, y: number, z: number, out: THREE.Color, bare?: boolean) => void;
 
 export function groundLight(def: ArenaDef, world: World, map: () => Lightmap | null, day: () => Day | null): LightAt {
   const floods: KeyLight[] = ownKeys(def).filter((k) => k.pos);
   const p = { x: 0, y: 0, z: 0 },
     d = new THREE.Vector3(),
     baked = new THREE.Color();
-  return (x, y, z, out) => {
+  return (x, y, z, out, bare) => {
     const lm = map(),
       S = day()?.S;
     p.x = x;
@@ -129,6 +131,7 @@ export function groundLight(def: ArenaDef, world: World, map: () => Lightmap | n
     out.r += S.fill.r;
     out.g += S.fill.g;
     out.b += S.fill.b;
+    if (bare) return;
     // (a cloud is lit all through: two thirds of a face square on to the light)
     if (S.floods > 0) {
       for (const k of floods) {
@@ -319,7 +322,7 @@ export class WheelSpray {
     const e = Math.min(1.5, power + slide + brake);
     const roll = (from: number, to: number) => clamp((v - from) / (to - from));
     const L = this.lightOn(i),
-      size = this.world.mods.carScale ** 0.7;
+      size = this.world.cars[i].T.car.size ** 0.7;
     const most = this.level.rate * this.density,
       cloud = most * this.level.cloud;
     const owed = (slot: number, rate: number): number => {
@@ -370,13 +373,15 @@ export class WheelSpray {
         break;
       }
       case Loose.Snow: {
-        const r = roll(4, 26);
+        // (deep snow, an avalanche's: a bow wave at every speed)
+        const deep = this.world.cars[i].body.wheels[k].surface === Surface.Deep ? 2.4 : 1;
+        const r = Math.min(1, roll(4, 26) * deep);
         this.white(w.col, L, 2.8);
         this.fling(
           P.powder,
-          owed(0, cloud * (26 * r + 26 * e)),
+          owed(0, cloud * deep * (26 * r + 26 * e)),
           x,
-          y + 0.12,
+          y + 0.12 * deep,
           z,
           tx * 0.8 + ox * r + vx * 0.1,
           0.9 + 1.4 * r + up * 0.6,
@@ -389,7 +394,7 @@ export class WheelSpray {
         this.white(w.col, L, 3);
         this.fling(
           P.crumb,
-          owed(1, most * (5 * r + 32 * e)),
+          owed(1, most * deep * (5 * r + 32 * e)),
           x,
           y,
           z,
@@ -486,7 +491,7 @@ export class WheelSpray {
     if (!this.on) return;
     const b = this.world.cars[i].body,
       hit = Math.min(2, speed / 9),
-      size = this.world.mods.carScale ** 0.7,
+      size = this.world.cars[i].T.car.size ** 0.7,
       most = this.level.rate * this.density;
     b.wheels.forEach((wh, k) => {
       if (!wh.contact || wh.lost) return;

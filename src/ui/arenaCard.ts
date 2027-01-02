@@ -37,6 +37,7 @@ export function arenaFacts(id: string, def: ArenaDef | undefined, daytime = "cyc
     ...(isSlick(def) ? [info.slick ?? "ICE"] : []),
     ...(hasPit(def) ? ["THE PIT"] : []),
     ...(def.trains ? ["THE TRAINS"] : []),
+    ...(def.slide ? ["THE AVALANCHE"] : []),
   ];
   return [
     ["SURFACE", info.surface],

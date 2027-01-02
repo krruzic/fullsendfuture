@@ -144,7 +144,7 @@ export function textTests(test: T, ok: Ok, eq: Eq): void {
       has(desc("pickupReturn"), v.return, "the flat one-shots");
     for (const v of [D.arenaPickups.any.rocket, D.arenaPickups.any.plasma])
       has(desc("pickupReturn"), v.return, "the one-shots");
-    has(desc("powerups", "frenzy"), M.frenzy, "frenzy");
+    ok(M.frenzy === 0 && /at once/.test(desc("powerups", "frenzy")), "frenzy");
     for (const P of [D.powerups.repair, D.powerups.shield, D.powerups.invis])
       ok(desc("powerups").includes(`${P.backMin}-${P.backMax}`), "power-up times");
     has(desc("mode", "koth"), M.hillMove, "the hill moves");

@@ -93,7 +93,7 @@
         "bump": 0.3,
         "rough": 0.2,
         "emit": {
-          "all": 0.0
+          "all": 0
         },
         "glow": 0.7,
         "pbr": [
@@ -109,7 +109,7 @@
       },
       "patch": {
         "m": 4,
-        "bump": 1.0,
+        "bump": 1,
         "rough": 0.6,
         "vary": 0.3,
         "pbr": [
@@ -1126,53 +1126,8 @@
       }
     },
     "tundra": {
-      "sheets": {
-        "tundra_a": [
-          "-",
-          "-ice",
-          "grate",
-          "-"
-        ],
-        "tundra_b": [
-          "-",
-          "-",
-          "barrier",
-          "-snow"
-        ],
-        "tundra_c": [
-          "boughs",
-          "-",
-          "domeskin",
-          "cladding"
-        ]
-      },
+      "sheets": {},
       "layers": {
-        "ice": {
-          "m": 5,
-          "bump": 0.35,
-          "rough": 0.05,
-          "vary": 0.3,
-          "pbr": [
-            0.1,
-            0
-          ]
-        },
-        "grate": {
-          "m": 2,
-          "bump": 1.6,
-          "rough": 0.5,
-          "vary": 0.3,
-          "pave": [
-            3,
-            -1,
-            0,
-            0.03
-          ],
-          "pbr": [
-            0.45,
-            0.6
-          ]
-        },
         "barrier": {
           "m": 3,
           "bump": 1,
@@ -1192,7 +1147,7 @@
         "snow": {
           "m": 4,
           "rough": 0.7,
-          "vary": 0.22,
+          "vary": 0.3,
           "tint": "#d2dbe8",
           "gain": 1.08,
           "pbr": [
@@ -1206,86 +1161,16 @@
           "rough": 0.8,
           "vary": 0.2
         },
-        "domeskin": {
-          "m": 4,
-          "bump": 1.0,
-          "rough": 0.55,
-          "vary": 0.2
-        },
-        "cladding": {
-          "m": 3,
-          "bump": 0.9,
-          "rough": 0.5,
-          "vary": 0.2,
-          "pbr": [
-            0.45,
-            0.3
-          ],
-          "blend": [
-            [
-              "cladb",
-              -0.85
-            ]
-          ]
-        },
         "lamp": {
           "m": 0.5,
           "bump": 0.6,
           "rough": 0.3,
-          "vary": 0.0,
+          "vary": 0,
           "emit": {
-            "all": 1.0
+            "all": 1
           },
           "glow": 0.75,
           "bakeGlow": 0
-        },
-        "k_wallb": {
-          "m": 4,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.5,
-            0.3
-          ],
-          "tint": "#f1f3f4",
-          "gain": 0.41,
-          "blend": [
-            [
-              "k_wallc",
-              -0.62
-            ]
-          ]
-        },
-        "k_soffit": {
-          "m": 2,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.5,
-            0.6
-          ],
-          "gain": 1.4
-        },
-        "k_rig": {
-          "m": 1.2,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.5,
-            -0.6
-          ],
-          "gain": 0.5
-        },
-        "k_lagging": {
-          "m": 2,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.4,
-            0.75
-          ],
-          "tint": "#fffdf9",
-          "gain": 0.973
         },
         "k_bark": {
           "m": 1.5,
@@ -1326,7 +1211,7 @@
             0.8,
             0
           ],
-          "gain": 0.95
+          "gain": 1.05
         },
         "plate": {
           "m": 2.4,
@@ -1339,58 +1224,22 @@
           "gain": 0.6,
           "tint": "#dce6f2"
         },
-        "box": {
-          "m": 2.6,
-          "rough": 0.6,
-          "vary": 0.3,
-          "pbr": [
-            0.5,
-            0.2
-          ],
-          "gain": 0.75
-        },
         "conc": {
           "m": 4,
           "rough": 0.6,
-          "vary": 0.4,
+          "vary": 0.6,
           "pbr": [
             0.75,
             0
           ],
           "gain": 0.55,
-          "tint": "#e4ecf6"
-        },
-        "bricks": {
-          "m": 3.4,
-          "rough": 0.6,
-          "vary": 0.25,
-          "pbr": [
-            0.8,
-            0
-          ],
-          "tint": "#ecf0f6",
-          "gain": 0.56
-        },
-        "cladb": {
-          "m": 3,
-          "rough": 0.6,
-          "vary": 0.2,
-          "pbr": [
-            0.6,
-            0.15
-          ],
-          "gain": 0.8
-        },
-        "k_wallc": {
-          "m": 4,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.55,
-            0.3
-          ],
-          "gain": 0.46,
-          "tint": "#f2f6fa"
+          "tint": "#e4ecf6",
+          "blend": [
+            [
+              "snow",
+              0.5
+            ]
+          ]
         },
         "fit": {
           "m": 1,
@@ -1412,35 +1261,6 @@
           ],
           "gain": 0.7
         },
-        "icewall": {
-          "m": 3.2,
-          "rough": 0.2,
-          "vary": 0.12,
-          "pbr": [
-            0.14,
-            0
-          ],
-          "gain": 0.8
-        },
-        "icedeep": {
-          "m": 4,
-          "rough": 0.2,
-          "vary": 0,
-          "pbr": [
-            0.1,
-            0
-          ]
-        },
-        "ochre": {
-          "m": 4,
-          "rough": 0.6,
-          "vary": 0.35,
-          "pbr": [
-            0.55,
-            0.2
-          ],
-          "gain": 0.62
-        },
         "icicle": {
           "m": 0.9,
           "rough": 0.2,
@@ -1451,10 +1271,160 @@
           ],
           "gain": 1.35
         },
-        "icesheet": {
-          "m": 88,
-          "bump": 0,
-          "rough": 0.1
+        "shingle": {
+          "m": 3,
+          "rough": 0.6,
+          "vary": 0.4,
+          "pbr": [
+            0.82,
+            0
+          ],
+          "gain": 0.72,
+          "blend": [
+            [
+              "snow",
+              0.66
+            ]
+          ],
+          "tint": "#e4e6ee"
+        },
+        "parquet": {
+          "m": 2.2,
+          "rough": 0.5,
+          "vary": 0.5,
+          "pbr": [
+            0.46,
+            0
+          ],
+          "gain": 0.95
+        },
+        "fieldstone": {
+          "m": 3.2,
+          "rough": 0.6,
+          "vary": 0.5,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.7
+        },
+        "logs": {
+          "m": 2.4,
+          "rough": 0.6,
+          "vary": 0.3,
+          "pbr": [
+            0.62,
+            0
+          ],
+          "gain": 0.62
+        },
+        "rooms": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0,
+          "pbr": [
+            0.55,
+            0
+          ],
+          "gain": 0.7,
+          "glow": 1.5,
+          "bakeGlow": 0.9
+        },
+        "lfit": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 0.75,
+          "glow": 1.6,
+          "bakeGlow": 1
+        },
+        "beam": {
+          "m": 2.6,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.95
+        },
+        "post": {
+          "m": 2.6,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.95
+        },
+        "plaster": {
+          "m": 4.2,
+          "rough": 0.6,
+          "vary": 0.5,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.66
+        },
+        "larch": {
+          "m": 3.6,
+          "rough": 0.6,
+          "vary": 0.75,
+          "pbr": [
+            0.78,
+            0
+          ],
+          "gain": 0.85
+        },
+        "snowcut": {
+          "m": 5,
+          "rough": 0.6,
+          "vary": 0.35,
+          "pbr": [
+            0.85,
+            0
+          ],
+          "gain": 0.62,
+          "tint": "#e2e8f2"
+        },
+        "firewood": {
+          "m": 2.4,
+          "rough": 0.6,
+          "vary": 0.25,
+          "pbr": [
+            0.8,
+            0
+          ],
+          "gain": 0.8
+        },
+        "vfit": {
+          "m": 1,
+          "rough": 0.6,
+          "vary": 0,
+          "pbr": [
+            0.6,
+            0
+          ],
+          "gain": 0.75,
+          "glow": 1.6,
+          "bakeGlow": 1
+        },
+        "arrows": {
+          "m": 4,
+          "rough": 0.6,
+          "vary": 0,
+          "pbr": [
+            0.7,
+            0
+          ],
+          "glow": 1.5,
+          "bakeGlow": 0.4
         }
       },
       "mats": {
@@ -1462,17 +1432,15 @@
           "top": "snow"
         },
         "wall": {
-          "side": "k_wallb",
-          "top": "snow",
-          "base": "conc",
-          "baseH": 1.5
+          "side": "larch",
+          "top": "snow"
         },
         "ramp": {
           "top": "timber",
           "side": "conc"
         },
         "deck": {
-          "top": "grate",
+          "top": "timber",
           "side": "plate"
         },
         "metal": {
@@ -1484,15 +1452,15 @@
           "side": "boughs"
         },
         "ice": {
-          "top": "ice",
-          "side": "icewall"
+          "top": "snow",
+          "side": "conc"
         },
         "glow": {
           "top": "lamp",
           "side": "lamp"
         },
         "boost": {
-          "top": "shared/boost"
+          "top": "arrows"
         },
         "trim": {
           "top": "snow",
@@ -1505,19 +1473,19 @@
         },
         "prop": {
           "top": "snow",
-          "side": "cladding"
+          "side": "hut"
         },
         "prop2": {
           "top": "snow",
-          "side": "cladding"
+          "side": "hut"
         },
         "rail": {
           "top": "plate",
           "side": "plate"
         },
         "canvas": {
-          "top": "domeskin",
-          "side": "domeskin"
+          "top": "hut",
+          "side": "hut"
         }
       },
       "foot": [
@@ -1542,13 +1510,14 @@
       "snow": {
         "layer": "snow",
         "drift": 0.55,
+        "rime": 0.7,
         "ice": 0,
-        "rime": 0.7
+        "dry": [
+          37,
+          21
+        ]
       },
       "skins": {
-        "lamp/rail": "shared/k_housing",
-        "lamp/trim": "shared/k_housing",
-        "door": "shared/k_door",
         "padframe": "shared/k_frame",
         "boost ramp/metal": "shared/k_frame",
         "boost ramp/trim": {
@@ -1556,83 +1525,13 @@
           "side": "shared/k_paint",
           "tint": true
         },
-        "plinth/trim": "shared/k_pedestal",
-        "cove": {
-          "side": "conc",
-          "under": "conc"
-        },
-        "coping": {
-          "side": "plate",
-          "under": "plate"
-        },
-        "railing": "plate",
-        "ramp": {
-          "side": "conc",
-          "under": "k_soffit"
-        },
-        "edge": {
-          "side": "plate",
-          "under": "plate"
-        },
-        "lip": {
-          "side": "plate",
-          "under": "plate"
-        },
-        "pier": "conc",
-        "slab": {
-          "top": "timber",
-          "side": "plate",
-          "under": "k_soffit"
-        },
-        "block": {
-          "side": "hut"
-        },
-        "leg": "plate",
         "foot": {
-          "side": "conc"
+          "side": "fieldstone",
+          "top": "snow",
+          "under": "fieldstone"
         },
-        "beam": "plate",
-        "fascia": {
-          "side": "plate",
-          "under": "plate"
-        },
-        "drill rig/rail": "k_rig",
-        "drill rig/deck": {
-          "side": "plate",
-          "under": "k_soffit"
-        },
-        "pipeline/rail": "k_lagging",
-        "weather mast/rail": "plate",
-        "weather mast/deck": {
-          "side": "plate",
-          "under": "k_soffit"
-        },
-        "fitting/rail": "shared/k_housing",
-        "station/rail": "plate",
         "pine/rail": "k_bark",
-        "truss": "plate",
         "drift": "snow",
-        "deflector": {
-          "side": "conc"
-        },
-        "module": {
-          "tint": true,
-          "side": "cladding",
-          "top": "snow",
-          "under": "plate"
-        },
-        "modframe": "plate",
-        "modroof": {
-          "top": "snow",
-          "side": "plate",
-          "under": "plate"
-        },
-        "modvent": "shared/k_housing",
-        "stencil": "shared/k_paint",
-        "portal": {
-          "side": "conc",
-          "under": "conc"
-        },
         "hut": {
           "side": "hut",
           "top": "snow",
@@ -1643,21 +1542,6 @@
           "side": "plate",
           "top": "plate",
           "under": "plate"
-        },
-        "girder": {
-          "side": "k_rig",
-          "top": "k_rig",
-          "under": "k_rig"
-        },
-        "box": {
-          "tint": true,
-          "side": "box",
-          "top": "snow",
-          "under": "plate"
-        },
-        "bricks": {
-          "side": "bricks",
-          "top": "snow"
         },
         "conc": {
           "side": "conc",
@@ -1679,40 +1563,135 @@
           "top": "snow",
           "under": "plate"
         },
-        "sheet": {
-          "side": "k_wallb",
+        "icicle": "icicle",
+        "roof": {
+          "top": "shingle",
+          "side": "hut",
+          "under": "hut"
+        },
+        "parquet": {
+          "top": "parquet",
+          "side": "hut",
+          "under": "hut"
+        },
+        "stone": {
+          "side": "fieldstone",
+          "top": "fieldstone",
+          "under": "fieldstone"
+        },
+        "logs": {
+          "side": "logs",
           "top": "snow",
-          "under": "plate"
+          "under": "hut"
         },
-        "arch": {
-          "top": "icewall",
-          "side": "icewall",
-          "under": "icewall"
+        "rooms": {
+          "side": "rooms",
+          "top": "hut",
+          "under": "hut"
         },
-        "ochre": {
-          "side": "ochre",
+        "lfit": {
+          "side": "lfit",
           "top": "snow",
-          "under": "plate"
+          "under": "hut"
         },
-        "icicle": "icicle"
-      },
-      "sheet": {
-        "layer": "icesheet",
-        "m": [
-          88,
-          37.7
-        ],
-        "at": 0.34
+        "rug": {
+          "top": "lfit",
+          "side": "hut",
+          "under": "hut"
+        },
+        "deckstone": {
+          "side": "fieldstone",
+          "top": "timber",
+          "under": "hut"
+        },
+        "joistn": {
+          "side": "beam",
+          "top": "snow",
+          "under": "post"
+        },
+        "joiste": {
+          "side": "beam",
+          "top": "snow",
+          "under": "beam"
+        },
+        "upright": {
+          "side": "post",
+          "top": "post",
+          "under": "post"
+        },
+        "tiein": {
+          "side": "beam",
+          "top": "beam",
+          "under": "post"
+        },
+        "painted": {
+          "tint": true,
+          "side": "shared/k_paint",
+          "top": "shared/k_paint",
+          "under": "shared/k_paint"
+        },
+        "deckfoot": {
+          "top": "snow",
+          "side": "fieldstone",
+          "under": "hut"
+        },
+        "module": {
+          "tint": true,
+          "side": "shared/k_paint",
+          "top": "shared/k_paint",
+          "under": "shared/k_paint"
+        },
+        "larch": {
+          "side": "larch",
+          "top": "snow",
+          "under": "hut"
+        },
+        "plaster": {
+          "side": "plaster",
+          "top": "snow",
+          "under": "hut"
+        },
+        "snowcut": {
+          "side": "snowcut",
+          "top": "snow"
+        },
+        "vfit": {
+          "side": "vfit",
+          "top": "snow",
+          "under": "hut"
+        },
+        "shakes": {
+          "top": "shingle",
+          "side": "beam",
+          "under": "hut"
+        },
+        "dormer": {
+          "side": "logs",
+          "top": "shingle",
+          "under": "hut"
+        },
+        "roofside": {
+          "top": "shingle",
+          "side": "beam",
+          "under": "hut"
+        },
+        "crib": {
+          "side": "logs",
+          "under": "hut"
+        },
+        "firewood": {
+          "side": "firewood",
+          "top": "snow",
+          "under": "hut"
+        }
       },
       "patchSoft": 0.17,
       "seams": {
         "under": [
-          "ice",
           "timber",
-          "grate",
-          "shared/concrete"
+          "shared/concrete",
+          "shingle"
         ],
-        "natural": "ice",
         "over": [
           "snow"
         ],
@@ -1735,17 +1714,13 @@
           256,
           192
         ],
-        "relief": 2.1,
+        "relief": 3.0,
         "packed": [
-          0.47,
-          0.53,
-          0.61
+          0.5,
+          0.57,
+          0.67
         ]
-      },
-      "mass": [
-        "icewall",
-        "icedeep"
-      ]
+      }
     },
     "atomic": {
       "sheets": {
@@ -1810,7 +1785,7 @@
           "bump": 0.4,
           "rough": 0.1,
           "emit": {
-            "all": 0.0
+            "all": 0
           },
           "glow": 0.15,
           "vary": 0.2,
@@ -2392,7 +2367,7 @@
           "bomb": "hex",
           "vary": 0.45,
           "tint": "#c0c0c8",
-          "gain": 2.0,
+          "gain": 2,
           "blend": [
             [
               "shared/patch",
@@ -3122,7 +3097,7 @@
       "shared": {
         "patch": {
           "tint": "#c0c0c8",
-          "gain": 2.0
+          "gain": 2
         }
       },
       "skins": {
@@ -3287,7 +3262,7 @@
           "bump": 0.6,
           "rough": 0.05,
           "emit": {
-            "all": 0.0
+            "all": 0
           },
           "glow": 0.5,
           "pbr": [
@@ -3375,12 +3350,12 @@
           "rough": 0.35,
           "vary": 0.1,
           "tint": "#80848c",
-          "gain": 2.0,
+          "gain": 2,
           "module": true
         },
         "drain": {
           "m": 0.5,
-          "bump": 2.0,
+          "bump": 2,
           "rough": 0.5,
           "vary": 0.1,
           "gain": 1.6,
@@ -3948,7 +3923,7 @@
           "bomb": "hex",
           "vary": 0.5,
           "tint": "#9a98a4",
-          "gain": 5.0,
+          "gain": 5,
           "blend": [
             [
               "shared/patch",
@@ -4335,12 +4310,12 @@
       },
       "edge": {
         "layer": "girder",
-        "w": 0.0,
+        "w": 0,
         "mats": []
       },
       "lamp": [
         "#fff0e0",
-        2.0
+        2
       ],
       "modelGain": 0.5,
       "decals": {
@@ -4376,7 +4351,7 @@
       "shared": {
         "patch": {
           "tint": "#9a98a4",
-          "gain": 5.0
+          "gain": 5
         }
       },
       "zones": [
@@ -4583,7 +4558,7 @@
           "bump": 0.6,
           "rough": 0.3,
           "emit": {
-            "all": 0.0
+            "all": 0
           },
           "glow": 1.3,
           "vary": 0.15
@@ -4956,7 +4931,7 @@
         "litter": 1,
         "t": [
           0.1,
-          3.0,
+          3,
           1.6,
           0.45
         ],
@@ -5045,7 +5020,7 @@
         },
         "concrete": {
           "m": 4,
-          "bump": 1.0,
+          "bump": 1,
           "rough": 0.75,
           "vary": 0.35,
           "gain": 1.3
@@ -5086,7 +5061,7 @@
           "m": 4,
           "bump": 0.6,
           "rough": 0.3,
-          "vary": 0.0,
+          "vary": 0,
           "var": 1,
           "module": true,
           "emit": {
@@ -5100,10 +5075,10 @@
         },
         "tube": {
           "m": 2,
-          "bump": 0.0,
+          "bump": 0,
           "rough": 0.3,
           "emit": {
-            "all": 0.0
+            "all": 0
           },
           "glow": 2.2
         },
@@ -5151,7 +5126,7 @@
             0.6,
             0
           ],
-          "gain": 1.0
+          "gain": 1
         },
         "k_block": {
           "m": 3,
@@ -5181,7 +5156,7 @@
             0.8,
             0
           ],
-          "gain": 1.0
+          "gain": 1
         },
         "k_column": {
           "m": 2,
@@ -5754,7 +5729,7 @@
       "grow": {
         "layer": "cast",
         "amount": 0,
-        "puddles": 1.0,
+        "puddles": 1,
         "streak": 0.5
       },
       "age": {

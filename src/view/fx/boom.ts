@@ -380,6 +380,7 @@ export class BoomView {
       const victim = kill?.type === "kill" ? kill.victim : -1;
       const cause = kill?.type === "kill" ? (kill.forced ?? kill.weapon) : "";
       let s = CAUSE[cause] ?? 1;
+      const size = e.size ?? 1;
       let fizz = 0;
       const car = victim >= 0 ? this.world.cars[victim] : null;
       if (cause === "wreck" && car) {
@@ -388,7 +389,7 @@ export class BoomView {
         else if (car.stuckT > C.stuckWreckTime || car.upsideT > C.flipWreckTime) ((s = 0.6), (fizz = 1));
         else s = 0.65;
       }
-      this.blast(e.pos.x, e.pos.y, e.pos.z, s, fizz, victim);
+      this.blast(e.pos.x, e.pos.y, e.pos.z, s * size, fizz, victim);
     });
   }
 

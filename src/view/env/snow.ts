@@ -30,7 +30,7 @@ function roofMap(def: ArenaDef): { tex: THREE.DataTexture; half: number; n: numb
 
 /** Soft point lights for the flakes, in their own colours: the light banks (data/lights.json's spots), the station's
  * mast flood and door lamps, and a spread of the amber bank lamps. */
-function flakeLights(): { pos: THREE.Vector4[]; col: THREE.Vector3[] } {
+function flakeLights(def: ArenaDef): { pos: THREE.Vector4[]; col: THREE.Vector3[] } {
   const pos: THREE.Vector4[] = [],
     col: THREE.Vector3[] = [];
   const add = (p: number[], dy: number, w: number, c: string) => {
@@ -39,7 +39,7 @@ function flakeLights(): { pos: THREE.Vector4[]; col: THREE.Vector3[] } {
     col.push(new THREE.Vector3(...lin(c)));
   };
   for (const g of tundraLights.spots ?? []) add(g.p, -2, g.power / 3600, g.color);
-  const lamps = tundraLights.lamps ?? [];
+  const lamps = (def.lights ?? []).filter((l) => l.p[1] > 1 && l.power > 2000);
   const big = lamps.filter((l) => l.p[1] > 1.5),
     small = lamps.filter((l) => l.p[1] <= 1.5);
   for (const L of big) add(L.p, 0, Math.min(L.power / 900, 9), L.color);
@@ -78,7 +78,7 @@ export function snowfall(def: ArenaDef, a: Air, time: { value: number }, lite: b
   g.instanceCount = k;
   const roof = roofMap(def);
   const sky = lin("#8aa0c8");
-  const fl = flakeLights();
+  const fl = flakeLights(def);
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({

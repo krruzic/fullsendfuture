@@ -101,9 +101,8 @@ export const ARENA_INFO: Record<string, { name: string; line: string; n: number;
   tundra: {
     n: 3,
     name: "TUNDRA",
-    line: "Race the frozen river, duck through the tunnel, or send it off the ski jump.",
+    line: "A ski lodge snowed in to its eaves. Go over it or through it. Siren? Leave the north end.",
     surface: "SNOW",
-    slick: "ICE",
   },
   atomic: {
     n: 4,
@@ -238,7 +237,7 @@ export function touchOpts(s: Settings): TouchOpts {
 
 export interface Save {
   /** 2: CPU CARS defaults to FILL (v1 saves with the old default 0 move to it once). */
-  v: 2;
+  v: 3;
   players: PlayerSetup[];
   rules: Rules;
   cheats: Cheats;
@@ -272,7 +271,7 @@ export function defaultPlayer(seat: number): PlayerSetup {
 
 export function defaultSave(): Save {
   return {
-    v: 2,
+    v: 3,
     players: [0, 1, 2, 3].map(defaultPlayer),
     rules: {
       arena: "stadium",
@@ -380,8 +379,19 @@ export function cleanSave(raw: unknown): Save {
   // (Gun Game was a switch of its own for a build)
   if (rules.mutators.gunGame === true) rules.mutators.mode ??= "gungame";
   delete rules.mutators.gunGame;
-  // (the boost was three to choose from for a day, off otherwise: now it is on until it is switched off)
-  if (typeof rules.mutators.boost !== "boolean") delete rules.mutators.boost;
+  // (the boost was a switch before RAPID, and a, b or c for a day before that)
+  const M = rules.mutators;
+  if (M.boost === false) M.boost = "off";
+  else if (M.boost !== "rapid" && !(M.boost === "off" && (r.v ?? 1) >= 3)) delete M.boost;
+  // (CLASSIC has had no boost since v3: whoever was on it still is)
+  const classic =
+    rules.kills === 10 &&
+    rules.neg === d.rules.neg &&
+    rules.wheels === d.rules.wheels &&
+    rules.weapons.length === PICKUP_WEAPONS.length &&
+    Object.keys(M).join() === "wings" &&
+    M.wings === "off";
+  if ((r.v ?? 1) < 3 && classic) M.boost = "off";
   const rc = (r.cheats ?? {}) as Partial<Cheats>;
   const cheats: Cheats = {
     bigTyres: pick(rc.bigTyres, isBool, false),
@@ -417,7 +427,7 @@ export function cleanSave(raw: unknown): Save {
     touchAlpha: pick(rs.touchAlpha, (x) => Number.isInteger(x) && isNum(0, 10)(x), d.settings.touchAlpha),
     touchCoach: pick(rs.touchCoach, isIn([0, 1, 2, 3, 4, 5, 6, 7]), 0),
   };
-  return { v: 2, players, rules, cheats, settings };
+  return { v: 3, players, rules, cheats, settings };
 }
 
 export const SAVE_KEY = "rushbattle.save.v1";
@@ -652,7 +662,7 @@ export function matchParams(players: PlayerSetup[], rules: Rules, cheats: Cheats
   return p;
 }
 
-/** `?boost` (or `?boost=0`) on the game's address goes over the setup's BOOST (online the host's). */
+/** `?boost=rapid` (or `fast`), `?boost=0` or plain `?boost` on the game's address goes over the setup's BOOST (online the host's). */
 const tryBoost = (): string | null =>
   typeof location === "undefined" ? null : new URLSearchParams(location.search).get("boost");
 

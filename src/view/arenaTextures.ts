@@ -76,7 +76,13 @@ type ArenaCfg = {
   edge?: { layer: string; w: number; mats: string[] };
   /** Lying snow blended over the other layers (arenaView.ts uSnow): drifts at wall feet (m), a feather over ice
    * edges (m), rime under tops (0..1). */
-  snow?: { layer: string; drift: number; ice: number; rime: number };
+  snow?: {
+    layer: string;
+    drift: number;
+    ice: number;
+    rime: number;
+    /** Half sizes (whole m, x and z) of a roofed place in the middle where none of it lies. */ dry?: [number, number];
+  };
   /** Flush pavements: tops of `mats` inside a rect [x0, z0, x1, z1, kx, kz] draw `layer`, with a `kerb` course along
    * the side (kx, kz) points at and a dirty gutter beyond it. Up to 4. */
   strips?: { layer: string; kerb: string; mats: string[]; rects: number[][] };
@@ -434,7 +440,12 @@ export function texTable(name: string): TexTable {
     wallWearL: a.wallWear ? idx(a.wallWear[0]) : -1,
     footMats: (a.foot?.[2] ?? ["wall", "brick"]).reduce((m, k) => m | (1 << MATS.indexOf(k)), 0),
     stands: idx(a.stands),
-    snow: new THREE.Vector4(a.snow ? idx(a.snow.layer) : -1, a.snow?.drift ?? 0, a.snow?.ice ?? 0, a.snow?.rime ?? 0),
+    snow: new THREE.Vector4(
+      a.snow ? idx(a.snow.layer) : -1,
+      a.snow?.drift ?? 0,
+      a.snow?.dry ? a.snow.dry[0] + a.snow.dry[1] / 100 : 0,
+      a.snow?.rime ?? 0,
+    ),
     cap: band(a.cap?.layer, a.cap?.h, a.cap?.mats),
     edge: band(a.edge?.layer, a.edge?.w, a.edge?.mats),
     patchSoft: a.patchSoft ?? 0.07,

@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../../sim/world.ts";
+import { sizeOf } from "../../sim/world.ts";
 import { rearMountOf } from "../../sim/mounts.ts";
 import { landmineModel, MINE_HELD, MINE_POSE } from "../weapons.ts";
 import { MINE_LOOKS, MineGlow, mineColor, mineLook, NONE, ROUND, type MineLight, type ViewU } from "./mineGlow.ts";
@@ -470,9 +471,11 @@ export class MineViews {
     this.u.uTime.value = now;
     const lit = this.lit,
       L = this.light;
+    const biggest = Math.max(...w.cars.map((c) => c.T.car.size));
     let n = 0;
     for (const m of w.mines) {
       if (n >= this.cap) break;
+      const big = sizeOf(m);
       let s = this.st.get(m.id);
       if (!s) {
         s = {
@@ -483,7 +486,7 @@ export class MineViews {
         const car = w.cars[m.owner];
         const mount = car && rearMountOf(car.model);
         if (mount) {
-          s.held = MINE_HELD * mount.scale * w.mods.carScale;
+          s.held = MINE_HELD * mount.scale * big;
           s.from.copy(car.body.q as THREE.QuaternionLike);
         }
         this.st.set(m.id, s);
@@ -494,7 +497,7 @@ export class MineViews {
         s.land = now;
         const g = hooks.ground(m.pos.x, m.pos.y, m.pos.z);
         s.n.set(g?.nx ?? 0, g?.ny ?? 1, g?.nz ?? 0);
-        s.gy = g ? g.y : m.pos.y - 0.12;
+        s.gy = g ? g.y : m.pos.y - 0.12 * big;
         qa.setFromUnitVectors(up, s.n);
         s.yaw = s.held ? heading(s.from) : (m.id * 2.399) % (Math.PI * 2);
         qb.setFromAxisAngle(up, s.yaw);
@@ -511,13 +514,13 @@ export class MineViews {
         // (one it won't go off for drives over it: it folds down, and nobody goes through a tall mine)
         if ((!hostile || age <= armTime) && Math.abs(b.y - m.pos.y) < 2) {
           const v = c.body.vel;
-          over ||= Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3.4 + 0.14 * Math.hypot(v.x, v.z);
+          over ||= Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3.4 * big + 0.14 * Math.hypot(v.x, v.z);
         }
         if (!hostile) continue;
         near = Math.min(near, Math.hypot(b.x - m.pos.x, b.y - m.pos.y, b.z - m.pos.z));
       }
       const armed = age > armTime;
-      const close = armed ? 1 - smooth(trigger + 1, lit ? 30 : 22, near) : 0;
+      const close = armed ? 1 - smooth(trigger * big + 1, lit ? 30 : 22, near) : 0;
       const rate = armed ? (lit ? 0.6 + (lit.look === "a" ? 1.8 : 4) * close * close : 1.4 + 8 * close) : 6;
       s.duck += ((over ? 1 : 0) - s.duck) * Math.min(1, dt * 16);
       s.turn = (s.turn + dt * Math.PI * 2 * (0.6 + 1.1 * close * close)) % (Math.PI * 2);
@@ -542,7 +545,7 @@ export class MineViews {
 
       let spikeK = SPIKES_IN,
         tallK = DOWN;
-      const size = s.held ? s.held + (1 - s.held) * smooth(0.04, 0.3, age) : 1;
+      const size = s.held ? s.held + (big - s.held) * smooth(0.04, 0.3, age) : big;
       if (s.land < 0 && s.held) {
         qb.copy(s.from).multiply(MINE_POSE);
         qa.setFromAxisAngle(up, heading(s.from));
@@ -557,10 +560,10 @@ export class MineViews {
         e.set(age * 9 + m.id, m.id * 1.3, age * 5);
         qa.setFromEuler(e);
         pos
-          .set(0, -0.15, 0)
+          .set(0, -0.15 * big, 0)
           .applyQuaternion(qa)
           .add(m.pos as THREE.Vector3Like);
-        scl.set(1, DOWN, 1);
+        scl.set(big, big * DOWN, big);
         m4.compose(pos, qa, scl);
       } else {
         const t = now - s.land;
@@ -569,14 +572,14 @@ export class MineViews {
         const wide = 1 + (1 - sq) * 0.45;
         const k = clamp01((t - 0.12) / 0.2);
         spikeK = SPIKES_IN + (1 - SPIKES_IN) * (k < 1 ? backOut(k) : 1);
-        pos.set(m.pos.x - s.n.x * 0.12, m.pos.y - s.n.y * 0.12, m.pos.z - s.n.z * 0.12);
+        pos.copy(m.pos as THREE.Vector3).addScaledVector(s.n, -0.12 * big);
         // (it stands up as the spikes come out)
         const j = clamp01((t - 0.08) / 0.26);
         tallK = DOWN + (1 - DOWN) * (j < 1 ? backOut(j) : 1) * (1 - s.duck);
         scl.set(wide, sq * tallK, wide).multiplyScalar(size);
         m4.compose(pos, s.q, scl);
         const sh = 1 - 0.2 * Math.max(0, 1 - t * 4);
-        hooks.shadow(pos.x, s.gy, pos.z, s.n.x, s.n.y, s.n.z, 1.9 * sh, 0.75);
+        hooks.shadow(pos.x, s.gy, pos.z, s.n.x, s.n.y, s.n.z, 1.9 * sh * big, 0.75);
       }
       this.body.setMatrixAt(n, m4);
       this.glow.setMatrixAt(n, m4);
@@ -585,7 +588,7 @@ export class MineViews {
       this.spikes.setMatrixAt(n, m4);
       if (lit) {
         const lies = s.land >= 0;
-        if (lies && !lit.lite) s.round ??= this.round(m.pos, s, trigger + BODY, hooks);
+        if (lies && !lit.lite) s.round ??= this.round(m.pos, s, trigger * big + BODY * biggest, hooks);
         L.out = lies ? smooth(0, 1, Math.min((now - s.land) / 0.35, armed ? 1 : age / armTime)) : 0;
         L.up.copy(lies ? s.n : up);
         L.round = s.round ?? FLAT;

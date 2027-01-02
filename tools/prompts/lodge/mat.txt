@@ -1,0 +1,6 @@
+A material reference sheet for a realistic video game: one square image divided into a strict 2 x 2 grid of four equal square swatches with a thin pure white gutter between them. Each swatch is a flat, seamless, tileable surface photographed perfectly straight on (orthographic), filling its square to the edges, lit by even soft overcast light with no shadows cast from outside, no vignette, no perspective, no objects, no text.
+Top left: old cedar roof shakes of an alpine hotel, silver-brown, split and weathered, overlapping courses running horizontally, rime frost in the gaps, no snow. About 8 courses.
+Top right: the floor of a grand ski hotel's hall: wide oak boards laid in a herringbone pattern, warm honey brown, worn by a century of ski boots, scratches, dark joints, a few darker patches, matt. 
+Bottom left: fieldstone masonry of a great chimney: rounded and split granite stones of mixed sizes in grey, buff and rust, deep mortar joints, slightly sooty. About 7 stones across.
+Bottom right: a wall of horizontal squared pine logs, rich reddish brown, with pale chinking in the joints, drying cracks and knots. About 6 logs high.
+Rich true colours, crisp fine detail, physically plausible, same scale of light in all four.

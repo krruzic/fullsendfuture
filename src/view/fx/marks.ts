@@ -16,7 +16,7 @@ import { isParked } from "../parkedAt.ts";
 import { rnd } from "../rand.ts";
 import { Loose, type Ground } from "./ground.ts";
 import { M, TILES } from "./marksPixels.ts";
-import { fxAmbient, FX_TIME, fxTime } from "./sprites.ts";
+import { fxAmbient, FX_TIME, fxTime, fxSize } from "./sprites.ts";
 
 /** The atlas's tiles, in order (marksPixels.ts). */
 export const enum Mark {
@@ -412,7 +412,7 @@ export class BattleMarks {
 
   /** Something went off at a point: a mark on every face it reached, each the slice of the blast that face cut. */
   blast(look: MarkLook, x: number, y: number, z: number, scale = 1): void {
-    const R = look.r * scale,
+    const R = look.r * scale * fxSize,
       reach = R * 0.72;
     const v = this.W.verts,
       nm = this.W.normals;
@@ -472,7 +472,7 @@ export class BattleMarks {
 
   /** One mark on the surface at a point, facing `n`. */
   put(look: MarkLook, x: number, y: number, z: number, nx: number, ny: number, nz: number, scale = 1): void {
-    this.lay(look, { d: 0, x, y, z, nx, ny, nz, high: false }, look.r * scale, look.k, null);
+    this.lay(look, { d: 0, x, y, z, nx, ny, nz, high: false }, look.r * scale * fxSize, look.k, null);
   }
 
   /** A bullet's pock; a stream on one spot leaves one. */
@@ -480,7 +480,7 @@ export class BattleMarks {
     if (this.lastPocks.some((p) => Math.hypot(p.x - x, p.y - y, p.z - z) < 0.2)) return;
     this.lastPocks[this.pockN++ % 4].set(x, y, z);
     const l = this.pockN % 2 ? look : { ...look, tile: Mark.Chip };
-    this.lay(l, { d: 0, x, y, z, nx, ny, nz, high: false }, look.r * (0.75 + 0.5 * rnd()), look.k, null);
+    this.lay(l, { d: 0, x, y, z, nx, ny, nz, high: false }, look.r * (0.75 + 0.5 * rnd()) * fxSize, look.k, null);
   }
 
   private lay(look: MarkLook, f: Face, r: number, k: number, faces: Face[] | null): void {

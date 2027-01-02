@@ -361,18 +361,19 @@ export class Litter {
   wreck(i: number, cars: CarViews | null, x: number, y: number, z: number): void {
     const v = cars?.views[i],
       zones = v?.zones ?? [new THREE.Color(0.2, 0.2, 0.2)];
-    const vel = this.world.cars[i]?.body.vel;
+    const vel = this.world.cars[i]?.body.vel,
+      size = this.world.cars[i]?.T.car.size ?? 1;
     const fling = (b: Bit, power: number) => {
       const a = rnd() * Math.PI * 2,
         s = (3 + rnd() * 8) * power;
-      b.p.set(x + Math.cos(a) * 0.6, y + 0.5, z + Math.sin(a) * 0.6);
+      b.p.set(x + Math.cos(a) * 0.6 * size, y + 0.5 * size, z + Math.sin(a) * 0.6 * size);
       b.vel.set(Math.cos(a) * s + (vel?.x ?? 0) * 0.35, 5 + rnd() * 8 * power, Math.sin(a) * s + (vel?.z ?? 0) * 0.35);
       b.spin.set(rnd() * 14 - 7, rnd() * 14 - 7, rnd() * 14 - 7);
       b.q.setFromEuler(euler.set(rnd() * 6, rnd() * 6, rnd() * 6));
     };
     for (let k = 0; k < this.level.each; k++) {
       const b = this.take(THROWN[k % THROWN.length], zones[k % 3 === 1 ? 1 % zones.length : 0], 3 + rnd() * 4);
-      b.size = 0.85 + rnd() * 0.4;
+      b.size = (0.85 + rnd() * 0.4) * size;
       fling(b, 1);
     }
     const p = this.props[i];

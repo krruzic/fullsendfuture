@@ -28,10 +28,10 @@ export const OPENINGS: Record<string, readonly [Move, Move]> = {
     [[-88, 17, -46], [-56, 14, -40], [0, 5, 0], [2, 5, 2], 56],
     [[-30, 10, -15], [-17, 9.5, -11], [0, 8, 0], [0, 8, 0], 50],
   ],
-  // off the snow into the sky; the ski jump
+  // in at the gable under the lights; over the ridge to the mountain
   tundra: [
-    [[-46, 3, -20], [-40, 13, -34], [-12, 7, 30], [2, 22, 40], 60],
-    [[62, 20, 14], [36, 13, 6], [0, 8, -12], [0, 8, -8], 48],
+    [[74, 3, -16], [44, 4, -5], [0, 5, 0], [-10, 5, 2], 58],
+    [[-44, 24, -52], [-16, 19, -30], [4, 12, 30], [0, 26, 120], 56],
   ],
   // the plant; the core
   atomic: [

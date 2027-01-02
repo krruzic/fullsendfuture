@@ -327,6 +327,8 @@ export const THEMES: Record<string, Theme> = {
   // Battle 3: a covered ice hall: pale grey-blue floor, white lattice skylights, dark panel blocks with cyan windows
   tundra: {
     ...base,
+    // (its streaks down the walls made a plaid of the lodge's timber)
+    grime: 0.3,
     accents: ["#3a78ff", "#ff9a40"],
     rest: 0.72,
     dim: 1.6,

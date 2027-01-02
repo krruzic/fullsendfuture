@@ -9,6 +9,7 @@ import { ARENA_IDS } from "./ui/setup.ts";
 import { takeHandoff } from "./app/handoff.ts";
 import { CAR_IDS } from "./sim/cars.ts";
 import { prepareArt } from "./view/art.ts";
+import { padTest } from "./app/padtest.ts";
 import { noGraphics, recoverFrom } from "./app/recover.ts";
 
 const params = new URLSearchParams(location.search);
@@ -59,7 +60,8 @@ const makeGame = (p: URLSearchParams): Game => {
     throw e;
   }
 };
-if (direct) {
+if (params.has("padtest")) padTest();
+else if (direct) {
   const game = makeGame(params);
   recoverFrom(game.renderer.gl.domElement, () => false);
   void game.start().then(() => {

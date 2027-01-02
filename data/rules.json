@@ -188,10 +188,10 @@
       "type": "set",
       "default": ["gatling", "grenade", "missile", "sonic", "mine", "plasma", "rocket", "ram"],
       "options": [
-        { "value": "gatling", "label": "GATLING", "desc": "100 rounds, seven a second. Shreds up close, sprays at range." },
+        { "value": "gatling", "label": "GATLING", "desc": "50 rounds, seven a second. Shreds up close, sprays at range." },
         { "value": "grenade", "label": "GRENADES", "desc": "20 grenades that bounce, roll and go off next to an enemy." },
         { "value": "missile", "label": "MISSILES", "desc": "10 small homing missiles, four to a car." },
-        { "value": "sonic", "label": "SONIC", "desc": "5 blasts that throw everyone round you, walls or no walls." },
+        { "value": "sonic", "label": "SONIC", "desc": "5 blasts, walls or no walls. Whoever is right beside you is scrap, the rest go flying." },
         { "value": "mine", "label": "MINES", "desc": "3 mines, out of the back bumper." },
         { "value": "plasma", "label": "PLASMA", "desc": "5 bolts, each one a kill unless there's a shield in the way." },
         { "value": "rocket", "label": "ROCKETS", "desc": "3 big slow rockets, one to a car. They steer a little." },
@@ -298,10 +298,10 @@
       "options": [
         { "value": "normal", "label": "NORMAL" },
         { "value": "off", "label": "OFF" },
-        { "value": "frenzy", "label": "FRENZY", "desc": "Every one is back after 2 s." }
+        { "value": "frenzy", "label": "FRENZY", "desc": "All up from the start, and back at once, however many are in use." }
       ],
       "label": "POWER-UPS",
-      "desc": "One repair, one shield, one invisibility, always somewhere new. Repairs return in 5-15 s, the others in 90-150."
+      "desc": "One of each. Once it's used up, the next is somewhere new: repair in 30-45 s, invisibility in 60-75, shield in 75-90."
     },
     {
       "id": "damage",
@@ -574,11 +574,16 @@
     {
       "id": "boost",
       "group": "cars",
-      "type": "bool",
-      "default": true,
+      "type": "enum",
+      "default": "normal",
+      "options": [
+        { "value": "off", "label": "OFF" },
+        { "value": "normal", "label": "NORMAL", "desc": "Back in about 20 seconds." },
+        { "value": "rapid", "label": "RAPID", "desc": "Back in about 3 seconds, but only with your wheels down: one a flight." }
+      ],
       "label": "BOOST",
-      "desc": "One short kick on a button, back in about 20 seconds or with a respawn. In the air it goes where the stick points.",
-      "param": { "": "on" }
+      "desc": "One short kick on a button. In the air it goes where the stick points. A respawn fills it up.",
+      "param": { "": "normal", "0": "off", "1": "normal", "on": "normal", "true": "normal", "false": "off", "fast": "rapid" }
     },
     {
       "id": "boostPads",
@@ -677,8 +682,8 @@
     {
       "id": "classic",
       "label": "CLASSIC",
-      "desc": "First to 10 and no wings, as in San Francisco Rush 2049.",
-      "rules": { "wings": "off", "kills": 10 }
+      "desc": "First to 10, no wings, no boost: as near as we get to San Francisco Rush 2049.",
+      "rules": { "wings": "off", "boost": "off", "kills": 10 }
     },
     {
       "id": "chaos",

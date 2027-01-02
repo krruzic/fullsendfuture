@@ -154,8 +154,8 @@ pass left them, 2026-12-26 (the map agents re-aim them): no wrecks, no hit point
 | Stadium   | ramp (16, -34), north                       | 52-111  | 6 of 54     |
 | Melee     | ramp (-17, 24), east                        | 52-111  | 9 of 54     |
 | Melee     | ramp (17, -24), west                        | 52-111  | 10 of 54    |
-| Tundra    | ramp (30, 58), south, onto the ice arch     | 40-111  | 1 of 54     |
-| Tundra    | ramp (-36, -44), north                      | 53-111  | 8 of 54     |
+| Tundra    | ramp (60, 15), west, along the lodge's roof | 48-111  | 1 of 54     |
+| Tundra    | ramp (-52, -15), east, along the roof       | 29-111  | 1 of 54     |
 | Plaza     | ramp (40, -58), east                        | 37-61   | 21 of 54    |
 | Road Kill | ramp (-76, 34), south                       | 37-111  | 11 of 54    |
 | Road Kill | ramp (86, -36), north                       | 37-111  | 21 of 54    |
@@ -304,54 +304,38 @@ ramp, G in the north garage bays, P on the container tops. Power-up spots: the g
 bays (east), the north-east service ramp, between the pool and the jet. Boost: two boost ramps
 over the gantry, one each way down the hall.
 
-## 3. Tundra (Battle 3): the ski jump
+## 3. Tundra (Battle 3): the Lodge
 
-A winter-games hall open to the sky (light banks over the long walls; outside a moonlit valley, src/view/env/
-tundra.ts), 240 x 176 m since map changes 3. **The river** (src/sim/arenas/tundraRiver.ts) runs east-west: a trough
-48 m wide and 2 m deep, 14 m of flat bed (12 m of ice) and banks you drive up or down anywhere: one long curve in and out
-of the climb, 13 degrees at the steepest (a 43 m radius at the foot, 29 m at the crest), so crossing the lip costs next to
-nothing (`tools/lipcheck.ts`: every car, speed and angle against flat road); a bowl at each end to come round in, a 12 m
-lane past the bowls. The ice is `rink` ice (ArenaDef.rink, tuning `ice.drive`): the engine's pull holds on it, steering and
-brakes slide. At the two hump bridges (2 m crown, no railings, 3.4 m clear) the river is 36 m wide and the banks steepen
-into abutments by drawing back from the bed, so nothing sticks out into it; under the gallery the north rim draws in too.
-Lamps set flush along the rim draw its line. **The ski jump**: a ramp up the south
-wall to a 12 m tower, the in-run (16 m wide, a boost strip down its west lane, the east lane is the way up), a take-off
-that bends up to 5.6 m, 23 m of air over the river, a landing hill that is itself a launch back. **The tunnel** (13 m
-wide, 6.2 m high) goes east-west through the in-run; **the gallery** (5.1 m clear, two columns) carries the landing
-hill's head over the north bank's lane. So each bank can be raced end to end, and both close into loops over the
-bridges, or round the walls. An ice arch over the river east of the jump (its feet on the banks' slopes), a
-quarter-pipe on the east wall ending in a horn you can ride from the south, two frozen lakes, a research station, a
-drill rig to drive under.
+A grand ski hotel the snow has half buried (src/sim/arenas/lodge.ts: what collides; lodgeDress.ts: what is drawn), 200 x 188 m, all of it
+snow at full grip: no ice. It took the ski jump's place on 2027-01-02 (the old one is in git before that; why it failed: docs/handoff/tundra4-concepts.md).
+**The house** is 72 x 38 m under a roof that comes down to the ground on both long sides: drive up one, fly off the ridge down the other. **The hall**
+under it is open at both gables and both porches, a hearth in its middle. **The ridge** has a hole in it with a power-up over it: jump it, or drop into
+the hall. Round it: the gondola's station along the west wall (a 6 m deck, a ramp at each end), two snowed-in chalets that are jumps on the east side with
+an open fire between them, banked corners, a dip along the south wall. So: over, through or round, and the three cross in the middle. A boost ramp at
+each gable throws you along the roof.
+
+**The avalanche** (src/sim/slide.ts, tuning `slide`, docs/handoff/lodge.md): the north side has no wall but a mountain. First at 40 s, then every 75 s or so:
+9 s of siren, lamps and a marked zone, then a front that wrecks whatever it reaches. Its snow lies for half a minute (`Surface.Deep`: slow, full
+grip) and fills the north porch to the roof's line, which makes a ramp of it.
 
 ```
-  ###############################################
-  # [station S]           P                     #
-  #  ~~lake~~          landing hill      rig  q# #  <- quarter-pipe + horn
-  #                  ==gallery=== <-(boost to arch)
-  # (bowl ~~~G bridge~~~g~~ ^ ~~[arch R]~m bridge~~ bowl)
-  #      (boost north)-> take-off               #
-  #                  ==TUNNEL====    ~~lake B~~ #
-  #                    tower M /=====/          #  <- ramp up the south wall
-  ###############################################
+  /////////////////// mountain ///////////////////
+  #bank      . . . . avalanche . . . .       bank#
+  #              G (the slope)                   #
+  # [deck]        \\  m  //         <chalet> q     #
+  # [ R  ]    ______porch______                   #
+  # [    ]  > |  S  hearth  [hole]| <    (fire)    #   > < boost ramps
+  # [    ]    ------porch------                   #
+  # [deck]   B       p              <chalet> P     #
+  #bank         g (the dip)                  bank#
+  ################################################
 ```
 
-The walls (src/sim/arenas/tundraWalls.ts): a drilling station's yard wall. One windbreak of corrugated steel on a concrete
-plinth with a post every 15 m, and in its bays, each written out by hand and none like another: orange modules 01 to 17, the
-first expedition's timber hut, stores in containers, two power houses, garages, walls of cut snow, bays left bare with their
-bracing, shoring and patches; the end walls' tops rise and fall with what stands on them. Over
-the long walls the station's two halls (data/tundraroof.json, view/env/tundraBanks.ts): an open gallery between steel columns,
-riveted trusses, steep roofs under sliding snow, the names STATION 78 and TUNDRA on the ridges. The ice arch is carved ice
-(tundraArch.ts) round the old deck and legs, which are what collides. What the big pieces are built of: tundraDress.ts. The snow has a map of its own
-(tools/tundra_tracks.ts, tools/tundra_ground.py): ruts and packed snow where the CPU drivers drive, wind ridges elsewhere.
-After moving a ramp, the river or a pickup: run both, or the ruts go where nobody drives.
-
-`tools/riverrun.ts` races lines (the river, the tunnel loop, round the walls) with a line-following driver and lists every
-hit: run it after moving anything here.
-
-Signature: the ski jump over the river (and the landing hill's jump back). Weapons: M on the tower, r on the landing
-hill's head, g in the river west of the jump, G / m on the bridges, B on the south-east lake, S between the domes, P on
-the ice arch. Power-up spots: the north bank behind the landing hill, both river bowls, the tunnel, the quarter-pipe's
-foot, the south-west field.
+The boundary is a ski village's backs (lodgeYard.ts): patrol, hire, bakery, tickets, a wood store, lockers, the snowcats' garage, the fuel store,
+the hotel's annex along the south under the old halls' gallery (view/env/tundraBanks.ts). Where snow is banked against it the wall is plain boards: nothing
+hangs where a plough throws its snow (tools/covertest.ts, test/surround.ts). The gondola is one lift from the deck over the west wall to the summit
+(view/env/lift.ts, scenery only). Rooms behind the windows: view/lodgeView.ts (interiors.md). The snow has a map of its own (tools/tundra_tracks.ts, tools/tundra_ground.py): ruts where the CPU
+drivers drive. After moving a ramp or a pickup: run both, or the ruts go where nobody drives.
 
 ## 4. Atomic (Battle 4): over the core
 

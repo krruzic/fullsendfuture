@@ -177,7 +177,7 @@ export function uiTests(test: T, ok: Ok, eq: Eq): void {
     eq(cleanSave({ v: 1, rules: { bots: 0 } }).rules.bots, BOTS_FILL, "v1 save with the old default 0 -> FILL");
     eq(cleanSave({ v: 1, rules: { bots: 2 } }).rules.bots, 2, "v1 save with CPU cars picked: kept");
     eq(cleanSave({ v: 2, rules: { bots: 0 } }).rules.bots, 0, "v2 save: 0 is a choice, kept");
-    eq(cleanSave({ rules: { bots: 0 } }).v, 2, "written back at version 2");
+    eq(cleanSave({ rules: { bots: 0 } }).v, 3, "written back at the version now");
     eq(bad.settings.quality, "low", "quality kept");
     eq(bad.settings.master, d.settings.master, "volume out of range -> default");
     eq(bad.settings.brightness, 0, "brightness out of range -> standard");

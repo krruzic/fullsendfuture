@@ -2002,3 +2002,13 @@
 | 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1462 | interiors: QUIK 24, flats, lofts, offices, a lobby |
 | 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1452 | interiors: sheet c, furniture alone |
 | 2026-12-31T05:27 | google/nano-banana-3/edit | 4K | $0.1474 | interiors: sheet c, emptied |
+| 2027-01-02T05:13 | google/nano-banana-3 | 4K | $0.1392 | lodge: bar, reception, ski hire, library |
+| 2027-01-02T05:14 | google/nano-banana-3/edit | 4K | $0.1406 | lodge: shakes, parquet, fieldstone, logs |
+| 2027-01-02T05:14 | google/nano-banana-3/edit | 4K | $0.1422 | lodge: windows, doors, skis, railing, rug |
+| 2027-01-02T05:15 | google/nano-banana-3/edit | 4K | $0.1432 | quality2-tundra: gondola concept sheet |
+| 2027-01-02T05:17 | tripo3d/h3.5/multiview-to-3d | standard tex | $0.4000 | quality2-tundra: gondola mesh |
+| 2027-01-02T05:33 | google/nano-banana-3/edit | 4K | $0.1463 | lodge: sixteen alpine rooms |
+| 2027-01-02T05:34 | google/nano-banana-3/edit | 4K | $0.1435 | lodge: the rooms' furniture alone |
+| 2027-01-02T05:34 | google/nano-banana-3/edit | 4K | $0.1438 | lodge: the rooms emptied |
+| 2027-01-02T09:47 | google/nano-banana-3 | 4K | $0.1389 | lodge: plaster, boards, cut snow, firewood |
+| 2027-01-02T09:47 | google/nano-banana-3/edit | 4K | $0.1428 | lodge: the village's doors, shop windows, racks |

@@ -8,10 +8,10 @@
 import * as THREE from "three";
 import { GLOW } from "./glow.ts";
 import { pickupModel } from "./weapons.ts";
-import type { GameEvent, World } from "../sim/world.ts";
+import { sizeOf, type GameEvent, type World } from "../sim/world.ts";
 import type { Tuning, WeaponKind } from "../sim/tuning.ts";
 import { Surface } from "../sim/collide.ts";
-import { Sprites, hx, setFxAmbient, setFxTime, setViewTime } from "./fx/sprites.ts";
+import { Sprites, fxSize, hx, setFxAmbient, setFxSize, setFxTime, setViewTime } from "./fx/sprites.ts";
 import { THEMES } from "./themes.ts";
 import { Trails, newHead, type TrailHead } from "./fx/trails.ts";
 import { FX } from "./fx/presets.ts";
@@ -470,12 +470,12 @@ export class Fx {
   private scorch(kind: string, x: number, y: number, z: number, radius: number): void {
     const K = this.marks,
       W = this.T.weapons;
-    if (kind === "rocket" && radius > W.rocket.radius + 1) {
+    if (kind === "rocket" && radius > W.rocket.radius * fxSize + 1) {
       K.blast(MARKS.meteor, x, y, z);
       K.blast(MARKS.pit, x, y, z);
     } else if (kind === "rocket" || kind === "missile" || kind === "grenade" || kind === "mine" || kind === "car")
       K.blast(MARKS[kind], x, y, z, 0.88 + 0.24 * rnd());
-    else K.blast(MARKS.burst, x, y, z, clamp(radius / 4, 0.7, 1.6));
+    else K.blast(MARKS.burst, x, y, z, clamp(radius / 4, 0.7, 1.6) / fxSize);
   }
 
   /** Car `i` leaves its wreck: what burnt under it, its wheels, a little smoke. */
@@ -662,6 +662,8 @@ export class Fx {
     const G = this.glow,
       S = this.smoke;
     for (const e of events) {
+      // (each thing as big as what it comes from: GIANT, TINY)
+      setFxSize(this.eventSize(e));
       switch (e.type) {
         case "fire": {
           const car = w.cars[e.car];
@@ -910,7 +912,7 @@ export class Fx {
           q.set(b.q.x, b.q.y, b.q.z, b.q.w);
           tint.copy(hx("#ffb45a"));
           for (const side of [1, -1]) {
-            wingTip(car.model, side, 0.6, v).applyQuaternion(q);
+            wingTip(car.model, side, 0.6, v).multiplyScalar(fxSize).applyQuaternion(q);
             const [x, y, z] = [b.pos.x + v.x, b.pos.y + v.y, b.pos.z + v.z];
             G.burst(
               FX.boostSpark,
@@ -935,8 +937,8 @@ export class Fx {
         case "dash": {
           // the boost: a ring and fire thrown back the way it came from
           const b = w.cars[e.car].body;
-          const x = b.pos.x - e.x * 1.9,
-            z = b.pos.z - e.z * 1.9;
+          const x = b.pos.x - e.x * 1.9 * fxSize,
+            z = b.pos.z - e.z * 1.9 * fxSize;
           tint.copy(hx(DASH));
           G.burst(
             FX.boostSpark,
@@ -1054,6 +1056,13 @@ export class Fx {
           break;
       }
     }
+    setFxSize(1);
+  }
+
+  private eventSize(e: GameEvent): number {
+    if ("size" in e && e.size !== undefined) return e.size;
+    const i = "car" in e ? e.car : "victim" in e ? e.victim : "owner" in e ? e.owner : -1;
+    return e.type === "pickup" ? 1 : (this.world.cars[i]?.T.car.size ?? 1);
   }
 
   update(dt: number, time: number, cam?: THREE.Camera): void {
@@ -1155,6 +1164,7 @@ export class Fx {
         this.shotFx.set(s.id, f);
       }
       f.seen = this.frame;
+      setFxSize(sizeOf(s));
       tint.copy(wc).lerp(WHITE, 0.35);
       if (s.kind === "rocket" || s.kind === "missile") {
         // body, exhaust flame, nozzle glow, smoke puffs every ~0.5 m, a smoke core ribbon
@@ -1385,6 +1395,7 @@ export class Fx {
         this.underGlow(x, y, z, wc, 7, 0.7);
       }
     }
+    setFxSize(1);
     if (this.frame % 30 === 0) for (const [id, f] of this.shotFx) if (f.seen !== this.frame) this.shotFx.delete(id);
     this.rocks.count = nr;
     this.rocks.instanceMatrix.needsUpdate = true;
@@ -1628,6 +1639,8 @@ export class Fx {
     w.cars.forEach((car, i) => {
       const c = this.cars[i];
       const b = car.body;
+      const size = car.T.car.size;
+      setFxSize(size);
       q.set(b.q.x, b.q.y, b.q.z, b.q.w);
       // shield bubble
       const shieldT = car.shieldUntil - w.time;
@@ -1682,7 +1695,7 @@ export class Fx {
       const hpk = car.hp / car.T.car.hp;
       // damage: grey wisps < 60%, dark smoke < 35%, fire < 18%, from the engine bay
       if (hpk < 0.6) {
-        v.set(0, 0.45, 1.3).applyQuaternion(q);
+        v.set(0, 0.45, 1.3).multiplyScalar(size).applyQuaternion(q);
         const ex = b.pos.x + v.x,
           ey = b.pos.y + v.y,
           ez = b.pos.z + v.z;
@@ -1708,7 +1721,9 @@ export class Fx {
       v.set(0, 0, 1).applyQuaternion(q);
       const fx = v.x,
         fz = v.z;
+      setFxSize(1);
       this.spray.car(i, b, v.x, v.y, v.z);
+      setFxSize(size);
       v.set(1, 0, 0).applyQuaternion(q);
       const rx = v.x,
         ry = v.y,
@@ -1774,7 +1789,11 @@ export class Fx {
         hot.live = false;
         // clay, snow, turf ... (an invisible car's too, as its tyre smoke: something drives there)
         const loose = this.spray.under(i, k);
-        if (loose) this.spray.wheel(i, k, dt, fx, fz);
+        if (loose) {
+          setFxSize(1);
+          this.spray.wheel(i, k, dt, fx, fz);
+          setFxSize(size);
+        }
         const soft = loose !== Loose.None && loose !== Loose.Grit;
         const slip = wh.slip;
         const sliding = slip > 4.5 || (wh.sliding && speed > 6);
@@ -1817,7 +1836,9 @@ export class Fx {
       const dash = !!car.dash && car.dash.after > 0;
       if (dash || (b.boostT > 0 && speed > 3)) {
         for (let s = 0; s < 2; s++) {
-          v.set(s ? 0.8 : -0.8, -0.1, -2.0).applyQuaternion(q);
+          v.set(s ? 0.8 : -0.8, -0.1, -2.0)
+            .multiplyScalar(size)
+            .applyQuaternion(q);
           this.trails.extend(
             c.boost[s],
             b.pos.x + v.x,
@@ -1854,7 +1875,9 @@ export class Fx {
       const o = b.wingsOpen;
       if (o > 0.5 && b.airTime > 0.1 && speed > 10) {
         for (let s = 0; s < 2; s++) {
-          wingTip(car.model, s ? -1 : 1, o, v).applyQuaternion(q);
+          wingTip(car.model, s ? -1 : 1, o, v)
+            .multiplyScalar(size)
+            .applyQuaternion(q);
           this.trails.extend(
             c.tips[s],
             b.pos.x + v.x,
@@ -1875,9 +1898,9 @@ export class Fx {
         G.burst(
           FX.plus,
           1,
-          b.pos.x + (rnd() - 0.5) * 3,
+          b.pos.x + (rnd() - 0.5) * 3 * size,
           b.pos.y,
-          b.pos.z + (rnd() - 0.5) * 4,
+          b.pos.z + (rnd() - 0.5) * 4 * size,
           0,
           0,
           0,
@@ -1912,6 +1935,7 @@ export class Fx {
           );
       }
     });
+    setFxSize(1);
   }
 
   private shade = (p: THREE.Vector3, n: THREE.Vector3, size: number): void => {

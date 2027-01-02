@@ -28,6 +28,8 @@ B = ["bar", "clocks", "bakery", "tailor", "drinks", "books", "hats", "tobacco", 
      "office", "meeting", "living", "kitchen"]
 C = ["quik", "hall", "bedroom", "oldkitchen", "tv", "dining", "study", "studio", "workshop", "store", "sewing", "print",
      "manager", "openplan", "board", "lobby"]
+D = ["guest", "twin", "bunks", "suite", "sitting", "supper", "skis", "boots", "cafe", "range", "library", "radioroom", "billiards",
+     "landing", "tickets", "stores"]
 SHOPS = ["quik" if n == "market" else n for n in A]
 # name: (the shells' size, the cards', the rooms)
 SETS = {
@@ -35,6 +37,7 @@ SETS = {
     "wall": (256, 256, ["hall", "bedroom", "oldkitchen", "tv", "dining", "study", "living", "kitchen", "studio", "workshop",
                         "store", "sewing", "print"]),
     "plaza": (512, 512, ["lobby", "manager", "openplan", "board", "office", "meeting"]),
+    "lodge": (384, 384, D),
     "station": (256, 256, B + ["diner", "pawn", "radio", "tools", "parts", "quik", "bedroom", "oldkitchen", "dining", "study"]),
 }
 
@@ -157,15 +160,27 @@ def panes():
 
 def main():
     made = {}
-    for names, k in ((A, "a"), (B, "b"), (C, "c")):
+    # --only=lodge: that set alone, the others' files and numbers as they are
+    only = next((a[7:] for a in sys.argv if a.startswith("--only=")), None)
+    for names, k in ((A, "a"), (B, "b"), (C, "c"), (D, "d")):
         for nm, s, f, q in zip(names, cells(k + "_shell"), cells(k + "_shell", 768), cells(k + "_cards")):
+            if k == "d":
+                # (pine from floor to ceiling swallows the light: every room to one level)
+                g = float(np.clip(0.44 / f.mean(), 1, 1.9))
+                s, f = (1 - (1 - np.clip(x, 0, 1)) ** g for x in (s, f))
+                keep = q[..., 1] > np.maximum(q[..., 0], q[..., 2]) + 0.12
+                q = np.where(keep[..., None], q, 1 - (1 - np.clip(q, 0, 1)) ** g)
             made[nm] = room(s, q, f)
             print(f"  {nm}: cards at {made[nm][2]}, {[round(float(c[..., 3].mean()) * 100) for c in made[nm][1]]}%")
     tool, lib = toktx()
     data = {"_about": "tools/interiors.py: rooms in the order of the arrays' layers with their cards' depths; the panes of the "
                       "shopfront atlas's fronts.", "sets": {}, "panes": panes()}
     with tempfile.TemporaryDirectory() as tmp:
+        if only:
+            data = json.load(open(os.path.join(ROOT, "data/interiors.json")))
         for arena, (big, small, names) in SETS.items():
+            if only and arena != only:
+                continue
             data["sets"][arena] = {n: made[n][2] for n in names}
 
             def save(a, size, f):

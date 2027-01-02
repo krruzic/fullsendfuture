@@ -57,7 +57,7 @@ import { skinOf } from "../view/specials.ts";
 import { CAR_IDS, carDef } from "../sim/cars.ts";
 import { parseParts } from "../sim/parts.ts";
 import { botAutopilot } from "../sim/bot.ts";
-import { giveNav } from "../sim/nav.ts";
+import { giveMoundNav, giveNav } from "../sim/nav.ts";
 import { Warning } from "./warning.ts";
 import { parseRules, type Rules } from "../sim/rules.ts";
 import { RulesView } from "../view/rulesView.ts";
@@ -68,6 +68,7 @@ import { Fx } from "../view/fx.ts";
 import { groundLight } from "../view/fx/wheels.ts";
 import { OozeView } from "../view/ooze.ts";
 import { TrainView } from "../view/trains.ts";
+import { SlideView } from "../view/slideView.ts";
 import { RENDER, Renderer, splitRects, type ViewRect } from "../view/renderer.ts";
 import { Controls, CONTROLS_HELP } from "./controls.ts";
 import { Feel } from "./feel.ts";
@@ -179,6 +180,8 @@ export class Game {
   rulesView: RulesView | null = null;
   private ooze: OozeView | null = null;
   private trains: TrainView | null = null;
+  private slide: SlideView | null = null;
+  private slideFog = new THREE.Color();
   /** The match rules from the params (only the given ones; the World fills in the rest). */
   rules: Partial<Rules> = {};
   /** The cars between their last two ticks, for every view (no 60 Hz stepping on faster screens). */
@@ -446,6 +449,8 @@ export class Game {
       { roots, still } = this.rewindable;
     const twin = new World(w.spec);
     giveNav(twin.arena.world, arenaGeo(w.spec.arena).nav);
+    const pile = arenaGeo(w.spec.arena).navPile;
+    if (pile) giveMoundNav(twin.arena.world, pile);
     const back = new Rewind(
       [...roots.filter((r) => r !== w), this.cams, this.rulesHud, this.lighting],
       [...still, w, ...Object.values(w)],
@@ -501,6 +506,7 @@ export class Game {
       this.trees?.root,
       this.ooze?.root,
       this.trains?.root,
+      this.slide?.root,
       this.parked?.root,
     ];
     this.renderer.rehearse(
@@ -572,6 +578,8 @@ export class Game {
       rules: this.rules,
     });
     giveNav(this.world.arena.world, arenaGeo(arena).nav);
+    const pile = arenaGeo(arena).navPile;
+    if (pile) giveMoundNav(this.world.arena.world, pile);
     yield;
     useCarTextures(
       this.world.spec.players.map((p) => p.car ?? CAR_IDS[0]),
@@ -727,6 +735,7 @@ export class Game {
         this.rulesView!.root,
         ...(this.ooze ? [this.ooze.root] : []),
         ...(this.trains ? [this.trains.root] : []),
+        ...(this.slide ? [this.slide.root] : []),
       ];
       // (nor the lights they carry: a headlight on at the start would stay in the floor's reflections for good)
       am.lights([], [], []);
@@ -759,6 +768,20 @@ export class Game {
       this.trains.root.userData.match = true;
       scene.add(this.trains.root);
     }
+    this.slide = arena.slide
+      ? new SlideView(
+          this.world,
+          theme.fogDensity,
+          this.fx.spray.light,
+          () => ({ key: this.day?.S.key.dir ?? null, fog: this.slideFog }),
+          this.quality === "low" || this.quality === "mobile",
+        )
+      : null;
+    this.slideFog.set(theme.fog).convertSRGBToLinear();
+    if (this.slide) {
+      this.slide.root.userData.match = true;
+      scene.add(this.slide.root);
+    }
     this.ooze = arena.ooze
       ? new OozeView(this.world, arena.ooze, am, this.carViews, this.fx.spray.light, this.quality)
       : null;
@@ -776,7 +799,7 @@ export class Game {
     for (const c of this.cams) c.ceil = flyCeil(arena.name);
     this.poses = new Poses();
     this.past = new Past(this.carViews, this.fx);
-    this.controls.boost = this.world.rules.boost;
+    this.controls.boost = this.world.rules.boost !== "off";
     this.feel.reset();
     this.sound.startMatch(this.world, arena.theme ?? arena.name);
     this.announcer?.dress(this.world.cars.map((c) => this.specialOf(c.id) ?? ""));
@@ -986,6 +1009,7 @@ export class Game {
     this.rulesView?.update(w.time, dt, unit, this.carViews);
     this.fx.update(dt, w.time);
     this.trains?.update(w.time);
+    this.slide?.update(w.time);
     this.ooze?.update(dt, w.time, unit, this.day, this.fx.spray.density);
     this.props?.userData.crowd?.update(w);
     this.lightStill(w, dt || 1);
@@ -1169,6 +1193,7 @@ export class Game {
     this.carViews.sync(w, w.time, dt, poses);
     this.rulesView?.update(w.time, dt, this.renderer.unit, this.carViews);
     this.trains?.update(now);
+    this.slide?.update(now);
     this.shot = null;
     if (scene) {
       const v = scene.view(poses);

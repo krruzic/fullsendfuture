@@ -40,7 +40,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       const b = c.body,
         p = b.pos;
       const down = b.wheels[2].contact && b.wheels[3].contact;
-      if (!c.alive || !down || p.y > 13) return end(i);
+      if (!c.alive || !down || p.y > 15) return end(i);
       const f = fwdOf(b.q),
         l = leftOf(b.q);
       [-1, 1].forEach((s, k) => {

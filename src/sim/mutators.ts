@@ -15,7 +15,7 @@ import { ruleDef, sameValue, type Rules } from "./rules.ts";
 import { leaves, PICKUP_WEAPONS, sameLeaves, type Tuning, type WeaponKind } from "./tuning.ts";
 import type { Car, Pickup, Shot, World } from "./world.ts";
 
-export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain" | "ooze" | "train" | "rail";
+export type Hazard = "lava" | "ring" | "meteor" | "bomb" | "chain" | "ooze" | "train" | "rail" | "slide";
 
 export interface MatchState {
   /** Seconds left on the clock (Infinity: no clock). */
@@ -79,7 +79,7 @@ export const SPELLS: { label: string; rules: Partial<Rules> }[] = [
 /**
  * Gun Game's ladder, easy to hard: the gatling sprays, the missile homes, the rocket is one slow round that steers a
  * little, the grenade needs two hits or a near miss, the sonic wants you in among them, the plasma is one exact bolt, a
- * mine has to be driven over, the ram is the car itself at speed, and the pea shooter is ten hits on somebody who has a
+ * mine has to be driven over, the ram is the car itself at speed, and the pea shooter is seven hits on somebody who has a
  * real weapon.
  */
 export const GUN_LADDER: readonly WeaponKind[] = [
@@ -97,7 +97,7 @@ export const GUN_LADDER: readonly WeaponKind[] = [
 const SHOT_WEAPONS: WeaponKind[] = ["pea", "gatling", "plasma", "rocket", "grenade"];
 
 /** What of the tuning buildTune() copies or reads (it reads `modes`); all the rest passes through it by reference. */
-const COPIED = ["sim", "rules", "wings", "boost", "wheels", "blast", "weapons", "modes"] as const;
+const COPIED = ["sim", "rules", "wings", "dash", "boost", "wheels", "blast", "weapons", "powerups", "modes"] as const;
 const COPIES = new Set<string>(COPIED);
 const sections: unknown[] = [];
 /** Those sections in a row, in an array of its own (allocates nothing). */
@@ -164,14 +164,9 @@ export class Mutators {
     this.plain =
       ![...this.given].some((id) => ruleDef(id)?.tuning) &&
       TUNE_RULES.every((id) => sameValue(r[id], ruleDef(id)?.default)) &&
+      this.r.boost !== "rapid" &&
       this.r.mode !== "juggernaut" &&
       this.r.mode !== "gungame";
-  }
-
-  /** GIANT / TINY: the size every car is scaled by. */
-  get carScale(): number {
-    const M = this.w.spec.tuning.modes;
-    return this.base.size === "giant" ? M.giantScale : this.base.size === "tiny" ? M.tinyScale : 1;
   }
 
   get speed(): number {
@@ -238,12 +233,18 @@ export class Mutators {
       sim: { ...base.sim },
       rules: { ...base.rules },
       wings: { ...base.wings },
+      dash: { ...base.dash },
       boost: { ...base.boost },
       wheels: { ...base.wheels },
       blast: { ...base.blast },
       weapons: Object.fromEntries(
         Object.entries(base.weapons).map(([k, v]) => [k, { ...v }]),
       ) as unknown as Tuning["weapons"],
+      powerups: {
+        repair: { ...base.powerups.repair },
+        shield: { ...base.powerups.shield },
+        invis: { ...base.powerups.invis },
+      },
     };
     for (const id of this.given) {
       const key = ruleDef(id)?.tuning;
@@ -259,6 +260,10 @@ export class Mutators {
       T.wings.liftG *= M.superLift;
       T.wings.liftMaxG *= 1.5;
       T.wings.drag *= 0.5;
+    }
+    if (R.boost === "rapid") {
+      T.dash.recharge = T.dash.rapid.recharge;
+      T.dash.airCharge = T.dash.rapid.airCharge;
     }
     if (R.boostPads === "off") ((T.boost.accel = 0), (T.boost.ramp = { ...T.boost.ramp, scale: 0 }));
     if (R.boostPads === "mega") {
@@ -295,6 +300,8 @@ export class Mutators {
     for (const k of ["rocket", "grenade", "missile", "mine"] as const) T.weapons[k].radius *= R.blast;
     T.weapons.sonic.radius *= R.blast;
     T.weapons.sonic.harmRadius *= R.blast;
+    T.weapons.sonic.core *= R.blast;
+    T.weapons.sonic.coreEdge *= R.blast;
     T.blast.shove *= Math.sqrt(R.blast);
     return T;
   }
@@ -345,6 +352,9 @@ export class Mutators {
     if (R.size !== "normal") {
       const s = R.size === "giant" ? M.giantScale : M.tinyScale;
       for (const k of SIZE_KEYS) c[k] *= s;
+      c.size *= s;
+      // (to be turned over in the air a bigger car has to go higher)
+      for (const k of ["rightLift", "hungLift", "hungPush"] as const) c[k] *= Math.sqrt(s);
       mass *= R.size === "giant" ? M.giantMass : M.tinyMass;
     }
     if (this.state.jugg === car.id) mass *= M.juggMass;
@@ -626,7 +636,7 @@ export class Mutators {
       const M = w.T.modes;
       w.explode(
         victim.body.pos,
-        M.chainRadius,
+        M.chainRadius * victim.T.car.size,
         M.chainDamage,
         M.chainDamage * 0.25,
         k ? k.id : victim.id,
@@ -848,7 +858,7 @@ export class Mutators {
   inLava(c: Car): boolean {
     const L = this.state.lava;
     if (!L) return false;
-    if (c.body.pos.y < L.top + 0.55) return true;
+    if (c.body.pos.y < L.top + 0.55 * c.T.car.size) return true;
     return c.body.wheels.some((wh) => wh.contact && wh.point.y < L.top);
   }
 

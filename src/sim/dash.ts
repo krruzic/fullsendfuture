@@ -2,6 +2,8 @@
 // that gets a stopped car going, bends a flight, or slips a homing shot. Numbers: data/tuning.json `dash`. ("boost"
 // everywhere else in the sim is the arrow strips, so this one is a dash in the code.) On the ground it goes ahead along the
 // nose, leaning to the stick's side; in the air any way the stick points, seen from behind the flight (ahead when centred).
+// (RAPID, the rule's fast setting, charges it in `rapid.recharge` s, but only on the wheels: with wings out and a boost
+// every few seconds a car climbed for as long as it liked. One a flight, as ever.)
 // It adds speed for `time` s and no more: less of it the faster the car already goes that way, none past `to`. For a
 // moment longer homing shots can hardly follow the car, and then for a while they turn after it harder than ever. A car without the rule has no Dash and none of this runs.
 import { fwdOf, stepCar, upOf, wheelsDown, type CarBody, type DriveInput } from "./car.ts";
@@ -82,15 +84,15 @@ export function dashTick(d: Dash, b: CarBody, cmd: DriveInput & { boost?: boolea
   d.t = Math.max(0, d.t - dt);
   d.after = Math.max(0, d.after - dt);
   d.find = Math.max(0, d.find - dt);
-  if (d.t < 1e-6) d.charge = Math.min(1, d.charge + dt / dashWait(T));
+  const down = wheelsDown(b);
+  const air = down === 0 && !b.bodyContact;
+  if (d.t < 1e-6) d.charge = Math.min(1, d.charge + (dt / dashWait(T)) * (down ? 1 : D.airCharge));
   if (cmd.boost) [d.want, d.sx, d.sy] = [D.hold, cmd.steer, cmd.pitch];
   if (d.want <= 0) return false;
   d.want = Math.max(0, d.want - dt);
-  const down = wheelsDown(b);
   // (a boost ramp's throw is the arena's own; on its roof a car rights itself first)
   const thrown = b.launchT > 0 || (b.boostT > 0 && b.launchV > 0);
   if (d.charge < 1 || thrown || (upOf(b.q).y < 0.3 && (down > 0 || b.bodyContact))) return false;
-  const air = down === 0 && !b.bodyContact;
   const way = dashWay(b, air, d.sx, d.sy, T);
   const along = b.vel.x * way.x + b.vel.z * way.z;
   const gain = dashKick(T, air) * clamp((D.to - along) / (D.to - D.from), 0, 1) + Math.max(0, -along) * D.cancel;

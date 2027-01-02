@@ -45,7 +45,7 @@ for (const [ci, c] of cases.entries()) {
     })),
     seed: 11 + ci,
     tuning: T,
-    rules: c.preset === "noboost" ? { boost: false } : c.preset ? presetRules(c.preset) : undefined,
+    rules: c.preset === "noboost" ? { boost: "off" } : c.preset ? presetRules(c.preset) : undefined,
   });
   const bots = w.cars.map((car) => new Bot(car.id, w, 31 + ci));
   const n = Math.round(secs / w.dt);

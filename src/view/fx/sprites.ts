@@ -309,6 +309,13 @@ const dirV = new THREE.Vector3();
 const tA = new THREE.Vector3();
 const tB = new THREE.Vector3();
 
+/** The size in force: everything drawn by these systems (Sprites, Trails, Marks) is this much bigger, and flies this much
+ * faster, until it is set back to 1. For a giant's or a tiny car's rounds, blasts and wheels (src/view/fx.ts). */
+export let fxSize = 1;
+export function setFxSize(k: number): void {
+  fxSize = k;
+}
+
 export class Sprites {
   readonly mesh: THREE.Mesh;
   readonly cap: number;
@@ -443,8 +450,8 @@ export class Sprites {
     d[o + 6] = vz;
     d[o + 7] = life;
     if (born + life > this.until) this.until = born + life;
-    d[o + 8] = s0;
-    d[o + 9] = s1;
+    d[o + 8] = s0 * fxSize;
+    d[o + 9] = s1 * fxSize;
     d[o + 10] = sp.gravity;
     d[o + 11] = sp.drag;
     const tr = tint ? tint.r : 1,
@@ -525,9 +532,9 @@ export class Sprites {
         uy = tA.y * ca + tB.y * sa + dirV.y * cz;
         uz = tA.z * ca + tB.z * sa + dirV.z * cz;
       }
-      const spd = (sp.speed[0] + r() * (sp.speed[1] - sp.speed[0])) * scale;
+      const spd = (sp.speed[0] + r() * (sp.speed[1] - sp.speed[0])) * scale * fxSize;
       const up = sp.up[0] + r() * (sp.up[1] - sp.up[0]);
-      const j = sp.jitter * scale;
+      const j = sp.jitter * scale * fxSize;
       const s0 = (sp.size[0] + r() * (sp.size[1] - sp.size[0])) * scale;
       const g = sp.grow[0] + r() * (sp.grow[1] - sp.grow[0]);
       const ok = this.put(
@@ -535,7 +542,7 @@ export class Sprites {
         y + (r() - 0.5) * j * 0.5,
         z + (r() - 0.5) * j,
         ux * spd + ivx * sp.inherit,
-        uy * spd + up * scale + ivy * sp.inherit,
+        uy * spd + up * scale * fxSize + ivy * sp.inherit,
         uz * spd + ivz * sp.inherit,
         sp.life[0] + r() * (sp.life[1] - sp.life[0]),
         s0,

@@ -6,11 +6,11 @@
 // fire itself: a flash, a burst of dust and a floor shock. `?sonicfx=orig`: the first look (the white-blue plasma
 // field before 4637139), made just as opaque. Reads the world, never writes it.
 import * as THREE from "three";
-import { sonicRadius, type GameEvent, type World } from "../../sim/world.ts";
+import { sizeOf, sonicRadius, type GameEvent, type World } from "../../sim/world.ts";
 import type { Tuning } from "../../sim/tuning.ts";
 import { FX } from "./presets.ts";
 import { Tile } from "./atlas.ts";
-import { Mode, hx, spec, type Sprites } from "./sprites.ts";
+import { Mode, hx, spec, type Sprites, setFxSize } from "./sprites.ts";
 import { rnd } from "../rand.ts";
 
 /** s a dome takes to fade once it has stopped growing. */
@@ -100,6 +100,7 @@ interface Field {
   mat: THREE.ShaderMaterial;
   id: number;
   owner: number;
+  size: number;
   born: number;
   pos: THREE.Vector3;
 }
@@ -125,7 +126,7 @@ export class SonicView {
       mesh.visible = false;
       mesh.renderOrder = 7;
       mesh.frustumCulled = false;
-      this.fields.push({ mesh, mat, id: -1, owner: -1, born: -99, pos: new THREE.Vector3() });
+      this.fields.push({ mesh, mat, id: -1, owner: -1, size: 1, born: -99, pos: new THREE.Vector3() });
       this.root.add(mesh);
     }
   }
@@ -140,6 +141,7 @@ export class SonicView {
       if (e.type !== "sonic") continue;
       const car = this.world.cars[e.owner];
       const p = car ? car.body.pos : e.pos;
+      setFxSize(car?.T.car.size ?? 1);
       this.sys.glow.burst(FX.flash, 1, p.x, p.y + 0.5, p.z, 0, 0, 0, 0.6);
       const gy = this.hooks.ground(p.x, p.y, p.z, 4);
       if (gy !== null) {
@@ -147,6 +149,7 @@ export class SonicView {
         const n = this.hooks.n;
         this.sys.pools.plane(FX.shockGround, p.x, gy, p.z, n.x, n.y, n.z, 3, tint.copy(hx("#9ec8ff")));
       }
+      setFxSize(1);
     }
   }
 
@@ -161,6 +164,7 @@ export class SonicView {
       f.id = wv.id;
       f.owner = wv.owner;
       f.born = wv.born;
+      f.size = sizeOf(wv);
       f.pos.set(wv.pos.x, wv.pos.y, wv.pos.z);
     }
     this.fields.forEach((f, i) => {
@@ -169,7 +173,7 @@ export class SonicView {
       if (!f.mesh.visible) return;
       const c = f.pos;
       const k = Math.min(1, age / S.grow);
-      const r = Math.max(0.6, sonicRadius(S, age));
+      const r = Math.max(0.6, sonicRadius(S, age)) * f.size;
       // a sphere on the car's centre, as the sim's
       f.mesh.position.copy(c);
       f.mesh.scale.setScalar(r);
@@ -178,7 +182,7 @@ export class SonicView {
       f.mat.uniforms.uFade.value = 1 - Math.max(0, age - S.grow) / FADE;
       if (k >= 1) return;
       // the ring sweeping the floor where the sphere meets it
-      const gy = this.hooks.ground(c.x, c.y, c.z, S.radius + 2);
+      const gy = this.hooks.ground(c.x, c.y, c.z, S.radius * f.size + 2);
       const hgt = gy === null ? r : c.y - gy;
       if (gy !== null && hgt < r) {
         const rg = Math.sqrt(r * r - hgt * hgt);

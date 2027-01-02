@@ -53,20 +53,21 @@ Town, Minefield, Ice Capades, Floor Is Lava. CPU drivers play every one of them.
 
 ## Weapons (Rush's, from the manual and FAQ; numbers in data/tuning.json)
 
-| weapon           | colour | ammo      | behaviour                                                                                                                                                                    |
-| ---------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pea shooter      | -      | unlimited | default; slow refire; 10 hits kill                                                                                                                                           |
-| Gatling gun      | yellow | 100       | rapid; slight tracking; ~5 hits kill                                                                                                                                         |
-| Grenade launcher | green  | 20        | lobbed; bounces off floor and walls up to 5 times; explodes near a car or on its fuse; 2 hits kill                                                                           |
-| Battering ram    | black  | 5 uses    | passive: ram a car faster than it's going (closing speed over 11 m/s) and it explodes; slower hits do double crash damage                                                    |
-| Guided missile   | cyan   | 3         | slowish, homes in (turn rate), one hit kills, blocked by walls                                                                                                               |
-| Sonic blaster    | white  | 5         | a shock wave round you, through walls: point blank kills, damage falls off to 32 m; flips and barrel-rolls cars (with negative points that costs them a point if they wreck) |
-| Land mine        | red    | 3         | dropped behind; arms in 0.8 s; an enemy driving over it is destroyed; your own car disarms it (no ammo back)                                                                 |
-| Plasma cannon    | orange | 20        | fast straight shots (the FAQ: "extremely quick"; the brief said slowish: tunable), 2 hits kill                                                                               |
-| Rocket launcher  | blue   | 20        | unguided, a little faster than the missile, 2 s refire, splash, 2 hits kill                                                                                                  |
+| weapon           | colour | ammo      | behaviour                                                                                                                                       |
+| ---------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pea shooter      | -      | unlimited | default; three a second; 7 hits kill                                                                                                            |
+| Gatling gun      | yellow | 50        | rapid; slight tracking; ~5 hits kill                                                                                                            |
+| Grenade launcher | green  | 20        | lobbed; bounces off floor and walls up to 5 times; explodes near a car or on its fuse; 2 hits kill                                              |
+| Battering ram    | black  | 5 uses    | passive: ram a car faster than it's going (closing speed over 11 m/s) and it explodes; slower hits do double crash damage                       |
+| Guided missile   | cyan   | 3         | slowish, homes in (turn rate), one hit kills, blocked by walls                                                                                  |
+| Sonic blaster    | white  | 5         | a shock wave round you, through walls: within 5 m it kills, damage falls off to 32 m; throws cars far out, tumbling, and back onto their wheels |
+| Land mine        | red    | 3         | dropped behind; arms in 0.8 s; an enemy driving over it is destroyed; your own car disarms it (no ammo back)                                    |
+| Plasma cannon    | orange | 20        | fast straight shots (the FAQ: "extremely quick"; the brief said slowish: tunable), 2 hits kill                                                  |
+| Rocket launcher  | blue   | 20        | unguided, a little faster than the missile, 2 s refire, splash, 2 hits kill                                                                     |
 
-Power-ups (one of each in the match; taken, one is gone for everybody, then up on another random spot: the repair after 5-15 s,
-the shield and the invisibility after 90-150 s, as in Rush):
+Power-ups (one of each, on its spot or in use. The wait for the next starts when it has run out or its car is wrecked, a repair's
+when it is taken: repair 30-45 s, invisibility 60-75 s, shield 75-90 s, then up on another random spot. FRENZY: back at once,
+whatever is in use):
 
 | power-up                 | effect                                                                                  |
 | ------------------------ | --------------------------------------------------------------------------------------- |
@@ -103,8 +104,9 @@ Rush's eight battle arenas as the guide describes them, with what flying adds:
    reachable by air holds the repair.
 2. **Melee** (Battle 2): two levels, rectangular, ramps on opposite sides, walls and hidden areas. Wings: gaps in the
    upper floor to fly across, skylights to drop through, a hidden loft above the second floor.
-3. **Tundra** (Battle 3): icy, two levels, a quarter-pipe, two lakes in an open centre. Wings: the quarter-pipe
-   launches you onto the upper ring; glide over the lakes (ice under them is slow to cross).
+3. **Tundra** (Battle 3): a ski lodge snowed in to its eaves: over its roof, through its hall, round it through the village;
+   an avalanche down the north slope every 75 s, after a siren. Wings: off the ridge and the chalets' roofs, over the
+   skylight.
 4. **Atomic** (Battle 4): circular, four ramps up to a central apex, power-ups in the centre. Wings: jump off the apex
    in any direction to reach four floating pads over the outer ring.
 5. **Downtown** (Battle 5): streets in a 2 x 4 grid, a platform at the bottom road, building shells. Wings: rooftop

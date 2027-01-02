@@ -22,7 +22,7 @@
 //   air      wings out, nose held at a shallow glide, banks toward the goal
 //   weapons  fires when a round would hit (src/sim/botAim.ts), after a reaction time set by the skill
 //   boost    (the BOOST rule) `boost`: away from a homing shot, at a moment and as often as its skill allows; out of a flight
-//            that ends in a pit; to get going again with the way ahead free
+//            that ends in a pit; to get going again with the way ahead free; RAPID: on straight runs as well
 //   rules    (src/sim/mutators.ts) Tag: IT runs, the rest chase IT; Juggernaut: everyone hunts it; hot potato: the
 //            carrier hunts, the others keep away from it; King of the Hill: go to the zone and fight in it; lava:
 //            get to high ground before it rises; the ring: stay inside; rams (EVERYONE'S A RAM): hunt harder;
@@ -38,7 +38,8 @@ import { incoming } from "./incoming.ts";
 import { clamp, dist, dot, len, sub, type V3 } from "./math.ts";
 import { leadPoint, mineSpot, roundSpeed, shotAt } from "./botAim.ts";
 import { RUNS } from "./botHints.ts";
-import { navFor, type NavGrid } from "./nav.ts";
+import { moundNav, navFor, type NavGrid } from "./nav.ts";
+import { inSlide, slideEnd } from "./slide.ts";
 import type { WeaponKind } from "./tuning.ts";
 import { IDLE, type Car, type Command, type World } from "./world.ts";
 
@@ -54,6 +55,9 @@ const WANT: Record<WeaponKind, number> = {
   rocket: 1.4,
   ram: 0.9,
 };
+
+/** The same for the two power-ups there is only one of (the repair: by how hurt it is). */
+const WANT_POWER = { shield: 1.8, invis: 1.5 };
 
 const DOWN = { x: 0, y: -1, z: 0 };
 
@@ -85,6 +89,8 @@ export class Bot {
   private spots: { node: number; p: V3 }[];
   private goal: Goal | null = null;
   private decideAt = 0;
+  /** The last sonic hit it has thought about. */
+  private blastAt = -99;
   private bestField = Infinity;
   private progressAt = 0;
   private banned = new Map<number, number>();
@@ -201,9 +207,19 @@ export class Bot {
       A.size,
       spots.map(([x, y, z]) => ({ x, y, z })),
     );
-    this.spots = spots
-      .map(([x, y, z]) => ({ node: this.nav.nearest({ x, y, z }, 1.6, 1), p: { x, y, z } }))
-      .filter((s) => s.node >= 0);
+    const on = (nav: NavGrid) => ({
+      nav,
+      spots: spots
+        .map(([x, y, z]) => ({ node: nav.nearest({ x, y, z }, 1.6, 1), p: { x, y, z } }))
+        .filter((s) => s.node >= 0),
+    });
+    this.floors = [on(this.nav)];
+    this.spots = this.floors[0].spots;
+    const piled = moundNav(world.arena);
+    if (piled) {
+      this.floors.push(on(piled));
+      this.wayOut = exits(world, this.nav);
+    }
     this.runs = (RUNS[A.name] ?? []).map((r) => {
       const [x, y, z] = r.item,
         [fx, fy, fz] = r.from;
@@ -214,6 +230,27 @@ export class Bot {
         ahead: r.ahead ?? 24,
       };
     });
+  }
+
+  /** The drive graph and the places on it, without and with an avalanche's snow on the ground (one: an arena without). */
+  private floors: { nav: NavGrid; spots: { node: number; p: V3 }[] }[];
+  /** Round where it comes down: nodes to run to from the siren. */
+  private wayOut: number[] = [];
+
+  /** The graph that fits the ground now. */
+  private footing(w: World): void {
+    const r = w.slideAt;
+    if (!r || this.floors.length < 2) return;
+    const piled = w.time >= r.stop && w.time < r.stop + w.spec.tuning.slide.gapHold;
+    const f = this.floors[piled ? 1 : 0];
+    if (f.nav === this.nav) return;
+    this.nav = f.nav;
+    this.spots = f.spots;
+    this.goal = this.aimAt = null;
+    this.banned.clear();
+    this.lipCache.clear();
+    this.rampGo = this.crossing = -1;
+    this.decideAt = w.time;
   }
 
   /** Soak / audit view: the goal, whether it has a path on wheels from here, the driving mode, the aim point. */
@@ -240,6 +277,8 @@ export class Bot {
   private dodge = { shot: -1, at: 0 };
   /** How long it has been slow with a free way ahead. */
   private idleT = 0;
+  /** RAPID: when it may spend a boost on speed alone (-1: not thought about yet). */
+  private hasteAt = -1;
 
   /** When to press the boost, and with the stick where. */
   private boost(w: World, car: Car, cmd: Command): void {
@@ -251,7 +290,11 @@ export class Bot {
       const off = (this.rng.next() * 2 - 1) * 0.45 * (1 - this.skill);
       this.dodge = { shot: shot.shot, at: sees ? Math.max(0.12, 0.42 + off) : 0 };
     }
-    if (d.charge < 1) return void (this.idleT = 0);
+    if (d.charge < 1) {
+      this.idleT = 0;
+      this.hasteAt = -1;
+      return;
+    }
     const air = wheelsDown(b) === 0 && !b.bodyContact;
     const press = (sx: number, sy: number) => {
       const way = dashWay(b, air, sx, sy, car.T);
@@ -305,13 +348,26 @@ export class Bot {
       }
       return;
     }
-    // slow, or still sliding back out of a turn, the foot down and the way ahead free
     const f = fwdOf(b.q);
+    // thrown by the sonic and pointing away from it: gone before the next blast
+    const from = this.blaster(w, car);
+    if (from && wheelsDown(b) >= 3 && this.skill > 0.4 && this.goal?.kind === "flee") {
+      const d = sub(b.pos, from.body.pos);
+      if (dot(d, f) > 0.6 * len(d) && this.open(w, b, f, 22)) return press(0, 1).go();
+    }
+    // slow, or still sliding back out of a turn, the foot down and the way ahead free
     const tgt = this.aimAt;
     const slow = cmd.throttle > 0.9 && !cmd.brake && dot(b.vel, f) < 5 && wheelsDown(b) >= 3;
     const on = slow && !this.edge && !!tgt && Math.abs(this.angleTo(car, tgt)) < 0.35 && dist(tgt, b.pos) > 7;
     this.idleT = on ? this.idleT + w.dt : 0;
-    if (this.idleT > 0.12 && this.open(w, b, f, 22)) press(0, 1).go();
+    if (this.idleT > 0.12 && this.open(w, b, f, 22)) return press(0, 1).go();
+    // (RAPID: another is never far off, so on any straight run with room, sooner or later after it is ready by skill)
+    if (w.live.boost !== "rapid") return;
+    if (this.hasteAt < 0) this.hasteAt = w.time + this.rng.next() * 4 * (1.1 - this.skill);
+    if (w.time < this.hasteAt || (w.tick + this.id) % 6 || shot || this.edge || !tgt || this.rampGo >= 0) return;
+    const v = dot(b.vel, f);
+    const run = cmd.throttle > 0.9 && !cmd.brake && !cmd.handbrake && wheelsDown(b) === 4 && v < 48;
+    if (run && Math.abs(this.angleTo(car, tgt)) < 0.2 && this.open(w, b, f, 30 + v * 0.6)) press(0, 1).go();
   }
 
   /** No floor under the car's next second of flight, down to where cars wreck. */
@@ -399,6 +455,7 @@ export class Bot {
   private steer(w: World): Command {
     const car = w.cars[this.id];
     const b = car.body;
+    this.footing(w);
     if (!car.alive) {
       this.goal = null;
       this.mode = "drive";
@@ -412,6 +469,11 @@ export class Bot {
     const speed = len(b.vel);
     this.halfL = car.T.car.length / 2 + 0.1;
     this.halfW = car.T.car.width / 2;
+    if (this.blastAt !== car.lastHitAt && this.blaster(w, car)) {
+      // (a moment to take it in)
+      this.blastAt = car.lastHitAt;
+      this.decideAt = Math.min(this.decideAt, w.time + 0.4 - 0.25 * this.skill);
+    }
     if (w.time >= this.decideAt) {
       this.decide(w, car);
       this.decideAt = w.time + 0.5 - 0.25 * this.skill + this.rng.next() * 0.2;
@@ -821,6 +883,7 @@ export class Bot {
     let enemies = w.cars.filter(
       (o) => o.alive && w.enemies(car, o) && (!w.invisible(o) || dist(o.body.pos, car.body.pos) < sense),
     );
+    if (w.slideComes()) enemies = enemies.filter((o) => !inSlide(w.spec.arena.slide!, o.body.pos.x, o.body.pos.z, 6));
     // the mode picks the prey: IT (Tag), the Juggernaut
     const prey = M.it >= 0 && M.it !== car.id ? M.it : M.jugg >= 0 && M.jugg !== car.id ? M.jugg : -1;
     if (prey >= 0 && w.cars[prey].alive) enemies = [w.cars[prey]];
@@ -833,6 +896,8 @@ export class Bot {
         if (this.goal?.kind === "hunt" && this.goal.id === o.id) k *= 0.65;
         if (o.id === this.shun && w.time < this.shunUntil) k *= 3;
         if (w.time < o.safeUntil) k *= 1.6;
+        // (one with the sonic is best left to others, unless it can be had from afar)
+        if (o.weapon === "sonic" && d < 30 && this.skill > 0.5) k *= 1.5;
         for (const c of w.cars) if (c !== car && c !== o && c.alive && dist(c.body.pos, o.body.pos) < 14) k *= 1.4;
         return { o, d, k: (d + 8) * k };
       })
@@ -848,7 +913,22 @@ export class Bot {
       best = g;
       bestScore = score;
     };
-    const inRing = (p: V3) => !M.ring || dm.hypot(p.x, p.z) < M.ring.r - 6;
+    // (and nowhere the avalanche is about to come down)
+    const D = w.slideComes() ? w.spec.arena.slide! : null;
+    const due = (p: V3) => !!D && inSlide(D, p.x, p.z, 6) && p.y < 9;
+    const inRing = (p: V3) => (!M.ring || dm.hypot(p.x, p.z) < M.ring.r - 6) && !due(p);
+    if (due(car.body.pos)) {
+      let node = -1,
+        bestD = Infinity;
+      for (const n of this.wayOut) {
+        const q = nav.pos(n),
+          b = car.body;
+        // (the nearest, and rather ahead than behind)
+        const d = dist(q, b.pos) + 12 * Math.abs(this.angleTo(car, q));
+        if (d < bestD) [node, bestD] = [n, d];
+      }
+      if (node >= 0) consider({ kind: "high", node, id: -1 }, -2e4);
+    }
     // rules first: run from IT's chasers / the bomb, get off the floor before the lava, back inside the ring
     const threat = this.threat(w, car);
     if (threat) {
@@ -910,12 +990,25 @@ export class Bot {
         consider({ kind: "pickup", node, id: pk.id, ...(lip >= 0 ? { over: pk.pos } : {}) }, pathTo(node) / want);
       }
     }
+    // (FRENZY: another one can be up while it still has its own)
+    const has = (k: "shield" | "invis") => w.time < (k === "shield" ? car.shieldUntil : car.invisUntil);
     for (const pw of w.powers) {
       if (w.time < pw.readyAt || !inRing(w.powerPos(pw))) continue;
       const at = w.powerPos(pw);
       const lip = this.lipTo(at);
       const node = lip >= 0 ? lip : nav.nearest(at, 1.6, 1);
-      const want = pw.kind === "repair" ? (hurt < 0.35 ? 9 : hurt < 0.55 ? 5 : hurt < 0.8 ? 0.8 : 0) : 1.2;
+      const want =
+        pw.kind === "repair"
+          ? hurt < 0.35
+            ? 9
+            : hurt < 0.55
+              ? 5
+              : hurt < 0.8
+                ? 0.8
+                : 0
+          : has(pw.kind)
+            ? 0
+            : WANT_POWER[pw.kind];
       const runs = want > 0 ? this.runs.filter((r) => dist(r.item, at) < 1) : [];
       for (const r of runs)
         consider(
@@ -994,7 +1087,23 @@ export class Bot {
     }
     const B = M.bomb;
     if (B && B.car !== car.id && w.enemies(car, w.cars[B.car]) && near(w.cars[B.car], 30)) return w.cars[B.car];
-    return null;
+    return this.blaster(w, car);
+  }
+
+  /** Who has the sonic and is about to be right beside this car, or threw it just now and has another blast for it: out
+   * of his reach first. */
+  private blaster(w: World, car: Car): Car | null {
+    if (this.skill > 0.5 && car.weapon !== "sonic" && w.time >= car.shieldUntil)
+      for (const o of w.cars) {
+        if (!o.alive || o.weapon !== "sonic" || !w.enemies(o, car) || w.invisible(o)) continue;
+        const r = sub(o.body.pos, car.body.pos),
+          d = len(r);
+        if (d < 14 && dot(sub(o.body.vel, car.body.vel), r) < -4 * d) return o;
+      }
+    if (car.lastHitWith !== "sonic" || w.time - car.lastHitAt > 2.5) return null;
+    const o = w.cars[car.lastHitBy];
+    const far = w.T.weapons.sonic.radius * 1.3 * (w.cars[car.lastHitBy]?.T.car.size ?? 1);
+    return o?.alive && o.weapon === "sonic" && dist(o.body.pos, car.body.pos) < far ? o : null;
   }
 
   private aimAt: V3 | null = null;
@@ -1229,7 +1338,8 @@ export class Bot {
     const off = Math.abs(a);
     const t = w.time - this.tacAt;
     // rams, the bomb and Tag want the contact itself
-    const contact = car.weapon === "ram" || w.live.ramAll || w.match.bomb?.car === car.id || w.match.it >= 0;
+    const beside = car.weapon === "sonic" && this.skill > 0.5 && car.hp > 0.5 * car.T.car.hp;
+    const contact = beside || car.weapon === "ram" || w.live.ramAll || w.match.bomb?.car === car.id || w.match.it >= 0;
     if (this.tac === "past") {
       if (off > 1.4 || t > 1.4) return this.turnOrLeave(w, car, o, p);
       const u = norm2(sub(o.body.pos, b.pos));
@@ -1372,6 +1482,17 @@ export function botAutopilot(from: number, skill = 0.7): (world: World, car: num
     if (!bots) per.set(world, (bots = []));
     return (bots[car] ??= new Bot(car, world, world.spec.seed, skill)).command(world);
   };
+}
+
+/** Nodes a few metres outside where the avalanche comes: past its sides and its end. */
+function exits(w: World, nav: NavGrid): number[] {
+  const D = w.spec.arena.slide!;
+  const at: [number, number][] = [];
+  for (const s of [-1, 1]) for (let z = D.z0 - 14; z > D.z1; z -= 12) at.push([s * (D.half + 13), z]);
+  for (let x = -D.half; x <= D.half; x += 11) at.push([x, slideEnd(D, x) - 13]);
+  return at
+    .map(([x, z]) => nav.nearest({ x, y: 9, z }, 1.6, 1))
+    .filter((n, i, l) => n >= 0 && l.indexOf(n) === i && !inSlide(D, nav.x[n], nav.z[n], 7));
 }
 
 /** Bots for the cars with these ids. */

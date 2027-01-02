@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The sheds' roofs on Tundra's long walls, painted whole (public/textures/tundra_roof.webp; data/tundraroof.json;
-src/view/env/tundraBanks.ts): 248 m of roof a side at 6 cm, nothing in it twice. Upper half the north roof, lower half the
-south; along: x from the west; down the picture: ridge to eave. rgb: the colour of the sheets, of what rust ran down them, of the snow (seams, chips, crust: tools/tundra_hall.py); alpha: how deep the snow lies
+src/view/env/tundraBanks.ts): 248 m of roof at 6 cm, nothing in it twice. The south roof alone (the north hall is gone): the picture is
+along: x from the west; down the picture: ridge to eave. rgb: the colour of the sheets, of what rust ran down them, of the snow (seams, chips, crust: tools/tundra_hall.py); alpha: how deep the snow lies
 (1 = 1.6 m). Snow lies deep toward the ridge and in the steps between two sheds, has slid off in slabs that broke along a
 line and left bare metal down to the eave, is melted round what is warm, and scoured in streaks along the ridge.
   python3 tools/tundra_roof.py [--look=out.png]"""
@@ -114,7 +114,8 @@ for side in (1, -1):
     sx, st = 0.7 * gx(fine) + 0.9 * gx(broad), 0.7 * gt(fine) + 0.9 * gt(broad)
     st[:2] = st[-2:] = 0
     slopes.append(np.clip(np.dstack([sx, st, np.zeros_like(sx)]) / 3.4 + 0.5, 0, 1))
-a = np.vstack(out)
+# (the north hall made way for the mountain on 2027-01-02: only the south roof is kept)
+a = out[1]
 print("metal bare:", float((a[..., 3] < 0.09).mean().round(2)))
 c = np.clip(a[..., :3], 0, 1)
 srgb = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
@@ -125,7 +126,7 @@ print(f"  {f}: {os.path.getsize(f) / 1e6:.2f} MB")
 # (a KTX2 file is not turned over on loading, as the picture is)
 tool, lib = toktx()
 with tempfile.TemporaryDirectory() as tmp:
-    Image.fromarray((np.vstack(slopes)[::-1] * 255 + 0.5).astype(np.uint8)).save(tmp + "/n.png")
+    Image.fromarray((slopes[1][::-1] * 255 + 0.5).astype(np.uint8)).save(tmp + "/n.png")
     g = f.replace("tundra_roof.webp", "tundra_roof_n.ktx2")
     subprocess.run([tool, "--t2", "--genmipmap", "--encode", "uastc", "--uastc_quality", "1", "--uastc_rdo_l", "1.5", "--zcmp", "18", "--assign_oetf", "linear", "--target_type", "RGB", g, tmp + "/n.png"], check=True, env=dict(os.environ, LD_LIBRARY_PATH=lib))
     print(f"  {g}: {os.path.getsize(g) / 1e6:.2f} MB")

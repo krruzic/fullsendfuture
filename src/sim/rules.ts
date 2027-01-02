@@ -114,7 +114,7 @@ export interface Rules {
   pinball: boolean;
   boostPads: "off" | "normal" | "mega";
   /** The boost on a button (src/sim/dash.ts). */
-  boost: boolean;
+  boost: "off" | "normal" | "rapid";
   roulette: number;
   meteors: "off" | "light" | "heavy";
   lava: boolean;

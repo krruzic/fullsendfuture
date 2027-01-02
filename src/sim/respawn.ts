@@ -4,7 +4,7 @@
 // something is wrong with it right now (`respawnDanger`); all the others can come up, the safer half a little more
 // often. When every point has something wrong, the least bad one.
 import { dist, dot, len, qYaw, sub, v3, type Quat, type V3 } from "./math.ts";
-import type { Car, World } from "./world.ts";
+import { sizeOf, type Car, type World } from "./world.ts";
 
 /** The place a wrecked car will come back at. */
 export interface Dest {
@@ -47,17 +47,19 @@ export function respawnDanger(w: World, car: Car, i: number): number {
   const p = v3(s.p[0], s.p[1] + 0.6, s.p[2]);
   const R = w.T.rules;
   let bad = 0;
+  const room = R.respawnRoom * Math.max(1, car.T.car.size);
   const hazard = w.mods.spawnPenalty(p);
   if (hazard > 0) bad += HAZARD + hazard;
+  if (w.slideOn(p.x, p.z)) bad += HAZARD;
   for (const o of w.cars) {
     if (o === car) continue;
     if (!o.alive) {
-      if (o.dest && dist(o.dest.pos, p) < R.respawnRoom) bad += RESERVED;
+      if (o.dest && dist(o.dest.pos, p) < room) bad += RESERVED;
       continue;
     }
     const to = sub(p, o.body.pos);
     const d = len(to);
-    if (d < R.respawnRoom) bad += TAKEN;
+    if (d < room) bad += TAKEN;
     if (!w.enemies(car, o)) continue;
     if (d < R.respawnClear) bad += ENEMY + (R.respawnClear - d);
     else {
@@ -66,7 +68,7 @@ export function respawnDanger(w: World, car: Car, i: number): number {
       if (v > 8 && d < v * R.respawnAhead && dot(to, o.body.vel) > 0.94 * d * v) bad += ENEMY;
     }
   }
-  for (const m of w.mines) if (dist(m.pos, p) < w.T.weapons.mine.radius + 1) bad += BLAST;
+  for (const m of w.mines) if (dist(m.pos, p) < w.T.weapons.mine.radius * sizeOf(m) + car.T.car.size) bad += BLAST;
   for (const q of w.shots) {
     // a shot that passes close by within the next moment
     const to = sub(p, q.pos);
@@ -74,7 +76,7 @@ export function respawnDanger(w: World, car: Car, i: number): number {
     const t = v2 > 1e-6 ? Math.max(0, Math.min(R.respawnAhead, dot(to, q.vel) / v2)) : 0;
     if (len(sub(to, v3(q.vel.x * t, q.vel.y * t, q.vel.z * t))) < 5) bad += BLAST;
   }
-  for (const s of w.waves) if (dist(s.pos, p) < w.T.weapons.sonic.harmRadius) bad += BLAST;
+  for (const s of w.waves) if (dist(s.pos, p) < w.T.weapons.sonic.harmRadius * sizeOf(s)) bad += BLAST;
   for (const m of w.match.warns) if (dist(m.pos, p) < m.r + 2) bad += BLAST;
   if (dist(car.body.pos, p) < R.respawnClear) bad += DIED;
   const H = w.match.hill;

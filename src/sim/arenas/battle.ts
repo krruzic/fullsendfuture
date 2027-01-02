@@ -4,36 +4,12 @@
 import { atomicCore, bridgeSteel } from "./atomicCore.ts";
 import { ATOMIC_OOZE, oozeFilm } from "./ooze.ts";
 import { RESPAWNS } from "./respawns.ts";
+import { lodge } from "./lodge.ts";
 import { station } from "./station.ts";
 import { STATUE, TREE } from "./models/downtown.ts";
 import * as dm from "../dmath.ts";
 import { Mat, boostPad, profile, type ArenaDef, type Prim } from "../arena.ts";
 import type { WeaponKind } from "../tuning.ts";
-import {
-  ARCH_X,
-  cornerPines,
-  snowPine,
-  tundraFittings,
-  tundraIcicles,
-  tundraRoofSnow,
-  tundraStation,
-} from "./tundraDeco.ts";
-import {
-  gallery,
-  HUMP,
-  humpBridge,
-  inRun,
-  inRunPad,
-  RIVER,
-  rimFittings,
-  riverGround,
-  tableFront,
-  TUNNEL,
-} from "./tundraRiver.ts";
-import { iceArch } from "./tundraArch.ts";
-import { tundraDress } from "./tundraDress.ts";
-import { booth, stationWalls } from "./tundraWalls.ts";
-import { drift, lakeShore, tundraYard } from "./tundraYard.ts";
 import { Surface } from "../collide.ts";
 import {
   column,
@@ -520,166 +496,6 @@ function stadium(): ArenaDef {
     weapons,
     powerReach: [HOOP.ri - 1],
     powerSpots: [[HOOP.x, HOOP.y, HOOP.z], at(99, 90, 7.2), [46, 1.2, 0], [-46, 1.2, 0], at(70, 225, 1.2)],
-    powers: ["repair", "shield", "invis"],
-  };
-}
-
-// 3. TUNDRA: a winter-games hall under the open sky. A frozen river (a 48 m trough, 2 m deep, its banks slopes you
-// drive anywhere, a banked bowl at each end; tundraRiver.ts) splits it east-west, crossed by two hump bridges. THE SKI
-// JUMP: a long ramp up the south wall to a 12 m tower, the in-run down to a take-off lip at the river, and a landing
-// hill on the far bank that is itself a launch back the other way. A tunnel goes through the in-run and a gallery under
-// the landing hill's head, so both banks can be raced end to end. A quarter-pipe on the east wall, an ice arch over the
-// river (repair), two frozen lakes, a research station (domes, mast) in the north-west.
-function tundra(): ArenaDef {
-  const HX = 120,
-    HZ = 88;
-  const prims: Prim[] = [
-    ...riverGround(HX, HZ),
-    ...rimFittings(),
-    ...perimRect(HX, HZ, 10, { ribs: 0 }),
-    ...stationWalls(HX, HZ),
-    ...humpBridge(-60),
-    ...humpBridge(60),
-  ];
-  // the ski jump: tower (12 m, solid: bots wedged among its legs), the access ramp along the south wall, the in-run
-  // (the tunnel through it), the take-off, the landing hill
-  // (to the south wall, its access ramp as wide as the room beside it, and a deflector across the tower top's far
-  // corner: up the in-run at speed you used to meet the rail head-on 14 m on; now you're turned onto the access ramp)
-  prims.push(...deck(0, -78.5, 16, 19, 12, { legs: false }));
-  prims.push(...ramp(34, -81.25, -90, 13.5, 52, 12));
-  // (low: a car cresting the access ramp at speed flies over it and off the open west lip)
-  prims.push(deflector(-8, -88, 0, 12, 12, 0.8));
-  prims.push(...inRun());
-  // (rolling down it a car reached the lip at 20 m/s, not enough for the river: a strip down its west lane, the
-  // east one left to climb)
-  prims.push(...inRunPad());
-  // the take-off is a table: its front is a ramp down into the river (a landing slope for a short jump, and the
-  // way up from the ice onto the in-run: river -> take-off -> in-run -> tower -> access ramp is a loop); its foot
-  // stands on the line of the bank's
-  prims.push(...tableFront());
-  prims.push(...gallery(), ...ramp(0, 47, 180, 16, 32, 6));
-  prims.push(...plinth(2.5).map((p) => xf([p], 0, 12, -76)[0]));
-  // judges' booth beside the take-off (cover, a landmark)
-  prims.push(...deck(-20, -36, 8, 8, 6, { legs: false, rails: ["n", "e", "s", "w"] }));
-  prims.push(...booth(-20, 6, -36));
-  // the quarter-pipe on the east wall (north part); its south end is a quarter horn, so the lane up the wall past the
-  // river's end runs onto it
-  const QZ = 46;
-  prims.push({
-    t: "ramp",
-    p: [113.5, 0, (QZ + HZ) / 2],
-    w: HZ - QZ,
-    d: 13,
-    h: 10,
-    shape: "qpipe",
-    yaw: 90,
-    mat: Mat.Struct,
-    topMat: Mat.Ramp,
-  });
-  prims.push({
-    t: "lathe",
-    p: [120, 0, QZ],
-    prof: Array.from({ length: 11 }, (_, i): P2 => [13 * (1 - i / 10), 10 * profile("qpipe", i / 10)]),
-    seg: 10,
-    a0: 180,
-    a1: 270,
-    mat: Mat.Struct,
-    topMat: Mat.Ramp,
-  });
-  // the ice arch over the river east of the jump (repair, off the boost ramp or by wing)
-  // (this is what collides; what is drawn is the ice round it: tundraArch.ts)
-  const solid = { mat: Mat.Ice, topMat: Mat.Ice, ghost: true, tag: "arch" };
-  prims.push({ t: "box", p: [ARCH_X, 6.4, 0], s: [9, 1.2, 38], ...solid });
-  prims.push(...iceArch(ARCH_X));
-  for (const sz of [-1, 1])
-    prims.push({
-      t: "poly",
-      // (on the banks' slopes: clear of the bed and of the lanes along the rims)
-      p: [ARCH_X, -2.4, sz * 15.6],
-      pts: ngon(6, 3),
-      h: 8.4,
-      inset: 1,
-      ...solid,
-    });
-  prims.push(...plinth(2.2).map((p) => xf([p], ARCH_X, 7, 0)[0]));
-  // boost ramps, both right over the river: off the north field onto the ice arch (the repair; flat out you clear it),
-  // and south to north west of the jump, down between the lake and the drift
-  prims.push(...boostRamp(ARCH_X, 58, 180, { tint: "#ff5a3c" }));
-  prims.push(...boostRamp(-36, -44, 0, { tint: "#ff5a3c" }));
-  // frozen lakes with spires at the edge that is nobody's lane, and pines
-  for (const [x, z, seed] of [
-    [-60, 53, 3],
-    [60, -53, 9],
-  ])
-    // (an uneven shoreline: they read as rectangles from the tower and the air)
-    prims.push({ t: "poly", p: [x, 0, z], pts: lakeShore(21, 13, seed), h: 0.08, surf: Surface.Ice, mat: Mat.Ice });
-  // (each spire collides as drawn)
-  prims.push(...xf(iceSpires(6, 5, 7, 9), 84, 0, -54));
-  const R = rng(4);
-  for (const [x, z] of [
-    [-72, -44],
-    [-60, -48],
-    [44, 48],
-    [48, 76],
-    [76, -36],
-  ])
-    prims.push(...xf(snowPine(7 + R() * 5, Math.round(x + z)), x, 0, z));
-  // the research station (north-west): domes (insulated skin), container huts, a mast
-  const skin = (ps: Prim[]) => ps.map((p) => (p.mat === Mat.Prop ? { ...p, mat: Mat.Canvas } : p));
-  prims.push(...xf(skin(dome(6.5, 1.5, 24)), -100, 0, 68), ...xf(skin(dome(5, 1.2, 20)), -81, 0, 72));
-  prims.push(...xf(container("#ffffff"), -100, 0, 52, 90), ...xf(container("#f0e4d8"), -100, 2.62, 52, 90));
-  // dressing (deco: src/sim/arenas/tundraDeco.ts): the fittings that carry the lamps, icicles, the station's details
-  prims.push(...tundraFittings(), ...tundraIcicles(), ...tundraStation(), ...tundraRoofSnow(), ...tundraDress());
-  prims.push({ t: "cyl", p: [-88, 0, 60], r: 0.6, h: 22, seg: 8, mat: Mat.Rail });
-  prims.push(...truss([-88, 22, 60], [-80, 22, 60], 0.8, 0.8));
-  // snow humps (low and long, a slope on every side: a taller one rolled cars at 20 m/s)
-  prims.push(...xf(drift(18, 13, 0.9, 4), -60, 0, -63), ...xf(drift(18, 13, 0.9, 5), 60, 0, 58));
-  // the yard (src/sim/arenas/tundraYard.ts): rig, pipeline, snowcats and sledges, tanks, drifts, cut ice, a mast
-  prims.push(...tundraYard());
-  // deflectors in the open corners
-  prims.push(deflector(-HX, HZ, 90), deflector(-HX, -HZ, 0), deflector(HX, -HZ, -90));
-  prims.push(
-    ...cornerPines([
-      [-HX, HZ, 1, -1],
-      [-HX, -HZ, 1, 1],
-      [HX, -HZ, -1, 1],
-    ]),
-  );
-  return {
-    name: "tundra",
-    rink: true,
-    size: 250,
-    prims,
-    boards: { y: 10, hx: HX + 1, hz: HZ + 1, h: 6 },
-    spawns: [
-      { p: [-100, 1.2, -48], yaw: 90 },
-      { p: [100, 1.2, 38], yaw: -90 },
-      { p: [-36, 1.2, -68], yaw: 0 },
-      { p: [46, 1.2, 64], yaw: 180 },
-      { p: [-100, 1.2, 33], yaw: 90 },
-      { p: [100, 1.2, -63], yaw: -90 },
-      { p: [-30, 1.2, 74], yaw: 180 },
-      { p: [20, 1.2, -44], yaw: 0 },
-    ],
-    weapons: [
-      { p: [0, 13.2, -76], kind: "missile" },
-      { p: [0, 7.2, 20], kind: "rocket" },
-      { p: [-90.5, 1.2, 70], kind: "sonic" },
-      // on the ice arch: off the boost ramp north of the river, or by wing
-      { p: [ARCH_X, 8.2, 0], kind: "plasma" },
-      { p: [-60, 1.2 + HUMP, 0], kind: "gatling" },
-      { p: [-30, 1.2 - RIVER.deep, 0], kind: "grenade" },
-      { p: [60, 1.2 + HUMP, 0], kind: "mine" },
-      { p: [60, 1.2, -53], kind: "ram" },
-    ],
-    powerSpots: [
-      [2, 1.2, 79],
-      [-92, 1.2 - RIVER.deep, 0],
-      [100, 1.2, 68],
-      [-70, 1.2, -70],
-      [92, 1.2 - RIVER.deep, 0],
-      [0, 1.2, TUNNEL.z],
-    ],
     powers: ["repair", "shield", "invis"],
   };
 }
@@ -2792,7 +2608,7 @@ const octo = (r: number): P2[] =>
 export const BATTLE_ARENAS: Record<string, ArenaDef> = {
   stadium: stadium(),
   melee: melee(),
-  tundra: tundra(),
+  tundra: lodge(),
   atomic: atomic(),
   downtown: downtown(),
   plaza: plaza(),
